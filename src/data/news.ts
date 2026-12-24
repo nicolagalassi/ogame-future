@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.38.0',
+    date: '2026-12-24',
+    items: [
+      ['new', {
+        it: 'I link utili hanno una pagina tutta loro nella Dashboard, scheda Link, con un disegno per ogni sito e per ogni specie. Nei Bersagli restano solo i giocatori.',
+        en: 'Useful links have a page of their own in the Dashboard, Links tab, with a drawing for each site and species. Targets now holds only players.',
+        fr: 'Les liens utiles ont leur propre page dans le Dashboard, onglet Liens, avec un dessin par site et par espèce. Les Cibles ne gardent que les joueurs.',
+        de: 'Die nützlichen Links haben eine eigene Seite im Dashboard, Tab Links, mit einer Zeichnung je Seite und Spezies. Bei den Zielen stehen nur noch Spieler.',
+      }],
+    ],
+  },
+  {
     version: '1.37.1',
     date: '2026-12-24',
     items: [
@@ -123,16 +135,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Targets: vacation, inactivity and bans seen in the galaxy show at once in the list and on the player\'s sheet.',
       fr: 'Cibles : vacances, inactivité et bannissement vus dans la galaxie apparaissent aussitôt dans la liste et sur la fiche du joueur.',
       de: 'Ziele: Urlaub, Inaktivität und Sperren aus der Galaxie erscheinen sofort in der Liste und auf der Spielerkarte.',
-    }]],
-  },
-  {
-    version: '1.35.16',
-    date: '2026-12-23',
-    items: [['better', {
-      it: 'Novità di Future: una lista corta, le ultime 10 versioni, con l\'aspetto dei messaggi del gioco. Quelle ancora da leggere sono in evidenza.',
-      en: 'Future news: a short list, the last 10 versions, in the look of the game\'s messages. The ones you have not read yet stand out.',
-      fr: 'Nouveautés de Future : une liste courte, les 10 dernières versions, avec l\'aspect des messages du jeu. Celles que tu n\'as pas encore lues ressortent.',
-      de: 'Neues in Future: eine kurze Liste, die letzten 10 Versionen, im Aussehen der Spielnachrichten. Was du noch nicht gelesen hast, ist hervorgehoben.',
     }]],
   },
 ];

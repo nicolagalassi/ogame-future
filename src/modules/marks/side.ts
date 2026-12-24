@@ -17,7 +17,6 @@ import { FLAG_COLORS, SCORE_COLORS, tint, WINDOW_TOKENS } from '../../core/sheet
  *   where the player picks mission and ships and presses Send, as OGLight's side panel does.
  */
 import { fleetOf, splitMilitary } from '../../engines/military';
-import { linksView } from './links';
 import { onTouchBar, TOUCH_ID } from '../shortcuts';
 import { highscoreHref } from '../../core/game-links';
 import { latestScores, RANKS_KEY, type SeenRanks } from '../../engines/live-ranks';
@@ -56,8 +55,8 @@ const HOUR = 3_600_000;
 
 interface View {
   open: boolean;
-  /** A flag's list, the players opened lately, or the useful links. */
-  flagTab: Flag | 'recent' | 'links';
+  /** A flag's list, or the players opened lately. */
+  flagTab: Flag | 'recent';
   /** Player whose sheet is open. */
   player: number | null;
   sort: Sort;
@@ -293,16 +292,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (pointer: coarse) { .round .go { height: 34px; } .sort button { padding: 8px 0; } .round .where2 .ib { width: 34px; height: 30px; } }
 @media (prefers-reduced-motion: reduce) { .round .sw, .round .sw::after, .round .go { transition: none; } }
 /* Links tab: a heading per group, then one line per site (name, what it is, its address). */
-.links-tab { display: flex; flex-direction: column; gap: 4px; }
-.lk-h { margin: 8px 2px 2px; color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
-.lk { margin: 0; padding: 0; list-style: none; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); overflow: hidden; }
-.lk li + li { border-top: 1px solid var(--line-soft); }
-.lk-a { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 8px; color: var(--text); text-decoration: none; }
-.lk-a:hover, .lk-a:focus-visible { background: var(--hover); }
-.lk-a:hover b, .lk-a:focus-visible b { color: var(--accent); }
-.lk-a b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lk-u { grid-row: 1; grid-column: 2; color: var(--quiet); font-size: 11px; }
-.lk-d { grid-column: 1 / -1; color: var(--label); font-size: 11px; }
 .idx { color: var(--quiet); font: var(--fut-t-display-stretch, condensed) 12px var(--display); text-align: right; }
 .coords { all: unset; display: inline-flex; align-items: center; gap: 3px; padding: 2px 3px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); cursor: pointer; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .coords:hover { background: var(--band-2); color: var(--accent-hi); } }
@@ -377,8 +366,9 @@ const fleetHref = (coords: string, type: 1 | 3) => {
 const readView = (o: SideOptions): View => {
   // Older saves may carry the planets tab's fields: only these three are read.
   const saved = o.store.get<Partial<View>>(VIEW_KEY, {});
-  // A tab of a retired flag (farm, trade) opens on the list its players went to.
-  const tab = saved.flagTab === 'recent' || saved.flagTab === 'links' ? saved.flagTab : asFlag(saved.flagTab ?? 'watch');
+  // A tab of a retired flag (farm, trade) opens on the list its players went to; the links' tab, now in the
+  // Dashboard, on the first list.
+  const tab = saved.flagTab === 'recent' ? saved.flagTab : asFlag(saved.flagTab ?? 'watch');
   return { open: saved.open ?? false, flagTab: tab, player: saved.player ?? null, sort: SORTS.find((x) => x === saved.sort) ?? 'fleet', points: saved.points ?? false };
 };
 const readMarks = (store: Store) => loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null));
@@ -785,28 +775,21 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
   const counts = Object.values(marks.players).reduce<Record<string, number>>((c, p) => ((c[p.flag] = (c[p.flag] ?? 0) + 1), c), {});
   const ptre = o.ptre && teamKeyOf(o.store) ? o.ptre : null;
   const osync = o.guard.canReachOstatsSync && osyncConnected(o.store);
-  for (const f of [...FLAGS, 'recent', 'links'] as const) {
+  for (const f of [...FLAGS, 'recent'] as const) {
     // The PTRE list only with a team key, the OStats one only when connected, or while players still carry the flag.
     if (f === 'ptre' && !ptre && !counts.ptre) continue;
     if (f === 'ostats' && !osync && !counts.ostats) continue;
     const b = h(doc, 'button', 'chip');
     b.type = 'button';
-    b.title = t(f === 'recent' ? 'marks.recent' : f === 'links' ? 'marks.links' : `mark.flag.${f}`);
+    b.title = t(f === 'recent' ? 'marks.recent' : `mark.flag.${f}`);
     b.setAttribute('aria-label', b.title);
     b.setAttribute('aria-pressed', String(view.flagTab === f));
-    if (f === 'links') b.append(icon(doc, 'link', 14));
-    else {
-      if (f !== 'recent') b.style.color = FLAG_COLORS[f];
-      b.append(f === 'recent' ? icon(doc, 'eye', 12) : markIcon(doc, f, 13), h(doc, 'span', 'n', String(f === 'recent' ? marks.recent.length : counts[f] ?? 0)));
-    }
+    if (f !== 'recent') b.style.color = FLAG_COLORS[f];
+    b.append(f === 'recent' ? icon(doc, 'eye', 12) : markIcon(doc, f, 13), h(doc, 'span', 'n', String(f === 'recent' ? marks.recent.length : counts[f] ?? 0)));
     b.addEventListener('click', () => go({ flagTab: f }));
     chips.append(b);
   }
   side.append(chips);
-  if (view.flagTab === 'links') {
-    scroll.append(linksView(doc, t));
-    return;
-  }
   // Ranks for the whole universe in public files (cached an hour; a failed one is not asked again before the
   // hour), statuses from players.xml (cached a day): the list is current without opening each player. The
   // total gives the rank; with economy, research, military and lifeform it gives each player's fleet points.

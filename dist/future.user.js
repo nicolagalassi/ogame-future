@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.37.1
+// @version      1.38.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3518,6 +3518,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.38.0",
+      date: "2026-12-24",
+      items: [
+        ["new", {
+          it: "I link utili hanno una pagina tutta loro nella Dashboard, scheda Link, con un disegno per ogni sito e per ogni specie. Nei Bersagli restano solo i giocatori.",
+          en: "Useful links have a page of their own in the Dashboard, Links tab, with a drawing for each site and species. Targets now holds only players.",
+          fr: "Les liens utiles ont leur propre page dans le Dashboard, onglet Liens, avec un dessin par site et par espèce. Les Cibles ne gardent que les joueurs.",
+          de: "Die nützlichen Links haben eine eigene Seite im Dashboard, Tab Links, mit einer Zeichnung je Seite und Spezies. Bei den Zielen stehen nur noch Spieler."
+        }]
+      ]
+    },
+    {
       version: "1.37.1",
       date: "2026-12-24",
       items: [
@@ -3625,16 +3637,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Targets: vacation, inactivity and bans seen in the galaxy show at once in the list and on the player's sheet.",
         fr: "Cibles : vacances, inactivité et bannissement vus dans la galaxie apparaissent aussitôt dans la liste et sur la fiche du joueur.",
         de: "Ziele: Urlaub, Inaktivität und Sperren aus der Galaxie erscheinen sofort in der Liste und auf der Spielerkarte."
-      }]]
-    },
-    {
-      version: "1.35.16",
-      date: "2026-12-23",
-      items: [["better", {
-        it: "Novità di Future: una lista corta, le ultime 10 versioni, con l'aspetto dei messaggi del gioco. Quelle ancora da leggere sono in evidenza.",
-        en: "Future news: a short list, the last 10 versions, in the look of the game's messages. The ones you have not read yet stand out.",
-        fr: "Nouveautés de Future : une liste courte, les 10 dernières versions, avec l'aspect des messages du jeu. Celles que tu n'as pas encore lues ressortent.",
-        de: "Neues in Future: eine kurze Liste, die letzten 10 Versionen, im Aussehen der Spielnachrichten. Was du noch nicht gelesen hast, ist hervorgehoben."
       }]]
     }
   ];
@@ -4652,6 +4654,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.tab.ships": "Navi",
     "dash.tab.defence": "Difese",
     "dash.tab.scrap": "Rottamatore",
+    "dash.tab.links": "Link",
     "dash.prodHourNote": "{value} all'ora",
     "dash.fleetValue": "Flotta (risorse)",
     "dash.unitsNote": "{n} unità, a costo pieno",
@@ -4793,17 +4796,16 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "mark.flagAdd": "Segna il giocatore (Maiusc+clic: l'ultima bandierina)",
     "marks.title": "Bersagli",
     "marks.recent": "Recenti",
-    "marks.links": "Link utili",
     "marks.fleetBadge": "Punti flotta, senza le difese: {n} (stima dalle classifiche)",
     "links.tools": "Calcolatori",
-    "links.rules": "Regole",
-    "links.lifeforms": "Sviluppo forme di vita",
+    "links.forum": "Dal forum ufficiale",
+    "links.lifeforms": "Forme di vita",
     "links.proxyforgame": "Costi, produzione, tempi di volo, spedizioni, commercio",
     "links.ogameutilities": "Spartizione ACS, simulatore, tempi di volo, ROI miniere, luna",
     "links.ovalue": "Pianificare l'economia e scegliere i pacchetti",
     "links.tolerated": "L'elenco ufficiale degli strumenti tollerati, sul forum Origin",
     "links.lfFaq": "La guida per sbloccare le ricerche, con le quattro tabelle",
-    "links.lfGuide": "Ordine per sbloccare le ricerche (immagine)",
+    "links.lfGuide": "Ordine per sbloccare le ricerche, un’immagine per specie",
     "links.newTab": "si apre in una nuova scheda",
     "marks.noRecent": "Nessun giocatore aperto di recente.",
     "marks.noPlayers": "Nessun giocatore con questa bandierina. Mettila dalla galassia, dalla classifica o dalla tabella spiate.",
@@ -6255,6 +6257,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.tab.ships": "Ships",
     "dash.tab.defence": "Defence",
     "dash.tab.scrap": "Scrap merchant",
+    "dash.tab.links": "Links",
     "dash.prodHourNote": "{value} per hour",
     "dash.fleetValue": "Fleet (resources)",
     "dash.unitsNote": "{n} units, at full cost",
@@ -6396,17 +6399,16 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "mark.flagAdd": "Flag the player (Shift+click: last flag)",
     "marks.title": "Targets",
     "marks.recent": "Recent",
-    "marks.links": "Useful links",
     "marks.fleetBadge": "Fleet points, without defences: {n} (estimate from the highscore)",
     "links.tools": "Calculators",
-    "links.rules": "Rules",
-    "links.lifeforms": "Lifeform development",
+    "links.forum": "From the official forum",
+    "links.lifeforms": "Lifeforms",
     "links.proxyforgame": "Costs, production, flight times, expeditions, trade",
     "links.ogameutilities": "ACS split, simulator, flight times, mines ROI, moon",
     "links.ovalue": "Plan the economy and choose packs",
     "links.tolerated": "The official list of tolerated tools, on the Origin forum",
     "links.lfFaq": "The guide to unlocking the researches, with the four tables",
-    "links.lfGuide": "Order to unlock the researches (picture)",
+    "links.lfGuide": "Order to unlock the researches, one picture per species",
     "links.newTab": "opens in a new tab",
     "marks.noRecent": "No player opened lately.",
     "marks.noPlayers": "No player with this flag. Set it from the galaxy, the highscore or the spy table.",
@@ -7858,6 +7860,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.tab.ships": "Vaisseaux",
     "dash.tab.defence": "Défense",
     "dash.tab.scrap": "Ferrailleur",
+    "dash.tab.links": "Liens",
     "dash.prodHourNote": "{value} par heure",
     "dash.fleetValue": "Flotte (ressources)",
     "dash.unitsNote": "{n} unités, au coût plein",
@@ -7999,17 +8002,16 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "mark.flagAdd": "Marquer le joueur (Maj+clic : dernier drapeau)",
     "marks.title": "Cibles",
     "marks.recent": "Récents",
-    "marks.links": "Liens utiles",
     "marks.fleetBadge": "Points de flotte, sans les défenses : {n} (estimation d'après le classement)",
     "links.tools": "Calculateurs",
-    "links.rules": "Règles",
-    "links.lifeforms": "Développement des formes de vie",
+    "links.forum": "Du forum officiel",
+    "links.lifeforms": "Formes de vie",
     "links.proxyforgame": "Coûts, production, temps de vol, expéditions, commerce",
     "links.ogameutilities": "Partage AG, simulateur, temps de vol, ROI des mines, lune",
     "links.ovalue": "Planifier l'économie et choisir les packs",
     "links.tolerated": "La liste officielle des outils tolérés, sur le forum Origin",
     "links.lfFaq": "Le guide pour débloquer les recherches, avec les quatre tableaux",
-    "links.lfGuide": "Ordre de déblocage des recherches (image)",
+    "links.lfGuide": "Ordre de déblocage des recherches, une image par espèce",
     "links.newTab": "s'ouvre dans un nouvel onglet",
     "marks.noRecent": "Aucun joueur ouvert récemment.",
     "marks.noPlayers": "Aucun joueur avec ce drapeau. Ajoutez-le depuis la galaxie, le classement ou le tableau d'espionnage.",
@@ -9461,6 +9463,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.tab.ships": "Schiffe",
     "dash.tab.defence": "Verteidigung",
     "dash.tab.scrap": "Schrotthändler",
+    "dash.tab.links": "Links",
     "dash.prodHourNote": "{value} pro Stunde",
     "dash.fleetValue": "Flotte (Rohstoffe)",
     "dash.unitsNote": "{n} Einheiten, voller Preis",
@@ -9602,17 +9605,16 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "mark.flagAdd": "Spieler markieren (Umschalt+Klick: letzte Flagge)",
     "marks.title": "Ziele",
     "marks.recent": "Zuletzt",
-    "marks.links": "Nützliche Links",
     "marks.fleetBadge": "Flottenpunkte ohne Verteidigung: {n} (Schätzung aus der Highscore)",
     "links.tools": "Rechner",
-    "links.rules": "Regeln",
-    "links.lifeforms": "Lebensformen-Entwicklung",
+    "links.forum": "Aus dem offiziellen Forum",
+    "links.lifeforms": "Lebensformen",
     "links.proxyforgame": "Kosten, Produktion, Flugzeiten, Expeditionen, Handel",
     "links.ogameutilities": "AKS-Aufteilung, Simulator, Flugzeiten, Minen-ROI, Mond",
     "links.ovalue": "Wirtschaft planen und Pakete wählen",
     "links.tolerated": "Die offizielle Liste der tolerierten Tools, im Origin-Forum",
     "links.lfFaq": "Der Leitfaden zum Freischalten der Forschungen, mit den vier Tabellen",
-    "links.lfGuide": "Reihenfolge zum Freischalten der Forschungen (Bild)",
+    "links.lfGuide": "Reihenfolge zum Freischalten der Forschungen, ein Bild pro Spezies",
     "links.newTab": "öffnet in einem neuen Tab",
     "marks.noRecent": "Zuletzt kein Spieler geöffnet.",
     "marks.noPlayers": "Kein Spieler mit dieser Flagge. Setze sie in der Galaxie, der Rangliste oder der Spionagetabelle.",
@@ -12730,58 +12732,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     return next;
   }
 
-  // src/modules/marks/links.ts
-  var LINK_GROUPS = [
-    {
-      title: "links.tools",
-      links: [
-        { name: "ProxyForGame", desc: "links.proxyforgame", href: "https://proxyforgame.com/" },
-        { name: "OGame Utilities", desc: "links.ogameutilities", href: "https://ogameutilities.it/" },
-        { name: "OValue", desc: "links.ovalue", href: "https://ovalue.net/" }
-      ]
-    },
-    {
-      title: "links.rules",
-      links: [{ name: "Tolerated Tools", desc: "links.tolerated", href: "https://forum.origin.ogame.gameforge.com/forum/board/13-tolerated-tools/" }]
-    },
-    {
-      title: "links.lifeforms",
-      links: [
-        { name: "Lifeforms FAQ", desc: "links.lfFaq", href: "https://forum.origin.ogame.gameforge.com/forum/thread/153-lifeforms-faq/?postID=401#post401" },
-        { name: "Rock'tal", desc: null, href: "https://i.rivnull.de/rocktal-v2.png" },
-        { name: "Mecha", desc: null, href: "https://i.rivnull.de/mecha-v2.png" },
-        { name: "Human", desc: null, href: "https://i.rivnull.de/human-v2.png" },
-        { name: "Kaelesh", desc: null, href: "https://i.rivnull.de/kaelesh-v2.png" }
-      ]
-    }
-  ];
-  function linksView(doc, t) {
-    const h5 = (tag, cls, text) => {
-      const n = doc.createElement(tag);
-      n.className = cls;
-      if (text !== void 0) n.textContent = text;
-      return n;
-    };
-    const box = h5("div", "links-tab");
-    for (const g of LINK_GROUPS) {
-      box.append(h5("h3", "lk-h", t(g.title)));
-      const list = h5("ul", "lk");
-      for (const l of g.links) {
-        const a = h5("a", "lk-a");
-        a.href = l.href;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.title = `${l.href} · ${t("links.newTab")}`;
-        a.append(h5("b", "", l.name), h5("span", "lk-d", l.desc ? t(l.desc) : t("links.lfGuide")), h5("span", "lk-u", new URL(l.href).hostname));
-        const li = h5("li", "");
-        li.append(a);
-        list.append(li);
-      }
-      box.append(list);
-    }
-    return box;
-  }
-
   // src/core/res-icons.ts
   var RES_PATHS = {
     // The player's board pieces (DESIGN.md): flat shapes lit from the top left, the same three tones on each
@@ -13732,16 +13682,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .round .opts p { margin: 0; color: var(--label); font-size: 11px; line-height: 1.4; }
 @media (pointer: coarse) { .round .go { height: 34px; } .sort button { padding: 8px 0; } .round .where2 .ib { width: 34px; height: 30px; } }
 @media (prefers-reduced-motion: reduce) { .round .sw, .round .sw::after, .round .go { transition: none; } }
-.links-tab { display: flex; flex-direction: column; gap: 4px; }
-.lk-h { margin: 8px 2px 2px; color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
-.lk { margin: 0; padding: 0; list-style: none; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); overflow: hidden; }
-.lk li + li { border-top: 1px solid var(--line-soft); }
-.lk-a { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 8px; color: var(--text); text-decoration: none; }
-.lk-a:hover, .lk-a:focus-visible { background: var(--hover); }
-.lk-a:hover b, .lk-a:focus-visible b { color: var(--accent); }
-.lk-a b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lk-u { grid-row: 1; grid-column: 2; color: var(--quiet); font-size: 11px; }
-.lk-d { grid-column: 1 / -1; color: var(--label); font-size: 11px; }
 .idx { color: var(--quiet); font: var(--fut-t-display-stretch, condensed) 12px var(--display); text-align: right; }
 .coords { all: unset; display: inline-flex; align-items: center; gap: 3px; padding: 2px 3px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); cursor: pointer; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .coords:hover { background: var(--band-2); color: var(--accent-hi); } }
@@ -13811,7 +13751,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   };
   var readView = (o) => {
     const saved = o.store.get(VIEW_KEY, {});
-    const tab2 = saved.flagTab === "recent" || saved.flagTab === "links" ? saved.flagTab : asFlag(saved.flagTab ?? "watch");
+    const tab2 = saved.flagTab === "recent" ? saved.flagTab : asFlag(saved.flagTab ?? "watch");
     return { open: saved.open ?? false, flagTab: tab2, player: saved.player ?? null, sort: SORTS2.find((x) => x === saved.sort) ?? "fleet", points: saved.points ?? false };
   };
   var readMarks2 = (store) => loadMarks(store.get(MARKS_KEY, null));
@@ -14139,27 +14079,20 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const counts2 = Object.values(marks.players).reduce((c, p) => (c[p.flag] = (c[p.flag] ?? 0) + 1, c), {});
     const ptre = o.ptre && teamKeyOf(o.store) ? o.ptre : null;
     const osync = o.guard.canReachOstatsSync && osyncConnected(o.store);
-    for (const f of [...FLAGS, "recent", "links"]) {
+    for (const f of [...FLAGS, "recent"]) {
       if (f === "ptre" && !ptre && !counts2.ptre) continue;
       if (f === "ostats" && !osync && !counts2.ostats) continue;
       const b = el(doc, "button", "chip");
       b.type = "button";
-      b.title = t(f === "recent" ? "marks.recent" : f === "links" ? "marks.links" : `mark.flag.${f}`);
+      b.title = t(f === "recent" ? "marks.recent" : `mark.flag.${f}`);
       b.setAttribute("aria-label", b.title);
       b.setAttribute("aria-pressed", String(view2.flagTab === f));
-      if (f === "links") b.append(icon(doc, "link", 14));
-      else {
-        if (f !== "recent") b.style.color = FLAG_COLORS[f];
-        b.append(f === "recent" ? icon(doc, "eye", 12) : markIcon(doc, f, 13), el(doc, "span", "n", String(f === "recent" ? marks.recent.length : counts2[f] ?? 0)));
-      }
+      if (f !== "recent") b.style.color = FLAG_COLORS[f];
+      b.append(f === "recent" ? icon(doc, "eye", 12) : markIcon(doc, f, 13), el(doc, "span", "n", String(f === "recent" ? marks.recent.length : counts2[f] ?? 0)));
       b.addEventListener("click", () => go({ flagTab: f }));
       chips.append(b);
     }
     side.append(chips);
-    if (view2.flagTab === "links") {
-      scroll.append(linksView(doc, t));
-      return;
-    }
     const types = Object.keys(SCORE_TYPES);
     const tables = tablesOf(o.store);
     const stale = types.filter((ty) => !tables[ty] || Date.now() - tables[ty].at > 36e5);
@@ -25937,6 +25870,112 @@ input.field { width: 190px; }
     return snapshot.bodies.filter((b) => b.type === "planet" && !lfSlots[String(b.id)] && activeLfResearch(b).length > 0).map((b) => b.id);
   }
 
+  // src/modules/dashboard/links.ts
+  var PICS = {
+    proxy: '<rect x="14" y="8" width="36" height="48" rx="8" fill="var(--sp)"/><rect x="19" y="13" width="26" height="15" rx="4" fill="var(--ink)"/><path d="M24 24c5-1 9-4 13-8 1 5-2 9-7 11l-3-1z" fill="var(--hi)"/><circle cx="26" cy="17.5" r="1" fill="var(--hi)"/><circle cx="40" cy="24" r="1" fill="var(--hi)"/><g fill="var(--lo)"><rect x="19" y="33" width="7" height="6" rx="2.5"/><rect x="28.5" y="33" width="7" height="6" rx="2.5"/><rect x="19" y="43" width="7" height="6" rx="2.5"/><rect x="28.5" y="43" width="7" height="6" rx="2.5"/></g><rect x="38" y="33" width="7" height="16" rx="3" fill="var(--hi)"/>',
+    utils: '<path d="M22 30L16 13a4 4 0 0 1 7.5-2.700L29 30z" fill="var(--hi)"/><path d="M36 30V17a7 7 0 0 1-3-9l4 4h4l4-4a7 7 0 0 1-3 9v13z" fill="var(--lo)"/><path d="M12 28h36v20a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8z" fill="var(--sp)"/><path d="M48 33h3a6 6 0 0 1 0 14h-3" fill="none" stroke="var(--sp)" stroke-width="4"/><circle cx="24" cy="40" r="2.2" fill="var(--ink)"/><circle cx="36" cy="40" r="2.2" fill="var(--ink)"/><path d="M27 45c1.5 2 4.5 2 6 0" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/>',
+    ovalue: '<path d="M10 28h44v22a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="var(--sp)"/><rect x="7" y="20" width="50" height="11" rx="4" fill="var(--lo)"/><path d="M27.5 20h9v36h-9z" fill="var(--hi)"/><path d="M32 20c-3-9-15-13-17-7-1 5 8 7 17 7zM32 20c3-9 15-13 17-7 1 5-8 7-17 7z" fill="none" stroke="var(--hi)" stroke-width="4" stroke-linejoin="round"/><circle cx="20" cy="41" r="2" fill="var(--ink)"/><circle cx="44" cy="41" r="2" fill="var(--ink)"/>',
+    rules: '<path d="M32 6l21 7v16c0 14-9 23-21 28C20 52 11 43 11 29V13z" fill="var(--sp)"/><path d="M32 6v51C20 52 11 43 11 29V13z" fill="var(--lo)"/><path d="M22 31l7.5 7.500L43 24" fill="none" stroke="var(--ink)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>',
+    faq: '<path d="M8 14c8-3 17-3 24 2v38c-7-4-16-4-24-1z" fill="var(--sp)"/><path d="M56 14c-8-3-17-3-24 2v38c7-4 16-4 24-1z" fill="var(--lo)"/><path d="M39 28a5.5 5.5 0 1 1 7 5.300c-1.4.5-1.7 1.5-1.7 3.2" fill="none" stroke="var(--hi)" stroke-width="3.5" stroke-linecap="round"/><circle cx="44.5" cy="42.5" r="2.2" fill="var(--hi)"/><path d="M14 24c4-1 8-1 12 1M14 32c4-1 8-1 12 1M14 40c4-1 8-1 12 1" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round" fill="none"/>',
+    human: '<path d="M12 60c1-9 9-13 20-13s19 4 20 13z" fill="var(--lo)"/><circle cx="32" cy="28" r="22" fill="var(--sp)"/><rect x="7" y="22" width="7" height="13" rx="3.5" fill="var(--lo)"/><rect x="50" y="22" width="7" height="13" rx="3.5" fill="var(--lo)"/><rect x="16" y="17" width="32" height="23" rx="11.5" fill="var(--ink)"/><path d="M22 24c1-2 3-3 6-3" stroke="var(--hi)" stroke-width="2.5" stroke-linecap="round" fill="none"/><circle cx="26" cy="30" r="2.3" fill="var(--hi)"/><circle cx="38" cy="30" r="2.3" fill="var(--hi)"/><path d="M29.5 34c1.5 1.5 3.5 1.5 5 0" stroke="var(--hi)" stroke-width="2" stroke-linecap="round" fill="none"/>',
+    rocktal: '<path d="M8 60l4-13 13-4h14l13 4 4 13z" fill="var(--lo)"/><path d="M14 20l9-12 17-2 11 11 3 18-9 13-24 2-11-12z" fill="var(--sp)"/><path d="M23 8l-3 12 11 3 9-17zM54 35l-10-3-4 9 5 7z" fill="var(--lo)"/><path d="M19 28l10 2M46 28l-9 2" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="34" r="2.7" fill="var(--ink)"/><circle cx="40" cy="34" r="2.7" fill="var(--ink)"/><path d="M27 42h11" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round"/>',
+    mecha: '<path d="M32 12V5" stroke="var(--lo)" stroke-width="3"/><circle cx="32" cy="5.5" r="3.5" fill="var(--hi)"/><rect x="18" y="49" width="28" height="11" rx="4" fill="var(--lo)"/><rect x="6" y="24" width="8" height="14" rx="3" fill="var(--lo)"/><rect x="50" y="24" width="8" height="14" rx="3" fill="var(--lo)"/><rect x="11" y="12" width="42" height="36" rx="9" fill="var(--sp)"/><rect x="17" y="20" width="30" height="13" rx="6.5" fill="var(--ink)"/><rect x="22" y="23.5" width="6" height="6" rx="2" fill="var(--hi)"/><rect x="36" y="23.5" width="6" height="6" rx="2" fill="var(--hi)"/><path d="M25 40h14" stroke="var(--ink)" stroke-width="3" stroke-dasharray="2.5 2.5"/>',
+    kaelesh: '<path d="M16 60c0-9 7-14 16-14s16 5 16 14z" fill="var(--lo)"/><path d="M12 20C8 16 7 10 9 5c5 2 9 5 11 10zM52 20c4-4 5-10 3-15-5 2-9 5-11 10z" fill="var(--lo)"/><path d="M32 8c13 0 21 8 21 19 0 13-11 24-21 24S11 40 11 27C11 16 19 8 32 8z" fill="var(--sp)"/><path d="M32 11l4 6-4 6-4-6z" fill="var(--hi)"/><path d="M17 27c5-1 10 2 11 8-6 1-10-2-11-8zM47 27c-5-1-10 2-11 8 6 1 10-2 11-8z" fill="var(--ink)"/><circle cx="23" cy="31" r="1.5" fill="var(--hi)"/><circle cx="41" cy="31" r="1.5" fill="var(--hi)"/><path d="M29.5 43c1.5 1.2 3.5 1.2 5 0" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" fill="none"/>'
+  };
+  var FORUM = "https://forum.origin.ogame.gameforge.com/forum/";
+  var LINK_GROUPS = [
+    {
+      title: "links.tools",
+      row: "three",
+      links: [
+        { name: "ProxyForGame", desc: "links.proxyforgame", href: "https://proxyforgame.com/", pic: "proxy", color: RES_COLORS.crystal },
+        { name: "OGame Utilities", desc: "links.ogameutilities", href: "https://ogameutilities.it/", pic: "utils", color: RES_COLORS.deuterium },
+        { name: "OValue", desc: "links.ovalue", href: "https://ovalue.net/", pic: "ovalue", color: SCORE_COLORS.total }
+      ]
+    },
+    {
+      title: "links.lifeforms",
+      hint: "links.lfGuide",
+      row: "four",
+      links: [
+        { name: "Human", desc: null, href: "https://i.rivnull.de/human-v2.png", pic: "human", color: SPECIES_COLORS[0] },
+        { name: "Rock'tal", desc: null, href: "https://i.rivnull.de/rocktal-v2.png", pic: "rocktal", color: SPECIES_COLORS[1] },
+        { name: "Mecha", desc: null, href: "https://i.rivnull.de/mecha-v2.png", pic: "mecha", color: SPECIES_COLORS[2] },
+        { name: "Kaelesh", desc: null, href: "https://i.rivnull.de/kaelesh-v2.png", pic: "kaelesh", color: SPECIES_COLORS[3] }
+      ]
+    },
+    {
+      title: "links.forum",
+      row: "two",
+      links: [
+        { name: "Lifeforms FAQ", desc: "links.lfFaq", href: `${FORUM}thread/153-lifeforms-faq/?postID=401#post401`, pic: "faq", color: SCORE_COLORS.lifeform },
+        { name: "Tolerated Tools", desc: "links.tolerated", href: `${FORUM}board/13-tolerated-tools/`, pic: "rules", color: SCORE_COLORS.ships }
+      ]
+    }
+  ];
+  var LINKS_CSS = `
+.lk-g { margin-bottom: 6px; } .lk-g h3 { margin: 0; }
+.lk-hint { margin: 2px 0 0; font-size: 12px; color: var(--label); }
+.lk-row { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.lk-three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lk-four { grid-template-columns: repeat(4, minmax(0, 1fr)); } .lk-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lk-row li { display: grid; min-width: 0; }
+.lk { --ink: var(--bg); --hi: color-mix(in srgb, var(--sp) 30%, ${themed("glare")}); --lo: color-mix(in srgb, var(--sp) 62%, var(--bg));
+  display: grid; grid-template-rows: auto 1fr; min-width: 0; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2);
+  text-decoration: none; overflow: hidden; transition: background-color 120ms ease, transform 120ms var(--ease-out); }
+.lk-pic { display: flex; align-items: center; justify-content: center; height: 104px; background: color-mix(in srgb, var(--sp) 20%, var(--surface)); }
+.lk-pic svg { display: block; width: 78px; height: 78px; transition: transform 160ms var(--ease-out); }
+.lk-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px 12px; }
+.lk-t b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/20px var(--display); color: var(--text); }
+.lk-d { font-size: 12px; line-height: 16px; color: var(--label); text-wrap: pretty; }
+.lk-u { font-size: 11px; line-height: 14px; color: var(--quiet); overflow-wrap: anywhere; }
+.lk-four .lk-t { align-items: center; }
+.lk-two .lk { grid-template: none / 72px minmax(0, 1fr); } .lk-two .lk-pic { height: auto; } .lk-two .lk-pic svg { width: 48px; height: 48px; } .lk-two .lk-t { justify-content: center; }
+.lk:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .lk:hover { background: var(--hover); } .lk:hover b { color: var(--accent-hi); } }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { .lk:hover .lk-pic svg { transform: translateY(-2px) rotate(-4deg); } }
+@media (prefers-reduced-motion: no-preference) { .lk:active { transform: scale(0.98); } }
+.tab[data-tab="links"] { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-left: auto; }
+@container (max-width: 640px) {
+  .lk-three, .lk-two { grid-template-columns: minmax(0, 1fr); } .lk-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lk-three .lk { grid-template: none / 96px minmax(0, 1fr); } .lk-three .lk-pic { height: auto; min-height: 84px; } .lk-three .lk-t { justify-content: center; }
+  .lk-four .lk-pic { height: 92px; }
+}
+`;
+  function linksView(doc, t) {
+    const h5 = (tag, cls, text) => {
+      const n = doc.createElement(tag);
+      n.className = cls;
+      if (text !== void 0) n.textContent = text;
+      return n;
+    };
+    return LINK_GROUPS.map((g) => {
+      const box = h5("section", "lk-g");
+      box.append(h5("h3", "", t(g.title)));
+      if (g.hint) box.append(h5("p", "lk-hint", t(g.hint)));
+      const list = h5("ul", `lk-row lk-${g.row}`);
+      for (const l of g.links) {
+        const a = h5("a", "lk");
+        a.href = l.href;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.title = `${l.href} · ${t("links.newTab")}`;
+        a.style.setProperty("--sp", l.color);
+        const pic = h5("span", "lk-pic");
+        pic.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true">${PICS[l.pic]}</svg>`;
+        const text = h5("span", "lk-t");
+        text.append(h5("b", "", l.name));
+        if (l.desc) text.append(h5("span", "lk-d", t(l.desc)));
+        text.append(h5("span", "lk-u", new URL(l.href).hostname));
+        a.append(pic, text);
+        const li = h5("li", "");
+        li.append(a);
+        list.append(li);
+      }
+      box.append(list);
+      return box;
+    });
+  }
+
   // src/modules/dashboard/style.ts
   var DASHBOARD_CSS = `
 :host { --panel-w: 1120px; }
@@ -26273,7 +26312,7 @@ td.pos { color: var(--ok); }
 `;
 
   // src/modules/dashboard/index.ts
-  var TABS = ["summary", "investments", "history", "mines", "facilities", "lifeforms", "ships", "defence", "scrap"];
+  var TABS = ["summary", "investments", "history", "mines", "facilities", "lifeforms", "ships", "defence", "scrap", "links"];
   var HOST_ID2 = "fut-dashboard";
   var tab = "summary";
   var scrapBody = null;
@@ -26368,7 +26407,7 @@ td.pos { color: var(--ok); }
     host.lang = locale;
     const root = host.attachShadow({ mode: "open" });
     const style = h2("style");
-    style.textContent = WINDOW_SHEET + DASHBOARD_CSS;
+    style.textContent = WINDOW_SHEET + DASHBOARD_CSS + LINKS_CSS;
     root.append(style);
     const backdrop = h2("div", again ? "backdrop again" : "backdrop");
     const panel2 = h2("section", "panel");
@@ -26407,6 +26446,7 @@ td.pos { color: var(--ok); }
       const b = h2("button", "tab", t(`dash.tab.${id}`));
       b.type = "button";
       b.dataset.tab = id;
+      if (id === "links") b.prepend(icon(doc, "link", 14));
       b.setAttribute("aria-pressed", String(id === tab));
       b.addEventListener("click", () => {
         tab = id;
@@ -26438,7 +26478,8 @@ td.pos { color: var(--ok); }
       }
     };
     const body = h2("div", "tab-body");
-    if (!o.snapshot) body.append(h2("p", "empty", t("dash.noData")));
+    if (tab === "links") body.append(...linksView(doc, t));
+    else if (!o.snapshot) body.append(h2("p", "empty", t("dash.noData")));
     else if (tab === "summary") summaryTab(body, ctx);
     else if (tab === "investments") investmentsTab(body, ctx);
     else if (tab === "history") historyTab(body, ctx);

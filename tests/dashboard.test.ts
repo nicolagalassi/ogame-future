@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { readPlanetList } from '../src/data/planet-list';
 import { readScore, watchScore } from '../src/data/score';
 import { accountAlerts, bodyRows, summarize } from '../src/engines/account';
@@ -392,5 +393,42 @@ describe('history chart axis', () => {
     expect(axisEnds(2.0635e9, 2.0812e9, fmt, 'it')).toEqual(['2,06G', '2,08G']);
     // Still alike at three decimals (2,064G both): four.
     expect(axisEnds(2.0635e9, 2.0641e9, fmt, 'it')).toEqual(['2,0635G', '2,0641G']);
+  });
+});
+
+describe('the links tab', () => {
+  const root = () => document.getElementById('fut-dashboard')!.shadowRoot!;
+  const open = (snapshot: typeof SNAPSHOT | null) => {
+    openDashboard({ doc: document, t, locale: 'it', snapshot, entries: readPlanetList(document), now: 0 } as unknown as Parameters<typeof openDashboard>[0]);
+    root().querySelector<HTMLButtonElement>('.tab[data-tab="links"]')!.click();
+  };
+  afterEach(() => {
+    root().querySelector<HTMLButtonElement>('.tab[data-tab="summary"]')!.click();
+    closeDashboard(document);
+  });
+
+  it('keeps the nine addresses the targets bar had, each opening a new tab', () => {
+    open(SNAPSHOT);
+    const links = [...root().querySelectorAll<HTMLAnchorElement>('a.lk')];
+    expect(links.map((a) => a.href).sort()).toEqual([
+      'https://forum.origin.ogame.gameforge.com/forum/board/13-tolerated-tools/',
+      'https://forum.origin.ogame.gameforge.com/forum/thread/153-lifeforms-faq/?postID=401#post401',
+      'https://i.rivnull.de/human-v2.png', 'https://i.rivnull.de/kaelesh-v2.png', 'https://i.rivnull.de/mecha-v2.png', 'https://i.rivnull.de/rocktal-v2.png',
+      'https://ogameutilities.it/', 'https://ovalue.net/', 'https://proxyforgame.com/',
+    ]);
+    for (const a of links) expect([a.target, a.rel]).toEqual(['_blank', 'noopener noreferrer']);
+    // Nine drawings, all different.
+    expect(new Set(links.map((a) => a.querySelector('svg')!.innerHTML)).size).toBe(9);
+  });
+
+  it('asks nothing of those sites, and is there before the first sync too', () => {
+    const fetched = vi.spyOn(globalThis, 'fetch');
+    open(null);
+    expect(root().querySelectorAll('a.lk')).toHaveLength(9);
+    // No picture, sheet or font of theirs: the address is only in the link.
+    expect(root().querySelector('.tab-body')!.querySelectorAll('img, iframe, link, image, use')).toHaveLength(0);
+    expect(root().querySelector('.tab-body')!.innerHTML).not.toMatch(/url\(/);
+    expect(fetched).not.toHaveBeenCalled();
+    fetched.mockRestore();
   });
 });
