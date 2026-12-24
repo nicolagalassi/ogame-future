@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.42.0
+// @version      1.43.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3860,6 +3860,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.43.0",
+      date: "2026-12-24",
+      items: [
+        ["better", {
+          it: "Pagina flotta ridisegnata: occupa circa la metà. Missioni sopra le navi, riserve e stiva sotto, il colore solo sulla missione in uso.",
+          en: "Fleet page redrawn: it takes about half the room. Missions above the ships, reserves and cargo below, colour only on the mission in use.",
+          fr: "Page flotte redessinée : elle prend environ moitié moins de place. Missions au-dessus des vaisseaux, réserves et fret en dessous, la couleur seulement sur la mission en cours.",
+          de: "Flottenseite neu gezeichnet: Sie braucht etwa halb so viel Platz. Aufträge über den Schiffen, Reserven und Laderaum darunter, Farbe nur beim aktiven Auftrag."
+        }]
+      ]
+    },
+    {
       version: "1.42.0",
       date: "2026-12-24",
       items: [
@@ -4000,18 +4012,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "The Journal under the menu is shorter, raids and Orion included, and can be switched off.",
           fr: "Le Journal sous le menu est moins haut, même avec les raids et Orion, et peut être masqué.",
           de: "Das Tagebuch unter dem Menü ist niedriger, auch mit Raids und Orion, und lässt sich ausblenden."
-        }]
-      ]
-    },
-    {
-      version: "1.38.0",
-      date: "2026-12-24",
-      items: [
-        ["new", {
-          it: "I link utili hanno una pagina tutta loro nella Dashboard, scheda Link, con un disegno per ogni sito e per ogni specie. Nei Bersagli restano solo i giocatori.",
-          en: "Useful links have a page of their own in the Dashboard, Links tab, with a drawing for each site and species. Targets now holds only players.",
-          fr: "Les liens utiles ont leur propre page dans le Dashboard, onglet Liens, avec un dessin par site et par espèce. Les Cibles ne gardent que les joueurs.",
-          de: "Die nützlichen Links haben eine eigene Seite im Dashboard, Tab Links, mit einer Zeichnung je Seite und Spezies. Bei den Zielen stehen nur noch Spieler."
         }]
       ]
     }
@@ -4937,7 +4937,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.tip.deploy": [
       "Turns deploy on: pick the ships, destination and resources (or click one of your planets in the menu), then light the cargo ships, several kinds in order if you like. Press again to turn it off",
       "Accende lo schieramento: scegli le navi, destinazione e risorse (o clicca un tuo pianeta nel menu), poi accendi le navi da carico, anche più tipi in ordine. Di nuovo per spegnerlo",
-      "Active le stationnement : choisissez les vaisseaux, destination et ressources (ou cliquez une de vos planètes dans le menu), puis allumez les transporteurs, plusieurs types dans l’ordre si besoin. Encore pour le désactiver",
+      "Active le stationnement : vaisseaux, destination et ressources (ou cliquez une de vos planètes), puis allumez les transporteurs, plusieurs types dans l’ordre si besoin. Encore pour le désactiver",
       "Schaltet Stationieren ein: Schiffe, Ziel und Rohstoffe wählen (oder einen deiner Planeten im Menü anklicken), dann die Frachter einschalten, auch mehrere Typen der Reihe nach. Nochmal zum Ausschalten"
     ],
     "fleet.tip.expedition": [
@@ -4951,14 +4951,14 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Ready: {ships} ships, {cargo} resources. Press Next and Send fleet",
       "Pronto: {ships} navi, {cargo} risorse. Premi Avanti e Invia flotta",
       "Prêt : {ships} vaisseaux, {cargo} ressources. Appuyez sur Suivant puis Envoyer",
-      "Bereit: {ships} Schiffe, {cargo} Rohstoffe. Weiter und Flotte senden drücken"
+      "Bereit: {ships} Schiffe, {cargo} Rohstoffe. Weiter und Senden"
     ],
     "fleet.ok.ships": ["{ships} ships selected", "{ships} navi selezionate", "{ships} vaisseaux sélectionnés", "{ships} Schiffe ausgewählt"],
     "fleet.ok.expedition": [
       "Expedition ready: {ships} ships for {target} cargo. Press Next and Send fleet",
       "Spedizione pronta: {ships} navi per {target} di carico. Premi Avanti e Invia flotta",
       "Expédition prête : {ships} vaisseaux pour {target} de fret. Suivant puis Envoyer",
-      "Expedition bereit: {ships} Schiffe für {target} Ladung. Weiter und Senden"
+      "Bereit: {ships} Schiffe für {target} Ladung. Weiter und Senden"
     ],
     "fleet.err.noShips": ["No ships available beyond the reserve", "Nessuna nave disponibile oltre la riserva", "Aucun vaisseau disponible au-delà de la réserve", "Keine Schiffe über die Reserve hinaus"],
     "fleet.err.noResources": ["No resources to move beyond the reserve", "Nessuna risorsa da trasportare oltre la riserva", "Aucune ressource à transporter au-delà de la réserve", "Keine Rohstoffe über die Reserve hinaus"],
@@ -5907,7 +5907,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "touch.bar": ["Shortcuts", "Scorciatoie", "Raccourcis", "Kurzbefehle"],
     "touch.send": ["Send", "Invia", "Envoyer", "Senden"],
     "touch.next": ["Next", "Avanti", "Suivant", "Weiter"],
-    "fleet.rulesLabel": ["Rules", "Regole", "Règles", "Regeln"],
     "fleet.editRules": ["Rules of {body}", "Regole di {body}", "Règles de {body}", "Regeln von {body}"],
     "fleet.general": ["Settings", "Impostazioni", "Paramètres", "Einstellungen"],
     "fleet.generalHint": [
@@ -6221,13 +6220,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     ],
     "fleet.btn.collect": ["Expedition collection", "Accentra", "Collecte des expéditions", "Expeditionssammlung"],
     "fleet.readyHint": ["Pick what to prepare", "Scegli cosa preparare", "Choisissez quoi préparer", "Wähle, was vorbereitet wird"],
-    "fleet.reservesHint": [
-      "What stays on the body when you prepare a fleet. A click turns it on or off; change the amounts with the rules button on the right.",
-      "Cosa resta sul corpo quando prepari una flotta. Un clic accende o spegne; i valori si cambiano con il pulsante delle regole a destra.",
-      "Ce qui reste sur le corps quand vous préparez une flotte. Un clic l'active ou la coupe ; les quantités se changent avec le bouton des règles à droite.",
-      "Was beim Vorbereiten einer Flotte auf dem Körper bleibt. Ein Klick schaltet es an oder aus; die Mengen änderst du mit dem Regel-Knopf rechts."
-    ],
     "fleet.rule.skipHere": ["Skip this body", "Salta questo corpo", "Sauter ce corps", "Diesen Körper überspringen"],
+    "fleet.rule.skipShort": ["Skip body", "Salta corpo", "Sauter ce corps", "Auslassen"],
     "fleet.rule.unset": ["not set", "da impostare", "à définir", "nicht gesetzt"],
     "fleet.zone.round": ["Round", "Giro", "Tournée", "Runde"],
     "fleet.zone.reserves": ["Reserves", "Riserve", "Réserves", "Reserven"],
@@ -17721,8 +17715,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "DejaVu Sans Condensed", sans-serif;
 }
 .fut-fbar {
-  display: flex; flex-direction: column; gap: 8px; margin: 6px 10px; padding: 8px; min-width: 0; box-sizing: border-box;
-  border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised);
+  display: flex; flex-direction: column; gap: 6px; margin: 6px 10px; padding: 8px; min-width: 0; box-sizing: border-box;
+  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised);
   font: 11px/1.35 Verdana, Arial, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums;
 }
 .fut-fbar button { font: inherit; cursor: pointer; }
@@ -17732,39 +17726,32 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 
 .fut-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .fut-fact {
-  position: relative; flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 68px; height: 48px; padding: 4px 4px 3px;
+  position: relative; flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 62px; height: 44px; padding: 3px 1px;
   border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--ico);
 }
 @media (hover: hover) and (pointer: fine) { .fut-fact:hover { background: var(--tile-hi); color: var(--ico-hi); } }
-.fut-fact:active { transform: translateY(1px); }
+.fut-fact, .fut-ftool, .fut-fchip { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+.fut-fact:active, .fut-ftool:active, .fut-fchip:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .fut-fact:active, .fut-ftool:active, .fut-fchip:active { transform: none; } }
 .fut-fact .ico { display: inline-flex; }
 ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
-${TONED} {
-  background: color-mix(in srgb, var(--tone) 12%, var(--tile)); box-shadow: inset 0 -2px 0 var(--tone); }
 ${TONED.split(", ").map((x) => `${x} .ico`).join(", ")} { color: var(--tone); }
-${TONED.split(", ").map((x) => `${x}:hover`).join(", ")} {
-  background: color-mix(in srgb, var(--tone) 22%, var(--tile-hi)); }
 .fut-fact .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/1 var(--display); white-space: nowrap; color: inherit; }
 .fut-fzone { color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); white-space: nowrap; }
-.fut-fzone { display: inline-flex; align-items: center; gap: 2px; }
-.fut-fhelp { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1));
+.fut-fhelp { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 24px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1));
   background: none; color: var(--dim); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .fut-fhelp:hover { color: var(--hi); background: var(--tile-hi); } }
 .fut-fhelp:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-@media (pointer: coarse) { .fut-fhelp { width: 30px; height: 30px; margin: -5px 0; } }
-.fut-fzonebox { display: inline-flex; flex-direction: column; gap: 4px; }
+@media (pointer: coarse) { .fut-fhelp { height: 40px; } }
+.fut-fzonebox { display: inline-flex; align-items: center; gap: 4px; }
 .fut-ftiles { display: inline-flex; gap: 4px; }
-.fut-fgroup .fut-fzone { margin-right: 4px; }
 .fut-fact kbd { position: absolute; top: 3px; right: 4px; color: var(--dim); font: 11px/11px Verdana, Arial, sans-serif; }
 @media (hover: hover) and (pointer: fine) { .fut-fact:hover kbd { color: var(--mute); } }
 .fut-fact.dim { background: none; box-shadow: none; outline: 1px dashed var(--line-strong); outline-offset: -1px; color: var(--dim); }
-.fut-fsecond { display: inline-flex; gap: 4px; margin-left: 6px; padding-left: 12px; border-left: 2px solid var(--bg); }
-.fut-fsecond .fut-fact { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--mute); }
-@media (hover: hover) and (pointer: fine) { .fut-fsecond .fut-fact:hover { background: var(--tile); color: var(--ico-hi); } }
-.fut-fsecond .fut-fact[data-mode="collect"] { box-shadow: inset 0 -2px 0 var(--tone), inset 0 0 0 1px var(--line-strong); }
+.fut-fsecond { margin-left: 4px; padding-left: 8px; border-left: 1px solid var(--line-strong); }
 .fut-fskip { display: contents; }
 .fut-fskip[hidden] { display: none; }
-.fut-fchip.fut-fgo { border-color: var(--accent-line); color: var(--hi); }
+.fut-fchip.fut-fgo { background: var(--tile); color: var(--hi); }
 .fut-fchip.fut-fgo .ico { color: var(--accent); opacity: 1; }
 .fut-fchip.fut-fgo kbd { color: var(--dim); font: 11px Verdana, Arial, sans-serif; }
 .fut-fbar[hidden] { display: none; }
@@ -17772,45 +17759,48 @@ ${TONED.split(", ").map((x) => `${x}:hover`).join(", ")} {
 #fleet1 #technologies #civilships { width: 252px; }
 #fleet1 #technologies #battleships ul, #fleet1 #technologies #civilships ul { padding: 0 6px; }
 #fleet1 #technologies li[data-technology] { position: relative; }
-.fut-mainship { position: absolute; top: 2px; right: 2px; z-index: 2; width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--accent-soft); border-radius: calc(5px * var(--fut-t-round, 1)); background: ${tint("veil", 85)}; color: var(--muted); cursor: pointer; opacity: 0.75; }
+.fut-mainship { position: absolute; top: 2px; right: 2px; z-index: 2; width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--accent-soft); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint("veil", 85)}; color: var(--muted); cursor: pointer; opacity: 0.75; }
 .fut-mainship:hover { opacity: 1; color: var(--hi); border-color: var(--accent); }
 .fut-mainship.on { opacity: 1; color: var(--surface); background: var(--accent); border-color: var(--accent); cursor: default; }
 .fut-fact .more-mark { position: absolute; right: 3px; bottom: 3px; width: 0; height: 0; border-left: 5px solid transparent; border-bottom: 5px solid currentColor; opacity: 0.7; }
 
 #fleet1 #technologies li[data-technology] { position: relative; }
-.fut-finv { position: absolute; top: 2px; left: 2px; z-index: 3; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
+.fut-finv { position: absolute; top: 2px; left: 2px; z-index: 3; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0;
   border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: rgba(8, 13, 20, 0.85); color: var(--txt); cursor: pointer; opacity: 0.75; }
 .fut-finv:hover, .fut-finv:focus-visible { opacity: 1; border-color: var(--line-hover); color: var(--hi); }
+@media (hover: hover) and (pointer: fine) {
+  #fleet1 #technologies li:not(:hover) .fut-finv:not(:focus-visible), #fleet1 #technologies li:not(:hover) .fut-mainship:not(.on, :focus-visible) { opacity: 0; }
+}
 @media (pointer: coarse) { .fut-finv { width: 26px; height: 26px; opacity: 1; } .fut-mainship { width: 26px; height: 26px; } }
 
-.fut-fedit { display: inline-flex; gap: 2px; margin-left: auto; align-self: flex-end; }
-.fut-fedit .fut-ftool { height: 48px; }
-.fut-ftool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 32px; padding: 0 10px 0 8px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1));
-  background: var(--tile); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ico-hi); cursor: pointer; }
-.fut-ftool .name { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/1 var(--display); white-space: nowrap; color: var(--hi); }
+.fut-fedit { display: inline-flex; margin-left: auto; }
+.fut-fedit .fut-ftool { height: 44px; }
+.fut-ftool { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1));
+  background: none; color: var(--mute); cursor: pointer; }
+.fut-ftool svg { flex: none; }
+.fut-ftool .name { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/1 var(--display); white-space: nowrap; color: var(--txt); }
 @media (hover: hover) and (pointer: fine) { .fut-ftool:hover { background: var(--tile-hi); color: var(--hi); } }
 .fut-ftool:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.fut-frules { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; min-width: 0; }
-.fut-freserves .fut-frules { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 6px 8px; }
-.fut-freserves .fut-frules > .fut-fgroup { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: start; }
-.fut-freserves .fut-frules > .fut-fgroup > .fut-fzone { margin-right: 0; }
-.fut-freserves .fut-frow > .fut-frules-open { align-self: flex-start; }
-.fut-freserves { margin-top: 8px; }
-.fut-fgroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; }
-.fut-fgroup:has(> .fut-fchips) { flex-wrap: nowrap; align-items: flex-start; }
-.fut-fgroup > .fut-fzone { line-height: 28px; }
+.fut-freserves { margin-top: 4px; padding: 6px 8px; }
+.fut-freserves .fut-frow { flex-wrap: wrap; gap: 4px; }
+.fut-freserves .fut-fgroup, .fut-freserves .fut-fchips { display: contents; }
+.fut-ftail .fut-ftool { padding: 0 4px; }
+.fut-ftail { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.fut-fgroup { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.fut-fround { flex: none; }
 .fut-fchips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
-.fut-fchip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border: 1px solid var(--tile-line); border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--mute); }
-.fut-fchip .ico { display: inline-flex; opacity: 0.8; }
-.fut-fchip b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
-.fut-fchip .val { color: var(--dim); }
-.fut-fchip .pip { position: relative; flex: none; width: 24px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--track); transition: background-color 120ms ease-out; }
-.fut-fchip .pip::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--txt); transition: transform 120ms ease-out; }
+.fut-fround .fut-fchips { flex-wrap: nowrap; }
+.fut-fchip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 7px 0 6px; border: 1px solid var(--tile-line); border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--mute); white-space: nowrap; }
+.fut-fchip .ico { display: inline-flex; }
+.fut-fchip b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/1 var(--display); }
+.fut-fchip .val { display: inline-flex; align-items: center; color: var(--dim); font: var(--fut-t-display-stretch, condensed) 13px/1 var(--display); }
+.fut-fchip .pip { position: relative; flex: none; width: 20px; height: 12px; border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--track); transition: background-color 120ms ease-out; }
+.fut-fchip .pip::after { content: ""; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--txt); transition: transform 120ms ease-out; }
 @media (hover: hover) and (pointer: fine) { .fut-fchip:hover { border-color: var(--line-hover); color: var(--hi); } }
-.fut-fchip[aria-checked="true"] { border-color: var(--accent-line); background: var(--tile-hi); color: var(--hi); }
+.fut-fchip[aria-checked="true"] { border-color: transparent; background: var(--tile); color: var(--hi); }
 .fut-fchip[aria-checked="true"] .pip { background: var(--accent); }
-.fut-fchip[aria-checked="true"] .pip::after { transform: translateX(10px); background: var(--knob-on); }
+.fut-fchip[aria-checked="true"] .pip::after { transform: translateX(8px); background: var(--knob-on); }
 .fut-fchip[aria-checked="true"] .val { color: var(--txt); }
 .fut-fchip .toks { display: inline-flex; gap: 8px; }
 .fut-fchip .toks > span { display: inline-flex; align-items: center; gap: 3px; }
@@ -17818,32 +17808,30 @@ ${TONED.split(", ").map((x) => `${x}:hover`).join(", ")} {
 .fut-fbar .tok svg { display: block; }
 .fut-fbar .tok.m { color: var(--m); } .fut-fbar .tok.c { color: var(--c); } .fut-fbar .tok.d { color: var(--d); }
 
-.fut-fread { flex: 1 1 0; min-width: 0; width: 100%; max-width: 100%; height: 30px; min-height: 30px; max-height: 30px; box-sizing: border-box; overflow: hidden; display: flex; align-items: center; }
+.fut-frow:has(> .fut-fread) { position: relative; }
+.fut-fread { flex: 1 1 0; min-width: 0; height: 30px; box-sizing: border-box; overflow: hidden; display: flex; align-items: center; }
 .fut-fbar > .fut-fread { flex: none; }
 .fut-fread span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; overflow-wrap: anywhere; }
 .fut-fread .tip { color: var(--mute); }
+.fut-fread .tip:not(:empty) { position: absolute; inset: 0; z-index: 3; display: block; align-content: center; background: var(--raised); pointer-events: none; }
 .fut-fask { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 10px; border: 1px solid #6B5A1E; border-radius: calc(8px * var(--fut-t-round, 1)); background: ${tint("amber", 8)}; }
 .fut-fask[hidden] { display: none; }
 .fut-fask-q { color: #F5D9A0; white-space: nowrap; }
-.fut-fask-b { height: 22px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: 12px Arial, Helvetica, sans-serif; cursor: pointer; }
+.fut-fask-b { height: 22px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: 12px Arial, Helvetica, sans-serif; cursor: pointer; }
 .fut-fask-b.yes { border-color: var(--warn); color: var(--warn); font-weight: 700; }
 .fut-fask-b:hover { color: ${themed("glare")}; border-color: var(--accent); }
 .fut-fask-b:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .fut-fread .tip b { color: var(--hi); }
 .fut-fread .tip:empty { display: none; }
-.fut-fread .tip:not(:empty) + .fut-finfo { display: none; }
 .fut-finfo { color: var(--mute); }
 .fut-finfo.err { color: var(--neg); }
 
-.fut-fact[aria-pressed="true"], .fut-fact.used { background: var(--tile-hi); box-shadow: inset 0 3px 0 var(--accent); color: var(--ico-hi); }
-${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", ")} {
-  background: color-mix(in srgb, var(--tone) 22%, var(--tile-hi)); box-shadow: inset 0 3px 0 var(--accent), inset 0 -2px 0 var(--tone); }
-.fut-fsecond .fut-fact.used { box-shadow: inset 0 3px 0 var(--accent), inset 0 0 0 1px var(--line-strong); }
-.fut-fact[aria-pressed="true"] kbd, .fut-fact.used kbd { color: var(--accent); }
+.fut-fact[aria-pressed="true"], .fut-fact.used { background: color-mix(in srgb, var(--tone, var(--accent)) 26%, var(--tile)); box-shadow: inset 0 0 0 1px var(--tone, var(--accent)); color: var(--hi); }
+.fut-fact[aria-pressed="true"] kbd, .fut-fact.used kbd { color: var(--hi); }
 
 .fut-fsend {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px;
-  padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--surface);
+  padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface);
 }
 .fut-fsend .lbl { grid-column: 1; color: var(--mute); }
 .fut-fdest { grid-column: 2; grid-row: 1; display: inline-flex; align-items: center; gap: 3px; }
@@ -17852,38 +17840,37 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fresact { grid-column: 2; grid-row: 3; display: inline-flex; align-items: center; gap: 4px; }
 .fut-fdest .colon { color: var(--dim); }
 .fut-fdest .fut-fpick { margin: 0 4px 0 2px; }
-.fut-fin { box-sizing: border-box; height: 26px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--field); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; font-variant-numeric: tabular-nums; }
+.fut-fin { box-sizing: border-box; height: 26px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--field); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; font-variant-numeric: tabular-nums; }
 .fut-fin::placeholder { color: var(--dim); }
 .fut-fin:focus { outline: none; border-color: var(--accent); }
 .fut-fin.bad { border-color: var(--neg); }
 .fut-fin.g, .fut-fin.p { width: 34px; text-align: center; }
 .fut-fin.s { width: 46px; text-align: center; }
 .fut-fin.amount { width: calc(13ch + 18px); text-align: right; }
-.fut-fpick { width: 24px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); }
+.fut-fpick { width: 24px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); }
 @media (hover: hover) and (pointer: fine) { .fut-fpick:hover { border-color: var(--line-hover); color: var(--hi); } }
-.fut-fseg { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); overflow: hidden; }
+.fut-fseg { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); overflow: hidden; }
 .fut-fseg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 30px; height: 24px; padding: 0 7px; border: 0; background: none; color: var(--dim); }
 .fut-fseg button + button { border-left: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) { .fut-fseg button:hover { color: var(--txt); } }
-.fut-fseg button[aria-pressed="true"] { background: var(--tile-hi); box-shadow: inset 0 2px 0 var(--accent); color: var(--hi); font-weight: bold; }
+.fut-fseg button[aria-pressed="true"] { background: var(--tile-hi); box-shadow: inset 0 0 0 1px var(--accent); color: var(--hi); font-weight: bold; }
 .fut-fresin { display: inline-flex; align-items: center; gap: 2px; }
-.fut-fresin .sym { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: calc(5px * var(--fut-t-round, 1)); background: none; }
+.fut-fresin .sym { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; }
 @media (hover: hover) and (pointer: fine) { .fut-fresin .sym:hover { border-color: var(--line); background: var(--tile); } }
 .fut-fresin.metal .sym { color: var(--m); }
 .fut-fresin.crystal .sym { color: var(--c); }
 .fut-fresin.deuterium .sym { color: var(--d); }
-.fut-fclear { width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); }
+.fut-fclear { width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); }
 @media (hover: hover) and (pointer: fine) { .fut-fclear:hover { border-color: var(--line-hover); color: var(--hi); } }
-.fut-fall { width: 24px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--tile); cursor: pointer; }
+.fut-fall { width: 24px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); cursor: pointer; }
 .fut-fall .l1 { fill: var(--m); } .fut-fall .l2 { fill: var(--c); } .fut-fall .l3 { fill: var(--d); }
 @media (hover: hover) and (pointer: fine) { .fut-fall:hover { border-color: var(--line-hover); color: var(--hi); } }
 #fleet1 #technologies li .fut-fkeep { position: absolute; left: 2px; bottom: 24px; z-index: 2; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint("veil", 88)}; color: ${themed("amber")}; font: 700 11px/14px Verdana, Arial, sans-serif; pointer-events: auto; cursor: help; }
-.fut-fcap { flex: none; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 4px 10px; border-radius: calc(4px * var(--fut-t-round, 1));
-  background: ${tint("accent", 10)}; box-shadow: inset 0 0 0 1px ${themed("accent-line")}, 0 0 10px ${tint("accent", 18)};
-  color: ${themed("accent-hi")}; font: 700 12px Verdana, Arial, sans-serif; white-space: nowrap; text-shadow: 0 0 6px ${tint("accent-hi", 35)}; }
+.fut-fcap { flex: none; display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 74px; height: 24px; padding: 0 2px; border-radius: calc(4px * var(--fut-t-round, 1));
+  color: ${themed("accent-hi")}; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/1 var(--display); white-space: nowrap; }
 .fut-fcap .ico { display: inline-flex; color: ${themed("accent")}; }
 .fut-fexpwarn, #fleet1 #technologies li.fut-fshort { --neg: ${STATE_COLORS.bad}; }
-.fut-fcap.short { background: color-mix(in srgb, var(--neg) 14%, transparent); box-shadow: inset 0 0 0 1px var(--neg); color: var(--neg); text-shadow: none; }
+.fut-fcap.short { background: color-mix(in srgb, var(--neg) 14%, transparent); box-shadow: inset 0 0 0 1px var(--neg); color: var(--neg); }
 .fut-fcap.short .ico { color: var(--neg); }
 #fleet1 #technologies li.fut-fshort .icon { box-shadow: inset 0 0 0 2px var(--neg), 0 0 0 1px var(--neg), 0 0 12px color-mix(in srgb, var(--neg) 70%, transparent) !important; }
 #fleet1 #technologies li.fut-fshort input { box-shadow: 0 0 0 2px var(--neg) !important; }
@@ -17891,12 +17878,10 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fexpwarn { margin: 6px 0; padding: 6px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg) 14%, transparent); box-shadow: inset 0 0 0 1px var(--neg); color: var(--neg); font: 700 12px/1.4 Verdana, Arial, sans-serif; }
 .fut-fexpwarn[hidden] { display: none; }
 .fut-fexpwarn.fut-ffuel { --neg: ${themed("amber")}; }
-.fut-fcap:empty { display: none; }
-.fut-ffoot { align-items: center; }
 .fut-fkeephost { position: relative; }
 .fut-fkeepres { position: absolute; left: 2px; bottom: 2px; z-index: 2; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint("veil", 88)}; color: ${themed("amber")}; font: 700 11px/14px Verdana, Arial, sans-serif; white-space: nowrap; pointer-events: auto; cursor: help; }
 .fut-fcargo { grid-column: 3; grid-row: 1 / span 2; display: flex; align-items: center; gap: 4px; padding-left: 10px; border-left: 1px solid var(--line-soft); }
-.fut-fcl { position: relative; width: 48px; height: 48px; padding: 0; overflow: hidden; border: 1px solid var(--tile-line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--tile); color: var(--hi); }
+.fut-fcl { position: relative; width: 48px; height: 48px; padding: 0; overflow: hidden; border: 1px solid var(--tile-line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--hi); }
 .fut-fcl .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.85; }
 .fut-fcl b { position: absolute; top: 2px; left: 2px; padding: 0 3px; border-radius: calc(3px * var(--fut-t-round, 1)); background: rgba(8, 13, 20, 0.8); font-size: 11px; line-height: 14px; }
 .fut-fcl .n { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0; background: rgba(8, 13, 20, 0.82); color: var(--hi); font-size: 11px; line-height: 13px; text-align: center; }
@@ -17918,15 +17903,9 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 #planetbarcomponent #planetList a.fut-fpicked { outline: 2px dashed ${themed("accent")}; outline-offset: -3px; }
 
 @media (pointer: coarse) {
-  .fut-fact { height: 52px; }
   .fut-fact kbd { display: none; }
-  .fut-fact:has(kbd) .ico { margin: 0; }
-  .fut-ftool { min-width: 44px; height: 44px; }
-  .fut-fedit .fut-ftool { height: 52px; }
-  .fut-frow { flex-wrap: wrap; }
-  .fut-frules { flex-wrap: wrap; gap: 6px; }
-  .fut-fgroup > .fut-fzone { min-width: 4em; }
-  .fut-fread { flex-basis: 100%; }
+  .fut-ftool, .fut-fchip { height: 40px; }
+  .fut-ftool { min-width: 40px; }
   .fut-fclear, .fut-fpick { height: 40px; }
   input.fut-fin { box-sizing: border-box; height: 40px; }
   .fut-fall, .fut-fclear { width: 40px; height: 40px; }
@@ -17936,7 +17915,6 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
   .fut-fcargo { padding-left: 0; border-left: 0; }
   .fut-fcl { width: 52px; height: 52px; }
   .fut-fseg button { height: 38px; min-width: 44px; }
-  .fut-fsecond { margin-left: 0; padding-left: 0; border-left: 0; }
 }
 
 .fut-fmenu {
@@ -18896,11 +18874,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       say(msg, err = false) {
         clear();
         info.textContent = msg;
+        info.title = msg;
         info.classList.toggle("err", err);
       },
-      peek(node, name, detail) {
+      /** `hover` false: what the pointer reads is the control's own title (it is far from this line, or on it). */
+      peek(node, name, detail, hover = true) {
         const show3 = () => tip.replaceChildren(el(doc, "b", "", name), doc.createTextNode(detail ? ` ${detail}` : ""));
-        node.addEventListener("mouseenter", show3);
+        if (hover) node.addEventListener("mouseenter", show3);
         node.addEventListener("focus", show3);
         node.addEventListener("mouseleave", clear);
         node.addEventListener("blur", clear);
@@ -18931,14 +18911,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     });
     return b;
   }
-  function ruleSwitch(doc, icon2, label, on, onClick, value) {
+  function ruleSwitch(doc, label, on, onClick, value) {
     const b = el(doc, "button", "fut-fchip");
     b.type = "button";
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", String(on));
-    const ico = el(doc, "span", "ico");
-    ico.innerHTML = iconSvg(icon2, 14);
-    b.append(el(doc, "i", "pip"), ico, el(doc, "b", "", label));
+    b.append(el(doc, "i", "pip"), el(doc, "b", "", label));
     if (value !== void 0) {
       const v = el(doc, "span", "val");
       v.append(value);
@@ -19683,16 +19661,17 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const on = SKIP_USES.filter((u) => uses.includes(u)).map((u) => t(`fleet.skipUse.${u}`));
     return on.length ? on.join(", ") : t("fleet.skipUse.none");
   }
-  function skipSwitch(o, out, redraw) {
+  function skipSwitch(o, redraw) {
     const { doc, t } = o;
     const skipped = loadSettings(o.store).skipBodies.includes(o.bodyId);
-    const b = ruleSwitch(doc, "skip", t("fleet.rule.skipHere"), skipped, () => {
+    const b = ruleSwitch(doc, t("fleet.rule.skipShort"), skipped, () => {
       const now = loadSettings(o.store);
       const others = now.skipBodies.filter((id) => id !== o.bodyId);
       o.store.set(SETTINGS_KEY, { ...now, skipBodies: skipped ? others : [...others, o.bodyId] });
       redraw();
     });
-    out.peek(b, `${t("fleet.rule.skip")}: ${skipped ? t("fleet.on") : t("fleet.off")}.`, t("fleet.rule.skipHint", { uses: skipUsesText(o.t, loadSettings(o.store).skipIn) }));
+    b.setAttribute("aria-label", t("fleet.rule.skipHere"));
+    b.title = `${t("fleet.rule.skipHere")}: ${skipped ? t("fleet.on") : t("fleet.off")}. ${t("fleet.rule.skipHint", { uses: skipUsesText(o.t, loadSettings(o.store).skipIn) })}`;
     return b;
   }
   function renderFleetTools(o) {
@@ -19970,6 +19949,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const emptyHost = !anchor1 && !fleet2?.offsetParent ? fleet1 ?? dispatch : null;
     if (anchor1 || emptyHost) {
       const empty = !anchor1;
+      if (empty && !stopped.has(doc)) say(t("fleet.emptyHint"));
       const AUTO_CARGO = ["moon", "collect", "plan"];
       for (const li of Array.from(fleet1?.querySelectorAll("#technologies li[data-technology]") ?? [])) {
         li.querySelector(".fut-mainship")?.remove();
@@ -20020,21 +20000,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       collect.dataset.mode = "collect";
       collect.append(el(doc, "i", "more-mark"));
       out.peek(collect, t("fleet.btn.collect"), t("fleet.tip.collect"));
-      const zone = (text, key2) => {
-        const z = el(doc, "span", "fut-fzone");
-        const name = el(doc, "span", "", text);
-        name.setAttribute("aria-hidden", "true");
-        z.append(name);
-        if (key2 && o.onHelp) {
-          const help = o.onHelp;
-          z.append(helpButton(doc, `${t("tour.zoneHelp")}: ${text}`, () => help(key2), "fut-fhelp"));
-        }
-        return z;
-      };
+      const zoneHelp = (text, key2) => o.onHelp ? [helpButton(doc, `${t("tour.zoneHelp")}: ${text}`, () => o.onHelp?.(key2), "fut-fhelp")] : [];
       const zoneBox = (text, key2, cls = "") => {
         const box = el(doc, "span", `fut-fzonebox ${cls}`.trim());
         const row3 = el(doc, "span", "fut-ftiles");
-        box.append(zone(text, key2), row3);
+        box.setAttribute("role", "group");
+        box.setAttribute("aria-label", text);
+        box.append(row3, ...zoneHelp(text, key2));
         return { box, row: row3 };
       };
       const mission = zoneBox(t("fleet.zone.mission"), "mission");
@@ -20072,17 +20044,15 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         "fleet.fleetsave": () => run.fleetsave(),
         "fleet.last": () => run.last()
       });
-      const rules = el(doc, "div", "fut-frules");
-      rules.setAttribute("role", "group");
-      rules.setAttribute("aria-label", t("fleet.rulesLabel"));
-      const rulesOut = readout(doc, t(empty ? "fleet.emptyHint" : "fleet.reservesHint"));
-      const sw = (ico, label, hint, key2, after, value) => {
-        const b = ruleSwitch(doc, ico, label, settings[key2], () => {
+      const sw = (label, hint, key2, after, value) => {
+        const b = ruleSwitch(doc, label, settings[key2], () => {
           o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), [key2]: !loadSettings(o.store)[key2] });
           after?.();
           redraw();
         }, value);
-        rulesOut.peek(b, `${label}: ${settings[key2] ? t("fleet.on") : t("fleet.off")}.`, hint);
+        const state2 = `${label}: ${settings[key2] ? t("fleet.on") : t("fleet.off")}.`;
+        b.title = `${state2} ${hint}`;
+        if (key2 !== "repeat") out.peek(b, state2, hint, false);
         return b;
       };
       const fmtN = (n) => formatUnits(n, o.locale);
@@ -20102,21 +20072,22 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       reserves.setAttribute("role", "group");
       reserves.setAttribute("aria-label", t("fleet.zone.reserves"));
       const reserveChips = el(doc, "span", "fut-fchips");
-      reserves.append(zone(t("fleet.zone.reserves"), "reserves"), reserveChips);
+      const reservesName = el(doc, "span", "fut-fzone", t("fleet.zone.reserves"));
+      reservesName.setAttribute("aria-hidden", "true");
+      reserves.append(reservesName, ...zoneHelp(t("fleet.zone.reserves"), "reserves"), reserveChips);
       reserveChips.append(
-        sw("ships", t("fleet.rule.ships"), t("fleet.rule.shipsHint"), "shipsOn", void 0, shipsKept ? fmtN(shipsKept) : unset),
-        sw("resources", t("fleet.rule.resources"), t("fleet.rule.resourcesHint"), "resourcesOn", void 0, res.metal || res.crystal || res.deuterium ? resValue : unset),
-        ...isMoon(o.bodies, o.bodyId) ? [sw("gate", t("fleet.rule.gate"), t("fleet.rule.gateHint"), "gateOn", void 0, gateKept ? fmtN(gateKept) : unset)] : [],
-        sw("food", t("fleet.foodShort"), t("fleet.foodHint"), "ignoreFood", () => applyFood(o.store))
+        sw(t("fleet.rule.ships"), t("fleet.rule.shipsHint"), "shipsOn", void 0, shipsKept ? fmtN(shipsKept) : unset),
+        sw(t("fleet.rule.resources"), t("fleet.rule.resourcesHint"), "resourcesOn", void 0, res.metal || res.crystal || res.deuterium ? resValue : unset),
+        ...isMoon(o.bodies, o.bodyId) ? [sw(t("fleet.rule.gate"), t("fleet.rule.gateHint"), "gateOn", void 0, gateKept ? fmtN(gateKept) : unset)] : [],
+        sw(t("fleet.foodShort"), t("fleet.foodHint"), "ignoreFood", () => applyFood(o.store))
       );
-      const round2 = el(doc, "span", "fut-fgroup");
+      const round2 = el(doc, "span", "fut-fgroup fut-fround");
       round2.setAttribute("role", "group");
       round2.setAttribute("aria-label", t("fleet.zone.round"));
       const roundChips = el(doc, "span", "fut-fchips");
-      round2.append(zone(t("fleet.zone.round"), "round"), roundChips);
-      roundChips.append(sw("repeat", t("fleet.repeatShort"), t("fleet.repeatHint"), "repeat"));
-      rules.append(reserves, round2);
-      roundChips.append(skipSwitch(o, rulesOut, redraw));
+      round2.append(roundChips, ...zoneHelp(t("fleet.zone.round"), "round"));
+      roundChips.append(sw(t("fleet.repeatShort"), t("fleet.repeatHint"), "repeat"));
+      roundChips.append(skipSwitch(o, redraw));
       const skipSlot = el(doc, "span", "fut-fskip");
       drawSkip = () => {
         const next = skipTarget();
@@ -20130,8 +20101,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           ico.innerHTML = iconSvg("skip", 14);
           b.append(ico, el(doc, "b", "", t("fleet.btn.skip")), el(doc, "span", "val", to(next)));
           const key2 = k("fleet.skip");
+          b.title = `${label}${key2 ? ` [${keyLabel(key2)}]` : ""}. ${t(empty ? "fleet.tip.skipEmpty" : "fleet.tip.skip")}`;
           if (key2) {
-            b.title = `${label} [${keyLabel(key2)}]`;
             const cap2 = el(doc, "kbd", "", keyLabel(key2));
             cap2.setAttribute("aria-hidden", "true");
             b.append(cap2);
@@ -20140,7 +20111,6 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
             e.preventDefault();
             skip();
           });
-          rulesOut.peek(b, label, t(empty ? "fleet.tip.skipEmpty" : "fleet.tip.skip"));
           skipTile = b;
         }
         skipSlot.replaceChildren(...skipTile ? [skipTile] : []);
@@ -20165,12 +20135,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         return b;
       };
       const rulesTool = tool("rules", t("fleet.editRules", { body: shortLabel(o, o.bodyId) }), t("fleet.editRulesHint"), () => o.onOpenSettings?.("bodies"), "fut-frules-open", t("fleet.rulesShort"));
-      rulesOut.peek(rulesTool, t("fleet.editRules", { body: shortLabel(o, o.bodyId) }), t("fleet.editRulesHint"));
       if (o.onOpenSettings) edit.append(tool("settings", t("fleet.general"), t("fleet.generalHint"), () => o.onOpenSettings?.("fleet"), "", t("fleet.general")));
       const top = el(doc, "div", "fut-frow");
       top.append(tiles, edit);
       const bottom = el(doc, "div", "fut-frow");
-      bottom.append(out.box);
+      bottom.append(out.box, round2);
       bar.append(top);
       if (settings.sendMode) {
         bar.append(sendPanel(o, out.peek, toggleCargo, sendChanged));
@@ -20187,10 +20156,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const stripRow = el(doc, "div", "fut-frow");
       const cap = el(doc, "span", "fut-fcap");
       cap.setAttribute("role", "status");
-      stripRow.append(rules, rulesTool);
-      const foot = el(doc, "div", "fut-frow fut-ffoot");
-      foot.append(rulesOut.box, cap);
-      strip.append(stripRow, foot);
+      const tail = el(doc, "span", "fut-ftail");
+      tail.append(cap, rulesTool);
+      stripRow.append(reserves, tail);
+      strip.append(stripRow);
       const below = anchor1 ? fleet1?.querySelector("#allornone") : null;
       if (below) below.before(strip);
       else (anchor1 ?? bar).after(strip);
@@ -21842,8 +21811,8 @@ input.field { width: 190px; }
       q(".fut-fedit .fut-ftool"),
       q(".fut-frules-open"),
       (doc) => doc.querySelector(".fut-mainship.on") ?? doc.querySelector(".fut-mainship"),
-      nth(".fut-freserves .fut-fgroup", 0),
-      nth(".fut-freserves .fut-fgroup", 1),
+      q(".fut-freserves"),
+      q(".fut-fround"),
       q(".fut-facts > .fut-fzonebox:not(.fut-fsecond)"),
       q(".fut-facts > .fut-fzonebox.fut-fsecond"),
       q(".fut-fbar .fut-fread"),

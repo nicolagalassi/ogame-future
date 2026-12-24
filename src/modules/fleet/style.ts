@@ -16,8 +16,8 @@ export const FLEET_CSS = `
   --display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "sans-serif-condensed", "Liberation Sans Narrow", "Arial Narrow", "DejaVu Sans Condensed", sans-serif;
 }
 .fut-fbar {
-  display: flex; flex-direction: column; gap: 8px; margin: 6px 10px; padding: 8px; min-width: 0; box-sizing: border-box;
-  border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised);
+  display: flex; flex-direction: column; gap: 6px; margin: 6px 10px; padding: 8px; min-width: 0; box-sizing: border-box;
+  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised);
   font: 11px/1.35 Verdana, Arial, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums;
 }
 .fut-fbar button { font: inherit; cursor: pointer; }
@@ -30,48 +30,41 @@ export const FLEET_CSS = `
    Silver on slate; only the three kinds Future runs whole carry a colour, as on the touch bar. */
 .fut-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .fut-fact {
-  position: relative; flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 68px; height: 48px; padding: 4px 4px 3px;
+  position: relative; flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 62px; height: 44px; padding: 3px 1px;
   border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--ico);
 }
 @media (hover: hover) and (pointer: fine) { .fut-fact:hover { background: var(--tile-hi); color: var(--ico-hi); } }
-.fut-fact:active { transform: translateY(1px); }
+.fut-fact, .fut-ftool, .fut-fchip { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+.fut-fact:active, .fut-ftool:active, .fut-fchip:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .fut-fact:active, .fut-ftool:active, .fut-fchip:active { transform: none; } }
 .fut-fact .ico { display: inline-flex; }
 /* Every action in its colour (core/sheet MISSION_TONES): Trasporto and Schiera as the game's own mission buttons,
-   expedition blue, fleetsave violet, Ultima orange, Accentra green. Icon and a bottom line in the colour, the tile
-   faintly tinted; the name stays silver, readable. */
+   expedition blue, fleetsave violet, Ultima orange, Accentra green. The colour is the icon's; the ground is the
+   same for all and takes it only on the action in use. */
 ${toneRules((k) => `.fut-fact[data-mode="${k}"]`)}
-${TONED} {
-  background: color-mix(in srgb, var(--tone) 12%, var(--tile)); box-shadow: inset 0 -2px 0 var(--tone); }
 ${TONED.split(', ').map((x) => `${x} .ico`).join(', ')} { color: var(--tone); }
-${TONED.split(', ').map((x) => `${x}:hover`).join(', ')} {
-  background: color-mix(in srgb, var(--tone) 22%, var(--tile-hi)); }
 /* The name under the icon: what the button does, readable without pointing at it. Every tile is as wide as
    the longest name in the four languages (Stationieren, 59px), so the row reads as one even set. */
 .fut-fact .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/1 var(--display); white-space: nowrap; color: inherit; }
-/* Zone labels: what a group of buttons is for, printed once at its head. */
+/* The reserves' name, at the head of their strip. */
 .fut-fzone { color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); white-space: nowrap; }
 /* «?» beside a zone's name: what the zone does (modules/guide). Quiet until pointed at. */
-.fut-fzone { display: inline-flex; align-items: center; gap: 2px; }
-.fut-fhelp { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1));
+.fut-fhelp { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 24px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1));
   background: none; color: var(--dim); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .fut-fhelp:hover { color: var(--hi); background: var(--tile-hi); } }
 .fut-fhelp:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-@media (pointer: coarse) { .fut-fhelp { width: 30px; height: 30px; margin: -5px 0; } }
-.fut-fzonebox { display: inline-flex; flex-direction: column; gap: 4px; }
+@media (pointer: coarse) { .fut-fhelp { height: 40px; } }
+.fut-fzonebox { display: inline-flex; align-items: center; gap: 4px; }
 .fut-ftiles { display: inline-flex; gap: 4px; }
-.fut-fgroup .fut-fzone { margin-right: 4px; }
 .fut-fact kbd { position: absolute; top: 3px; right: 4px; color: var(--dim); font: 11px/11px Verdana, Arial, sans-serif; }
 @media (hover: hover) and (pointer: fine) { .fut-fact:hover kbd { color: var(--mute); } }
 .fut-fact.dim { background: none; box-shadow: none; outline: 1px dashed var(--line-strong); outline-offset: -1px; color: var(--dim); }
-/* Secondary tools (moon, expedition collection): set apart and quieter. */
-.fut-fsecond { display: inline-flex; gap: 4px; margin-left: 6px; padding-left: 12px; border-left: 2px solid var(--bg); }
-.fut-fsecond .fut-fact { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--mute); }
-@media (hover: hover) and (pointer: fine) { .fut-fsecond .fut-fact:hover { background: var(--tile); color: var(--ico-hi); } }
-.fut-fsecond .fut-fact[data-mode="collect"] { box-shadow: inset 0 -2px 0 var(--tone), inset 0 0 0 1px var(--line-strong); }
+/* Where to (moon, expedition collection): beside the missions, behind a hairline. */
+.fut-fsecond { margin-left: 4px; padding-left: 8px; border-left: 1px solid var(--line-strong); }
 .fut-fskip { display: contents; }
 .fut-fskip[hidden] { display: none; }
 /* Salta: the one action of the round row, printed in the pawn's colour. */
-.fut-fchip.fut-fgo { border-color: var(--accent-line); color: var(--hi); }
+.fut-fchip.fut-fgo { background: var(--tile); color: var(--hi); }
 .fut-fchip.fut-fgo .ico { color: var(--accent); opacity: 1; }
 .fut-fchip.fut-fgo kbd { color: var(--dim); font: 11px Verdana, Arial, sans-serif; }
 .fut-fbar[hidden] { display: none; }
@@ -82,7 +75,7 @@ ${TONED.split(', ').map((x) => `${x}:hover`).join(', ')} {
 #fleet1 #technologies #battleships ul, #fleet1 #technologies #civilships ul { padding: 0 6px; }
 /* Main cargo ship, picked on the ship itself (top right; the game keeps the top left). */
 #fleet1 #technologies li[data-technology] { position: relative; }
-.fut-mainship { position: absolute; top: 2px; right: 2px; z-index: 2; width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--accent-soft); border-radius: calc(5px * var(--fut-t-round, 1)); background: ${tint('veil', 85)}; color: var(--muted); cursor: pointer; opacity: 0.75; }
+.fut-mainship { position: absolute; top: 2px; right: 2px; z-index: 2; width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--accent-soft); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('veil', 85)}; color: var(--muted); cursor: pointer; opacity: 0.75; }
 .fut-mainship:hover { opacity: 1; color: var(--hi); border-color: var(--accent); }
 .fut-mainship.on { opacity: 1; color: var(--surface); background: var(--accent); border-color: var(--accent); cursor: default; }
 /* "Opens a list" mark, in the corner where the others have their key. */
@@ -90,49 +83,48 @@ ${TONED.split(', ').map((x) => `${x}:hover`).join(', ')} {
 
 /* On the game's ship tiles: inverts that ship's selection. */
 #fleet1 #technologies li[data-technology] { position: relative; }
-.fut-finv { position: absolute; top: 2px; left: 2px; z-index: 3; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
+.fut-finv { position: absolute; top: 2px; left: 2px; z-index: 3; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0;
   border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: rgba(8, 13, 20, 0.85); color: var(--txt); cursor: pointer; opacity: 0.75; }
 .fut-finv:hover, .fut-finv:focus-visible { opacity: 1; border-color: var(--line-hover); color: var(--hi); }
+/* With a mouse the picture stays clear: the two marks show on the ship pointed at, or reached with the keyboard. */
+@media (hover: hover) and (pointer: fine) {
+  #fleet1 #technologies li:not(:hover) .fut-finv:not(:focus-visible), #fleet1 #technologies li:not(:hover) .fut-mainship:not(.on, :focus-visible) { opacity: 0; }
+}
 @media (pointer: coarse) { .fut-finv { width: 26px; height: 26px; opacity: 1; } .fut-mainship { width: 26px; height: 26px; } }
 
-/* Editors, pushed to the far end of the first row: on the tiles' line (not centred on label + tiles, which left
-   them floating half a label too high, Nicola) and as tall as the tiles. */
-.fut-fedit { display: inline-flex; gap: 2px; margin-left: auto; align-self: flex-end; }
-.fut-fedit .fut-ftool { height: 48px; }
-.fut-ftool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 32px; padding: 0 10px 0 8px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1));
-  background: var(--tile); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ico-hi); cursor: pointer; }
-.fut-ftool .name { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/1 var(--display); white-space: nowrap; color: var(--hi); }
+/* Editors, at the far end of their row: Impostazioni as tall as the tiles, Regole as the switches. */
+.fut-fedit { display: inline-flex; margin-left: auto; }
+.fut-fedit .fut-ftool { height: 44px; }
+.fut-ftool { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1));
+  background: none; color: var(--mute); cursor: pointer; }
+.fut-ftool svg { flex: none; }
+.fut-ftool .name { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/1 var(--display); white-space: nowrap; color: var(--txt); }
 @media (hover: hover) and (pointer: fine) { .fut-ftool:hover { background: var(--tile-hi); color: var(--hi); } }
 .fut-ftool:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Rules: the rule's icon beside a switch track, so on and off read without a word. */
-.fut-frules { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; min-width: 0; }
-/* Riserve and Giro one under the other, in two shared columns: the labels in the first, as wide as the
-   longer one, the switches in the second, so both rows of chips start on the same line (Nicola). */
-.fut-freserves .fut-frules { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 6px 8px; }
-.fut-freserves .fut-frules > .fut-fgroup { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: start; }
-.fut-freserves .fut-frules > .fut-fgroup > .fut-fzone { margin-right: 0; }
-/* Regole beside the first row, not floating halfway down a row of chips that wrapped. */
-.fut-freserves .fut-frow > .fut-frules-open { align-self: flex-start; }
-/* Reserves and round: a strip of their own under the ships, apart from the actions. */
-.fut-freserves { margin-top: 8px; }
-.fut-fgroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; }
-/* A labelled group: the label stays on the first line, the switches wrap in their own column beside it. */
-.fut-fgroup:has(> .fut-fchips) { flex-wrap: nowrap; align-items: flex-start; }
-.fut-fgroup > .fut-fzone { line-height: 28px; }
+/* The reserves: a strip of their own under the ships they hold back. The tail (room, Regole) keeps to the right. */
+.fut-freserves { margin-top: 4px; padding: 6px 8px; }
+.fut-freserves .fut-frow { flex-wrap: wrap; gap: 4px; }
+/* One flow: what does not fit goes down together with the tail, never on a line of its own above it. */
+.fut-freserves .fut-fgroup, .fut-freserves .fut-fchips { display: contents; }
+.fut-ftail .fut-ftool { padding: 0 4px; }
+.fut-ftail { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.fut-fgroup { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.fut-fround { flex: none; }
 .fut-fchips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
-/* A rule as a printed chip: pip filled when on, its name, what it keeps back. Off = outline only. */
-.fut-fchip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border: 1px solid var(--tile-line); border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--mute); }
-.fut-fchip .ico { display: inline-flex; opacity: 0.8; }
-.fut-fchip b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); }
-.fut-fchip .val { color: var(--dim); }
+.fut-fround .fut-fchips { flex-wrap: nowrap; }
+/* A rule as a printed chip: its switch, its name, what it keeps back. On = a field; off = its outline. */
+.fut-fchip { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 7px 0 6px; border: 1px solid var(--tile-line); border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--mute); white-space: nowrap; }
+.fut-fchip .ico { display: inline-flex; }
+.fut-fchip b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/1 var(--display); }
+.fut-fchip .val { display: inline-flex; align-items: center; color: var(--dim); font: var(--fut-t-display-stretch, condensed) 13px/1 var(--display); }
 /* The chip's switch: the same as in the settings (core/sheet .sw-track), a size smaller to sit in a 28px chip. */
-.fut-fchip .pip { position: relative; flex: none; width: 24px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--track); transition: background-color 120ms ease-out; }
-.fut-fchip .pip::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--txt); transition: transform 120ms ease-out; }
+.fut-fchip .pip { position: relative; flex: none; width: 20px; height: 12px; border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--track); transition: background-color 120ms ease-out; }
+.fut-fchip .pip::after { content: ""; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--txt); transition: transform 120ms ease-out; }
 @media (hover: hover) and (pointer: fine) { .fut-fchip:hover { border-color: var(--line-hover); color: var(--hi); } }
-.fut-fchip[aria-checked="true"] { border-color: var(--accent-line); background: var(--tile-hi); color: var(--hi); }
+.fut-fchip[aria-checked="true"] { border-color: transparent; background: var(--tile); color: var(--hi); }
 .fut-fchip[aria-checked="true"] .pip { background: var(--accent); }
-.fut-fchip[aria-checked="true"] .pip::after { transform: translateX(10px); background: var(--knob-on); }
+.fut-fchip[aria-checked="true"] .pip::after { transform: translateX(8px); background: var(--knob-on); }
 .fut-fchip[aria-checked="true"] .val { color: var(--txt); }
 .fut-fchip .toks { display: inline-flex; gap: 8px; }
 .fut-fchip .toks > span { display: inline-flex; align-items: center; gap: 3px; }
@@ -140,38 +132,35 @@ ${TONED.split(', ').map((x) => `${x}:hover`).join(', ')} {
 .fut-fbar .tok svg { display: block; }
 .fut-fbar .tok.m { color: var(--m); } .fut-fbar .tok.c { color: var(--c); } .fut-fbar .tok.d { color: var(--d); }
 
-/* Readout: the last outcome, or what the control under the pointer does. Two lines at most, in a box of
-   fixed size: one line or two (or a long word) never moves the page. In the reserves strip it sits in a
-   column, where flex: 1 used to replace the height with the text's own (one line or two). */
-.fut-fread { flex: 1 1 0; min-width: 0; width: 100%; max-width: 100%; height: 30px; min-height: 30px; max-height: 30px; box-sizing: border-box; overflow: hidden; display: flex; align-items: center; }
+/* Readout: the last outcome, two lines at most beside the round's switches, in a box of fixed height: a message
+   never moves the page. What the control under the pointer does is printed over the whole line while it is there. */
+.fut-frow:has(> .fut-fread) { position: relative; }
+.fut-fread { flex: 1 1 0; min-width: 0; height: 30px; box-sizing: border-box; overflow: hidden; display: flex; align-items: center; }
 .fut-fbar > .fut-fread { flex: none; }
 .fut-fread span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; overflow-wrap: anywhere; }
 .fut-fread .tip { color: var(--mute); }
+.fut-fread .tip:not(:empty) { position: absolute; inset: 0; z-index: 3; display: block; align-content: center; background: var(--raised); pointer-events: none; }
 /* Speed changed during a round: "also for the next ones?", with its two answers. */
 .fut-fask { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 10px; border: 1px solid #6B5A1E; border-radius: calc(8px * var(--fut-t-round, 1)); background: ${tint('amber', 8)}; }
 .fut-fask[hidden] { display: none; }
 .fut-fask-q { color: #F5D9A0; white-space: nowrap; }
-.fut-fask-b { height: 22px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: 12px Arial, Helvetica, sans-serif; cursor: pointer; }
+.fut-fask-b { height: 22px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: 12px Arial, Helvetica, sans-serif; cursor: pointer; }
 .fut-fask-b.yes { border-color: var(--warn); color: var(--warn); font-weight: 700; }
 .fut-fask-b:hover { color: ${themed('glare')}; border-color: var(--accent); }
 .fut-fask-b:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .fut-fread .tip b { color: var(--hi); }
 .fut-fread .tip:empty { display: none; }
-.fut-fread .tip:not(:empty) + .fut-finfo { display: none; }
 .fut-finfo { color: var(--mute); }
 .fut-finfo.err { color: var(--neg); }
 
-/* Trasporto / Schiera on: the tile stays lit until pressed again. */
-.fut-fact[aria-pressed="true"], .fut-fact.used { background: var(--tile-hi); box-shadow: inset 0 3px 0 var(--accent); color: var(--ico-hi); }
-${TONED.split(', ').map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(', ')} {
-  background: color-mix(in srgb, var(--tone) 22%, var(--tile-hi)); box-shadow: inset 0 3px 0 var(--accent), inset 0 -2px 0 var(--tone); }
-.fut-fsecond .fut-fact.used { box-shadow: inset 0 3px 0 var(--accent), inset 0 0 0 1px var(--line-strong); }
-.fut-fact[aria-pressed="true"] kbd, .fut-fact.used kbd { color: var(--accent); }
+/* The action in use (Trasporto / Schiera stay on until pressed again): lit in its own colour. */
+.fut-fact[aria-pressed="true"], .fut-fact.used { background: color-mix(in srgb, var(--tone, var(--accent)) 26%, var(--tile)); box-shadow: inset 0 0 0 1px var(--tone, var(--accent)); color: var(--hi); }
+.fut-fact[aria-pressed="true"] kbd, .fut-fact.used kbd { color: var(--hi); }
 
 /* Their panel: destination over resources, labels in one column; the cargo tiles on the right, as tall as both rows. */
 .fut-fsend {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px;
-  padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--surface);
+  padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface);
 }
 .fut-fsend .lbl { grid-column: 1; color: var(--mute); }
 .fut-fdest { grid-column: 2; grid-row: 1; display: inline-flex; align-items: center; gap: 3px; }
@@ -181,42 +170,41 @@ ${TONED.split(', ').map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(', '
 .fut-fresact { grid-column: 2; grid-row: 3; display: inline-flex; align-items: center; gap: 4px; }
 .fut-fdest .colon { color: var(--dim); }
 .fut-fdest .fut-fpick { margin: 0 4px 0 2px; }
-.fut-fin { box-sizing: border-box; height: 26px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--field); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; font-variant-numeric: tabular-nums; }
+.fut-fin { box-sizing: border-box; height: 26px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--field); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; font-variant-numeric: tabular-nums; }
 .fut-fin::placeholder { color: var(--dim); }
 .fut-fin:focus { outline: none; border-color: var(--accent); }
 .fut-fin.bad { border-color: var(--neg); }
 .fut-fin.g, .fut-fin.p { width: 34px; text-align: center; }
 .fut-fin.s { width: 46px; text-align: center; }
 .fut-fin.amount { width: calc(13ch + 18px); text-align: right; }
-.fut-fpick { width: 24px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); }
+.fut-fpick { width: 24px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); }
 @media (hover: hover) and (pointer: fine) { .fut-fpick:hover { border-color: var(--line-hover); color: var(--hi); } }
-.fut-fseg { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); overflow: hidden; }
+.fut-fseg { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); overflow: hidden; }
 .fut-fseg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 30px; height: 24px; padding: 0 7px; border: 0; background: none; color: var(--dim); }
 .fut-fseg button + button { border-left: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) { .fut-fseg button:hover { color: var(--txt); } }
-.fut-fseg button[aria-pressed="true"] { background: var(--tile-hi); box-shadow: inset 0 2px 0 var(--accent); color: var(--hi); font-weight: bold; }
+.fut-fseg button[aria-pressed="true"] { background: var(--tile-hi); box-shadow: inset 0 0 0 1px var(--accent); color: var(--hi); font-weight: bold; }
 .fut-fresin { display: inline-flex; align-items: center; gap: 2px; }
-.fut-fresin .sym { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: calc(5px * var(--fut-t-round, 1)); background: none; }
+.fut-fresin .sym { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; }
 @media (hover: hover) and (pointer: fine) { .fut-fresin .sym:hover { border-color: var(--line); background: var(--tile); } }
 .fut-fresin.metal .sym { color: var(--m); }
 .fut-fresin.crystal .sym { color: var(--c); }
 .fut-fresin.deuterium .sym { color: var(--d); }
-.fut-fclear { width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); }
+.fut-fclear { width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); }
 @media (hover: hover) and (pointer: fine) { .fut-fclear:hover { border-color: var(--line-hover); color: var(--hi); } }
 /* «Tutto»: every resource here in the three fields, beside the eraser. */
-.fut-fall { width: 24px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--tile); cursor: pointer; }
+.fut-fall { width: 24px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); cursor: pointer; }
 .fut-fall .l1 { fill: var(--m); } .fut-fall .l2 { fill: var(--c); } .fut-fall .l3 { fill: var(--d); }
 @media (hover: hover) and (pointer: fine) { .fut-fall:hover { border-color: var(--line-hover); color: var(--hi); } }
 /* Ships reserve on a ship tile (page 1): how many stay here, bottom left over the picture. */
 #fleet1 #technologies li .fut-fkeep { position: absolute; left: 2px; bottom: 24px; z-index: 2; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint('veil', 88)}; color: ${themed('amber')}; font: 700 11px/14px Verdana, Arial, sans-serif; pointer-events: auto; cursor: help; }
-/* Cargo room of the ships picked, in the reserves strip. */
-.fut-fcap { flex: none; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 4px 10px; border-radius: calc(4px * var(--fut-t-round, 1));
-  background: ${tint('accent', 10)}; box-shadow: inset 0 0 0 1px ${themed('accent-line')}, 0 0 10px ${tint('accent', 18)};
-  color: ${themed('accent-hi')}; font: 700 12px Verdana, Arial, sans-serif; white-space: nowrap; text-shadow: 0 0 6px ${tint('accent-hi', 35)}; }
+/* Cargo room of the ships picked, before Regole: its place is kept while nothing is picked. */
+.fut-fcap { flex: none; display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 74px; height: 24px; padding: 0 2px; border-radius: calc(4px * var(--fut-t-round, 1));
+  color: ${themed('accent-hi')}; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/1 var(--display); white-space: nowrap; }
 .fut-fcap .ico { display: inline-flex; color: ${themed('accent')}; }
 /* An expedition short of cargo: the room in red, the cargo ships picked outlined, a line over the send button on page 2. */
 .fut-fexpwarn, #fleet1 #technologies li.fut-fshort { --neg: ${STATE_COLORS.bad}; }
-.fut-fcap.short { background: color-mix(in srgb, var(--neg) 14%, transparent); box-shadow: inset 0 0 0 1px var(--neg); color: var(--neg); text-shadow: none; }
+.fut-fcap.short { background: color-mix(in srgb, var(--neg) 14%, transparent); box-shadow: inset 0 0 0 1px var(--neg); color: var(--neg); }
 .fut-fcap.short .ico { color: var(--neg); }
 #fleet1 #technologies li.fut-fshort .icon { box-shadow: inset 0 0 0 2px var(--neg), 0 0 0 1px var(--neg), 0 0 12px color-mix(in srgb, var(--neg) 70%, transparent) !important; }
 #fleet1 #technologies li.fut-fshort input { box-shadow: 0 0 0 2px var(--neg) !important; }
@@ -225,14 +213,12 @@ ${TONED.split(', ').map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(', '
 .fut-fexpwarn[hidden] { display: none; }
 /* Below the reserve: a warning, not an error. */
 .fut-fexpwarn.fut-ffuel { --neg: ${themed('amber')}; }
-.fut-fcap:empty { display: none; }
-.fut-ffoot { align-items: center; }
 /* Resources reserve next to the game's resource field (page 2). */
 .fut-fkeephost { position: relative; }
 .fut-fkeepres { position: absolute; left: 2px; bottom: 2px; z-index: 2; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint('veil', 88)}; color: ${themed('amber')}; font: 700 11px/14px Verdana, Arial, sans-serif; white-space: nowrap; pointer-events: auto; cursor: help; }
 /* Cargo tiles (CL, CP, Pathfinder, Recycler): the game's ship pictures, short name in the corner, ships going along the bottom. */
 .fut-fcargo { grid-column: 3; grid-row: 1 / span 2; display: flex; align-items: center; gap: 4px; padding-left: 10px; border-left: 1px solid var(--line-soft); }
-.fut-fcl { position: relative; width: 48px; height: 48px; padding: 0; overflow: hidden; border: 1px solid var(--tile-line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--tile); color: var(--hi); }
+.fut-fcl { position: relative; width: 48px; height: 48px; padding: 0; overflow: hidden; border: 1px solid var(--tile-line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--hi); }
 .fut-fcl .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.85; }
 .fut-fcl b { position: absolute; top: 2px; left: 2px; padding: 0 3px; border-radius: calc(3px * var(--fut-t-round, 1)); background: rgba(8, 13, 20, 0.8); font-size: 11px; line-height: 14px; }
 .fut-fcl .n { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0; background: rgba(8, 13, 20, 0.82); color: var(--hi); font-size: 11px; line-height: 13px; text-align: center; }
@@ -257,16 +243,9 @@ ${TONED.split(', ').map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(', '
 
 /* Fingers: bigger targets, no key letters. */
 @media (pointer: coarse) {
-  .fut-fact { height: 52px; }
   .fut-fact kbd { display: none; }
-  .fut-fact:has(kbd) .ico { margin: 0; }
-  .fut-ftool { min-width: 44px; height: 44px; }
-  .fut-fedit .fut-ftool { height: 52px; }
-  .fut-frow { flex-wrap: wrap; }
-  .fut-frules { flex-wrap: wrap; gap: 6px; }
-  /* Riserve and Giro one under the other: one column of switches beside the labels. */
-  .fut-fgroup > .fut-fzone { min-width: 4em; }
-  .fut-fread { flex-basis: 100%; }
+  .fut-ftool, .fut-fchip { height: 40px; }
+  .fut-ftool { min-width: 40px; }
   .fut-fclear, .fut-fpick { height: 40px; }
   /* The fields keep the game's own look (its input[type=text] rule outranks the bare class, colours included);
      only their height follows the 40px keys beside them, on a touch screen. */
@@ -278,7 +257,6 @@ ${TONED.split(', ').map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(', '
   .fut-fcargo { padding-left: 0; border-left: 0; }
   .fut-fcl { width: 52px; height: 52px; }
   .fut-fseg button { height: 38px; min-width: 44px; }
-  .fut-fsecond { margin-left: 0; padding-left: 0; border-left: 0; }
 }
 
 /* Destination list of Trasporto / Schiera. */

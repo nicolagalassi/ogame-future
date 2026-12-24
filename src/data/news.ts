@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.43.0',
+    date: '2026-12-24',
+    items: [
+      ['better', {
+        it: 'Pagina flotta ridisegnata: occupa circa la metà. Missioni sopra le navi, riserve e stiva sotto, il colore solo sulla missione in uso.',
+        en: 'Fleet page redrawn: it takes about half the room. Missions above the ships, reserves and cargo below, colour only on the mission in use.',
+        fr: 'Page flotte redessinée : elle prend environ moitié moins de place. Missions au-dessus des vaisseaux, réserves et fret en dessous, la couleur seulement sur la mission en cours.',
+        de: 'Flottenseite neu gezeichnet: Sie braucht etwa halb so viel Platz. Aufträge über den Schiffen, Reserven und Laderaum darunter, Farbe nur beim aktiven Auftrag.',
+      }],
+    ],
+  },
+  {
     version: '1.42.0',
     date: '2026-12-24',
     items: [
@@ -156,18 +168,6 @@ export const NEWS: NewsEntry[] = [
         en: 'The Journal under the menu is shorter, raids and Orion included, and can be switched off.',
         fr: 'Le Journal sous le menu est moins haut, même avec les raids et Orion, et peut être masqué.',
         de: 'Das Tagebuch unter dem Menü ist niedriger, auch mit Raids und Orion, und lässt sich ausblenden.',
-      }],
-    ],
-  },
-  {
-    version: '1.38.0',
-    date: '2026-12-24',
-    items: [
-      ['new', {
-        it: 'I link utili hanno una pagina tutta loro nella Dashboard, scheda Link, con un disegno per ogni sito e per ogni specie. Nei Bersagli restano solo i giocatori.',
-        en: 'Useful links have a page of their own in the Dashboard, Links tab, with a drawing for each site and species. Targets now holds only players.',
-        fr: 'Les liens utiles ont leur propre page dans le Dashboard, onglet Liens, avec un dessin par site et par espèce. Les Cibles ne gardent que les joueurs.',
-        de: 'Die nützlichen Links haben eine eigene Seite im Dashboard, Tab Links, mit einer Zeichnung je Seite und Spezies. Bei den Zielen stehen nur noch Spieler.',
       }],
     ],
   },

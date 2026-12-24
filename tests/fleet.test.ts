@@ -1185,7 +1185,7 @@ describe('skip in the expedition round', () => {
     const href = 'https://x/game/index.php?page=ingame&component=fleetdispatch&cp=11&futmode=expedition&futfirst=11';
     const o = { doc, store, bodyId: 11, bodies, t: (k: string, v?: Record<string, string | number>) => (v ? `${k}:${Object.values(v).join('|')}` : k), locale: 'it', href, navigate: (u: string) => went.push(u) };
     renderFleetTools(o);
-    const tileEl = doc.querySelector<HTMLButtonElement>('.fut-freserves .fut-fskip .fut-fgo')!;
+    const tileEl = doc.querySelector<HTMLButtonElement>('.fut-fround .fut-fskip .fut-fgo')!;
     expect(tileEl.getAttribute('aria-label')).toBe('fleet.btn.skip → Terza ☾');
     // In the round's row, never among the actions above (it pushed the page down a row there).
     expect(doc.querySelector('.fut-facts .fut-fskip')).toBeNull();
@@ -1193,7 +1193,7 @@ describe('skip in the expedition round', () => {
     expect(went[0]).toContain('cp=13');
     expect(went[0]).toContain('futmode=expedition');
     // The switch on this body adds it to the list, pressing again takes it off.
-    const sw = () => [...doc.querySelectorAll<HTMLButtonElement>('.fut-freserves .fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHere')!;
+    const sw = () => [...doc.querySelectorAll<HTMLButtonElement>('.fut-fround .fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHere')!;
     expect(sw().getAttribute('aria-checked')).toBe('false');
     sw().click();
     expect(store.get<{ skipBodies: number[] }>('fleet.settings', { skipBodies: [] }).skipBodies).toEqual([12, 11]);
@@ -1294,12 +1294,12 @@ describe('fleet page without ships', () => {
     const strip = doc.querySelector('#fleet1 > .fut-freserves')!;
     expect(bar.nextElementSibling).toBe(strip);
     expect(strip.nextElementSibling?.id).toBe('warning');
-    const sw = [...strip.querySelectorAll<HTMLButtonElement>('.fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHere')!;
+    const sw = [...bar.querySelectorAll<HTMLButtonElement>('.fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHere')!;
     sw.click();
     expect(store.get<{ skipBodies: number[] }>('fleet.settings', { skipBodies: [] }).skipBodies).toEqual([12]);
     // Redrawn once, not twice; Salta goes round to the first moon.
     expect(doc.querySelectorAll('#fleet1 > .fut-freserves')).toHaveLength(1);
-    doc.querySelector<HTMLButtonElement>('.fut-freserves .fut-fgo')!.click();
+    doc.querySelector<HTMLButtonElement>('.fut-fround .fut-fgo')!.click();
     expect(went[0]).toContain('cp=11');
   });
 });

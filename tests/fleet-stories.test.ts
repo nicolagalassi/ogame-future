@@ -222,6 +222,20 @@ describe('the reserves stay home', () => {
   });
 });
 
+describe('the bar on page 1', () => {
+  it('every command is on the page, one press away: actions above the ships, reserves under them', async () => {
+    await open({ settings: { repeat: true } });
+    const names = (sel: string) => [...document.querySelectorAll(`#fleet1 ${sel} button`)].map((b) => b.getAttribute('aria-label') ?? '');
+    const [bar, strip] = [names('.fut-fbar:not(.fut-freserves)'), names('.fut-freserves')];
+    for (const name of ['transport', 'deploy', 'expedition', 'fleetsave', 'last', 'collect']) expect(bar.filter((n) => n.startsWith(`fleet.btn.${name}`)), name).toHaveLength(1);
+    expect(bar).toContain('fleet.repeatShort');
+    expect(bar).toContain('fleet.rule.skipHere');
+    expect(strip.map((n) => n.split(':')[0]!.split(' ')[0])).toEqual(['fleet.rule.ships', 'fleet.rule.resources', 'fleet.foodShort', 'fleet.editRules']);
+    // Each switch explains itself: its hint is its title.
+    for (const b of document.querySelectorAll<HTMLElement>('.fut-fbar .fut-fchip')) expect(b.title).not.toBe('');
+  });
+});
+
 describe('said, not held back', () => {
   const line = (page: string) => document.querySelector<HTMLElement>(`${page} .fut-ffuel:not([hidden])`)?.textContent ?? '';
 
