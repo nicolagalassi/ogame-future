@@ -567,10 +567,10 @@ async function inspectTargets(view) {
 }
 
 /** Everything in the planet menu that answers to a pointer, a finger or a key, used for real: what it must do, and nothing else. */
-async function clicks(b, d) {
+async function clicks(b, d, size) {
   const phone = d === 'phone';
   const faults = [];
-  const redraw = () => b.eval(`__lab.draw({ lang: 'it', n: 8, moons: 'all', figures: 'usual', settings: { showTotals: true, showFleet: true } }); __lab.state()`);
+  const redraw = () => b.eval(`__lab.draw({ lang: 'it', n: 8, moons: 'all', figures: 'usual', settings: { showTotals: true, showFleet: true, summary: 'ribbon', size: '${size}' } }); __lab.state()`);
   const at = (sel) => b.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   const press = async ([x, y]) => {
     if (phone) {
@@ -589,7 +589,7 @@ async function clicks(b, d) {
     [`${R}.planetPic`, 'open 1000'], [`${R}.planet-name`, 'open 1000'], [`${R}.planet-koords`, 'open 1000'], [`${R}a.planetlink .fut-c`, 'open 1000'], [`${R}a.planetlink .fut-age`, 'open 1000'], [`${R}a.planetlink .fut-queue`, 'open 1000'],
     [`${R}.icon-moon`, 'open 1001'], [`${R}a.moonlink .fut-c`, 'open 1001'], [`${R}a.moonlink .fut-age`, 'open 1001'], [`${R}a.moonlink .fut-queue`, 'open 1001'],
     [`${R}.fut-plan-p`, 'plan 1000'], [`${R}.fut-plan-m`, 'plan 1001'], ['.fut-toolbar .fut-cell', 'dashboard'], ['.fut-toolbar .fut-cell + .fut-cell', 'plan'], ['.fut-tool-sync', 'sync'], ['.fut-tool-settings', 'settings'],
-    ['#planet-1002 .fut-move', null], ['.fut-colonies', null], ['.fut-totals .fut-trow', null],
+    ['#planet-1002 .fut-move', null], ['.fut-colonies', null], ['.fut-totals .fut-sum-head', null],
   ];
   for (const [sel, want] of table) {
     await redraw();
@@ -610,6 +610,13 @@ async function clicks(b, d) {
   s = await b.eval('__lab.state()');
   expect('fleets, second click', [s.did, s.tip || s.note], [[], false]);
   if (phone) return faults;
+  // The ribbon turns to the daily figures and back.
+  const ribbon = () => b.eval(`document.querySelector('.fut-sum-turn').textContent`);
+  const stock = await ribbon();
+  await press(await at('.fut-sum-turn'));
+  const day = await ribbon();
+  await press(await at('.fut-sum-turn'));
+  expect('ribbon', [day.startsWith('+'), day !== stock, await ribbon()], [true, true, stock]);
   // The mouse at rest opens the card, Escape closes it; away from the planet it closes by itself.
   await redraw();
   const [x, y] = await at(`${R}.planet-name`);
@@ -617,6 +624,8 @@ async function clicks(b, d) {
   await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
   await sleep(260);
   expect('card on hover', (await b.eval('__lab.state()')).card, true);
+  // Beside the row and inside the screen, at every size.
+  expect('card beside its row', await b.eval(`(() => { const c = document.getElementById('fut-planet-card').getBoundingClientRect(), r = document.querySelector('${R}').getBoundingClientRect(); return [Math.abs(r.left - 8 - c.right) < 2, c.top >= 0, c.bottom <= innerHeight]; })()`), [true, true, true]);
   await key('Escape');
   expect('card after Escape', (await b.eval('__lab.state()')).card, false);
   await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
@@ -842,7 +851,7 @@ if (cmd === 'run') {
   await mkdir(dir, { recursive: true });
   const jobs = (o.theme ? [o.theme] : ['plancia', 'rame', 'nebula', 'neon']).flatMap((theme) => (device ? [device] : ['pc', 'phone']).map((d) => ({ theme, d })));
   const found = new Map();
-  let views = 0;
+  let seen = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let j = jobs.shift(); j; j = jobs.shift()) {
       const { theme, d } = j;
@@ -854,17 +863,30 @@ if (cmd === 'run') {
         await b.eval(`${lab}; globalThis.__lab = __lab; document.fonts.ready.then(() => 1)`);
         if (theme === 'plancia') {
           const r = await b.eval(`__lab.switches('it')`);
-          views += r.seen;
+          seen += r.seen;
           note(r.faults, `${d} switches`);
         }
-        if (theme === 'plancia') note(await clicks(b, d), `${d} clicks`);
-        for (const lg of lang ? [lang] : LANGS) for (const n of [1, 8, 20]) for (const moons of ['all', 'none', 'half']) for (const figures of ['zero', 'usual', 'wide']) for (const totalView of ['msu', 'sum']) for (const extra of [true, false]) {
-          const scene = { lang: lg, n, moons, figures, settings: { showTotals: true, showFleet: extra, showFlights: extra, showMoves: extra, totalView } };
+        if (theme === 'plancia') for (const size of ['normal', 'huge']) note(await clicks(b, d, size), `${d} clicks ${size}`);
+        const views = ['bar', 'deeds', 'ribbon', 'table'];
+        const sizes = ['normal', 'large', 'huge'];
+        const look = async (scene, shot) => {
           note(await b.eval(`__lab.draw(${JSON.stringify(scene)}); __lab.inspect()`), `${d} ${theme} ${JSON.stringify(scene)}`);
-          views++;
-          if (n === 8 && moons === 'half' && totalView === 'msu' && extra && lg === 'it') {
-            const { data } = await b.send('Page.captureScreenshot', { format: 'png' });
-            await writeFile(join(dir, `menu-${figures}-${d}-${theme}.png`), Buffer.from(data, 'base64'));
+          seen++;
+          if (!shot) return;
+          const { data } = await b.send('Page.captureScreenshot', { format: 'png' });
+          await writeFile(join(dir, `menu-${shot}-${d}-${theme}.png`), Buffer.from(data, 'base64'));
+        };
+        let i = 0;
+        for (const lg of lang ? [lang] : LANGS) for (const figures of ['zero', 'usual', 'wide']) for (const totalView of ['msu', 'sum']) for (const extra of [true, false]) {
+          const settings = { showTotals: true, showFleet: extra, showFlights: extra, showMoves: extra, totalView };
+          // Every size with every form of the summary; then each number of planets, going round the looks.
+          for (const size of sizes) for (const summary of views) {
+            const shot = lg === 'it' && figures === 'usual' && totalView === 'sum' && extra && `${size}-${summary}`;
+            await look({ lang: lg, n: 8, moons: 'half', figures, settings: { ...settings, size, summary } }, shot);
+          }
+          for (const n of [1, 8, 20]) for (const moons of ['all', 'none', 'half']) {
+            await look({ lang: lg, n, moons, figures, settings: { ...settings, size: sizes[i % 3], summary: views[i % 4], contrast: i % 2 === 1, totalsTop: i % 5 === 0, showPlan: i % 7 !== 0 } }, lg === 'it' && n === 8 && moons === 'all' && figures === 'usual' && totalView === 'sum' && extra && 'mixed');
+            i++;
           }
         }
       } finally {
@@ -872,9 +894,9 @@ if (cmd === 'run') {
       }
     }
   }));
-  console.log(`${views} menus measured, ${found.size} kinds of fault`);
+  console.log(`${seen} menus measured, ${found.size} kinds of fault`);
   for (const [, x] of [...found].slice(0, 40)) console.log(`${x.n}× ${x.f}\n     ${x.where}`);
-  process.exitCode = found.size || !views ? 1 : 0;
+  process.exitCode = found.size || !seen ? 1 : 0;
 } else {
   console.error('usage: node scripts/bench.mjs record | run | shots <dir> | cards <dir> | news <dir> | targets <dir> | menu <dir>  (see the top of the file)');
   process.exit(2);

@@ -42,8 +42,12 @@ describe('settings window', () => {
   it('groups the planet menu: the card on hover, every extra on the rows with its switch, the totals', () => {
     const w = open(new Store(new MemoryStore(), 'x'));
     const groups = Array.from(w.root.querySelectorAll('.group'), (g) => g.textContent);
-    expect(groups.slice(0, 3)).toEqual(['Scheda del pianeta', 'Sulle righe dei pianeti', 'Sotto i pianeti']);
-    for (const name of ['Riempimento depositi', 'Età dei dati', 'Costruzioni in corso', 'Flotte in volo', 'Trasferimenti', 'Ricarica del portale', 'Valore della flotta']) {
+    expect(groups.slice(0, 4)).toEqual(['Leggibilità', 'Scheda del pianeta', 'Sulle righe dei pianeti', 'Riepilogo dell’account']);
+    w.seg('Molto grande', 'Grandezza del menu').click();
+    expect(w.onChange).toHaveBeenLastCalledWith(expect.objectContaining({ size: 'huge' }));
+    w.seg('Nastro', 'Forma del riepilogo').click();
+    expect(w.onChange).toHaveBeenLastCalledWith(expect.objectContaining({ summary: 'ribbon' }));
+    for (const name of ['Riempimento depositi', 'Età dei dati', 'Costruzioni in corso', 'Flotte in volo', 'Trasferimenti', 'Ricarica del portale', 'Valore della flotta', 'Colonna del piano', 'Riepilogo sopra i pianeti', 'Alto contrasto']) {
       expect(w.root.querySelector(`.switch[aria-label="${name}"]`)).not.toBeNull();
     }
     w.root.querySelector<HTMLButtonElement>('.switch[aria-label="Età dei dati"]')!.click();

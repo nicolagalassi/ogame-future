@@ -4,6 +4,8 @@ import { dataAge, renderPlanetMenu } from '../src/modules/planet-menu';
 import { translator } from '../src/core/i18n';
 import { PLANET_LIST_HTML, SNAPSHOT } from './fixtures';
 import { estimateResources } from '../src/engines/resources';
+import { loadMenuSettings, saveMenuSettings, type MenuSettings } from '../src/modules/planet-menu/prefs';
+import { MemoryStore, Store } from '../src/core/storage';
 import { DOCK_ID, dockJournal, renderDock } from '../src/modules/dock';
 import { loadMarks } from '../src/engines/marks';
 
@@ -37,7 +39,7 @@ describe('renderPlanetMenu', () => {
   it('the totals count the cargo in flight, with a line that says how much', () => {
     const go = (flying?: { metal: number; crystal: number; deuterium: number }) => {
       document.body.innerHTML = PLANET_LIST_HTML;
-      renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, flying, settings: { showTotals: true, totalView: 'sum' }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true) });
+      renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, flying, settings: { showTotals: true, totalView: 'sum', summary: 'table' }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true) });
       return document.querySelector('.fut-totals')!;
     };
     expect(go().querySelector('.fut-flyrow')).toBeNull();
@@ -70,7 +72,8 @@ describe('renderPlanetMenu', () => {
     expect(peeks[0]!.textContent).toMatch(/\d/);
     // The planet's own veil (whole planet, on hover): one after a redraw too.
     expect(document.querySelectorAll('#planet-1 a.planetlink > .fut-fleet-peek.fut-peek-planet')).toHaveLength(1);
-    // Totals: each line with its symbol (the resources as the board's pieces), the fleet included.
+    // Totals as a table: each line with its symbol (the resources as the board's pieces), the fleet included.
+    renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot, settings: { showTotals: true, showFleet: true, summary: 'table' }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true) });
     expect(document.querySelectorAll('.fut-totals .fut-tico svg').length).toBe(5);
   });
 
@@ -169,7 +172,7 @@ describe('renderPlanetMenu', () => {
     const onOpenPlanner = vi.fn();
     const onOpenDashboard = vi.fn();
     renderPlanetMenu({
-      doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true },
+      doc: document, entries: readPlanetList(document), snapshot: SNAPSHOT, settings: { showTotals: true, summary: 'table' },
       now: 0, locale: 'it', t, onSync: vi.fn(async () => true),
       onOpenDashboard, onOpenPlanner, planCount: 50, planGap: 1.2e9,
     });
@@ -470,7 +473,7 @@ describe('what the menu grid found (scripts/bench.mjs menu)', () => {
   it('an account that burns more than it makes reads «−», never «+-», and its stock goes down to zero', () => {
     const [first, ...rest] = SNAPSHOT.bodies;
     const burning = { ...first!, production: { metal: 0, crystal: 0, deuterium: -1_000_000 }, resources: { metal: 0, crystal: 0, deuterium: 1_500_000 } };
-    render({ snapshot: { ...SNAPSHOT, bodies: [burning, ...rest] } });
+    render({ snapshot: { ...SNAPSHOT, bodies: [burning, ...rest] }, settings: { showTotals: true, summary: 'table' } });
     expect(document.querySelector('.fut-toolbar .fut-cell-v')!.textContent).toBe('−72,0M MSU/g');
     expect(document.getElementById('planetbarcomponent')?.textContent ?? document.body.textContent).not.toContain('+-');
     expect(document.querySelectorAll('.fut-totals .fut-d .fut-tnum')[1]!.textContent).toBe('−24,0M');
@@ -532,5 +535,72 @@ describe('what the menu grid found (scripts/bench.mjs menu)', () => {
     expect(e.element.querySelector<HTMLElement>('.fut-fl')!.hidden).toBe(false);
     e.element.querySelector('.fut-flights')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     expect(document.getElementById('fut-plan-tip')!.textContent).toMatch(/Flotta: \d.* · Luna \d/);
+  });
+});
+
+describe('the account summary and the size of the menu', () => {
+  const flying = { metal: 1_000_000, crystal: 0, deuterium: 0 };
+  const render = (settings: Partial<MenuSettings>) =>
+    renderPlanetMenu({ doc: document, entries: readPlanetList(document), snapshot: { ...SNAPSHOT, bodies: SNAPSHOT.bodies.map((b) => ({ ...b, levels: { 203: 10 } })) }, flying, settings: { showTotals: true, showFleet: true, ...settings }, now: 0, locale: 'it', t, onSync: vi.fn(async () => true) });
+  const box = () => document.querySelector<HTMLElement>('.fut-totals')!;
+
+  it('every form says the same: stock, daily production, total, in flight, fleet', () => {
+    for (const totalView of ['msu', 'sum'] as const) {
+      for (const summary of ['bar', 'deeds', 'ribbon', 'table'] as const) {
+        render({ summary, totalView });
+        expect(document.querySelectorAll('.fut-totals')).toHaveLength(1);
+        // Read as a screen reader or a pointer would: the figures on show and what they say of themselves.
+        const said = box().textContent + [...box().querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join(' ');
+        const total = totalView === 'sum' ? '671M' : '1,3G';
+        for (const figure of ['332M', '38,1M', '301M', '+240', '+120', '+24', total, '1,0M']) expect(said, `${summary} ${totalView} ${figure}`).toContain(figure);
+        expect(box().querySelector('.fut-fleetrow')!.textContent).toMatch(/\d/);
+      }
+    }
+  });
+
+  it('the bar is split by what each resource counts for; the tiles say how full the storages are', () => {
+    render({ summary: 'bar', totalView: 'sum' });
+    const parts = [...box().querySelectorAll<HTMLElement>('.fut-sum-split span')].map((e) => Number(e.style.flexGrow));
+    expect(parts[0]!).toBeCloseTo(331.9 / 670.9, 2);
+    expect(parts.reduce((a, b) => a + b)).toBeCloseTo(1, 2);
+    render({ summary: 'deeds' });
+    expect(box().querySelector('.fut-sum-deed.fut-m')!.getAttribute('aria-label')).toContain('magazzini pieni al 96%');
+    // No capacity known: nothing claimed.
+    expect(box().querySelector('.fut-sum-deed.fut-c')!.getAttribute('aria-label')).not.toContain('magazzini');
+  });
+
+  it('a click turns the ribbon to the daily figures, and a redraw keeps it so', () => {
+    render({ summary: 'ribbon' });
+    const turn = () => box().querySelector<HTMLButtonElement>('.fut-sum-turn')!;
+    expect(turn().textContent).toBe('332M38,1M301M');
+    turn().click();
+    expect(turn().textContent).toBe('+240+120+24');
+    render({ summary: 'ribbon', showAge: false });
+    expect(turn().getAttribute('aria-pressed')).toBe('true');
+    turn().click();
+    expect(turn().textContent).toBe('332M38,1M301M');
+  });
+
+  it('goes over the planets, the plan column goes away, the contrast and the size come and go', () => {
+    render({ totalsTop: true, showPlan: false, contrast: true, size: 'huge' });
+    const bar = document.getElementById('planetbarcomponent');
+    expect(box().nextElementSibling?.id).toBe('planetList');
+    expect(document.querySelector('.fut-plancol')).toBeNull();
+    expect(document.body.style.getPropertyValue('--fut-zoom')).toBe('1.4');
+    if (bar) expect(bar.classList.contains('fut-contrast')).toBe(true);
+    render({});
+    expect(box().previousElementSibling?.id).toBe('planetList');
+    expect(document.querySelectorAll('.fut-plancol')).toHaveLength(2);
+    expect(document.body.style.getPropertyValue('--fut-zoom')).toBe('');
+  });
+
+  it('keeps the choices, and reads what makes no sense as the default', () => {
+    const store = new Store(new MemoryStore(), 'x');
+    expect(loadMenuSettings(store)).toMatchObject({ summary: 'bar', size: 'normal', totalsTop: false, showPlan: true, contrast: false });
+    saveMenuSettings(store, { showTotals: true, summary: 'ribbon', size: 'large', totalsTop: true, showPlan: false, contrast: true });
+    expect(loadMenuSettings(store)).toMatchObject({ summary: 'ribbon', size: 'large', totalsTop: true, showPlan: false, contrast: true });
+    store.set('planetMenu.summary', 'pie');
+    store.set('planetMenu.size', 'toString');
+    expect(loadMenuSettings(store)).toMatchObject({ summary: 'bar', size: 'normal' });
   });
 });

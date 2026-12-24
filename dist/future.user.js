@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.36.5
+// @version      1.37.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3518,6 +3518,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.37.0",
+      date: "2026-12-24",
+      items: [
+        ["new", {
+          it: "Riepilogo delle risorse ridisegnato e più basso: barra, tessere, nastro o la tabella di prima, anche sopra i pianeti. Si sceglie in Impostazioni, Menu pianeti.",
+          en: "The resource summary is redrawn and shorter: bar, tiles, ribbon or the old table, also above the planets. Choose it in Settings, Planet menu.",
+          fr: "Le résumé des ressources est redessiné et moins haut : barre, tuiles, ruban ou l'ancien tableau, aussi au-dessus des planètes. À choisir dans Réglages, Menu des planètes.",
+          de: "Die Rohstoffübersicht ist neu gezeichnet und niedriger: Balken, Kacheln, Band oder die alte Tabelle, auch über den Planeten. Wählbar in Einstellungen, Planetenmenü."
+        }],
+        ["new", {
+          it: "Menu dei pianeti più grande per chi vede poco: due grandezze in più, alto contrasto e la colonna del piano che si può nascondere.",
+          en: "A larger planet menu for whoever finds it small: two more sizes, high contrast, and a plan column you can hide.",
+          fr: "Menu des planètes plus grand pour mieux voir : deux tailles de plus, contraste élevé et colonne du plan masquable.",
+          de: "Größeres Planetenmenü für bessere Lesbarkeit: zwei weitere Größen, hoher Kontrast und eine ausblendbare Plan-Spalte."
+        }]
+      ]
+    },
+    {
       version: "1.36.5",
       date: "2026-12-24",
       items: [["fix", {
@@ -3615,16 +3633,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Orion, missions under way: rarity and tag carry the same words on every card, and the pencil is back beside the name.",
         fr: "Orion, missions en cours : la rareté et l'étiquette ont les mêmes mots sur toutes les cartes, et le crayon revient à côté du nom.",
         de: "Orion, laufende Missionen: Seltenheit und Schild tragen auf allen Karten dieselben Wörter, und der Stift steht wieder neben dem Namen."
-      }]]
-    },
-    {
-      version: "1.35.14",
-      date: "2026-12-23",
-      items: [["fix", {
-        it: "Orion: il valore di una missione (MSU, MSU/h e se puoi lanciarla) sta sempre nello stesso punto, in cifre grandi, e le ricompense si vedono tutte anche quando sono tante.",
-        en: "Orion: what a mission is worth (MSU, MSU/h and whether you can launch it) is always in the same place, in large figures, and all the rewards show even when there are many.",
-        fr: "Orion : la valeur d'une mission (MSU, MSU/h et si vous pouvez la lancer) est toujours au même endroit, en grands chiffres, et toutes les récompenses se voient même quand il y en a beaucoup.",
-        de: "Orion: Der Wert einer Mission (MSU, MSU/h und ob du sie starten kannst) steht immer an derselben Stelle, in großen Ziffern, und alle Belohnungen sind zu sehen, auch wenn es viele sind."
       }]]
     }
   ];
@@ -4933,7 +4941,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.section.menu": "Menu pianeti",
     "settings.section.mail": "Posta e spiate",
     "settings.section.data": "Dati",
-    "settings.totalsHint": "Risorse e produzione di tutto l’account, sotto i pianeti.",
+    "settings.totalsHint": "Risorse e produzione di tutto l’account.",
     "settings.sim": "Simulatore",
     "settings.simHint": "Il simulatore del pulsante Simula, già con le tue ricerche.",
     "settings.shared": "Spiate condivise dall’alleanza",
@@ -5071,6 +5079,27 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.dockRes.rows": "In colonna",
     "settings.dockRes.off": "Nascoste",
     "totals.sum": "Totale",
+    "totals.perDay": "{v} al giorno",
+    "totals.storage": "magazzini pieni al {pct}%",
+    "totals.turn": "Clic: in cassa o al giorno",
+    "settings.planCol": "Colonna del piano",
+    "settings.planColHint": "Quanti livelli hai in piano su ogni pianeta e luna. Senza, i nomi hanno più spazio.",
+    "settings.totalsTop": "Riepilogo sopra i pianeti",
+    "settings.totalsTopHint": "Subito sotto la barra, invece che in fondo alla lista.",
+    "settings.contrast": "Alto contrasto",
+    "settings.contrastHint": "Cifre bianche e più spesse su righe nere.",
+    "settings.size": "Grandezza del menu",
+    "settings.sizeHint": "Ingrandisce pianeti, cifre, icone e schede. Il menu diventa più largo e il banner del gioco si sposta di altrettanto.",
+    "settings.summary": "Forma del riepilogo",
+    "settings.summaryHint": "Gli stessi numeri, disegnati in un altro modo.",
+    "settings.readingGroup": "Leggibilità",
+    "settings.size.normal": "Normale",
+    "settings.size.large": "Grande",
+    "settings.size.huge": "Molto grande",
+    "settings.summary.bar": "Barra",
+    "settings.summary.deeds": "Tessere",
+    "settings.summary.ribbon": "Nastro",
+    "settings.summary.table": "Tabella",
     "settings.totalView": "Totale nel riepilogo",
     "settings.totalViewHint": "Somma in MSU (3:2:1) o delle tre risorse alla pari.",
     "planetMenu.building": "Costruzione in corso",
@@ -5700,7 +5729,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.cardPart.lifeform": "Forma di vita",
     "settings.cardPart.links": "Collegamenti",
     "settings.rowsGroup": "Sulle righe dei pianeti",
-    "settings.totalsGroup": "Sotto i pianeti",
+    "settings.totalsGroup": "Riepilogo dell’account",
     "settings.storage": "Riempimento depositi",
     "settings.storageHint": "Quanto è pieno il deposito, dietro ogni cifra.",
     "settings.age": "Età dei dati",
@@ -6515,7 +6544,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.section.menu": "Planet menu",
     "settings.section.mail": "Inbox and spying",
     "settings.section.data": "Data",
-    "settings.totalsHint": "Resources and production of the whole account, under the planets.",
+    "settings.totalsHint": "Resources and production of the whole account.",
     "settings.sim": "Simulator",
     "settings.simHint": "The simulator behind Simulate, with your research filled in.",
     "settings.shared": "Spy reports shared by the alliance",
@@ -6653,6 +6682,27 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.dockRes.rows": "In a column",
     "settings.dockRes.off": "Hidden",
     "totals.sum": "Total",
+    "totals.perDay": "{v} a day",
+    "totals.storage": "storages {pct}% full",
+    "totals.turn": "Click: in stock or per day",
+    "settings.planCol": "Plan column",
+    "settings.planColHint": "How many levels you have planned on each planet and moon. Without it, names have more room.",
+    "settings.totalsTop": "Summary above the planets",
+    "settings.totalsTopHint": "Right under the toolbar, instead of at the end of the list.",
+    "settings.contrast": "High contrast",
+    "settings.contrastHint": "White, bolder figures on black rows.",
+    "settings.size": "Menu size",
+    "settings.sizeHint": "Enlarges planets, figures, icons and cards. The menu gets wider and the game’s banner moves by as much.",
+    "settings.summary": "Summary style",
+    "settings.summaryHint": "The same figures, drawn another way.",
+    "settings.readingGroup": "Readability",
+    "settings.size.normal": "Normal",
+    "settings.size.large": "Large",
+    "settings.size.huge": "Very large",
+    "settings.summary.bar": "Bar",
+    "settings.summary.deeds": "Tiles",
+    "settings.summary.ribbon": "Ribbon",
+    "settings.summary.table": "Table",
     "settings.totalView": "Sum in the totals",
     "settings.totalViewHint": "Sum in MSU (3:2:1) or of the three resources at par.",
     "planetMenu.building": "Construction in progress",
@@ -7282,7 +7332,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.cardPart.lifeform": "Lifeform",
     "settings.cardPart.links": "Links",
     "settings.rowsGroup": "On the planet rows",
-    "settings.totalsGroup": "Below the planets",
+    "settings.totalsGroup": "Account summary",
     "settings.storage": "Storage fill",
     "settings.storageHint": "How full the storage is, behind each figure.",
     "settings.age": "Data age",
@@ -8097,7 +8147,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.section.menu": "Menu des planètes",
     "settings.section.mail": "Messagerie et espionnage",
     "settings.section.data": "Données",
-    "settings.totalsHint": "Ressources et production de tout le compte, sous les planètes.",
+    "settings.totalsHint": "Ressources et production de tout le compte.",
     "settings.sim": "Simulateur",
     "settings.simHint": "Le simulateur du bouton Simuler, avec vos recherches.",
     "settings.shared": "Rapports partagés par l’alliance",
@@ -8235,6 +8285,27 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.dockRes.rows": "En colonne",
     "settings.dockRes.off": "Masquées",
     "totals.sum": "Total",
+    "totals.perDay": "{v} par jour",
+    "totals.storage": "entrepôts pleins à {pct} %",
+    "totals.turn": "Clic : en stock ou par jour",
+    "settings.planCol": "Colonne du plan",
+    "settings.planColHint": "Combien de niveaux tu as prévus sur chaque planète et lune. Sans elle, les noms ont plus de place.",
+    "settings.totalsTop": "Résumé au-dessus des planètes",
+    "settings.totalsTopHint": "Juste sous la barre, au lieu du bas de la liste.",
+    "settings.contrast": "Contraste élevé",
+    "settings.contrastHint": "Chiffres blancs et plus épais sur des lignes noires.",
+    "settings.size": "Taille du menu",
+    "settings.sizeHint": "Agrandit planètes, chiffres, icônes et fiches. Le menu s’élargit et la bannière du jeu se décale d’autant.",
+    "settings.summary": "Forme du résumé",
+    "settings.summaryHint": "Les mêmes chiffres, dessinés autrement.",
+    "settings.readingGroup": "Lisibilité",
+    "settings.size.normal": "Normale",
+    "settings.size.large": "Grande",
+    "settings.size.huge": "Très grande",
+    "settings.summary.bar": "Barre",
+    "settings.summary.deeds": "Tuiles",
+    "settings.summary.ribbon": "Ruban",
+    "settings.summary.table": "Tableau",
     "settings.totalView": "Somme dans les totaux",
     "settings.totalViewHint": "Somme en MSU (3:2:1) ou des trois ressources à parité.",
     "planetMenu.building": "Construction en cours",
@@ -8864,7 +8935,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.cardPart.lifeform": "Forme de vie",
     "settings.cardPart.links": "Liens",
     "settings.rowsGroup": "Sur les lignes des planètes",
-    "settings.totalsGroup": "Sous les planètes",
+    "settings.totalsGroup": "Résumé du compte",
     "settings.storage": "Remplissage des hangars",
     "settings.storageHint": "Le remplissage du dépôt, derrière chaque chiffre.",
     "settings.age": "Âge des données",
@@ -9679,7 +9750,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.section.menu": "Planetenmenü",
     "settings.section.mail": "Posteingang und Spionage",
     "settings.section.data": "Daten",
-    "settings.totalsHint": "Rohstoffe und Produktion des ganzen Kontos, unter den Planeten.",
+    "settings.totalsHint": "Rohstoffe und Produktion des ganzen Accounts.",
     "settings.sim": "Simulator",
     "settings.simHint": "Der Simulator hinter Simulieren, mit deinen Forschungen.",
     "settings.shared": "Von der Allianz geteilte Berichte",
@@ -9817,6 +9888,27 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.dockRes.rows": "Untereinander",
     "settings.dockRes.off": "Ausgeblendet",
     "totals.sum": "Summe",
+    "totals.perDay": "{v} pro Tag",
+    "totals.storage": "Speicher zu {pct} % voll",
+    "totals.turn": "Klick: Bestand oder pro Tag",
+    "settings.planCol": "Plan-Spalte",
+    "settings.planColHint": "Wie viele Stufen du auf jedem Planeten und Mond geplant hast. Ohne sie haben Namen mehr Platz.",
+    "settings.totalsTop": "Übersicht über den Planeten",
+    "settings.totalsTopHint": "Direkt unter der Leiste statt am Ende der Liste.",
+    "settings.contrast": "Hoher Kontrast",
+    "settings.contrastHint": "Weiße, dickere Zahlen auf schwarzen Zeilen.",
+    "settings.size": "Größe des Menüs",
+    "settings.sizeHint": "Vergrößert Planeten, Zahlen, Symbole und Karten. Das Menü wird breiter und das Banner des Spiels rückt entsprechend weiter.",
+    "settings.summary": "Form der Übersicht",
+    "settings.summaryHint": "Dieselben Zahlen, anders gezeichnet.",
+    "settings.readingGroup": "Lesbarkeit",
+    "settings.size.normal": "Normal",
+    "settings.size.large": "Groß",
+    "settings.size.huge": "Sehr groß",
+    "settings.summary.bar": "Balken",
+    "settings.summary.deeds": "Kacheln",
+    "settings.summary.ribbon": "Band",
+    "settings.summary.table": "Tabelle",
     "settings.totalView": "Summe in der Übersicht",
     "settings.totalViewHint": "Summe in MSU (3:2:1) oder der drei Rohstoffe gleichwertig.",
     "planetMenu.building": "Bau läuft",
@@ -10446,7 +10538,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.cardPart.lifeform": "Lebensform",
     "settings.cardPart.links": "Links",
     "settings.rowsGroup": "In den Planetenzeilen",
-    "settings.totalsGroup": "Unter den Planeten",
+    "settings.totalsGroup": "Konto-Übersicht",
     "settings.storage": "Speicherfüllung",
     "settings.storageHint": "Wie voll das Lager ist, hinter jeder Zahl.",
     "settings.age": "Alter der Daten",
@@ -11404,6 +11496,11 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "planetMenu.age",
     "planetMenu.queues",
     "planetMenu.gate",
+    "planetMenu.summary",
+    "planetMenu.size",
+    "planetMenu.totalsTop",
+    "planetMenu.contrast",
+    "planetMenu.plan",
     "keys.map",
     "keys.touch",
     "msg.expStyle",
@@ -18981,6 +19078,8 @@ ${key2}`;
   // src/modules/planet-menu/prefs.ts
   var CARD_MODES = ["future", "game", "off"];
   var CARD_PARTS = ["activity", "mines", "facilities", "lifeform", "links"];
+  var SUMMARY_VIEWS = ["bar", "deeds", "ribbon", "table"];
+  var MENU_SIZES = { normal: 1, large: 1.2, huge: 1.4 };
   var MENU_FLAGS = [
     { flag: "showStorage", key: "planetMenu.storage", on: true, group: "rows", label: "settings.storage" },
     { flag: "showAge", key: "planetMenu.age", on: true, group: "rows", label: "settings.age" },
@@ -18989,13 +19088,20 @@ ${key2}`;
     { flag: "showMoves", key: "planetMenu.moves", on: true, group: "rows", label: "settings.moves" },
     { flag: "showGate", key: "planetMenu.gate", on: true, group: "rows", label: "settings.gate" },
     { flag: "showFleet", key: "planetMenu.fleet", on: false, group: "rows", label: "settings.fleetPill" },
-    { flag: "showTotals", key: "planetMenu.totals", on: true, group: "totals", label: "settings.totals" }
+    { flag: "showPlan", key: "planetMenu.plan", on: true, group: "rows", label: "settings.planCol" },
+    { flag: "showTotals", key: "planetMenu.totals", on: true, group: "totals", label: "settings.totals" },
+    { flag: "totalsTop", key: "planetMenu.totalsTop", on: false, group: "totals", label: "settings.totalsTop" },
+    { flag: "contrast", key: "planetMenu.contrast", on: false, group: "reading", label: "settings.contrast" }
   ];
   var isOn = (s, flag) => s[flag] ?? MENU_FLAGS.find((f) => f.flag === flag).on;
   function loadMenuSettings(store) {
     const out = { showTotals: true };
     for (const f of MENU_FLAGS) out[f.flag] = store.get(f.key, f.on);
     out.totalView = store.get("planetMenu.totalView", "msu") === "sum" ? "sum" : "msu";
+    const view2 = store.get("planetMenu.summary", "bar");
+    out.summary = SUMMARY_VIEWS.includes(view2) ? view2 : "bar";
+    const size = store.get("planetMenu.size", "normal");
+    out.size = Object.hasOwn(MENU_SIZES, size) ? size : "normal";
     const card = store.get("planetMenu.card", null);
     out.card = CARD_MODES.includes(card) ? card : store.get("planetMenu.gameTips", true) ? "future" : "off";
     const parts = store.get("planetMenu.cardParts", null);
@@ -19005,9 +19111,573 @@ ${key2}`;
   function saveMenuSettings(store, s) {
     for (const f of MENU_FLAGS) store.set(f.key, isOn(s, f.flag));
     store.set("planetMenu.totalView", s.totalView ?? "msu");
+    store.set("planetMenu.summary", s.summary ?? "bar");
+    store.set("planetMenu.size", s.size ?? "normal");
     store.set("planetMenu.card", s.card ?? "future");
     store.set("planetMenu.cardParts", s.cardParts ?? CARD_PARTS);
   }
+
+  // src/modules/planet-menu/summary.ts
+  var KEYS3 = ["metal", "crystal", "deuterium"];
+  var CLS = { metal: "fut-m", crystal: "fut-c", deuterium: "fut-d" };
+  var WORTH = { msu: { metal: 1, crystal: 1.5, deuterium: 3 }, sum: { metal: 1, crystal: 1, deuterium: 1 } };
+  var ribbonDay = false;
+  function accountFill(snapshot, now) {
+    const held2 = { metal: 0, crystal: 0, deuterium: 0 };
+    const room = { metal: 0, crystal: 0, deuterium: 0 };
+    for (const body of snapshot.bodies) {
+      if (body.type !== "planet") continue;
+      const cap = effectiveStorage(body);
+      const has = estimateResources(body, now);
+      for (const k of KEYS3) {
+        if (cap[k] <= 0) continue;
+        held2[k] += Math.min(has[k], cap[k]);
+        room[k] += cap[k];
+      }
+    }
+    const share = (k) => room[k] > 0 ? held2[k] / room[k] : null;
+    return { metal: share("metal"), crystal: share("crystal"), deuterium: share("deuterium") };
+  }
+  function buildSummary(o) {
+    const { doc, t, locale } = o;
+    const node = (tag, cls, text) => {
+      const e = doc.createElement(tag);
+      e.className = cls;
+      if (text !== void 0) e.textContent = text;
+      return e;
+    };
+    const glyph2 = (name2, cls = "fut-tico") => {
+      const e = node("span", cls);
+      e.innerHTML = iconSvg(name2, 13);
+      return e;
+    };
+    const worth = WORTH[o.totalView];
+    const add = (r) => KEYS3.reduce((sum, k) => sum + r[k] * worth[k], 0);
+    const base3 = totals(o.snapshot, o.now);
+    const stock2 = { metal: base3.stock.metal + o.flying.metal, crystal: base3.stock.crystal + o.flying.crystal, deuterium: base3.stock.deuterium + o.flying.deuterium };
+    const day = { metal: base3.perHour.metal * 24, crystal: base3.perHour.crystal * 24, deuterium: base3.perHour.deuterium * 24 };
+    const flying = add(o.flying);
+    const fmt = (n) => formatUnits(n, locale);
+    const signed = (n) => formatSigned(n, locale);
+    const name = (k) => t(`res.${k}`);
+    const totalName = o.totalView === "sum" ? t("totals.sum") : "MSU";
+    const flyHint = t("totals.flyingHint", { metal: fmt(o.flying.metal), crystal: fmt(o.flying.crystal), deuterium: fmt(o.flying.deuterium) });
+    const box = node("div", `fut-totals fut-sum-${o.view}`);
+    if (o.view === "table") return table();
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", t("settings.totals"));
+    const says = (e, text) => {
+      e.title = text;
+      e.setAttribute("role", "img");
+      e.setAttribute("aria-label", text);
+      return e;
+    };
+    const about = (k) => `${name(k)}: ${fmt(stock2[k])} · ${t("totals.perDay", { v: signed(day[k]) })}`;
+    const head = () => {
+      const line = node("div", "fut-sum-head");
+      const sum = node("span", "fut-sum-total");
+      sum.append(node("b", "", fmt(add(stock2))), node("span", "fut-sum-unit", totalName));
+      line.append(says(sum, `${totalName}: ${fmt(add(stock2))}`), node("span", "fut-sum-day", t("totals.perDay", { v: signed(add(day)) })));
+      return line;
+    };
+    const extras = (words) => {
+      const list = [];
+      const one = (icon2, word, value, hint, cls) => {
+        const e = node("span", `fut-sum-extra ${cls}`);
+        e.append(glyph2(icon2));
+        if (words) e.append(node("span", "fut-sum-word", word));
+        e.append(node("b", "", fmt(value)));
+        list.push(says(e, hint));
+      };
+      if (flying > 0) one("transport", t("totals.flying"), flying, `${t("totals.flying")}: ${fmt(flying)}. ${flyHint}`, "fut-flyrow");
+      if (o.fleet !== null) one("fleetValue", t("planetMenu.fleet"), o.fleet, `${t("planetMenu.fleet")}: ${fmt(o.fleet)}`, "fut-fleetrow");
+      return list;
+    };
+    const foot = () => {
+      const list = extras(true);
+      if (!list.length) return [];
+      const line = node("div", "fut-sum-foot");
+      line.append(...list);
+      return [line];
+    };
+    const figures = (k, cls) => {
+      const e = node("div", `${cls} ${CLS[k]}`);
+      e.append(node("b", "", fmt(stock2[k])), node("span", "fut-sum-day", signed(day[k])));
+      return says(e, about(k));
+    };
+    if (o.view === "bar") {
+      const bar = node("div", "fut-sum-split");
+      bar.setAttribute("aria-hidden", "true");
+      const all2 = add(stock2);
+      for (const k of KEYS3) {
+        const part = node("span", CLS[k]);
+        part.style.flexGrow = String(all2 > 0 ? Math.max(0.02, stock2[k] * worth[k] / all2) : 1);
+        if (!(all2 > 0)) part.classList.add("fut-none");
+        bar.append(part);
+      }
+      const line = node("div", "fut-sum-three");
+      line.append(...KEYS3.map((k) => figures(k, "fut-sum-res")));
+      box.append(head(), bar, line, ...foot());
+    } else if (o.view === "deeds") {
+      const fill = accountFill(o.snapshot, o.now);
+      const line = node("div", "fut-sum-tiles");
+      for (const k of KEYS3) {
+        const deed = figures(k, "fut-sum-deed");
+        const full = fill[k];
+        deed.style.setProperty("--fut-fill", `${Math.round((full ?? 1) * 100)}%`);
+        if (full !== null) says(deed, `${about(k)} · ${t("totals.storage", { pct: Math.round(full * 100) })}`);
+        line.append(deed);
+      }
+      box.append(line, head(), ...foot());
+    } else {
+      const line = node("div", "fut-sum-head");
+      const sum = node("span", "fut-sum-total");
+      sum.append(node("b", "", fmt(add(stock2))), node("span", "fut-sum-day", signed(add(day))));
+      line.append(says(sum, `${totalName}: ${fmt(add(stock2))} · ${t("totals.perDay", { v: signed(add(day)) })}`), ...extras(false));
+      const turn = node("button", "fut-sum-turn");
+      turn.type = "button";
+      const show3 = () => {
+        turn.replaceChildren(...KEYS3.map((k) => {
+          const e = node("span", `fut-sum-res ${CLS[k]}`);
+          e.append(glyph2(k), node("b", "", ribbonDay ? signed(day[k]) : fmt(stock2[k])));
+          return e;
+        }));
+        turn.setAttribute("aria-pressed", String(ribbonDay));
+        const now = `${t(ribbonDay ? "totals.day" : "totals.stock")}. ${KEYS3.map(about).join("; ")}`;
+        turn.title = `${KEYS3.map(about).join("\n")}
+${t("totals.turn")}`;
+        turn.setAttribute("aria-label", now);
+      };
+      turn.addEventListener("click", () => {
+        ribbonDay = !ribbonDay;
+        show3();
+      });
+      show3();
+      box.append(line, turn);
+    }
+    return box;
+    function table() {
+      box.setAttribute("role", "table");
+      const row3 = (cls, cells, icon2) => {
+        const r = node("div", `fut-trow ${cls}`);
+        r.setAttribute("role", "row");
+        cells.forEach((text, i) => {
+          const c = node("span", i ? "fut-tnum" : "fut-tname");
+          c.setAttribute("role", "cell");
+          if (i && text) {
+            c.title = t(i === 1 ? "totals.stock" : "totals.day");
+            c.setAttribute("aria-label", `${c.title}: ${text}`);
+          }
+          if (!i) c.append(glyph2(icon2));
+          c.append(node("span", "fut-tlabel", text));
+          r.append(c);
+        });
+        box.append(r);
+        return r;
+      };
+      for (const k of KEYS3) row3(CLS[k], [name(k), fmt(stock2[k]), signed(day[k])], k);
+      row3("fut-msu", [totalName, fmt(add(stock2)), signed(add(day))], "total");
+      if (flying > 0) row3("fut-flyrow", [t("totals.flying"), fmt(flying), ""], "transport").title = flyHint;
+      if (o.fleet !== null) row3("fut-fleetrow", [t("planetMenu.fleet"), fmt(o.fleet), ""], "fleetValue");
+      return box;
+    }
+  }
+  var FIGURE = "var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed)";
+  var SUMMARY_CSS = `
+.fut-totals .fut-m { --res: ${RES_COLORS.metal}; } .fut-totals .fut-c { --res: ${RES_COLORS.crystal}; } .fut-totals .fut-d { --res: ${RES_COLORS.deuterium}; }
+.fut-totals.fut-sum-bar, .fut-totals.fut-sum-deeds, .fut-totals.fut-sum-ribbon { padding: 0; }
+.fut-totals b { font: ${FIGURE} 16px/18px var(--display); color: var(--text); white-space: nowrap; }
+.fut-sum-day, .fut-sum-unit { font: 400 var(--fut-t-display-stretch, condensed) 13px/15px var(--display); color: var(--label); white-space: nowrap; }
+.fut-sum-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 5px 8px 4px; background: var(--band-2); }
+.fut-sum-head .fut-sum-day { color: var(--on-band); }
+.fut-sum-total { display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; }
+.fut-sum-total b { font-size: 21px; line-height: 22px; }
+.fut-sum-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 3px 8px 5px; }
+.fut-sum-extra { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.fut-sum-extra.fut-flyrow { color: var(--on-band); } .fut-totals .fut-sum-extra.fut-flyrow { font-size: inherit; }
+.fut-sum-extra.fut-fleetrow .fut-tico { color: var(--old); }
+.fut-sum-extra b { font-size: 14px; line-height: 16px; }
+.fut-sum-word { font: 11px/14px var(--body); color: var(--label); }
+.fut-sum-split { display: flex; gap: 2px; height: 7px; background: var(--bg); }
+.fut-sum-split span { flex: 1 1 0; background: var(--res); }
+.fut-sum-split .fut-none { opacity: 0.25; }
+.fut-sum-three { display: grid; grid-template-columns: repeat(3, 1fr); padding: 5px 8px 3px; }
+.fut-sum-three .fut-sum-res { display: flex; flex-direction: column; }
+.fut-sum-three .fut-sum-res b { color: var(--res); }
+.fut-sum-three .fut-sum-res:nth-child(2) { align-items: center; } .fut-sum-three .fut-sum-res:nth-child(3) { align-items: flex-end; }
+.fut-totals.fut-sum-deeds { display: flex; flex-direction: column; gap: 3px; background: none; border-radius: 0; }
+.fut-sum-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.fut-sum-deed { position: relative; display: flex; flex-direction: column; align-items: center; padding: 9px 2px 4px; border-radius: calc(5px * var(--fut-t-round, 1)); background: ${themed("panel-fill")}; overflow: hidden; }
+.fut-sum-deed::before { content: ''; position: absolute; inset: 0 0 auto; height: 5px; background: linear-gradient(90deg, var(--res) var(--fut-fill), color-mix(in srgb, var(--res) 25%, transparent) var(--fut-fill)); }
+.fut-sum-deeds > .fut-sum-head, .fut-sum-deeds > .fut-sum-foot { border-radius: calc(5px * var(--fut-t-round, 1)); }
+.fut-sum-deeds > .fut-sum-foot { padding-top: 5px; background: ${themed("panel-fill")}; }
+.fut-sum-ribbon .fut-sum-head { align-items: center; }
+.fut-sum-ribbon .fut-sum-extra { gap: 3px; } .fut-sum-ribbon .fut-sum-extra b { font-weight: 400; font-size: 13px; color: var(--on-band); }
+.fut-totals .fut-sum-turn { display: flex; justify-content: space-between; gap: 4px; width: 100%; margin: 0; padding: 5px 8px 6px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.fut-sum-turn .fut-sum-res { display: inline-flex; align-items: center; gap: 5px; }
+.fut-sum-turn .fut-tico { color: var(--res); } .fut-sum-turn b { font-size: 15px; line-height: 17px; }
+.fut-sum-turn[aria-pressed="true"] b { color: var(--res); }
+@media (hover: hover) and (pointer: fine) { .fut-totals .fut-sum-turn:hover { background: var(--hover); } }
+.fut-totals .fut-sum-turn:active { background: var(--hover); } .fut-totals .fut-sum-turn:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+`;
+
+  // src/modules/planet-menu/style.ts
+  var MENU_WIDTH = 225;
+  var NATIVE_WIDTH = 137;
+  var L = "#planetbarcomponent #planetList.fut-menu";
+  var MOON_W = 54;
+  var TOTALS_CSS = `
+.fut-totals {
+  box-sizing: border-box; margin-top: 4px; padding: 0 0 4px; border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed("panel-fill")}; overflow: hidden;
+  font: 12px/1.3 var(--body); font-variant-numeric: tabular-nums;
+}
+${SUMMARY_CSS}
+.fut-totals.fut-totals-top { margin: 0 0 4px; }
+.fut-totals .fut-trow { display: grid; grid-template-columns: minmax(0, 1fr) 58px 62px; align-items: center; gap: 6px; min-height: 22px; padding: 2px 8px; }
+.fut-totals .fut-trow + .fut-trow { margin-top: 2px; }
+.fut-totals .fut-tname { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.fut-totals .fut-trow.fut-m .fut-tname, .fut-totals .fut-trow.fut-c .fut-tname, .fut-totals .fut-trow.fut-d .fut-tname { color: var(--res); }
+.fut-totals .fut-tico { flex: none; display: inline-flex; width: 13px; justify-content: center; }
+.fut-totals .fut-tlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+.fut-totals .fut-tnum { text-align: right; white-space: nowrap; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); }
+.fut-totals .fut-tnum:last-child { color: var(--label); font: 400 var(--fut-t-display-stretch, condensed) 13px var(--display); }
+.fut-totals .fut-fleetrow .fut-tname { color: var(--old); }
+.fut-totals .fut-flyrow { font-size: 11px; }
+.fut-totals .fut-flyrow, .fut-totals .fut-flyrow .fut-tname, .fut-totals .fut-flyrow .fut-tlabel { color: var(--muted); }
+.fut-totals .fut-flyrow .fut-tnum { color: var(--text-2); font-size: 13px; }
+.fut-totals .fut-msu { margin: 4px 0 2px; padding-top: 4px; padding-bottom: 4px; background: var(--band-2); }
+.fut-totals .fut-msu .fut-tname, .fut-totals .fut-msu .fut-tlabel { color: var(--text); font-weight: 600; }
+.fut-totals .fut-msu .fut-tico { color: var(--on-band); }
+.fut-totals .fut-msu .fut-tnum { font-size: 15px; }
+.fut-totals .fut-msu .fut-tnum:last-child { color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); }
+
+`;
+  var PLANET_MENU_CSS = `
+#planetbarcomponent, .fut-totals, .fut-plan-tip, .fut-pcard { ${WINDOW_TOKENS} }
+#planetbarcomponent.fut-wide #rechts,
+#planetbarcomponent.fut-wide #cutty,
+#planetbarcomponent.fut-wide #myPlanets { width: calc(${MENU_WIDTH}px * var(--fut-zoom, 1)) !important; }
+#planetbarcomponent #planetList.fut-menu, #planetbarcomponent .fut-toolbar, #planetbarcomponent .fut-totals, .fut-plan-tip, .fut-pcard { zoom: var(--fut-zoom, 1); }
+
+/* GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §1.7 / §3 (the larger sizes too).
+   The wider menu would sit under the skyscraper banner, so the banner is shifted right
+   by exactly the extra width, on every window, as tolerated OGLight does (150px on every
+   screen, docs/OGLIGHT-RULES.md rule 16). The banner is never hidden, resized, faded or
+   covered; on a narrow window it may start past the edge, reached by scrolling. A menu the player made larger
+   moves it by that much more. */
+body.fut-banner-shift #bannerskyscrapercomponent { margin-left: calc(${MENU_WIDTH}px * var(--fut-zoom, 1) - ${NATIVE_WIDTH - 8}px) !important; }
+
+html { background-color: #030408 !important; }
+
+body.fut-on #planetbarcomponent #countColonies { display: none !important; }
+
+${L} { width: 100% !important; display: flex !important; flex-direction: column; gap: 2px; padding: 0 !important; background: none !important; }
+${L} .smallplanet.fut-row {
+  position: relative !important; display: flex !important; flex-direction: row; align-items: stretch;
+  width: 100% !important; height: var(--fut-row-h, 40px) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
+  border: 1px solid ${themed("row-line")}; border-radius: calc(7px * var(--fut-t-round, 1)); background: ${themed("row-fill")} !important; box-shadow: ${themed("row-shadow")}; overflow: hidden; box-sizing: border-box;
+}
+
+${L} a.planetlink {
+  position: relative !important; display: flex !important; align-items: center; gap: 3px;
+  left: auto !important; top: auto !important; flex: 1; min-width: 0; width: auto !important; height: 100% !important;
+  padding: 0 4px 0 28px !important; margin: 0 !important; box-sizing: border-box; overflow: hidden !important;
+  background: none !important; text-decoration: none !important;
+}
+${L} a.planetlink .planetBarSpaceObjectContainer {
+  position: absolute !important; left: -6px !important; top: calc(50% - 20px) !important;
+  width: 40px !important; height: 40px !important; margin: 0 !important; opacity: 0.85;
+}
+${L} .planetBarSpaceObjectHighlightContainer { display: none !important; }
+${L} a.planetlink img.planetPic { position: static !important; width: 40px !important; height: 40px !important; margin: 0 !important; }
+${L} .fut-name {
+  position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column;
+  text-shadow: 0 1px 2px ${themed("shade")}, 0 0 4px ${themed("shade")}, 0 0 6px ${themed("shade")};
+}
+${L} .fut-name .planet-name,
+${L} .fut-name .planet-koords {
+  position: static !important; display: block !important; margin: 0 !important; padding: 0 !important;
+  width: auto !important; max-width: none !important; height: auto !important; line-height: 1.15 !important;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left !important; background: none !important;
+}
+${L} .fut-name .planet-name { font: var(--fut-t-display-weight, 600) 14px/16px var(--display) !important; color: var(--text) !important; }
+${L} .fut-name .planet-koords { font: 400 12px/14px var(--display) !important; font-variant-numeric: tabular-nums; color: var(--text-2) !important; }
+
+${L} .fut-res {
+  position: relative; flex-shrink: 0; width: 42px; display: flex; flex-direction: column; justify-content: center;
+  gap: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/12px var(--display); font-variant-numeric: tabular-nums; text-align: right;
+}
+${L} .fut-cell { display: block; padding: 0 2px; border-radius: calc(2px * var(--fut-t-round, 1)); white-space: nowrap; overflow: hidden; }
+${L} .fut-cell.fut-has-fill {
+  background: linear-gradient(90deg, color-mix(in srgb, currentColor 15%, transparent) var(--fut-fill),
+    ${tint("glare", 4)} var(--fut-fill)) !important;
+}
+${L} .fut-m { color: ${RES_COLORS.metal}; }
+${L} .fut-c { color: ${RES_COLORS.crystal}; }
+${L} .fut-d { color: ${RES_COLORS.deuterium}; }
+${L} .fut-full { color: var(--warn) !important; font-weight: 700; }
+${L} .fut-missing { color: var(--muted); }
+${L} .fut-fleet { display: none; align-items: center; gap: 5px; min-width: 0; font: 400 12px/14px var(--display); font-variant-numeric: tabular-nums; color: #F2A3A3; white-space: nowrap; overflow: hidden; }
+${L} .fut-fleet-peek { display: none; }
+${L} a.moonlink { overflow: visible !important; }
+@media (hover: hover) and (pointer: fine) {
+  ${L} a.planetlink:hover, ${L} a.moonlink:hover { background: var(--line-strong) !important; }
+  ${L} a.planetlink:hover .fut-peek-planet, ${L} a.moonlink:hover .fut-peek-moon { display: flex; }
+  ${L} a.planetlink:hover:has(.fut-peek-planet) .fut-res, ${L} .fut-row:has(a.moonlink:hover .fut-peek-moon) a.planetlink .fut-res { visibility: hidden; }
+}
+${L} a.planetlink:focus-visible .fut-peek-planet, ${L} a.moonlink:focus-visible .fut-peek-moon { display: flex; }
+${L} a.planetlink:focus-visible:has(.fut-peek-planet) .fut-res, ${L} .fut-row:has(a.moonlink:focus-visible .fut-peek-moon) a.planetlink .fut-res { visibility: hidden; }
+${L} .fut-fleet-peek {
+  position: absolute; inset: 0; z-index: 1; align-items: center; justify-content: flex-end; padding: 0 6px 0 0;
+  background: linear-gradient(90deg, ${tint("veil", 15)} 0%, ${tint("veil", 78)} 38%, ${tint("veil", 94)} 70%);
+  pointer-events: none; animation: fut-peek-in 140ms ease-out;
+}
+${L} .fut-peek-v { display: inline-flex; align-items: center; gap: 5px; font: var(--fut-t-display-weight, 600) 15px/1 var(--display); font-variant-numeric: tabular-nums;
+  color: #F2A3A3; white-space: nowrap; text-shadow: 0 1px 2px ${themed("shade")}; }
+${L} .fut-peek-moonmark { display: inline-flex; margin-left: -2px; color: #D8A0A0; }
+${L} .fut-peek-moon { left: auto; right: calc(100% + 1px); width: var(--fut-peek-w, 170px); box-sizing: border-box; }
+@keyframes fut-peek-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { ${L} .fut-fleet-peek { animation: none; } }
+${L} .fut-fleet svg, ${L} .fut-fleet-peek svg { flex: none; }
+@media (hover: none) {
+  ${L} .fut-fleet { display: flex; margin-top: 1px; line-height: 12px; }
+  ${L} .fut-fleet > svg { display: none; }
+  ${L} .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
+  ${L} .fut-name .planet-koords { line-height: 12px !important; }
+}
+${L} .fut-fleet-m { display: inline-flex; align-items: center; gap: 2px; color: #D8A0A0; }
+${L} .fut-line3 { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+${L} .fut-line3 .fut-fleet { flex: none; margin-top: 0; }
+${L} .fut-flights { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 1px; font: var(--fut-t-display-weight, 600) 11px/12px var(--display); white-space: nowrap; }
+${L} .fut-fl { display: inline-flex; align-items: center; gap: 1px; color: var(--tone, var(--text-2)); }
+${L} .fut-fl svg { flex: none; }
+${L} .fut-fl .w { display: inline-flex; }
+${L} .fut-fl .w svg { stroke-width: 3; }
+${L} .fut-fl .n { color: var(--text); font-variant-numeric: tabular-nums; }
+${L} .fut-fl-moon { display: inline-flex; margin-left: 2px; color: var(--muted); }
+${L} .fut-fl-moon svg { width: 9px; height: 9px; }
+${L} .fut-fl-tight { gap: 2px; }
+${L} .fut-fl-tight .fut-fl { gap: 0; }
+${L} .fut-fl-tight .fut-fl-moon { margin-left: 0; }
+${L} .fut-fl-more { color: var(--text-2); }
+${L} .fut-moveline { display: inline-flex; align-items: center; gap: 3px; flex: none; margin-top: 1px; }
+${L} .fut-move { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font: var(--fut-t-display-weight, 600) 11px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
+${L} .fut-move svg { flex: none; stroke-width: 2.6; }
+${L} .fut-move-warn { color: var(--warn); }
+${L} .smallplanet.fut-row.fut-gate-out { overflow: visible !important; clip-path: inset(0 -160px 0 0 round 7px 0 0 7px); }
+${L} .fut-gate-out .fut-plancol { border-radius: 0 calc(6px * var(--fut-t-round, 1)) calc(6px * var(--fut-t-round, 1)) 0; overflow: hidden; }
+${L} .fut-gate {
+  position: absolute; z-index: 3; left: calc(100% + 1px); top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px 0 5px; box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--link) 60%, transparent); border-left: 0; border-radius: 0 calc(6px * var(--fut-t-round, 1)) calc(6px * var(--fut-t-round, 1)) 0;
+  background: color-mix(in srgb, var(--link) 18%, var(--raised)); color: var(--link);
+  font: 700 13px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help;
+}
+${L} .fut-gate svg { flex: none; fill: currentColor; }
+${L} a.moonlink .fut-gate.fut-gate-in {
+  left: 20px; right: 1px; top: 0; bottom: 0; transform: none; height: auto; padding: 0; border: 0; border-radius: 0; background: none;
+  flex-direction: column; justify-content: center; gap: 1px; font: 700 var(--fut-t-display-stretch, condensed) 12px/12px var(--display);
+}
+${L} a.moonlink:has(.fut-gate-in) .fut-res { visibility: hidden; }
+#planetbarcomponent #planetList a.fut-gate-wait img.icon-moon { opacity: 0.45; filter: grayscale(1); }
+#planetbarcomponent .fut-gate-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+${L} .fut-line3 [hidden] { display: none !important; }
+${L} .fut-has-flights .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
+${L} .fut-has-flights .fut-name .planet-koords { line-height: 12px !important; }
+${L} .fut-fleet-m svg { flex: none; opacity: 0.8; }
+${L} a.moonlink {
+  position: relative !important; display: flex !important; align-items: center; justify-content: flex-end;
+  left: auto !important; top: auto !important; right: auto !important; bottom: auto !important;
+  flex-shrink: 0; width: ${MOON_W}px !important; height: 100% !important; margin: 0 !important; padding: 0 2px 0 0 !important;
+  box-sizing: border-box; background: var(--line) !important; border-left: 1px solid var(--line-strong); text-decoration: none !important;
+}
+${L} a.moonlink .planetBarSpaceObjectContainer {
+  position: absolute !important; left: 3px !important; top: 6px !important; width: 16px !important; height: 16px !important;
+  display: flex !important; align-items: center; justify-content: center; margin: 0 !important;
+}
+${L} a.moonlink img.icon-moon { position: static !important; width: 16px !important; height: 16px !important; margin: 0 !important; }
+${L} a.moonlink .fut-res { width: 32px; }
+${L} .fut-nomoon { flex-shrink: 0; width: ${MOON_W}px; border-left: 1px solid var(--line); background: var(--surface); }
+
+${L} a.fut-attack, ${L} a.fut-spy { position: relative; }
+#planetbarcomponent #planetList a.fut-attack {
+  background: ${tint("bad", 24)} !important; box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 0 0 18px ${tint("bad", 60)} !important; }
+#planetbarcomponent #planetList a.fut-spy {
+  background: ${tint("bad", 14)} !important; box-shadow: inset 0 0 0 2px ${tint("bad", 85)}, inset 0 0 12px ${tint("bad", 35)} !important; }
+#planetbarcomponent #planetList a.active.fut-attack, #planetbarcomponent #planetList a.active.fut-spy {
+  box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 4px 0 0 var(--accent), inset 0 0 18px ${tint("bad", 60)} !important; }
+#planetbarcomponent .fut-threat { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+${L} img.fut-noskin { visibility: hidden; }
+${L} .planetBarSpaceObjectContainer:has(img.fut-noskin) {
+  border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--muted), var(--line-strong) 65%, var(--bg)) !important;
+}
+
+${L} a.planetlink.active, ${L} a.moonlink.active {
+  background: ${themed("body-fill-on")} !important; box-shadow: ${themed("body-ring-on")} !important;
+}
+${L} a.planetlink.active .planet-name { color: var(--accent-hi) !important; }
+
+${L} .fut-age {
+  position: absolute; left: 1px; top: 1px; z-index: 2; min-width: 14px; padding: 0 2px; border-radius: calc(4px * var(--fut-t-round, 1));
+  font: 700 11px/13px Arial, sans-serif; text-align: center; background: rgba(5,10,18,0.85);
+}
+${L} a.moonlink .fut-age { left: 1px; top: auto; bottom: 1px; }
+${L} .fut-age-fresh { color: var(--fresh); }
+${L} .fut-age-warm { color: var(--warm); }
+${L} .fut-age-old { color: var(--old); }
+
+${L} .smallplanet .constructionIcon { display: none !important; }
+${L} .fut-queue { position: absolute; left: 2px; bottom: 2px; z-index: 2; display: flex; gap: 2px; padding: 2px; border-radius: calc(6px * var(--fut-t-round, 1)); background: rgba(5,10,18,0.85); }
+${L} .fut-plancol { flex-shrink: 0; display: flex; flex-direction: column; width: 20px; border-left: 1px solid var(--line); background: var(--surface); }
+${L} .fut-plancol > span { flex: 1; min-height: 0; }
+${L} .fut-plancol > :last-child { border-top: 1px solid var(--line-soft); }
+${L} .fut-plan { display: flex; align-items: center; justify-content: center;
+  font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/1 var(--display); color: var(--st); box-shadow: inset 2px 0 0 var(--st); cursor: pointer; outline: none; --st: var(--muted); }
+@media (hover: hover) and (pointer: fine) { ${L} .fut-plan:hover { background: var(--hover); } }
+${L} .fut-plan:active, ${L} .fut-plan:focus-visible { background: var(--hover); }
+${L} .fut-plan:focus-visible { box-shadow: inset 2px 0 0 var(--st), inset 0 0 0 1px var(--accent); }
+${L} .fut-plan-missing { --st: var(--warn); }
+${L} .fut-plan-arriving { --st: var(--link); }
+${L} .fut-plan-arrived { --st: var(--warm); }
+${L} .fut-plan-ready { --st: var(--fresh); }
+${L} .fut-plan-unknown { --st: var(--muted); }
+${L} .fut-q { display: block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+${L} a.moonlink .fut-queue { left: 2px; bottom: auto; top: 1px; padding: 1px 2px; }
+${L} a.moonlink .fut-q { width: 5px; height: 5px; }
+${L} .fut-q-building { color: var(--q-building); }
+${L} .fut-q-research { color: var(--q-research); }
+${L} .fut-q-ship { color: var(--q-ship); }
+${L} .fut-q-lfbuilding { color: var(--q-lfbuilding); }
+${L} .fut-q-lfresearch { color: var(--q-lfresearch); }
+${L} .fut-q-unknown { color: var(--accent); }
+${L} .smallplanet a.alert {
+  position: absolute !important; left: 1px !important; top: auto !important; bottom: 1px !important; right: auto !important; z-index: 3;
+  width: 12px !important; height: 12px !important; border-radius: 50%; box-shadow: 0 0 0 1px var(--bg);
+}
+
+#planetbarcomponent .fut-toolbar {
+  box-sizing: border-box; display: grid !important; height: auto !important; padding: 0 !important; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; margin: 0 0 3px;
+  border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed("band-fill")}; overflow: hidden;
+}
+#planetbarcomponent .fut-toolbar .fut-cell {
+  box-sizing: border-box !important; height: 40px !important; width: auto !important; box-shadow: none !important; border-radius: 0 !important; font: inherit;
+  display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 3px; min-width: 0; padding: 0 6px 0 8px; margin: 0;
+  border: 0 !important; border-right: 2px solid var(--bg) !important; background: none !important; color: inherit; text-align: left; cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-toolbar .fut-cell:hover:not(:disabled) { background: var(--band-2) !important; } }
+@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-toolbar .fut-cell:hover:not(:disabled) .fut-cell-k { color: var(--text); } }
+#planetbarcomponent .fut-toolbar .fut-cell:focus-visible, #planetbarcomponent .fut-tool:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+#planetbarcomponent .fut-toolbar .fut-cell:disabled { cursor: default; }
+#planetbarcomponent .fut-cell-t { display: flex; align-items: center; gap: 5px; min-width: 0; }
+#planetbarcomponent .fut-cell-i { flex: none; display: inline-flex; color: var(--on-band); }
+#planetbarcomponent .fut-cell-k { min-width: 0; font: 11px/12px var(--body); color: var(--on-band); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#planetbarcomponent .fut-cell-v { min-width: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/16px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#planetbarcomponent .fut-cell-v small { margin-left: 2px; font: 11px/14px var(--body); color: var(--on-band); font-weight: 400; }
+#planetbarcomponent .fut-cell-v.fut-warn { color: var(--warn); } #planetbarcomponent .fut-cell-v.fut-ok { color: var(--ok); }
+#planetbarcomponent .fut-side { display: flex; grid-column: 3; grid-row: 1; }
+#planetbarcomponent .fut-colonies {
+  grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px;
+  border-top: 2px solid var(--bg); font: 11px/14px var(--body); color: var(--on-band); white-space: nowrap; cursor: default;
+}
+#planetbarcomponent .fut-colonies b { flex: none; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/16px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+#planetbarcomponent .fut-colonies-free { flex: none; margin-left: auto; color: var(--ok); }
+#planetbarcomponent .fut-tool {
+  position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 32px; padding: 0;
+  border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: var(--on-band); cursor: pointer; height: auto !important; min-height: 0 !important;
+}
+#planetbarcomponent .fut-tool + .fut-tool { border-left: 2px solid var(--bg) !important; }
+#planetbarcomponent .fut-tool svg { width: 16px; height: 16px; }
+@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-tool:hover { background: var(--band-2) !important; color: var(--text); } }
+#planetbarcomponent .fut-tool:disabled { opacity: 0.35; cursor: default; background: none; }
+#planetbarcomponent .fut-tool[aria-expanded="true"] { background: var(--accent-soft) !important; color: var(--accent); }
+#planetbarcomponent .fut-tool.fut-stale { color: var(--warn); }
+#planetbarcomponent .fut-tool.fut-failed { color: var(--bad); }
+#planetbarcomponent .fut-tool.fut-busy svg { animation: fut-spin 1s linear infinite; }
+@keyframes fut-spin { to { transform: rotate(360deg); } }
+
+
+${TOTALS_CSS}
+#planetbarcomponent.fut-contrast { --text: #fff; --text-2: #fff; --label: #E8ECF2; --muted: #D5DBE4; --on-band: #fff; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .smallplanet.fut-row { background: #000 !important; border-color: #6B7789; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu a.moonlink, #planetbarcomponent.fut-contrast #planetList.fut-menu .fut-nomoon, #planetbarcomponent.fut-contrast #planetList.fut-menu .fut-plancol { background: #10151d; border-left-color: #6B7789; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu a.moonlink:not(.active):not(.fut-attack):not(.fut-spy):not(:hover) { background: #10151d !important; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-res { font-weight: 700; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-m { color: #fff; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-c { color: color-mix(in srgb, ${RES_COLORS.crystal} 45%, #fff); }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-d { color: color-mix(in srgb, ${RES_COLORS.deuterium} 45%, #fff); }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-full { color: #FFB454 !important; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-cell.fut-has-fill { background: linear-gradient(90deg, currentColor var(--fut-fill), #3A4454 var(--fut-fill)) 0 100% / 100% 1px no-repeat !important; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-age, #planetbarcomponent.fut-contrast #planetList.fut-menu .fut-queue { background: #000; }
+#planetbarcomponent.fut-contrast .fut-totals, #planetbarcomponent.fut-contrast .fut-totals .fut-sum-deed, #planetbarcomponent.fut-contrast .fut-sum-deeds > .fut-sum-foot { background: #000; }
+#planetbarcomponent.fut-contrast .fut-totals.fut-sum-deeds { background: none; }
+#planetbarcomponent.fut-contrast .fut-totals .fut-sum-three b { color: #fff; }
+
+.fut-plan-tip { position: fixed; z-index: 100000; min-width: 170px; max-width: 260px; padding: 10px 12px; box-sizing: border-box;
+  border: 1px solid var(--line-strong); border-radius: calc(6px * var(--fut-t-round, 1)); background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 100%);
+  box-shadow: 0 6px 18px ${tint("shade", 60)}; color: var(--text-2); font: 11px/1.45 Verdana, Arial, sans-serif; pointer-events: none; }
+.fut-plan-tip .fut-pt-head { display: flex; flex-direction: column; align-items: center; margin-bottom: 6px; }
+.fut-info-tip .fut-pt-items li { color: var(--text-2); }
+${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
+.fut-plan-tip .fut-pt-head b { color: ${themed("glare")}; font-size: 13px; }
+.fut-plan-tip .fut-pt-head span { color: var(--muted); font-size: 11px; }
+.fut-plan-tip .fut-pt-title { display: flex; align-items: center; gap: 5px; padding: 4px 0 3px; border-top: 1px solid var(--line-strong); color: var(--label); font-weight: 700; }
+.fut-plan-tip .fut-pt-items { margin: 0 0 6px; padding: 0; list-style: none; }
+.fut-plan-tip .fut-pt-items li { padding: 1px 0 1px 8px; color: var(--link); position: relative; }
+.fut-plan-tip .fut-pt-items li::before { content: ""; position: absolute; left: 0; top: 7px; width: 3px; height: 3px; border-radius: 50%; background: var(--line-hover); }
+.fut-plan-tip .fut-pt-status { padding-top: 5px; border-top: 1px solid var(--line-strong); }
+.fut-plan-tip .fut-pt-say { font-weight: 700; }
+.fut-plan-tip.fut-plan-missing .fut-pt-say { color: var(--warn); }
+.fut-plan-tip.fut-plan-arriving .fut-pt-say, .fut-plan-tip .fut-pt-sent { color: var(--link) !important; }
+.fut-plan-tip.fut-plan-arrived .fut-pt-say { color: var(--warm); }
+.fut-plan-tip.fut-plan-ready .fut-pt-say { color: var(--fresh); }
+.fut-plan-tip.fut-plan-unknown .fut-pt-say { color: var(--muted); }
+.fut-plan-tip .fut-pt-sent { margin-top: 4px; }
+.fut-plan-tip .fut-pt-res { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; font: 700 12px ${themed("display")}; font-variant-numeric: tabular-nums; }
+.fut-plan-tip .fut-pt-res span { display: inline-flex; align-items: center; gap: 3px; }
+.fut-plan-tip .fut-pt-metal { color: var(--m); } .fut-plan-tip .fut-pt-crystal { color: var(--c); } .fut-plan-tip .fut-pt-deuterium { color: var(--d); }
+
+.fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
+  max-height: calc((100vh - 8px) / var(--fut-zoom, 1)); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px ${tint("shade", 60)};
+  color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
+  animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
+@keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }
+@keyframes fut-pc-fade { from { opacity: 0; } }
+.fut-pcard.fut-pc-instant { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fut-pcard { animation-name: fut-pc-fade; } .fut-pcard.fut-pc-instant { animation: none; } }
+.fut-pcard a { color: var(--link); text-decoration: none; }
+.fut-pcard a:hover, .fut-pcard a:focus-visible { color: var(--text); text-decoration: underline; outline: none; }
+.fut-pc-head { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; background: var(--band); }
+.fut-pc-pic { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.fut-pcard-moon .fut-pc-pic { width: 30px; height: 30px; margin: 4px 7px; }
+.fut-pc-who { display: flex; flex-direction: column; min-width: 0; }
+.fut-pc-who b { font: var(--fut-t-display-weight, 600) 15px/18px var(--display); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fut-pc-co { font: 400 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--on-band); }
+.fut-pc-fact { font-size: 11px; line-height: 15px; color: var(--label); }
+.fut-pcard a.fut-pc-lf { color: var(--q-lfbuilding); }
+.fut-pc-sec { padding: 6px 10px 7px; background: var(--surface); }
+.fut-pc-h { display: block; margin-bottom: 3px; font: var(--fut-t-display-weight, 600) 11px/14px var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--label); }
+.fut-pcard a.fut-pc-h { color: var(--label); }
+.fut-pcard a.fut-pc-h::after { content: " ›"; }
+.fut-pc-act { margin: 0; padding: 0; list-style: none; }
+.fut-pc-act li { padding: 1px 0; color: var(--text-2); }
+.fut-pc-act li.fut-pc-bad { color: var(--bad); font-weight: 600; }
+.fut-pc-act li.fut-pc-warn { color: var(--warn); }
+.fut-pc-mines { display: flex; gap: 14px; font: var(--fut-t-display-weight, 600) 16px/20px var(--display); font-variant-numeric: tabular-nums; }
+.fut-pc-mines span { display: inline-flex; align-items: center; gap: 4px; }
+.fut-pc-metal { color: var(--m); } .fut-pc-crystal { color: var(--c); } .fut-pc-deuterium { color: var(--d); }
+.fut-pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 12px; margin-top: 2px; }
+.fut-pc-lv { display: flex; gap: 6px; justify-content: space-between; min-width: 0; font-size: 11px; line-height: 15px; }
+.fut-pc-lv .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label); }
+.fut-pc-lv b { font: var(--fut-t-display-weight, 600) 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+.fut-pc-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.fut-pcard a.fut-pc-a { display: block; padding: 5px 4px; background: var(--surface); text-align: center; font-size: 11px; line-height: 14px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out); }
+.fut-pcard a.fut-pc-a:active { transform: scale(0.97); }
+.fut-pcard a.fut-pc-a:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
+.fut-pcard a.fut-pc-a:last-child:nth-child(3n+2) { grid-column: span 2; }
+.fut-pcard a.fut-pc-a:hover, .fut-pcard a.fut-pc-a:focus-visible { background: var(--hover); text-decoration: none; box-shadow: inset 0 -2px 0 var(--accent); }
+`;
 
   // src/engines/planner.ts
   var PLAN_KEY = "planner";
@@ -19276,7 +19946,7 @@ ${key2}`;
   }
 
   // src/engines/account.ts
-  var KEYS3 = ["metal", "crystal", "deuterium"];
+  var KEYS4 = ["metal", "crystal", "deuterium"];
   var msu2 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
   var metalPackages = (cost, metalPerDay2) => metalPerDay2 > 0 ? msu2(cost) / metalPerDay2 : null;
   var metalPerDay = (snapshot) => {
@@ -19359,7 +20029,7 @@ ${key2}`;
   function summarize(rows) {
     const stock2 = { metal: 0, crystal: 0, deuterium: 0 };
     const perHour = { metal: 0, crystal: 0, deuterium: 0 };
-    for (const row3 of rows) for (const k of KEYS3) {
+    for (const row3 of rows) for (const k of KEYS4) {
       stock2[k] += row3.amount[k];
       perHour[k] += row3.perHour[k];
     }
@@ -19380,10 +20050,10 @@ ${key2}`;
     const missing2 = entries.filter((e) => e.planetId && !known.has(e.planetId) || e.moonId && !known.has(e.moonId));
     const planets = rows.filter((r) => r.type === "planet");
     const minHours = (r) => {
-      const hours = KEYS3.map((k) => r.hoursToFull[k]).filter((h5) => h5 !== null);
+      const hours = KEYS4.map((k) => r.hoursToFull[k]).filter((h5) => h5 !== null);
       return hours.length ? Math.min(...hours) : null;
     };
-    const full = planets.filter((r) => minHours(r) === 0 || r.fill !== null && KEYS3.some((k) => r.fill[k] >= 0.9));
+    const full = planets.filter((r) => minHours(r) === 0 || r.fill !== null && KEYS4.some((k) => r.fill[k] >= 0.9));
     const soon = planets.filter((r) => !full.includes(r) && (minHours(r) ?? Infinity) <= SOON_FULL_HOURS);
     const idle = planets.filter((r) => r.idle === true && (!ctx.todo || ctx.todo.has(r.id)) && !ctx.ready?.has(r.id));
     const stale = rows.filter((r) => r.ageMinutes > STALE_MINUTES);
@@ -22478,6 +23148,8 @@ input.field { width: 190px; }
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: calc(9px * var(--fut-t-round, 1)); }
 .keygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
 .keygrid + .row { margin-top: 12px; }
+.sum-preview { box-sizing: border-box; display: flex; justify-content: center; padding: 6px 12px 12px; background: var(--raised); }
+.sum-preview .fut-totals { width: 225px; margin: 0; }
 .keyrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px 6px 10px;
   border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); }
 .keyrow .g, .keyrow .g span { display: inline-flex; color: var(--accent); }
@@ -23204,7 +23876,21 @@ input.field { width: 190px; }
           partsBox.append(b);
         }
         const flagRow = (f) => row3(t(f.label), t(`${f.label}Hint`), yesNo(isOn(menu, f.flag), (v) => setMenu({ [f.flag]: v })));
+        const summaryPreview = () => {
+          const live = doc.querySelector(".fut-totals");
+          if (!live || !isOn(menu, "showTotals")) return [];
+          const box = el4("div", "sum-preview");
+          box.inert = true;
+          box.setAttribute("aria-hidden", "true");
+          const style2 = el4("style");
+          style2.textContent = TOTALS_CSS;
+          box.append(style2, live.cloneNode(true));
+          return [box];
+        };
         body.append(
+          group(t("settings.readingGroup"), icon(doc, "eye", 16)),
+          row3(t("settings.size"), t("settings.sizeHint"), choice(Object.keys(MENU_SIZES).map((v) => [v, t(`settings.size.${v}`)]), menu.size ?? "normal", (v) => setMenu({ size: v }))),
+          ...MENU_FLAGS.filter((f) => f.group === "reading").map(flagRow),
           group(t("settings.cardGroup"), icon(doc, "planet", 16)),
           row3(t("settings.card"), t("settings.cardHint"), choice(CARD_MODES.map((m) => [m, t(`settings.card.${m}`)]), mode, (v) => setMenu({ card: v }))),
           row3(t("settings.cardParts"), t("settings.cardPartsHint"), partsBox),
@@ -23212,6 +23898,8 @@ input.field { width: 190px; }
           ...MENU_FLAGS.filter((f) => f.group === "rows").map(flagRow),
           group(t("settings.totalsGroup"), icon(doc, "chart", 16)),
           ...MENU_FLAGS.filter((f) => f.group === "totals").map(flagRow),
+          row3(t("settings.summary"), t("settings.summaryHint"), choice(SUMMARY_VIEWS.map((v) => [v, t(`settings.summary.${v}`)]), menu.summary ?? "bar", (v) => setMenu({ summary: v }), !isOn(menu, "showTotals"))),
+          ...summaryPreview(),
           row3(t("settings.totalView"), t("settings.totalViewHint"), choice([["msu", "MSU 3:2:1"], ["sum", "1:1:1"]], menu.totalView ?? "msu", (v) => setMenu({ totalView: v }), !isOn(menu, "showTotals")))
         );
         const dock = dockJournal(store.get(DOCK_JOURNAL_KEY, null));
@@ -23915,342 +24603,6 @@ input.field { width: 190px; }
     return out;
   }
 
-  // src/modules/planet-menu/style.ts
-  var MENU_WIDTH = 225;
-  var NATIVE_WIDTH = 137;
-  var L = "#planetbarcomponent #planetList.fut-menu";
-  var MOON_W = 54;
-  var PLANET_MENU_CSS = `
-#planetbarcomponent, .fut-totals, .fut-plan-tip, .fut-pcard { ${WINDOW_TOKENS} }
-#planetbarcomponent.fut-wide #rechts,
-#planetbarcomponent.fut-wide #cutty,
-#planetbarcomponent.fut-wide #myPlanets { width: ${MENU_WIDTH}px !important; }
-
-/* GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §1.7 / §3.
-   The wider menu would sit under the skyscraper banner, so the banner is shifted right
-   by exactly the extra width, on every window, as tolerated OGLight does (150px on every
-   screen, docs/OGLIGHT-RULES.md rule 16). The banner is never hidden, resized, faded or
-   covered; on a narrow window it may start past the edge, reached by scrolling. */
-body.fut-banner-shift #bannerskyscrapercomponent { margin-left: ${MENU_WIDTH - NATIVE_WIDTH + 8}px !important; }
-
-html { background-color: #030408 !important; }
-
-body.fut-on #planetbarcomponent #countColonies { display: none !important; }
-
-${L} { width: 100% !important; display: flex !important; flex-direction: column; gap: 2px; padding: 0 !important; background: none !important; }
-${L} .smallplanet.fut-row {
-  position: relative !important; display: flex !important; flex-direction: row; align-items: stretch;
-  width: 100% !important; height: var(--fut-row-h, 40px) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
-  border: 1px solid ${themed("row-line")}; border-radius: calc(7px * var(--fut-t-round, 1)); background: ${themed("row-fill")} !important; box-shadow: ${themed("row-shadow")}; overflow: hidden; box-sizing: border-box;
-}
-
-${L} a.planetlink {
-  position: relative !important; display: flex !important; align-items: center; gap: 3px;
-  left: auto !important; top: auto !important; flex: 1; min-width: 0; width: auto !important; height: 100% !important;
-  padding: 0 4px 0 28px !important; margin: 0 !important; box-sizing: border-box; overflow: hidden !important;
-  background: none !important; text-decoration: none !important;
-}
-${L} a.planetlink .planetBarSpaceObjectContainer {
-  position: absolute !important; left: -6px !important; top: calc(50% - 20px) !important;
-  width: 40px !important; height: 40px !important; margin: 0 !important; opacity: 0.85;
-}
-${L} .planetBarSpaceObjectHighlightContainer { display: none !important; }
-${L} a.planetlink img.planetPic { position: static !important; width: 40px !important; height: 40px !important; margin: 0 !important; }
-${L} .fut-name {
-  position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column;
-  text-shadow: 0 1px 2px ${themed("shade")}, 0 0 4px ${themed("shade")}, 0 0 6px ${themed("shade")};
-}
-${L} .fut-name .planet-name,
-${L} .fut-name .planet-koords {
-  position: static !important; display: block !important; margin: 0 !important; padding: 0 !important;
-  width: auto !important; max-width: none !important; height: auto !important; line-height: 1.15 !important;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left !important; background: none !important;
-}
-${L} .fut-name .planet-name { font: var(--fut-t-display-weight, 600) 14px/16px var(--display) !important; color: var(--text) !important; }
-${L} .fut-name .planet-koords { font: 400 12px/14px var(--display) !important; font-variant-numeric: tabular-nums; color: var(--text-2) !important; }
-
-${L} .fut-res {
-  position: relative; flex-shrink: 0; width: 42px; display: flex; flex-direction: column; justify-content: center;
-  gap: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/12px var(--display); font-variant-numeric: tabular-nums; text-align: right;
-}
-${L} .fut-cell { display: block; padding: 0 2px; border-radius: calc(2px * var(--fut-t-round, 1)); white-space: nowrap; overflow: hidden; }
-${L} .fut-cell.fut-has-fill {
-  background: linear-gradient(90deg, color-mix(in srgb, currentColor 15%, transparent) var(--fut-fill),
-    ${tint("glare", 4)} var(--fut-fill)) !important;
-}
-${L} .fut-m, .fut-totals .fut-m .fut-tname { color: ${RES_COLORS.metal}; }
-${L} .fut-c, .fut-totals .fut-c .fut-tname { color: ${RES_COLORS.crystal}; }
-${L} .fut-d, .fut-totals .fut-d .fut-tname { color: ${RES_COLORS.deuterium}; }
-${L} .fut-full { color: var(--warn) !important; font-weight: 700; }
-${L} .fut-missing { color: var(--muted); }
-${L} .fut-fleet { display: none; align-items: center; gap: 5px; min-width: 0; font: 400 12px/14px var(--display); font-variant-numeric: tabular-nums; color: #F2A3A3; white-space: nowrap; overflow: hidden; }
-${L} .fut-fleet-peek { display: none; }
-${L} a.moonlink { overflow: visible !important; }
-@media (hover: hover) and (pointer: fine) {
-  ${L} a.planetlink:hover, ${L} a.moonlink:hover { background: var(--line-strong) !important; }
-  ${L} a.planetlink:hover .fut-peek-planet, ${L} a.moonlink:hover .fut-peek-moon { display: flex; }
-  ${L} a.planetlink:hover:has(.fut-peek-planet) .fut-res, ${L} .fut-row:has(a.moonlink:hover .fut-peek-moon) a.planetlink .fut-res { visibility: hidden; }
-}
-${L} a.planetlink:focus-visible .fut-peek-planet, ${L} a.moonlink:focus-visible .fut-peek-moon { display: flex; }
-${L} a.planetlink:focus-visible:has(.fut-peek-planet) .fut-res, ${L} .fut-row:has(a.moonlink:focus-visible .fut-peek-moon) a.planetlink .fut-res { visibility: hidden; }
-${L} .fut-fleet-peek {
-  position: absolute; inset: 0; z-index: 1; align-items: center; justify-content: flex-end; padding: 0 6px 0 0;
-  background: linear-gradient(90deg, ${tint("veil", 15)} 0%, ${tint("veil", 78)} 38%, ${tint("veil", 94)} 70%);
-  pointer-events: none; animation: fut-peek-in 140ms ease-out;
-}
-${L} .fut-peek-v { display: inline-flex; align-items: center; gap: 5px; font: var(--fut-t-display-weight, 600) 15px/1 var(--display); font-variant-numeric: tabular-nums;
-  color: #F2A3A3; white-space: nowrap; text-shadow: 0 1px 2px ${themed("shade")}; }
-${L} .fut-peek-moonmark { display: inline-flex; margin-left: -2px; color: #D8A0A0; }
-${L} .fut-peek-moon { left: auto; right: calc(100% + 1px); width: var(--fut-peek-w, 170px); box-sizing: border-box; }
-@keyframes fut-peek-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { ${L} .fut-fleet-peek { animation: none; } }
-${L} .fut-fleet svg, ${L} .fut-fleet-peek svg { flex: none; }
-@media (hover: none) {
-  ${L} .fut-fleet { display: flex; margin-top: 1px; line-height: 12px; }
-  ${L} .fut-fleet > svg { display: none; }
-  ${L} .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
-  ${L} .fut-name .planet-koords { line-height: 12px !important; }
-}
-${L} .fut-fleet-m { display: inline-flex; align-items: center; gap: 2px; color: #D8A0A0; }
-${L} .fut-line3 { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
-${L} .fut-line3 .fut-fleet { flex: none; margin-top: 0; }
-${L} .fut-flights { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 1px; font: var(--fut-t-display-weight, 600) 11px/12px var(--display); white-space: nowrap; }
-${L} .fut-fl { display: inline-flex; align-items: center; gap: 1px; color: var(--tone, var(--text-2)); }
-${L} .fut-fl svg { flex: none; }
-${L} .fut-fl .w { display: inline-flex; }
-${L} .fut-fl .w svg { stroke-width: 3; }
-${L} .fut-fl .n { color: var(--text); font-variant-numeric: tabular-nums; }
-${L} .fut-fl-moon { display: inline-flex; margin-left: 2px; color: var(--muted); }
-${L} .fut-fl-moon svg { width: 9px; height: 9px; }
-${L} .fut-fl-tight { gap: 2px; }
-${L} .fut-fl-tight .fut-fl { gap: 0; }
-${L} .fut-fl-tight .fut-fl-moon { margin-left: 0; }
-${L} .fut-fl-more { color: var(--text-2); }
-${L} .fut-moveline { display: inline-flex; align-items: center; gap: 3px; flex: none; margin-top: 1px; }
-${L} .fut-move { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font: var(--fut-t-display-weight, 600) 11px/12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
-${L} .fut-move svg { flex: none; stroke-width: 2.6; }
-${L} .fut-move-warn { color: var(--warn); }
-${L} .smallplanet.fut-row.fut-gate-out { overflow: visible !important; clip-path: inset(0 -160px 0 0 round 7px 0 0 7px); }
-${L} .fut-gate-out .fut-plancol { border-radius: 0 calc(6px * var(--fut-t-round, 1)) calc(6px * var(--fut-t-round, 1)) 0; overflow: hidden; }
-${L} .fut-gate {
-  position: absolute; z-index: 3; left: calc(100% + 1px); top: 50%; transform: translateY(-50%);
-  display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px 0 5px; box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--link) 60%, transparent); border-left: 0; border-radius: 0 calc(6px * var(--fut-t-round, 1)) calc(6px * var(--fut-t-round, 1)) 0;
-  background: color-mix(in srgb, var(--link) 18%, var(--raised)); color: var(--link);
-  font: 700 13px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help;
-}
-${L} .fut-gate svg { flex: none; fill: currentColor; }
-${L} a.moonlink .fut-gate.fut-gate-in {
-  left: 20px; right: 1px; top: 0; bottom: 0; transform: none; height: auto; padding: 0; border: 0; border-radius: 0; background: none;
-  flex-direction: column; justify-content: center; gap: 1px; font: 700 var(--fut-t-display-stretch, condensed) 12px/12px var(--display);
-}
-${L} a.moonlink:has(.fut-gate-in) .fut-res { visibility: hidden; }
-#planetbarcomponent #planetList a.fut-gate-wait img.icon-moon { opacity: 0.45; filter: grayscale(1); }
-#planetbarcomponent .fut-gate-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-${L} .fut-line3 [hidden] { display: none !important; }
-${L} .fut-has-flights .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
-${L} .fut-has-flights .fut-name .planet-koords { line-height: 12px !important; }
-${L} .fut-fleet-m svg { flex: none; opacity: 0.8; }
-.fut-totals .fut-fleetrow .fut-tname { color: var(--old); }
-.fut-totals .fut-flyrow { font-size: 11px; }
-.fut-totals .fut-flyrow, .fut-totals .fut-flyrow .fut-tname, .fut-totals .fut-flyrow .fut-tlabel { color: var(--muted); }
-.fut-totals .fut-flyrow .fut-tnum { color: var(--text-2); font-size: 13px; }
-
-${L} a.moonlink {
-  position: relative !important; display: flex !important; align-items: center; justify-content: flex-end;
-  left: auto !important; top: auto !important; right: auto !important; bottom: auto !important;
-  flex-shrink: 0; width: ${MOON_W}px !important; height: 100% !important; margin: 0 !important; padding: 0 2px 0 0 !important;
-  box-sizing: border-box; background: var(--line) !important; border-left: 1px solid var(--line-strong); text-decoration: none !important;
-}
-${L} a.moonlink .planetBarSpaceObjectContainer {
-  position: absolute !important; left: 3px !important; top: 6px !important; width: 16px !important; height: 16px !important;
-  display: flex !important; align-items: center; justify-content: center; margin: 0 !important;
-}
-${L} a.moonlink img.icon-moon { position: static !important; width: 16px !important; height: 16px !important; margin: 0 !important; }
-${L} a.moonlink .fut-res { width: 32px; }
-${L} .fut-nomoon { flex-shrink: 0; width: ${MOON_W}px; border-left: 1px solid var(--line); background: var(--surface); }
-
-${L} a.fut-attack, ${L} a.fut-spy { position: relative; }
-#planetbarcomponent #planetList a.fut-attack {
-  background: ${tint("bad", 24)} !important; box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 0 0 18px ${tint("bad", 60)} !important; }
-#planetbarcomponent #planetList a.fut-spy {
-  background: ${tint("bad", 14)} !important; box-shadow: inset 0 0 0 2px ${tint("bad", 85)}, inset 0 0 12px ${tint("bad", 35)} !important; }
-#planetbarcomponent #planetList a.active.fut-attack, #planetbarcomponent #planetList a.active.fut-spy {
-  box-shadow: inset 0 0 0 2px ${STATE_COLORS.bad}, inset 4px 0 0 var(--accent), inset 0 0 18px ${tint("bad", 60)} !important; }
-#planetbarcomponent .fut-threat { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-${L} img.fut-noskin { visibility: hidden; }
-${L} .planetBarSpaceObjectContainer:has(img.fut-noskin) {
-  border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--muted), var(--line-strong) 65%, var(--bg)) !important;
-}
-
-${L} a.planetlink.active, ${L} a.moonlink.active {
-  background: ${themed("body-fill-on")} !important; box-shadow: ${themed("body-ring-on")} !important;
-}
-${L} a.planetlink.active .planet-name { color: var(--accent-hi) !important; }
-
-${L} .fut-age {
-  position: absolute; left: 1px; top: 1px; z-index: 2; min-width: 14px; padding: 0 2px; border-radius: calc(4px * var(--fut-t-round, 1));
-  font: 700 11px/13px Arial, sans-serif; text-align: center; background: rgba(5,10,18,0.85);
-}
-${L} a.moonlink .fut-age { left: 1px; top: auto; bottom: 1px; }
-${L} .fut-age-fresh { color: var(--fresh); }
-${L} .fut-age-warm { color: var(--warm); }
-${L} .fut-age-old { color: var(--old); }
-
-${L} .smallplanet .constructionIcon { display: none !important; }
-${L} .fut-queue { position: absolute; left: 2px; bottom: 2px; z-index: 2; display: flex; gap: 2px; padding: 2px; border-radius: calc(6px * var(--fut-t-round, 1)); background: rgba(5,10,18,0.85); }
-${L} .fut-plancol { flex-shrink: 0; display: flex; flex-direction: column; width: 20px; border-left: 1px solid var(--line); background: var(--surface); }
-${L} .fut-plancol > span { flex: 1; min-height: 0; }
-${L} .fut-plancol > :last-child { border-top: 1px solid var(--line-soft); }
-${L} .fut-plan { display: flex; align-items: center; justify-content: center;
-  font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/1 var(--display); color: var(--st); box-shadow: inset 2px 0 0 var(--st); cursor: pointer; outline: none; --st: var(--muted); }
-@media (hover: hover) and (pointer: fine) { ${L} .fut-plan:hover { background: var(--hover); } }
-${L} .fut-plan:active, ${L} .fut-plan:focus-visible { background: var(--hover); }
-${L} .fut-plan:focus-visible { box-shadow: inset 2px 0 0 var(--st), inset 0 0 0 1px var(--accent); }
-${L} .fut-plan-missing { --st: var(--warn); }
-${L} .fut-plan-arriving { --st: var(--link); }
-${L} .fut-plan-arrived { --st: var(--warm); }
-${L} .fut-plan-ready { --st: var(--fresh); }
-${L} .fut-plan-unknown { --st: var(--muted); }
-${L} .fut-q { display: block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-${L} a.moonlink .fut-queue { left: 2px; bottom: auto; top: 1px; padding: 1px 2px; }
-${L} a.moonlink .fut-q { width: 5px; height: 5px; }
-${L} .fut-q-building { color: var(--q-building); }
-${L} .fut-q-research { color: var(--q-research); }
-${L} .fut-q-ship { color: var(--q-ship); }
-${L} .fut-q-lfbuilding { color: var(--q-lfbuilding); }
-${L} .fut-q-lfresearch { color: var(--q-lfresearch); }
-${L} .fut-q-unknown { color: var(--accent); }
-${L} .smallplanet a.alert {
-  position: absolute !important; left: 1px !important; top: auto !important; bottom: 1px !important; right: auto !important; z-index: 3;
-  width: 12px !important; height: 12px !important; border-radius: 50%; box-shadow: 0 0 0 1px var(--bg);
-}
-
-#planetbarcomponent .fut-toolbar {
-  box-sizing: border-box; display: grid !important; height: auto !important; padding: 0 !important; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; margin: 0 0 3px;
-  border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed("band-fill")}; overflow: hidden;
-}
-#planetbarcomponent .fut-toolbar .fut-cell {
-  box-sizing: border-box !important; height: 40px !important; width: auto !important; box-shadow: none !important; border-radius: 0 !important; font: inherit;
-  display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 3px; min-width: 0; padding: 0 6px 0 8px; margin: 0;
-  border: 0 !important; border-right: 2px solid var(--bg) !important; background: none !important; color: inherit; text-align: left; cursor: pointer;
-}
-@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-toolbar .fut-cell:hover:not(:disabled) { background: var(--band-2) !important; } }
-@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-toolbar .fut-cell:hover:not(:disabled) .fut-cell-k { color: var(--text); } }
-#planetbarcomponent .fut-toolbar .fut-cell:focus-visible, #planetbarcomponent .fut-tool:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
-#planetbarcomponent .fut-toolbar .fut-cell:disabled { cursor: default; }
-#planetbarcomponent .fut-cell-t { display: flex; align-items: center; gap: 5px; min-width: 0; }
-#planetbarcomponent .fut-cell-i { flex: none; display: inline-flex; color: var(--on-band); }
-#planetbarcomponent .fut-cell-k { min-width: 0; font: 11px/12px var(--body); color: var(--on-band); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#planetbarcomponent .fut-cell-v { min-width: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/16px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#planetbarcomponent .fut-cell-v small { margin-left: 2px; font: 11px/14px var(--body); color: var(--on-band); font-weight: 400; }
-#planetbarcomponent .fut-cell-v.fut-warn { color: var(--warn); } #planetbarcomponent .fut-cell-v.fut-ok { color: var(--ok); }
-#planetbarcomponent .fut-side { display: flex; grid-column: 3; grid-row: 1; }
-#planetbarcomponent .fut-colonies {
-  grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px;
-  border-top: 2px solid var(--bg); font: 11px/14px var(--body); color: var(--on-band); white-space: nowrap; cursor: default;
-}
-#planetbarcomponent .fut-colonies b { flex: none; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/16px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
-#planetbarcomponent .fut-colonies-free { flex: none; margin-left: auto; color: var(--ok); }
-#planetbarcomponent .fut-tool {
-  position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 32px; padding: 0;
-  border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: var(--on-band); cursor: pointer; height: auto !important; min-height: 0 !important;
-}
-#planetbarcomponent .fut-tool + .fut-tool { border-left: 2px solid var(--bg) !important; }
-#planetbarcomponent .fut-tool svg { width: 16px; height: 16px; }
-@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-tool:hover { background: var(--band-2) !important; color: var(--text); } }
-#planetbarcomponent .fut-tool:disabled { opacity: 0.35; cursor: default; background: none; }
-#planetbarcomponent .fut-tool[aria-expanded="true"] { background: var(--accent-soft) !important; color: var(--accent); }
-#planetbarcomponent .fut-tool.fut-stale { color: var(--warn); }
-#planetbarcomponent .fut-tool.fut-failed { color: var(--bad); }
-#planetbarcomponent .fut-tool.fut-busy svg { animation: fut-spin 1s linear infinite; }
-@keyframes fut-spin { to { transform: rotate(360deg); } }
-
-
-.fut-totals {
-  box-sizing: border-box; margin-top: 4px; padding: 0 0 4px; border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed("panel-fill")}; overflow: hidden;
-  font: 12px/1.3 var(--body); font-variant-numeric: tabular-nums;
-}
-.fut-totals .fut-trow { display: grid; grid-template-columns: minmax(0, 1fr) 58px 62px; align-items: center; gap: 6px; min-height: 22px; padding: 2px 8px; }
-.fut-totals .fut-trow + .fut-trow { margin-top: 2px; }
-.fut-totals .fut-tname { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; overflow: hidden; }
-.fut-totals .fut-tico { flex: none; display: inline-flex; width: 13px; justify-content: center; }
-.fut-totals .fut-tlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
-.fut-totals .fut-tnum { text-align: right; white-space: nowrap; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); }
-.fut-totals .fut-tnum:last-child { color: var(--label); font: 400 var(--fut-t-display-stretch, condensed) 13px var(--display); }
-.fut-totals .fut-msu { margin: 4px 0 2px; padding-top: 4px; padding-bottom: 4px; background: var(--band-2); }
-.fut-totals .fut-msu .fut-tname, .fut-totals .fut-msu .fut-tlabel { color: var(--text); font-weight: 600; }
-.fut-totals .fut-msu .fut-tico { color: var(--on-band); }
-.fut-totals .fut-msu .fut-tnum { font-size: 15px; }
-.fut-totals .fut-msu .fut-tnum:last-child { color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); }
-
-.fut-plan-tip { position: fixed; z-index: 100000; min-width: 170px; max-width: 260px; padding: 10px 12px; box-sizing: border-box;
-  border: 1px solid var(--line-strong); border-radius: calc(6px * var(--fut-t-round, 1)); background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 100%);
-  box-shadow: 0 6px 18px ${tint("shade", 60)}; color: var(--text-2); font: 11px/1.45 Verdana, Arial, sans-serif; pointer-events: none; }
-.fut-plan-tip .fut-pt-head { display: flex; flex-direction: column; align-items: center; margin-bottom: 6px; }
-.fut-info-tip .fut-pt-items li { color: var(--text-2); }
-${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
-.fut-plan-tip .fut-pt-head b { color: ${themed("glare")}; font-size: 13px; }
-.fut-plan-tip .fut-pt-head span { color: var(--muted); font-size: 11px; }
-.fut-plan-tip .fut-pt-title { display: flex; align-items: center; gap: 5px; padding: 4px 0 3px; border-top: 1px solid var(--line-strong); color: var(--label); font-weight: 700; }
-.fut-plan-tip .fut-pt-items { margin: 0 0 6px; padding: 0; list-style: none; }
-.fut-plan-tip .fut-pt-items li { padding: 1px 0 1px 8px; color: var(--link); position: relative; }
-.fut-plan-tip .fut-pt-items li::before { content: ""; position: absolute; left: 0; top: 7px; width: 3px; height: 3px; border-radius: 50%; background: var(--line-hover); }
-.fut-plan-tip .fut-pt-status { padding-top: 5px; border-top: 1px solid var(--line-strong); }
-.fut-plan-tip .fut-pt-say { font-weight: 700; }
-.fut-plan-tip.fut-plan-missing .fut-pt-say { color: var(--warn); }
-.fut-plan-tip.fut-plan-arriving .fut-pt-say, .fut-plan-tip .fut-pt-sent { color: var(--link) !important; }
-.fut-plan-tip.fut-plan-arrived .fut-pt-say { color: var(--warm); }
-.fut-plan-tip.fut-plan-ready .fut-pt-say { color: var(--fresh); }
-.fut-plan-tip.fut-plan-unknown .fut-pt-say { color: var(--muted); }
-.fut-plan-tip .fut-pt-sent { margin-top: 4px; }
-.fut-plan-tip .fut-pt-res { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; font: 700 12px ${themed("display")}; font-variant-numeric: tabular-nums; }
-.fut-plan-tip .fut-pt-res span { display: inline-flex; align-items: center; gap: 3px; }
-.fut-plan-tip .fut-pt-metal { color: var(--m); } .fut-plan-tip .fut-pt-crystal { color: var(--c); } .fut-plan-tip .fut-pt-deuterium { color: var(--d); }
-
-.fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
-  max-height: calc(100vh - 8px); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px ${tint("shade", 60)};
-  color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
-  animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
-@keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }
-@keyframes fut-pc-fade { from { opacity: 0; } }
-.fut-pcard.fut-pc-instant { animation: none; }
-@media (prefers-reduced-motion: reduce) { .fut-pcard { animation-name: fut-pc-fade; } .fut-pcard.fut-pc-instant { animation: none; } }
-.fut-pcard a { color: var(--link); text-decoration: none; }
-.fut-pcard a:hover, .fut-pcard a:focus-visible { color: var(--text); text-decoration: underline; outline: none; }
-.fut-pc-head { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; background: var(--band); }
-.fut-pc-pic { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
-.fut-pcard-moon .fut-pc-pic { width: 30px; height: 30px; margin: 4px 7px; }
-.fut-pc-who { display: flex; flex-direction: column; min-width: 0; }
-.fut-pc-who b { font: var(--fut-t-display-weight, 600) 15px/18px var(--display); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fut-pc-co { font: 400 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--on-band); }
-.fut-pc-fact { font-size: 11px; line-height: 15px; color: var(--label); }
-.fut-pcard a.fut-pc-lf { color: var(--q-lfbuilding); }
-.fut-pc-sec { padding: 6px 10px 7px; background: var(--surface); }
-.fut-pc-h { display: block; margin-bottom: 3px; font: var(--fut-t-display-weight, 600) 11px/14px var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--label); }
-.fut-pcard a.fut-pc-h { color: var(--label); }
-.fut-pcard a.fut-pc-h::after { content: " ›"; }
-.fut-pc-act { margin: 0; padding: 0; list-style: none; }
-.fut-pc-act li { padding: 1px 0; color: var(--text-2); }
-.fut-pc-act li.fut-pc-bad { color: var(--bad); font-weight: 600; }
-.fut-pc-act li.fut-pc-warn { color: var(--warn); }
-.fut-pc-mines { display: flex; gap: 14px; font: var(--fut-t-display-weight, 600) 16px/20px var(--display); font-variant-numeric: tabular-nums; }
-.fut-pc-mines span { display: inline-flex; align-items: center; gap: 4px; }
-.fut-pc-metal { color: var(--m); } .fut-pc-crystal { color: var(--c); } .fut-pc-deuterium { color: var(--d); }
-.fut-pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 12px; margin-top: 2px; }
-.fut-pc-lv { display: flex; gap: 6px; justify-content: space-between; min-width: 0; font-size: 11px; line-height: 15px; }
-.fut-pc-lv .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label); }
-.fut-pc-lv b { font: var(--fut-t-display-weight, 600) 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
-.fut-pc-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
-.fut-pcard a.fut-pc-a { display: block; padding: 5px 4px; background: var(--surface); text-align: center; font-size: 11px; line-height: 14px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out); }
-.fut-pcard a.fut-pc-a:active { transform: scale(0.97); }
-.fut-pcard a.fut-pc-a:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
-.fut-pcard a.fut-pc-a:last-child:nth-child(3n+2) { grid-column: span 2; }
-.fut-pcard a.fut-pc-a:hover, .fut-pcard a.fut-pc-a:focus-visible { background: var(--hover); text-decoration: none; box-shadow: inset 0 -2px 0 var(--accent); }
-`;
-
   // src/engines/jumpgate.ts
   var GATE_KEY = "jumpgate.ready";
   var LEVEL_CAP = 15;
@@ -24387,11 +24739,13 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     doc.getElementById(CARD_ID2)?.remove();
     openFor = null;
   }
+  var menuZoom = (doc) => Number(doc.body.style.getPropertyValue("--fut-zoom")) || 1;
   function place2(doc, card, link) {
     const row3 = (link.closest(".smallplanet") ?? link).getBoundingClientRect();
     const vh = doc.defaultView?.innerHeight ?? 800;
-    card.style.left = `${Math.max(4, row3.left - 8 - card.offsetWidth)}px`;
-    card.style.top = `${Math.max(4, Math.min(row3.top - 6, vh - card.offsetHeight - 4))}px`;
+    const zoom = menuZoom(doc);
+    card.style.left = `${Math.max(4, row3.left - 8 - card.offsetWidth * zoom) / zoom}px`;
+    card.style.top = `${Math.max(4, Math.min(row3.top - 6, vh - card.offsetHeight * zoom - 4)) / zoom}px`;
   }
   function show(doc, link, instant = false) {
     if (openFor === link && doc.getElementById(CARD_ID2)) return;
@@ -24732,6 +25086,17 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     });
     return b;
   }
+  function placeTip(doc, tip, anchor) {
+    const box = anchor.getBoundingClientRect();
+    const zoom = menuZoom(doc);
+    const w = tip.offsetWidth * zoom;
+    const h5 = tip.offsetHeight * zoom;
+    const vw = doc.defaultView?.innerWidth ?? 1200;
+    const vh = doc.defaultView?.innerHeight ?? 800;
+    const left = box.right + 10 + w > vw ? box.left - 10 - w : box.right + 10;
+    tip.style.left = `${Math.max(4, left) / zoom}px`;
+    tip.style.top = `${Math.max(4, Math.min(box.top + box.height / 2 - h5 / 2, vh - h5 - 4)) / zoom}px`;
+  }
   function showPlanTip(doc, anchor, mark2, o, where) {
     doc.getElementById(TIP_ID)?.remove();
     const tip = el3(doc, "div", `fut-plan-tip fut-plan-${mark2.state}`);
@@ -24772,15 +25137,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     }
     tip.append(head, title, list, status);
     doc.body.append(tip);
-    const box = anchor.getBoundingClientRect();
-    const view2 = doc.defaultView;
-    const w = tip.offsetWidth;
-    const hgt = tip.offsetHeight;
-    const vw = view2?.innerWidth ?? 1200;
-    const vh = view2?.innerHeight ?? 800;
-    const left = box.right + 10 + w > vw ? box.left - 10 - w : box.right + 10;
-    tip.style.left = `${Math.max(4, left)}px`;
-    tip.style.top = `${Math.max(4, Math.min(box.top + box.height / 2 - hgt / 2, vh - hgt - 4))}px`;
+    placeTip(doc, tip, anchor);
   }
   function clearPlanetMenu(doc) {
     closeCard(doc);
@@ -24926,18 +25283,12 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     for (const line of lines) list.append(el3(doc, "li", "", line));
     tip.append(head, list);
     doc.body.append(tip);
-    const box = anchor.getBoundingClientRect();
-    const view2 = doc.defaultView;
-    const vw = view2?.innerWidth ?? 1200;
-    const vh = view2?.innerHeight ?? 800;
-    const left = box.right + 10 + tip.offsetWidth > vw ? box.left - 10 - tip.offsetWidth : box.right + 10;
-    tip.style.left = `${Math.max(4, left)}px`;
-    tip.style.top = `${Math.max(4, Math.min(box.top + box.height / 2 - tip.offsetHeight / 2, vh - tip.offsetHeight - 4))}px`;
+    placeTip(doc, tip, anchor);
     const close = (e) => {
       doc.removeEventListener("click", close, true);
       if (!anchor.contains(e.target)) tip.remove();
     };
-    (view2 ?? globalThis).setTimeout(() => doc.addEventListener("click", close, true), 0);
+    (doc.defaultView ?? globalThis).setTimeout(() => doc.addEventListener("click", close, true), 0);
   }
   var noteOf = /* @__PURE__ */ new WeakMap();
   var fleetWords = (node) => {
@@ -25125,6 +25476,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     clearPlanetMenu(doc);
     doc.getElementById("planetbarcomponent")?.classList.add("fut-wide");
     doc.body.classList.add("fut-banner-shift", "fut-on");
+    const zoom = MENU_SIZES[o.settings.size ?? "normal"];
+    if (zoom === 1) doc.body.style.removeProperty("--fut-zoom");
+    else doc.body.style.setProperty("--fut-zoom", String(zoom));
+    doc.getElementById("planetbarcomponent")?.classList.toggle("fut-contrast", isOn(o.settings, "contrast"));
     list.classList.add("fut-menu");
     const byId = new Map((o.snapshot?.bodies ?? []).map((b) => [b.id, b]));
     const view2 = { fleet: o.settings.showFleet === true, t: o.t };
@@ -25198,7 +25553,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         gap = el3(doc, "span", "fut-nomoon");
         link?.after(gap);
       }
-      {
+      if (isOn(o.settings, "showPlan")) {
         const col = el3(doc, "span", "fut-plancol");
         const pb = planBadge(doc, entry.planetId ? o.planMarks?.[String(entry.planetId)] : void 0, o, { id: entry.planetId, name: entry.name, coords: entry.coords, moon: false });
         const moonName = entry.moonLink?.querySelector("img")?.getAttribute("alt") || entry.name;
@@ -25227,48 +25582,21 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const colonies = (doc.getElementById("countColonies")?.textContent ?? "").replace(/\s+/g, " ").trim();
     list.before(toolbar(o, colonies));
     if (o.snapshot && isOn(o.settings, "showTotals")) {
-      const base3 = totals(o.snapshot, o.now);
-      const perHour = base3.perHour;
-      const fly = o.flying ?? { metal: 0, crystal: 0, deuterium: 0 };
-      const stock2 = { metal: base3.stock.metal + fly.metal, crystal: base3.stock.crystal + fly.crystal, deuterium: base3.stock.deuterium + fly.deuterium };
-      const msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
-      const box = el3(doc, "div", "fut-totals");
-      box.setAttribute("role", "table");
-      const row3 = (cls, cells, glyph2) => {
-        const r = el3(doc, "div", `fut-trow ${cls}`.trim());
-        r.setAttribute("role", "row");
-        cells.forEach((text, i) => {
-          const c = el3(doc, "span", i ? "fut-tnum" : "fut-tname");
-          c.setAttribute("role", "cell");
-          if (i && text) {
-            c.title = o.t(i === 1 ? "totals.stock" : "totals.day");
-            c.setAttribute("aria-label", `${c.title}: ${text}`);
-          }
-          if (!i && glyph2) {
-            const ico = el3(doc, "span", "fut-tico");
-            ico.innerHTML = iconSvg(glyph2, 13);
-            c.append(ico);
-          }
-          c.append(el3(doc, "span", "fut-tlabel", text));
-          r.append(c);
-        });
-        box.append(r);
-      };
-      const line = (label, value, rate, cls, glyph2) => row3(cls, [label, formatUnits(value, o.locale), formatSigned(rate * 24, o.locale)], glyph2);
-      line(o.t("res.metal"), stock2.metal, perHour.metal, "fut-m", "metal");
-      line(o.t("res.crystal"), stock2.crystal, perHour.crystal, "fut-c", "crystal");
-      line(o.t("res.deuterium"), stock2.deuterium, perHour.deuterium, "fut-d", "deuterium");
-      const plain2 = (r) => r.metal + r.crystal + r.deuterium;
-      if (o.settings.totalView === "sum") line(o.t("totals.sum"), plain2(stock2), plain2(perHour), "fut-msu", "total");
-      else line("MSU", msu3(stock2), msu3(perHour), "fut-msu", "total");
-      const flyTotal = o.settings.totalView === "sum" ? plain2(fly) : msu3(fly);
-      if (flyTotal > 0) {
-        row3("fut-flyrow", [o.t("totals.flying"), formatUnits(flyTotal, o.locale), ""], "transport");
-        const r = box.lastElementChild;
-        r.title = o.t("totals.flyingHint", { metal: formatUnits(fly.metal, o.locale), crystal: formatUnits(fly.crystal, o.locale), deuterium: formatUnits(fly.deuterium, o.locale) });
-      }
-      if (view2.fleet) row3("fut-fleetrow", [o.t("planetMenu.fleet"), formatUnits(o.snapshot.bodies.reduce((sum, b) => sum + fleetValue(b), 0), o.locale), ""], "fleetValue");
-      list.after(box);
+      const top = isOn(o.settings, "totalsTop");
+      const box = buildSummary({
+        doc,
+        snapshot: o.snapshot,
+        now: o.now,
+        locale: o.locale,
+        t: o.t,
+        flying: o.flying ?? { metal: 0, crystal: 0, deuterium: 0 },
+        fleet: view2.fleet ? o.snapshot.bodies.reduce((sum, b) => sum + fleetValue(b), 0) : null,
+        totalView: o.settings.totalView ?? "msu",
+        view: o.settings.summary ?? "bar"
+      });
+      box.classList.toggle("fut-totals-top", top);
+      if (top) list.before(box);
+      else list.after(box);
     }
   }
 
@@ -25387,7 +25715,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   }
 
   // src/engines/roi.ts
-  var KEYS4 = ["metal", "crystal", "deuterium"];
+  var KEYS5 = ["metal", "crystal", "deuterium"];
   var MINE_ID = { metal: 1, crystal: 2, deuterium: 3 };
   var PLASMA = 122;
   var ASTRO = 124;
@@ -25397,7 +25725,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   var MOON_ONLY = /* @__PURE__ */ new Set([41, 42, 43]);
   var DEFAULT_RATES = { metal: 3, crystal: 2, deuterium: 1 };
   function inMetal(r, rates) {
-    return KEYS4.reduce((sum, k) => sum + (rates[k] > 0 ? r[k] * rates.metal / rates[k] : 0), 0);
+    return KEYS5.reduce((sum, k) => sum + (rates[k] > 0 ? r[k] * rates.metal / rates[k] : 0), 0);
   }
   function mineBase(mine, level2, position, maxTemp, speed) {
     const k = speed * level2 * Math.pow(1.1, level2);
@@ -25468,7 +25796,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         production: { ...body.production }
       };
       const flat = { metal: 30 * speed, crystal: 15 * speed, deuterium: 0 };
-      for (const k of KEYS4) {
+      for (const k of KEYS5) {
         const b = base2(p, k, speed);
         p.mult[k] = b > 0 ? Math.max(1, (body.production[k] - flat[k]) / b) : 1;
       }
@@ -25490,12 +25818,12 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const scale = () => (count3 + extra) / count3;
     const accountBase = () => {
       const out2 = zero();
-      for (const p of state) for (const k of KEYS4) out2[k] += base2(p, k, speed);
+      for (const p of state) for (const k of KEYS5) out2[k] += base2(p, k, speed);
       return out2;
     };
     const addEverywhere = (share) => {
       for (const p of state)
-        for (const k of KEYS4) {
+        for (const k of KEYS5) {
           p.mult[k] += share[k];
           p.production[k] += base2(p, k, speed) * share[k];
         }
@@ -25517,7 +25845,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       };
       const all2 = accountBase();
       for (const p2 of state) {
-        for (const k of KEYS4) {
+        for (const k of KEYS5) {
           const id = MINE_ID[k];
           const L2 = lvl2(p2, id);
           const gain = zero();
@@ -25529,7 +25857,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
           const L2 = lvl2(p2, id);
           if (!open(lfLocked, p2.input.id, id, L2)) continue;
           const gain = zero();
-          KEYS4.forEach((k, c) => gain[k] = (building(p2, id, c, L2 + 1) - building(p2, id, c, L2)) * base2(p2, k, speed));
+          KEYS5.forEach((k, c) => gain[k] = (building(p2, id, c, L2 + 1) - building(p2, id, c, L2)) * base2(p2, k, speed));
           consider({ kind: "lfBuilding", id, ...where(p2), from: L2, to: L2 + 1, cost: levelCost(id, L2 + 1, discount(p2, id)), gain });
         }
         const boostersNow = LF_RESEARCH_BOOSTERS.reduce((s, [b, c]) => s + building(p2, b, c), 0);
@@ -25543,7 +25871,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
             const row3 = LF_RESEARCH_BONUS[r.id];
             if (!row3 || !LF_PRODUCTION_RESEARCH.includes(r.id)) continue;
             const delta = researchFactor(p2, r.id, lfLevels, boostersNext) - researchFactor(p2, r.id, lfLevels, boostersNow);
-            KEYS4.forEach((k, c) => gain[k] += (row3[c] ?? 0) * lvl2(p2, r.id) * delta * all2[k] * scale());
+            KEYS5.forEach((k, c) => gain[k] += (row3[c] ?? 0) * lvl2(p2, r.id) * delta * all2[k] * scale());
           }
           consider({ kind: "lfBuilding", id, ...where(p2), from: L2, to: L2 + 1, cost: levelCost(id, L2 + 1, discount(p2, id)), gain });
         }
@@ -25554,16 +25882,16 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
           if (!open(lfLocked, p2.input.id, r.id, L2)) continue;
           const f = researchFactor(p2, r.id, lfLevels);
           const gain = zero();
-          KEYS4.forEach((k, c) => gain[k] = (row3[c] ?? 0) * f * all2[k] * scale());
+          KEYS5.forEach((k, c) => gain[k] = (row3[c] ?? 0) * f * all2[k] * scale());
           consider({ kind: "lfResearch", id: r.id, ...where(p2), from: L2, to: L2 + 1, cost: levelCost(r.id, L2 + 1, discount(p2, r.id)), gain, guessed: r.guessed });
         }
       }
       const plasmaGain = zero();
-      for (const k of KEYS4) plasmaGain[k] = all2[k] * PLASMA_RATE[k] * scale();
+      for (const k of KEYS5) plasmaGain[k] = all2[k] * PLASMA_RATE[k] * scale();
       consider({ kind: "plasma", id: PLASMA, from: plasma, to: plasma + 1, cost: levelCost(PLASMA, plasma + 1, plasmaDiscount()), gain: plasmaGain });
       const next = astro % 2 === 1 ? astro + 2 : astro + 1;
       const avg = zero();
-      for (const p2 of state) for (const k of KEYS4) avg[k] += p2.production[k] / count3;
+      for (const p2 of state) for (const k of KEYS5) avg[k] += p2.production[k] / count3;
       consider({ kind: "astro", id: ASTRO, from: astro, to: next, cost: addCost(rangeCost(ASTRO, astro + 1, next), colonyCost), gain: avg });
       const step = best;
       if (!step) break;
@@ -25574,10 +25902,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         p.production[step.mine] += step.gain[step.mine];
       } else if (step.kind === "lfBuilding" && p) {
         const share = zero();
-        KEYS4.forEach((k, c) => share[k] = building(p, step.id, c, step.to) - building(p, step.id, c, step.from));
+        KEYS5.forEach((k, c) => share[k] = building(p, step.id, c, step.to) - building(p, step.id, c, step.from));
         p.levels[String(step.id)] = step.to;
         if (LF_PRODUCTION_BUILDINGS.includes(step.id)) {
-          for (const k of KEYS4) {
+          for (const k of KEYS5) {
             p.mult[k] += share[k];
             p.production[k] += base2(p, k, speed) * share[k];
           }
