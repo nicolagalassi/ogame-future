@@ -555,8 +555,6 @@
   "round.options": "Cosa saltare",
   "round.skipAway": "Salta chi è in vacanza o bannato",
   "round.away": "saltati perché in vacanza o bannati: {n}",
-  "round.fresh": "Salta i sistemi visti da meno di",
-  "round.fresh0": "non saltare",
   "round.unread": "Giocatori di cui Future non ha ancora l'elenco dei pianeti: {n}. Apri la loro scheda per averli tutti nel giro.",
   "marks.sort": "Ordina",
   "marks.sort.fleet": "Flotta",

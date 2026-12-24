@@ -35,7 +35,7 @@ import { PLAYER_STATUS_KEY, statusOf, type SeenStatuses } from '../../engines/pl
 import { ranksKey, universeRanks, type UniverseRanks } from '../../data/universe-ranks';
 import { asFlag, FLAGS, loadMarks, MARKS_KEY, mergeOsyncTargets, mergePtreTargets, notePlayer, ptreTargets, rememberRecent, renamePlayers, type Flag, type Marks } from '../../engines/marks';
 import { ageParts, gonePlanetsOf, nextCoords, planetsByPlayer, planetsOf, type PlanetLine, POSITIONS_KEY, POSITIONS_SURE_KEY, type Positions, type Seen, type SeenActivity } from '../../engines/positions';
-import { beginRound, FRESH_CHOICES, loadRound, planRound, ROUND_KEY, visit, type Round, type RoundPlan } from '../../engines/round';
+import { arrive, beginRound, goTo, loadRound, planRound, ROUND_KEY, stopAt, visit, type Round, type RoundPlan } from '../../engines/round';
 import { latestSpies, SPY_BOARD_KEY, spyKey, type SpyBoard, type SpyEntry } from '../../engines/raids';
 import { flagButton, markIcon, MARKS_CSS } from './picker';
 import { mergePtrePlanets } from '../../engines/ptre-galaxy';
@@ -289,7 +289,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .round .opts { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
 .round .opts label { justify-content: space-between; color: var(--text-2); }
 .round .opts input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
-.round .opts select { flex: none; height: 26px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text); font: inherit; }
 .round .opts p { margin: 0; color: var(--label); font-size: 11px; line-height: 1.4; }
 @media (pointer: coarse) { .round .go { height: 34px; } .sort button { padding: 8px 0; } .round .where2 .ib { width: 34px; height: 30px; } }
 @media (prefers-reduced-motion: reduce) { .round .sw, .round .sw::after, .round .go { transition: none; } }
@@ -518,7 +517,7 @@ export function galaxyDrawn(): void {
   loadingSince = 0;
   if (last) {
     const round = readRound(last.store);
-    const seen = round.on ? visit(round, shownSystem(last.doc)) : round;
+    const seen = round.on ? arrive(round, shownSystem(last.doc)) : round;
     if (seen !== round) last.store.set(ROUND_KEY, seen);
   }
   refreshSide();
@@ -526,29 +525,33 @@ export function galaxyDrawn(): void {
 
 /**
  * M: the next coordinates of the open sheet after the system on screen, round the end; with the round of the whole
- * list on, that round's next system. One press, one system (AGENTS.md §1.1).
+ * list on, that round's next system. One press, one system at most (AGENTS.md §1.1): when the next player's planet is in
+ * the system already on screen, only the list moves on.
  */
 export function nextInSide(doc: Document, now = Date.now()): boolean {
   if (loadingSince && now - loadingSince < LOAD_WAIT) return true;
   const root = doc.getElementById(SIDE_ID)?.shadowRoot;
   const round = last ? readRound(last.store) : null;
   if (root && last && round?.on) {
-    let now2 = visit(round, shownSystem(doc));
+    const here = shownSystem(doc);
+    let now2 = arrive(round, here);
     let { next } = roundOf(last, now2).plan;
     // Over: the next press begins it again, with the list as it is now.
     if (!next) {
-      now2 = visit(beginRound(now2, now2.tab, listOf(last, now2.tab).map((p) => p.id), now), shownSystem(doc));
+      now2 = beginRound(now2, now2.tab, listOf(last, now2.tab).map((p) => p.id), now);
       next = roundOf(last, now2).plan.next;
     }
-    if (now2 !== round) last.store.set(ROUND_KEY, now2);
+    const onScreen = next?.system === here;
+    if (next) now2 = onScreen ? visit(now2, next) : goTo(now2, next);
+    last.store.set(ROUND_KEY, now2);
     if (!next) return false;
     // Someone else's sheet would stay on screen while the galaxy shows this player: back to the list, on their planets.
     const view = readView(last);
     if (view.player !== null && view.player !== next.player) {
       last.store.set(VIEW_KEY, { ...view, player: null, flagTab: now2.tab });
       refreshSide();
-    }
-    if (showInGalaxy(doc, next.coords)) loadingSince = now;
+    } else if (onScreen) refreshSide();
+    if (!onScreen && showInGalaxy(doc, next.coords)) loadingSince = now;
     return true;
   }
   // The planets of the list only: those no longer the player's (listed apart) are not part of the round.
@@ -705,7 +708,13 @@ function roundBar(o: SideOptions, tab: string, round: Round, listed?: Listed[]):
   sw.type = 'checkbox';
   sw.setAttribute('role', 'switch');
   sw.checked = on;
-  sw.addEventListener('change', () => save(sw.checked ? visit(beginRound(round, tab, listOf(o, tab).map((p) => p.id), Date.now()), shownSystem(doc)) : { ...round, on: false }));
+  sw.addEventListener('change', () => {
+    if (!sw.checked) return save({ ...round, on: false });
+    const begun = beginRound(round, tab, listOf(o, tab).map((p) => p.id), Date.now());
+    const first = roundOf(o, begun).plan.next;
+    // Already on the first one: M goes to the second.
+    save(first && first.system === shownSystem(doc) ? visit(begun, first) : begun);
+  });
   label.append(sw, h(doc, 'span', '', t('round.title')));
   label.title = t('round.hint');
   line.append(label);
@@ -730,7 +739,7 @@ function roundBar(o: SideOptions, tab: string, round: Round, listed?: Listed[]):
   const where = h(doc, 'div', 'where2');
   const text = h(doc, 'span');
   const here = shownSystem(doc);
-  const now = plan.stops.find((s) => s.system === here);
+  const now = stopAt(round, plan.stops, here);
   const stop = (key: string, s: { player: number; system: string }) => text.append(doc.createTextNode(`${text.childNodes.length ? ' · ' : ''}${t(key)} `), h(doc, 'b', '', nameOf(s.player)), doc.createTextNode(` ${s.system}`));
   if (now) stop('round.now', now);
   // The same player again: the coordinates are enough, and they stay in sight.
@@ -751,19 +760,7 @@ function roundBar(o: SideOptions, tab: string, round: Round, listed?: Listed[]):
   check.checked = round.skipAway;
   check.addEventListener('change', () => save({ ...round, skipAway: check.checked }));
   away.append(h(doc, 'span', '', t('round.skipAway')), check);
-  const fresh = h(doc, 'label');
-  const select = h(doc, 'select');
-  for (const min of FRESH_CHOICES) {
-    const c = h(doc, 'option', '', min === 0 ? t('round.fresh0') : min < 60 ? `${min} ${t('marks.unit.m')}` : `${min / 60} ${t('marks.unit.h')}`);
-    c.value = String(min);
-    c.selected = round.fresh === min;
-    select.append(c);
-  }
-  // Typing here must not reach the game's keys nor Future's shortcuts.
-  for (const ev of ['keydown', 'keyup', 'keypress'] as const) select.addEventListener(ev, (e) => e.stopPropagation());
-  select.addEventListener('change', () => save({ ...round, fresh: Number(select.value) }));
-  fresh.append(h(doc, 'span', '', t('round.fresh')), select);
-  opts.append(away, fresh);
+  opts.append(away);
   if (plan.away) opts.append(h(doc, 'p', '', t('round.away', { n: plan.away })));
   const unread = list.filter((p) => !p.read).length;
   if (unread) opts.append(h(doc, 'p', '', t('round.unread', { n: unread })));
@@ -840,7 +837,7 @@ function playersList(o: SideOptions, side: HTMLElement, scroll: HTMLElement, vie
   const round = readRound(o.store);
   side.append(roundBar(o, view.flagTab, round, list));
   // Whose planets the round is on: they open under that player's line, from what Future already holds (no request).
-  const at = round.on && round.tab === view.flagTab ? roundOf(o, round, list).plan.stops.find((s) => s.system === here)?.player : undefined;
+  const at = round.on && round.tab === view.flagTab ? stopAt(round, roundOf(o, round, list).plan.stops, here)?.player : undefined;
   if (view.flagTab !== 'recent') {
     const bar = h(doc, 'div', 'sort');
     bar.setAttribute('role', 'group');
