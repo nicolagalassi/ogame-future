@@ -19598,20 +19598,20 @@ ${L} .smallplanet a.alert {
 
 
 ${TOTALS_CSS}
-#planetbarcomponent.fut-contrast { --text: #fff; --text-2: #fff; --label: #E8ECF2; --muted: #D5DBE4; --on-band: #fff; }
-#planetbarcomponent.fut-contrast #planetList.fut-menu .smallplanet.fut-row { background: #000 !important; border-color: #6B7789; }
-#planetbarcomponent.fut-contrast #planetList.fut-menu a.moonlink, #planetbarcomponent.fut-contrast #planetList.fut-menu .fut-nomoon, #planetbarcomponent.fut-contrast #planetList.fut-menu .fut-plancol { background: #10151d; border-left-color: #6B7789; }
-#planetbarcomponent.fut-contrast #planetList.fut-menu a.moonlink:not(.active):not(.fut-attack):not(.fut-spy):not(:hover) { background: #10151d !important; }
+#planetbarcomponent.fut-contrast, #planetbarcomponent.fut-contrast .fut-totals { --text: ${themed("glare")}; --text-2: ${themed("glare")}; --label: ${themed("text")}; --muted: ${themed("on-band")}; --on-band: ${themed("glare")}; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .smallplanet.fut-row { background: ${themed("shade")} !important; border-color: ${themed("quiet")}; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu a.moonlink, #planetbarcomponent.fut-contrast #planetList.fut-menu .fut-nomoon, #planetbarcomponent.fut-contrast #planetList.fut-menu .fut-plancol { background: ${themed("page-fill")}; border-left-color: ${themed("quiet")}; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu a.moonlink:not(.active):not(.fut-attack):not(.fut-spy):not(:hover) { background: ${themed("page-fill")} !important; }
 #planetbarcomponent.fut-contrast #planetList.fut-menu .fut-res { font-weight: 700; }
-#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-m { color: #fff; }
-#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-c { color: color-mix(in srgb, ${RES_COLORS.crystal} 45%, #fff); }
-#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-d { color: color-mix(in srgb, ${RES_COLORS.deuterium} 45%, #fff); }
-#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-full { color: #FFB454 !important; }
-#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-cell.fut-has-fill { background: linear-gradient(90deg, currentColor var(--fut-fill), #3A4454 var(--fut-fill)) 0 100% / 100% 1px no-repeat !important; }
-#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-age, #planetbarcomponent.fut-contrast #planetList.fut-menu .fut-queue { background: #000; }
-#planetbarcomponent.fut-contrast .fut-totals, #planetbarcomponent.fut-contrast .fut-totals .fut-sum-deed, #planetbarcomponent.fut-contrast .fut-sum-deeds > .fut-sum-foot { background: #000; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-m { color: ${themed("glare")}; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-c { color: color-mix(in srgb, ${RES_COLORS.crystal} 45%, ${themed("glare")}); }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-d { color: color-mix(in srgb, ${RES_COLORS.deuterium} 45%, ${themed("glare")}); }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-full { color: ${themed("amber")} !important; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-cell.fut-has-fill { background: linear-gradient(90deg, currentColor var(--fut-fill), ${themed("faint")} var(--fut-fill)) 0 100% / 100% 1px no-repeat !important; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-age, #planetbarcomponent.fut-contrast #planetList.fut-menu .fut-queue { background: ${themed("shade")}; }
+#planetbarcomponent.fut-contrast .fut-totals, #planetbarcomponent.fut-contrast .fut-totals .fut-sum-deed, #planetbarcomponent.fut-contrast .fut-sum-deeds > .fut-sum-foot { background: ${themed("shade")}; }
 #planetbarcomponent.fut-contrast .fut-totals.fut-sum-deeds { background: none; }
-#planetbarcomponent.fut-contrast .fut-totals .fut-sum-three b { color: #fff; }
+#planetbarcomponent.fut-contrast .fut-totals .fut-sum-three b { color: ${themed("glare")}; }
 
 .fut-plan-tip { position: fixed; z-index: 100000; min-width: 170px; max-width: 260px; padding: 10px 12px; box-sizing: border-box;
   border: 1px solid var(--line-strong); border-radius: calc(6px * var(--fut-t-round, 1)); background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 100%);
