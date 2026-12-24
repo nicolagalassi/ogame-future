@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.36.4
+// @version      1.36.5
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3518,6 +3518,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.36.5",
+      date: "2026-12-24",
+      items: [["fix", {
+        it: "Menu dei pianeti: sul telefono il tocco apre solo il pianeta, i dettagli di flotte e trasferimenti si aprono e si chiudono con un tocco, niente più cifre tagliate né «+-».",
+        en: "Planet menu: on a phone a tap only opens the planet, the details of fleets and relocations open and close with a tap, no more cut figures or «+-».",
+        fr: "Menu des planètes : sur téléphone, toucher n'ouvre que la planète, les détails des flottes et déplacements s'ouvrent et se ferment au toucher, plus de chiffres coupés ni de « +- ».",
+        de: "Planetenmenü: Am Handy öffnet ein Tippen nur den Planeten, Details zu Flotten und Umsiedlungen gehen per Tippen auf und zu, keine abgeschnittenen Zahlen und kein «+-» mehr."
+      }]]
+    },
+    {
       version: "1.36.4",
       date: "2026-12-24",
       items: [["new", {
@@ -3615,16 +3625,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Orion: what a mission is worth (MSU, MSU/h and whether you can launch it) is always in the same place, in large figures, and all the rewards show even when there are many.",
         fr: "Orion : la valeur d'une mission (MSU, MSU/h et si vous pouvez la lancer) est toujours au même endroit, en grands chiffres, et toutes les récompenses se voient même quand il y en a beaucoup.",
         de: "Orion: Der Wert einer Mission (MSU, MSU/h und ob du sie starten kannst) steht immer an derselben Stelle, in großen Ziffern, und alle Belohnungen sind zu sehen, auch wenn es viele sind."
-      }]]
-    },
-    {
-      version: "1.35.13",
-      date: "2026-12-23",
-      items: [["better", {
-        it: "Pagine più leggere, soprattutto sul telefono: Future fa meno lavoro a ogni pagina e non la ferma più a lungo mentre si disegna.",
-        en: "Lighter pages, above all on a phone: Future does less work on every page and no longer holds it up for long while it draws.",
-        fr: "Pages plus légères, surtout sur téléphone : Future travaille moins à chaque page et ne la bloque plus longtemps pendant son affichage.",
-        de: "Leichtere Seiten, vor allem auf dem Handy: Future arbeitet auf jeder Seite weniger und hält sie beim Zeichnen nicht mehr lange auf."
       }]]
     }
   ];
@@ -5029,7 +5029,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "bar.missing": "mancano",
     "totals.stock": "In cassa",
     "totals.day": "Al giorno",
-    "totals.flying": "di cui in volo",
+    "totals.flying": "In volo",
     "totals.flyingHint": "Carico delle tue flotte in volo (già compreso nelle righe sopra): metallo {metal}, cristallo {crystal}, deuterio {deuterium}. Letto dalla lista eventi del gioco: aprila per aggiornarlo.",
     "dock.journal": "Diario",
     "dock.today": "Oggi",
@@ -6611,7 +6611,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "bar.missing": "missing",
     "totals.stock": "In stock",
     "totals.day": "Per day",
-    "totals.flying": "of which in flight",
+    "totals.flying": "In flight",
     "totals.flyingHint": "Cargo of your fleets in flight (already included in the lines above): metal {metal}, crystal {crystal}, deuterium {deuterium}. Read from the game's event list: open it to update.",
     "dock.journal": "Journal",
     "dock.today": "Today",
@@ -8193,7 +8193,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "bar.missing": "manque",
     "totals.stock": "En stock",
     "totals.day": "Par jour",
-    "totals.flying": "dont en vol",
+    "totals.flying": "En vol",
     "totals.flyingHint": "Cargaison de vos flottes en vol (déjà comprise dans les lignes ci-dessus) : métal {metal}, cristal {crystal}, deutérium {deuterium}. Lue dans la liste des événements du jeu : ouvrez-la pour la mettre à jour.",
     "dock.journal": "Journal",
     "dock.today": "Aujourd'hui",
@@ -9775,7 +9775,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "bar.missing": "fehlen",
     "totals.stock": "Auf Lager",
     "totals.day": "Pro Tag",
-    "totals.flying": "davon unterwegs",
+    "totals.flying": "Unterwegs",
     "totals.flyingHint": "Ladung deiner Flotten unterwegs (schon in den Zeilen oben enthalten): Metall {metal}, Kristall {crystal}, Deuterium {deuterium}. Aus der Ereignisliste des Spiels gelesen: öffne sie zum Aktualisieren.",
     "dock.journal": "Tagebuch",
     "dock.today": "Heute",
@@ -10782,7 +10782,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       const start2 = body.resources[key2];
       const grown = body.type === "planet" ? start2 + body.production[key2] * seconds / 3600 : start2;
       const cap = effectiveStorage(body)[key2];
-      out[key2] = cap > 0 ? Math.max(start2, Math.min(grown, cap)) : grown;
+      out[key2] = grown < start2 ? Math.max(0, grown) : cap > 0 ? Math.max(start2, Math.min(grown, cap)) : grown;
     }
     return out;
   }
@@ -12021,6 +12021,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     }
     return formatter(locale, "int").format(Math.round(value));
   }
+  var formatSigned = (value, locale = "it") => `${value < 0 ? "−" : "+"}${formatUnits(Math.abs(value), locale)}`;
   function groupInt(value, locale = "it") {
     const n = Math.round(value);
     try {
@@ -24046,7 +24047,7 @@ ${L} a.moonlink .fut-gate.fut-gate-in {
 ${L} a.moonlink:has(.fut-gate-in) .fut-res { visibility: hidden; }
 #planetbarcomponent #planetList a.fut-gate-wait img.icon-moon { opacity: 0.45; filter: grayscale(1); }
 #planetbarcomponent .fut-gate-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-${L} .fut-flights [hidden] { display: none; }
+${L} .fut-line3 [hidden] { display: none !important; }
 ${L} .fut-has-flights .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
 ${L} .fut-has-flights .fut-name .planet-koords { line-height: 12px !important; }
 ${L} .fut-fleet-m svg { flex: none; opacity: 0.8; }
@@ -24090,7 +24091,7 @@ ${L} a.planetlink.active .planet-name { color: var(--accent-hi) !important; }
 
 ${L} .fut-age {
   position: absolute; left: 1px; top: 1px; z-index: 2; min-width: 14px; padding: 0 2px; border-radius: calc(4px * var(--fut-t-round, 1));
-  font: 700 11px/13px Arial, sans-serif; text-align: center; background: rgba(5,10,18,0.85); pointer-events: none;
+  font: 700 11px/13px Arial, sans-serif; text-align: center; background: rgba(5,10,18,0.85);
 }
 ${L} a.moonlink .fut-age { left: 1px; top: auto; bottom: 1px; }
 ${L} .fut-age-fresh { color: var(--fresh); }
@@ -24282,6 +24283,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 
   // src/modules/planet-menu/card.ts
   var CARD_ID2 = "fut-planet-card";
+  var TIP_ID = "fut-plan-tip";
   function el2(doc, tag, className, text) {
     const node = doc.createElement(tag);
     node.className = className;
@@ -24438,7 +24440,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     });
     list.addEventListener("focusin", (e) => {
       const link = target(e);
-      if (link && builder) show(doc, link, true);
+      if (link && builder && link.matches(":focus-visible")) show(doc, link, true);
     });
     list.addEventListener("focusout", (e) => {
       const to = e.relatedTarget;
@@ -24447,7 +24449,9 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (escBound) return;
     escBound = true;
     doc.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && doc.getElementById(CARD_ID2)) closeCard(doc);
+      if (e.key !== "Escape") return;
+      if (doc.getElementById(CARD_ID2)) closeCard(doc);
+      doc.getElementById(TIP_ID)?.remove();
     });
   }
 
@@ -24528,6 +24532,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!p && !m) return null;
     const line = el3(doc, "span", "fut-fleet");
     line.title = t("planetMenu.fleetHint");
+    line.dataset.words = `${t("planetMenu.fleet")}: ${[p ? formatUnits(p, locale) : "", m ? `${t("planetMenu.moon")} ${formatUnits(m, locale)}` : ""].filter(Boolean).join(" · ")}`;
     if (p || m) line.append(icon(doc, "fleet", 12));
     if (p) line.append(el3(doc, "span", "fut-fleet-p", formatUnits(p, locale)));
     if (m) {
@@ -24628,6 +24633,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     else if (move.problem) lines.push(move.problem);
     chip2.title = lines.join("\n");
     chip2.setAttribute("aria-label", lines.join(". "));
+    detailsOnTap(doc, chip2, () => o.t("settings.moves"), () => [...lines, ...fleetWords(chip2)]);
     box.append(chip2);
     return box;
   }
@@ -24700,7 +24706,6 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return box;
   }
   var PLAN_ICON = '<path d="M3 4h4v4H3zM3 10h4v4H3zM3 16h4v4H3z"/><path d="M9 4.8h12v2.4H9zM9 10.8h12v2.4H9zM9 16.8h12v2.4H9z" opacity=".7"/>';
-  var TIP_ID = "fut-plan-tip";
   function planBadge(doc, mark2, o, where) {
     if (!mark2) return null;
     const b = el3(doc, "span", `fut-plan fut-plan-${mark2.state}`);
@@ -24829,7 +24834,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       bar.append(b);
     };
     const perDay = o.snapshot ? msu3(totals(o.snapshot, o.now).perHour) * 24 : null;
-    cell("dashboard", t("bar.prod"), perDay === null ? "—" : `+${fmt(perDay)}`, perDay === null ? "" : t("bar.msuDay"), "", `${t("dash.title")}${perDay === null ? "" : ` · ${t("bar.dashHint")}`}`, o.onOpenDashboard);
+    cell("dashboard", t("bar.prod"), perDay === null ? "—" : formatSigned(perDay, o.locale), perDay === null ? "" : t("bar.msuDay"), "", `${t("dash.title")}${perDay === null ? "" : ` · ${t("bar.dashHint")}`}`, o.onOpenDashboard);
     const count3 = o.planCount ?? 0;
     const gap = o.planGap;
     const known = count3 > 0 && gap !== null && gap !== void 0;
@@ -24906,6 +24911,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       e.preventDefault();
       setTouchNote(doc, null);
     });
+    noteOf.set(note, anchor);
     const text = el3(doc, "span", "q");
     text.append(el3(doc, "b", "", title));
     for (const line of lines) text.append(el3(doc, "span", "l", line));
@@ -24927,17 +24933,24 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const left = box.right + 10 + tip.offsetWidth > vw ? box.left - 10 - tip.offsetWidth : box.right + 10;
     tip.style.left = `${Math.max(4, left)}px`;
     tip.style.top = `${Math.max(4, Math.min(box.top + box.height / 2 - tip.offsetHeight / 2, vh - tip.offsetHeight - 4))}px`;
-    const close = () => {
-      tip.remove();
+    const close = (e) => {
       doc.removeEventListener("click", close, true);
+      if (!anchor.contains(e.target)) tip.remove();
     };
     (view2 ?? globalThis).setTimeout(() => doc.addEventListener("click", close, true), 0);
   }
+  var noteOf = /* @__PURE__ */ new WeakMap();
+  var fleetWords = (node) => {
+    const line = node.closest(".fut-line3")?.querySelector(".fut-fleet");
+    return line?.dataset.words ? [line.dataset.words] : [];
+  };
   function detailsOnTap(doc, node, title, lines) {
     node.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (doc.getElementById(TIP_ID)) return doc.getElementById(TIP_ID)?.remove();
+      const note = doc.querySelector(".fut-info-note");
+      if (note && noteOf.get(note) === node) return void setTouchNote(doc, null);
       showInfoTip(doc, node, title(), lines());
     });
   }
@@ -24986,8 +24999,21 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     line.title = lines.join("\n");
     line.setAttribute("aria-label", lines.join(". "));
     line.setAttribute("role", "button");
-    detailsOnTap(doc, line, () => [line.closest("a")?.querySelector(".planet-name")?.textContent?.trim(), o.t("flights.title")].filter(Boolean).join(" · "), () => lines);
+    detailsOnTap(doc, line, () => [line.closest("a")?.querySelector(".planet-name")?.textContent?.trim(), o.t("flights.title")].filter(Boolean).join(" · "), () => [...lines, ...fleetWords(line)]);
     return line;
+  }
+  function fitThird(doc, third) {
+    const worth = third.querySelector(":scope > .fut-fleet");
+    const flights = third.querySelector(":scope > .fut-flights");
+    const parts = worth ? [worth.querySelector(".fut-fleet-p") && worth.querySelector(".fut-fleet-m"), worth].filter((x) => x !== null) : [];
+    parts.forEach((x) => x.hidden = false);
+    if (flights) fitFlights(doc, flights);
+    const over = () => third.scrollWidth > third.clientWidth || !!flights?.querySelector(".fut-fl-more");
+    for (const x of parts) {
+      if (!over()) return;
+      x.hidden = true;
+      if (flights) fitFlights(doc, flights);
+    }
   }
   function fitFlights(doc, line) {
     line.classList.remove("fut-fl-tight");
@@ -25140,7 +25166,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         }
         if (third.childElementCount) wrap.append(third);
         link.append(wrap, resourceColumn(doc, planetBody, o.now, o.locale, isOn(o.settings, "showStorage")));
-        if (flights) crowded.push(flights);
+        if (third.childElementCount) crowded.push(third);
         const pf = planetBody && view2.fleet ? fleetValue(planetBody) : 0;
         if (pf) link.append(fleetPeek(doc, pf, o, "fut-peek-planet"));
         const age = isOn(o.settings, "showAge") ? ageBadge(doc, entry.planetId, o.visits, o.now, o.t) : null;
@@ -25193,7 +25219,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       const gateUntil = entry.moonId ? o.gates?.[String(entry.moonId)] : void 0;
       if (showGate && moon && gateUntil && gateUntil > o.now) placeGateTab(doc, entry.element, moon, gateTab(doc, gateUntil, o));
     }
-    const fit = () => crowded.forEach((line) => line.isConnected && fitFlights(doc, line));
+    const fit = () => crowded.forEach((line) => line.isConnected && fitThird(doc, line));
     fit();
     if (doc.fonts?.status === "loading") void doc.fonts.ready.then(fit);
     startAgeClock(doc);
@@ -25228,7 +25254,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
         });
         box.append(r);
       };
-      const line = (label, value, rate, cls, glyph2) => row3(cls, [label, formatUnits(value, o.locale), `+${formatUnits(rate * 24, o.locale)}`], glyph2);
+      const line = (label, value, rate, cls, glyph2) => row3(cls, [label, formatUnits(value, o.locale), formatSigned(rate * 24, o.locale)], glyph2);
       line(o.t("res.metal"), stock2.metal, perHour.metal, "fut-m", "metal");
       line(o.t("res.crystal"), stock2.crystal, perHour.crystal, "fut-c", "crystal");
       line(o.t("res.deuterium"), stock2.deuterium, perHour.deuterium, "fut-d", "deuterium");

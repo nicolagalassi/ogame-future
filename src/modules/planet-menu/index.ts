@@ -11,7 +11,7 @@ import { icon } from '../../core/icons';
 import type { AccountSnapshot, OwnBody } from '../../data/account-info';
 import type { PlanetListEntry } from '../../data/planet-list';
 import { activeItems, queueKindKey, queueLabel, type QueueItem, type QueueSnapshot } from '../../data/queues';
-import { formatUnits } from '../../core/format';
+import { formatSigned, formatUnits } from '../../core/format';
 import { estimateResources, storageFill, totals } from '../../engines/resources';
 import { fleetValue } from '../../engines/account';
 import type { PlanState } from '../../engines/planner';
@@ -24,7 +24,7 @@ import type { BodyEvents } from '../../data/events';
 import type { PlanetMoves } from '../../data/planet-move';
 import { gateClock, type GateTimers } from '../../engines/jumpgate';
 import { CARD_PARTS, isOn, type MenuSettings } from './prefs';
-import { buildCard, closeCard, watchPlanetCards, type CardLine } from './card';
+import { buildCard, closeCard, TIP_ID, watchPlanetCards, type CardLine } from './card';
 import { gameCardSource, readGameCard, type GameCard } from '../../data/planet-list';
 
 export type { MenuSettings } from './prefs';
@@ -175,6 +175,7 @@ function fleetLine(doc: Document, planet: OwnBody | undefined, moon: OwnBody | u
   if (!p && !m) return null;
   const line = el(doc, 'span', 'fut-fleet');
   line.title = t('planetMenu.fleetHint');
+  line.dataset.words = `${t('planetMenu.fleet')}: ${[p ? formatUnits(p, locale) : '', m ? `${t('planetMenu.moon')} ${formatUnits(m, locale)}` : ''].filter(Boolean).join(' · ')}`;
   // The fleet symbol says what the number is, now that it shows only on hover.
   if (p || m) line.append(icon(doc, 'fleet', 12));
   if (p) line.append(el(doc, 'span', 'fut-fleet-p', formatUnits(p, locale)));
@@ -310,6 +311,7 @@ function moveChip(doc: Document, planetId: number | null, o: PlanetMenuOptions, 
   else if (move.problem) lines.push(move.problem);
   chip.title = lines.join('\n');
   chip.setAttribute('aria-label', lines.join('. '));
+  detailsOnTap(doc, chip, () => o.t('settings.moves'), () => [...lines, ...fleetWords(chip)]);
   box.append(chip);
   return box;
 }
@@ -413,7 +415,6 @@ function queueDots(doc: Document, items: QueueItem[], building: HTMLAnchorElemen
  * stock unknown). Hovering shows a card in the game's own style; a click opens the plan.
  */
 const PLAN_ICON = '<path d="M3 4h4v4H3zM3 10h4v4H3zM3 16h4v4H3z"/><path d="M9 4.8h12v2.4H9zM9 10.8h12v2.4H9zM9 16.8h12v2.4H9z" opacity=".7"/>';
-const TIP_ID = 'fut-plan-tip';
 
 function planBadge(doc: Document, mark: PlanMark | undefined, o: PlanetMenuOptions, where: { id: number | null; name: string; coords: string; moon: boolean }): HTMLElement | null {
   if (!mark) return null;
@@ -564,7 +565,7 @@ function toolbar(o: PlanetMenuOptions, colonies: string): HTMLElement {
   };
 
   const perDay = o.snapshot ? msu(totals(o.snapshot, o.now).perHour) * 24 : null;
-  cell('dashboard', t('bar.prod'), perDay === null ? '—' : `+${fmt(perDay)}`, perDay === null ? '' : t('bar.msuDay'), '', `${t('dash.title')}${perDay === null ? '' : ` · ${t('bar.dashHint')}`}`, o.onOpenDashboard);
+  cell('dashboard', t('bar.prod'), perDay === null ? '—' : formatSigned(perDay, o.locale), perDay === null ? '' : t('bar.msuDay'), '', `${t('dash.title')}${perDay === null ? '' : ` · ${t('bar.dashHint')}`}`, o.onOpenDashboard);
 
   const count = o.planCount ?? 0;
   const gap = o.planGap;
@@ -663,6 +664,7 @@ function showInfoTip(doc: Document, anchor: HTMLElement, title: string, lines: s
     e.preventDefault();
     setTouchNote(doc, null);
   });
+  noteOf.set(note, anchor);
   const text = el(doc, 'span', 'q');
   text.append(el(doc, 'b', '', title));
   for (const line of lines) text.append(el(doc, 'span', 'l', line));
@@ -684,20 +686,31 @@ function showInfoTip(doc: Document, anchor: HTMLElement, title: string, lines: s
   const left = box.right + 10 + tip.offsetWidth > vw ? box.left - 10 - tip.offsetWidth : box.right + 10;
   tip.style.left = `${Math.max(4, left)}px`;
   tip.style.top = `${Math.max(4, Math.min(box.top + box.height / 2 - tip.offsetHeight / 2, vh - tip.offsetHeight - 4))}px`;
-  const close = () => {
-    tip.remove();
+  const close = (e: Event) => {
     doc.removeEventListener('click', close, true);
+    // On the same spot the click is the anchor's own: it closes the card, instead of finding it gone and opening it again.
+    if (!anchor.contains(e.target as Node)) tip.remove();
   };
   // After this tap has finished: the next one, anywhere, closes it.
   (view ?? globalThis).setTimeout(() => doc.addEventListener('click', close, true), 0);
 }
 
-/** A tap on `node` (inside the planet's link) shows its details instead of opening the planet. */
+/** The spot a note on the touch bar was opened from. */
+const noteOf = new WeakMap<Element, HTMLElement>();
+/** What the ships on this row are worth, for the details: on a crowded touch screen the figure leaves the line. */
+const fleetWords = (node: HTMLElement): string[] => {
+  const line = node.closest('.fut-line3')?.querySelector<HTMLElement>('.fut-fleet');
+  return line?.dataset.words ? [line.dataset.words] : [];
+};
+
+/** A tap on `node` (inside the planet's link) shows its details instead of opening the planet; the next one closes them. */
 function detailsOnTap(doc: Document, node: HTMLElement, title: () => string, lines: () => string[]): void {
   node.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (doc.getElementById(TIP_ID)) return doc.getElementById(TIP_ID)?.remove();
+    const note = doc.querySelector('.fut-info-note');
+    if (note && noteOf.get(note) === node) return void setTouchNote(doc, null);
     showInfoTip(doc, node, title(), lines());
   });
 }
@@ -758,8 +771,26 @@ function flightChips(doc: Document, planet: BodyEvents | undefined, moon: BodyEv
   line.title = lines.join('\n');
   line.setAttribute('aria-label', lines.join('. '));
   line.setAttribute('role', 'button');
-  detailsOnTap(doc, line, () => [line.closest('a')?.querySelector('.planet-name')?.textContent?.trim(), o.t('flights.title')].filter(Boolean).join(' · '), () => lines);
+  detailsOnTap(doc, line, () => [line.closest('a')?.querySelector('.planet-name')?.textContent?.trim(), o.t('flights.title')].filter(Boolean).join(' · '), () => [...lines, ...fleetWords(line)]);
   return line;
+}
+
+/**
+ * The third line when it is too full (touch screens, where the fleet's worth stays on it): the moon's worth gives way,
+ * then the planet's, whole and never cut (the details on tap still say them); then the fleets in flight draw closer.
+ */
+function fitThird(doc: Document, third: HTMLElement): void {
+  const worth = third.querySelector<HTMLElement>(':scope > .fut-fleet');
+  const flights = third.querySelector<HTMLElement>(':scope > .fut-flights');
+  const parts = worth ? [worth.querySelector<HTMLElement>('.fut-fleet-p') && worth.querySelector<HTMLElement>('.fut-fleet-m'), worth].filter((x) => x !== null) : [];
+  parts.forEach((x) => (x.hidden = false));
+  if (flights) fitFlights(doc, flights);
+  const over = () => third.scrollWidth > third.clientWidth || !!flights?.querySelector('.fut-fl-more');
+  for (const x of parts) {
+    if (!over()) return;
+    x.hidden = true;
+    if (flights) fitFlights(doc, flights);
+  }
 }
 
 /**
@@ -946,7 +977,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
       }
       if (third.childElementCount) wrap.append(third);
       link.append(wrap, resourceColumn(doc, planetBody, o.now, o.locale, isOn(o.settings, 'showStorage')));
-      if (flights) crowded.push(flights);
+      if (third.childElementCount) crowded.push(third);
       // The planet's fleet: on hover a veil over the whole planet, fading in from the planet's picture,
       // with the value on the right (pointer devices; touch screens keep the third line above). Only
       // when the planet itself has ships.
@@ -1012,7 +1043,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
     const gateUntil = entry.moonId ? o.gates?.[String(entry.moonId)] : undefined;
     if (showGate && moon && gateUntil && gateUntil > o.now) placeGateTab(doc, entry.element, moon, gateTab(doc, gateUntil, o));
   }
-  const fit = () => crowded.forEach((line) => line.isConnected && fitFlights(doc, line));
+  const fit = () => crowded.forEach((line) => line.isConnected && fitThird(doc, line));
   fit();
   if (doc.fonts?.status === 'loading') void doc.fonts.ready.then(fit);
 
@@ -1053,7 +1084,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
       });
       box.append(r);
     };
-    const line = (label: string, value: number, rate: number, cls: string, glyph: FleetIcon) => row(cls, [label, formatUnits(value, o.locale), `+${formatUnits(rate * 24, o.locale)}`], glyph);
+    const line = (label: string, value: number, rate: number, cls: string, glyph: FleetIcon) => row(cls, [label, formatUnits(value, o.locale), formatSigned(rate * 24, o.locale)], glyph);
     line(o.t('res.metal'), stock.metal, perHour.metal, 'fut-m', 'metal');
     line(o.t('res.crystal'), stock.crystal, perHour.crystal, 'fut-c', 'crystal');
     line(o.t('res.deuterium'), stock.deuterium, perHour.deuterium, 'fut-d', 'deuterium');

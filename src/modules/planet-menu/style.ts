@@ -178,7 +178,7 @@ ${L} a.moonlink .fut-gate.fut-gate-in {
 ${L} a.moonlink:has(.fut-gate-in) .fut-res { visibility: hidden; }
 #planetbarcomponent #planetList a.fut-gate-wait img.icon-moon { opacity: 0.45; filter: grayscale(1); }
 #planetbarcomponent .fut-gate-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-${L} .fut-flights [hidden] { display: none; }
+${L} .fut-line3 [hidden] { display: none !important; }
 ${L} .fut-has-flights .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
 ${L} .fut-has-flights .fut-name .planet-koords { line-height: 12px !important; }
 ${L} .fut-fleet-m svg { flex: none; opacity: 0.8; }
@@ -231,7 +231,7 @@ ${L} a.planetlink.active .planet-name { color: var(--accent-hi) !important; }
 /* Data age: minutes since this body's numbers were last read (green < 15, amber < 30, red after). */
 ${L} .fut-age {
   position: absolute; left: 1px; top: 1px; z-index: 2; min-width: 14px; padding: 0 2px; border-radius: calc(4px * var(--fut-t-round, 1));
-  font: 700 11px/13px Arial, sans-serif; text-align: center; background: rgba(5,10,18,0.85); pointer-events: none;
+  font: 700 11px/13px Arial, sans-serif; text-align: center; background: rgba(5,10,18,0.85);
 }
 ${L} a.moonlink .fut-age { left: 1px; top: auto; bottom: 1px; }
 ${L} .fut-age-fresh { color: var(--fresh); }

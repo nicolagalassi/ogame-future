@@ -35,6 +35,9 @@ export function formatUnits(value: number, locale = 'it'): string {
   return formatter(locale, 'int').format(Math.round(value));
 }
 
+/** A change with its sign: «+614M», «−70,2M» (a true minus, as wide as the plus). */
+export const formatSigned = (value: number, locale = 'it'): string => `${value < 0 ? '−' : '+'}${formatUnits(Math.abs(value), locale)}`;
+
 /**
  * A whole number with the thousands always grouped, also under 10,000 (Italian leaves 5000 as is):
  * 5.000, 100.000, 700.000.000 (5,000 in English).

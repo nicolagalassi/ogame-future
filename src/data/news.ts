@@ -16,6 +16,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.36.5',
+    date: '2026-12-24',
+    items: [['fix', {
+      it: 'Menu dei pianeti: sul telefono il tocco apre solo il pianeta, i dettagli di flotte e trasferimenti si aprono e si chiudono con un tocco, niente più cifre tagliate né «+-».',
+      en: 'Planet menu: on a phone a tap only opens the planet, the details of fleets and relocations open and close with a tap, no more cut figures or «+-».',
+      fr: 'Menu des planètes : sur téléphone, toucher n\'ouvre que la planète, les détails des flottes et déplacements s\'ouvrent et se ferment au toucher, plus de chiffres coupés ni de « +- ».',
+      de: 'Planetenmenü: Am Handy öffnet ein Tippen nur den Planeten, Details zu Flotten und Umsiedlungen gehen per Tippen auf und zu, keine abgeschnittenen Zahlen und kein «+-» mehr.',
+    }]],
+  },
+  {
     version: '1.36.4',
     date: '2026-12-24',
     items: [['new', {
@@ -113,16 +123,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Orion: what a mission is worth (MSU, MSU/h and whether you can launch it) is always in the same place, in large figures, and all the rewards show even when there are many.',
       fr: 'Orion : la valeur d\'une mission (MSU, MSU/h et si vous pouvez la lancer) est toujours au même endroit, en grands chiffres, et toutes les récompenses se voient même quand il y en a beaucoup.',
       de: 'Orion: Der Wert einer Mission (MSU, MSU/h und ob du sie starten kannst) steht immer an derselben Stelle, in großen Ziffern, und alle Belohnungen sind zu sehen, auch wenn es viele sind.',
-    }]],
-  },
-  {
-    version: '1.35.13',
-    date: '2026-12-23',
-    items: [['better', {
-      it: 'Pagine più leggere, soprattutto sul telefono: Future fa meno lavoro a ogni pagina e non la ferma più a lungo mentre si disegna.',
-      en: 'Lighter pages, above all on a phone: Future does less work on every page and no longer holds it up for long while it draws.',
-      fr: 'Pages plus légères, surtout sur téléphone : Future travaille moins à chaque page et ne la bloque plus longtemps pendant son affichage.',
-      de: 'Leichtere Seiten, vor allem auf dem Handy: Future arbeitet auf jeder Seite weniger und hält sie beim Zeichnen nicht mehr lange auf.',
     }]],
   },
 ];
