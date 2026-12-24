@@ -1108,6 +1108,8 @@
   "fleet.cargoPicked": "Fret {n}",
   "fleet.cargoShort": "Fret {n} sur {need}",
   "fleet.expShort": "Expédition avec peu de fret : {room} sur {need}. Il manque {n} × {ship}.",
+  "fleet.reserveShort": "Deutérium sous la réserve : il en reste {left} sur {keep} ({fuel} de carburant).",
+  "fleet.roundStopped": "Tour arrêté : tous les emplacements de flotte sont occupés ({max}). Le suivant était {body}.",
   "fleet.cargoPickedHint": "Capacité de fret des vaisseaux choisis : {n}",
   "fleet.btn.touchCollect": "Collecter",
   "fleet.btn.touchDeploy": "Collecter",

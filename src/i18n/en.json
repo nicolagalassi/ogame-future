@@ -1108,6 +1108,8 @@
   "fleet.cargoPicked": "Cargo {n}",
   "fleet.cargoShort": "Cargo {n} of {need}",
   "fleet.expShort": "Expedition short of cargo: {room} of {need}. {n} × {ship} missing.",
+  "fleet.reserveShort": "Deuterium below the reserve: {left} of {keep} left ({fuel} of fuel).",
+  "fleet.roundStopped": "Round stopped: all fleet slots are taken ({max}). Next was {body}.",
   "fleet.cargoPickedHint": "Cargo room of the ships picked: {n}",
   "fleet.btn.touchCollect": "Collect",
   "fleet.btn.touchDeploy": "Collect",

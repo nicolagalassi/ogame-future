@@ -222,6 +222,53 @@ describe('the reserves stay home', () => {
   });
 });
 
+describe('said, not held back', () => {
+  const line = (page: string) => document.querySelector<HTMLElement>(`${page} .fut-ffuel:not([hidden])`)?.textContent ?? '';
+
+  it('the fuel takes from the deuterium reserve: said on both pages, gone when it no longer does', async () => {
+    const profile = { reserve: { ships: {}, resources: res(0, 0, 1_999_990) }, save: null };
+    const g = await open({ profile });
+    click('.fut-fact[data-mode="transport"]');
+    type('.fut-fsend .fut-fin.s', '57');
+    type('.fut-fsend .fut-fin.p', '5');
+    type('.fut-fresin.metal input', '9000000');
+    click('.fut-fcl[data-ship="203"]');
+    await wait();
+    const fuel = g.fd.getConsumption();
+    expect(fuel).toBeGreaterThan(10);
+    expect(line('#fleet1')).toBe(`fleet.reserveShort ${JSON.stringify({ left: (2_000_000 - fuel).toLocaleString('en'), keep: '1,999,990', fuel: fuel.toLocaleString('en') })}`);
+    click('#continueToFleet2');
+    g.pending.shift()!.answer(true);
+    await wait();
+    expect(line('#fleet2')).toContain('fleet.reserveShort');
+    // The reserve left aside for this action: nothing to say.
+    const free = await open({ profile, settings: { sendIgnoreResources: true } });
+    click('.fut-fact[data-mode="transport"]');
+    type('.fut-fresin.metal input', '9000000');
+    click('.fut-fcl[data-ship="203"]');
+    await wait();
+    expect(free.fd.shipsToSend.length).toBe(1);
+    expect(line('#fleet1')).toBe('');
+  });
+
+  it('the last fleet slot taken: the round stops and the next page says why, once', async () => {
+    const world = { slots: [9, 10, 0, 5] as [number, number, number, number] };
+    const g = await open({ settings: { repeat: true }, world });
+    click('.fut-fact[data-mode="expedition"]');
+    await g.send();
+    expect([g.sent.length, g.went, g.left]).toEqual([1, [], ['game']]);
+    await open({ world });
+    expect(said()).toMatch(/^fleet\.roundStopped .*"max":10/);
+    await open({ world });
+    // Another document: told once (the same one here, so only the stored note is checked).
+    expect(sessionStorage.getItem('fut-round-stopped')).toBeNull();
+    const free = await open({ settings: { repeat: true }, world: { slots: [8, 10, 0, 5] } });
+    click('.fut-fact[data-mode="expedition"]');
+    await free.send();
+    expect(free.went.length).toBe(1);
+  });
+});
+
 describe('random stories', () => {
   it('150 stories: what leaves is what was shown, the reserves stay home, one click is one action', async () => {
     const broken: string[] = [];

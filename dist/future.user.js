@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.41.1
+// @version      1.42.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3860,6 +3860,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.42.0",
+      date: "2026-12-24",
+      items: [
+        ["new", {
+          it: "Flotta: un avviso ti dice quando una flotta porta il deuterio sotto la tua riserva, per esempio per il carburante.",
+          en: "Fleet: a warning tells you when a fleet takes the deuterium below your reserve, for example because of the fuel.",
+          fr: "Flotte : un avertissement signale quand une flotte fait passer le deutérium sous votre réserve, par exemple à cause du carburant.",
+          de: "Flotte: Ein Hinweis zeigt, wenn eine Flotte das Deuterium unter deine Reserve bringt, etwa durch den Treibstoff."
+        }],
+        ["better", {
+          it: "Il giro si ferma quando gli slot flotta sono tutti occupati, e ti dice quale era il corpo successivo.",
+          en: "The round stops when all fleet slots are taken, and tells you which body was next.",
+          fr: "Le tour s’arrête quand tous les emplacements de flotte sont occupés et indique quel astre était le suivant.",
+          de: "Die Runde hält an, wenn alle Flottenslots belegt sind, und nennt den nächsten Himmelskörper."
+        }]
+      ]
+    },
+    {
       version: "1.41.1",
       date: "2026-12-24",
       items: [
@@ -3994,18 +4012,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Useful links have a page of their own in the Dashboard, Links tab, with a drawing for each site and species. Targets now holds only players.",
           fr: "Les liens utiles ont leur propre page dans le Dashboard, onglet Liens, avec un dessin par site et par espèce. Les Cibles ne gardent que les joueurs.",
           de: "Die nützlichen Links haben eine eigene Seite im Dashboard, Tab Links, mit einer Zeichnung je Seite und Spezies. Bei den Zielen stehen nur noch Spieler."
-        }]
-      ]
-    },
-    {
-      version: "1.37.1",
-      date: "2026-12-24",
-      items: [
-        ["better", {
-          it: "Menu dei pianeti: le due grandezze in più sono più misurate, +10% e +20%.",
-          en: "Planet menu: the two larger sizes are gentler, +10% and +20%.",
-          fr: "Menu des planètes : les deux grandes tailles sont plus mesurées, +10 % et +20 %.",
-          de: "Planetenmenü: Die zwei größeren Stufen sind dezenter, +10 % und +20 %."
         }]
       ]
     }
@@ -6769,6 +6775,18 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Spedizione con poca stiva: {room} su {need}. Mancano {n} × {ship}.",
       "Expédition avec peu de fret : {room} sur {need}. Il manque {n} × {ship}.",
       "Expedition mit zu wenig Laderaum: {room} von {need}. Es fehlen {n} × {ship}."
+    ],
+    "fleet.reserveShort": [
+      "Deuterium below the reserve: {left} of {keep} left ({fuel} of fuel).",
+      "Deuterio sotto la riserva: ne restano {left} su {keep} ({fuel} di carburante).",
+      "Deutérium sous la réserve : il en reste {left} sur {keep} ({fuel} de carburant).",
+      "Deuterium unter der Reserve: {left} von {keep} bleiben ({fuel} Treibstoff)."
+    ],
+    "fleet.roundStopped": [
+      "Round stopped: all fleet slots are taken ({max}). Next was {body}.",
+      "Giro fermo: slot flotta tutti occupati ({max}). Il prossimo era {body}.",
+      "Tour arrêté : tous les emplacements de flotte sont occupés ({max}). Le suivant était {body}.",
+      "Runde angehalten: alle Flottenslots belegt ({max}). Als Nächstes wäre {body} dran gewesen."
     ],
     "fleet.cargoPickedHint": ["Cargo room of the ships picked: {n}", "Stiva delle navi selezionate: {n}", "Capacité de fret des vaisseaux choisis : {n}", "Laderaum der gewählten Schiffe: {n}"],
     "fleet.btn.touchCollect": ["Collect", "Accentra", "Collecter", "Sammeln"],
@@ -17872,6 +17890,7 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 #fleet1 #technologies li .fut-fmissing { position: absolute; left: 50%; top: 22px; z-index: 5; transform: translateX(-50%); padding: 1px 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--neg); color: ${themed("glare")}; font: 700 11px/13px Verdana, Arial, sans-serif; white-space: nowrap; pointer-events: auto; cursor: help; box-shadow: 0 1px 4px ${tint("shade", 60)}; }
 .fut-fexpwarn { margin: 6px 0; padding: 6px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg) 14%, transparent); box-shadow: inset 0 0 0 1px var(--neg); color: var(--neg); font: 700 12px/1.4 Verdana, Arial, sans-serif; }
 .fut-fexpwarn[hidden] { display: none; }
+.fut-fexpwarn.fut-ffuel { --neg: ${themed("amber")}; }
 .fut-fcap:empty { display: none; }
 .fut-ffoot { align-items: center; }
 .fut-fkeephost { position: relative; }
@@ -18838,6 +18857,32 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const n = Number(doc.querySelector('meta[name="ogame-universe-speed"]')?.getAttribute("content"));
     return Number.isFinite(n) && n > 0 ? n : 1;
   }
+  var STOPPED_KEY = "fut-round-stopped";
+  function slotsFull(o, fd, next) {
+    const max = Number(fd.maxFleetCount) || 0;
+    if (!max || (Number(fd.fleetCount) || 0) + 1 < max) return false;
+    try {
+      o.doc.defaultView?.sessionStorage.setItem(STOPPED_KEY, JSON.stringify({ at: Date.now(), max, next }));
+    } catch {
+    }
+    return true;
+  }
+  function stoppedNote(o) {
+    const here = stopped.get(o.doc);
+    if (here) return here;
+    try {
+      const box = o.doc.defaultView?.sessionStorage;
+      const note = JSON.parse(box?.getItem(STOPPED_KEY) ?? "null");
+      box?.removeItem(STOPPED_KEY);
+      if (!note || Date.now() - note.at > 6e4) return null;
+      const text = o.t("fleet.roundStopped", { max: note.max, body: shortLabel(o, note.next) });
+      stopped.set(o.doc, text);
+      return text;
+    } catch {
+      return null;
+    }
+  }
+  var stopped = /* @__PURE__ */ new WeakMap();
   function readout(doc, text) {
     const box = el(doc, "span", "fut-fread");
     const tip = el(doc, "span", "tip");
@@ -18947,6 +18992,40 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       }, 0);
     });
   }
+  function reserveInForce(o, fd) {
+    const settings = loadSettings(o.store);
+    const profile = activeProfile(profileFor(loadProfiles(o.store), o.bodyId), settings);
+    const by = pickedByHand(fd) ? void 0 : pageState.get(o.doc)?.by;
+    if (by === "expedition") return EMPTY_RESERVE;
+    if (by === "fleetsave") return profile.saveReserve ?? EMPTY_RESERVE;
+    const use = by === "moon" ? "collect" : by === "transport" || by === "deploy" ? "send" : by ?? "game";
+    return reserveFor(profile.reserve, settings, use);
+  }
+  function warnReserve(o) {
+    const { doc } = o;
+    const fd = getDispatcher();
+    if (!fd) return;
+    const keep = fd.shipsToSend.length ? reserveInForce(o, fd).resources.deuterium : 0;
+    const fuel = Math.ceil(Number(fd.getConsumption()) || 0);
+    const left = Math.max(0, (Number(fd.deuteriumOnPlanet) || 0) - (Number(fd.cargoDeuterium) || 0) - fuel);
+    const n = (v) => v.toLocaleString(o.locale);
+    const taken = fuel + (Number(fd.cargoDeuterium) || 0) > 0;
+    const text = taken && keep > left ? o.t("fleet.reserveShort", { left: n(left), keep: n(keep), fuel: n(fuel) }) : "";
+    const said = doc.querySelector(".fut-fread")?.parentElement;
+    const send2 = doc.querySelector("#fleet2 #buttonz");
+    for (const [host, before] of [[said?.parentElement, said?.nextSibling ?? null], [send2?.parentElement, send2]]) {
+      if (!host) continue;
+      let line = host.querySelector(":scope > .fut-ffuel");
+      if (!line) {
+        if (!text) continue;
+        line = el(doc, "div", "fut-fexpwarn fut-ffuel");
+        line.setAttribute("role", "status");
+        host.insertBefore(line, before);
+      }
+      line.hidden = !text;
+      if (line.textContent !== text) line.textContent = text;
+    }
+  }
   function markShipReserve(o, keep) {
     const { doc, t } = o;
     for (const slot of readShipSlots(doc)) {
@@ -19009,7 +19088,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         }
       }
       const buttons = doc.querySelector("#fleet2 #buttonz");
-      let line = doc.querySelector(".fut-fexpwarn");
+      warnReserve(pageState.get(doc)?.o ?? o);
+      let line = doc.querySelector(".fut-fexpwarn:not(.fut-ffuel)");
       if (short && buttons && !line) {
         line = el(doc, "div", "fut-fexpwarn");
         line.setAttribute("role", "alert");
@@ -19042,7 +19122,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       if (at?.id === "fleet2") (doc.defaultView ?? globalThis).setTimeout(() => pageState.get(doc)?.recount?.(), 0);
     });
     doc.addEventListener("keyup", (e) => {
-      if (e.key === "Enter") later2();
+      if (e.key === "Enter" || e.target?.closest?.("#fleet2")) later2();
     });
   }
   function cappedByReserve(loaded, onPlanet2, keep, fuel) {
@@ -19089,12 +19169,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       fd.refreshConsumption = () => {
         redraw();
         const state = pageState.get(doc);
-        if (busy || state?.preparing || !state?.loaded) return;
+        if (busy || !state || state.preparing) return;
         busy = true;
         try {
-          state.loaded = reloadCargo(fd, state.loaded) ?? void 0;
+          if (state.loaded) state.loaded = reloadCargo(fd, state.loaded) ?? void 0;
         } finally {
           busy = false;
+          const at = pageState.get(doc);
+          if (at) warnReserve(at.o);
         }
       };
     }
@@ -19654,7 +19736,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const state = pageState.get(doc) ?? { active: incoming, o };
     state.o = o;
     pageState.set(doc, state);
-    const out = readout(doc, t("fleet.readyHint"));
+    const out = readout(doc, stoppedNote(o) ?? t("fleet.readyHint"));
     state.say = out.say;
     const say = (msg, err = false) => (pageState.get(doc)?.say ?? out.say)(msg, err);
     const report = (r, okKey, vars = {}) => {
@@ -20232,20 +20314,20 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           current3.o.store.set(DELIVERY_KEY, done ? null : { ...d, need });
           if (done) return false;
           const nextBody2 = nextInRound(current3.active, current3.o.bodyId, current3.o.bodies, roundSkips(current3.active.mode, loadSettings(current3.o.store)));
-          if (nextBody2 === null) return false;
+          if (nextBody2 === null || slotsFull(current3.o, fd, nextBody2)) return false;
           navigate(repeatUrl(href, nextBody2, current3.active));
           return true;
         }
         if (!current3?.active || !loadSettings(current3.o.store).repeat) return false;
         if (current3.active.mode === "expedition" && Number(fd.mission) !== 15) return false;
         if (current3.active.mode === "expedition" && loadSettings(current3.o.store).expeditionStay) {
-          if (freeExpeditionSlots(fd.expeditionCount, fd.maxExpeditionCount) <= 1) return false;
+          if (freeExpeditionSlots(fd.expeditionCount, fd.maxExpeditionCount) <= 1 || slotsFull(current3.o, fd, current3.o.bodyId)) return false;
           navigate(repeatUrl(href, current3.o.bodyId, current3.active));
           return true;
         }
         if (current3.active.mode === "expedition" && freeExpeditionSlots(fd.expeditionCount, fd.maxExpeditionCount) <= 1) return false;
         const next = nextInRound(current3.active, current3.o.bodyId, current3.o.bodies, roundSkips(current3.active.mode, loadSettings(current3.o.store)));
-        if (next === null) return false;
+        if (next === null || slotsFull(current3.o, fd, next)) return false;
         navigate(repeatUrl(href, next, current3.active));
         return true;
       });

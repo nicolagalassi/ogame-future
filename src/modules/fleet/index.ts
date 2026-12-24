@@ -174,6 +174,37 @@ function universeSpeed(doc: Document): number {
  * The line that speaks for the icon-only bar: what happened last (role=status) and, while the
  * pointer or the focus is on a control, what that control does.
  */
+const STOPPED_KEY = 'fut-round-stopped';
+/** The send just made took the last fleet slot: the round stops here, and the page the game opens next says so. */
+function slotsFull(o: FleetOptions, fd: FleetDispatcher, next: number): boolean {
+  const max = Number(fd.maxFleetCount) || 0;
+  if (!max || (Number(fd.fleetCount) || 0) + 1 < max) return false;
+  try {
+    o.doc.defaultView?.sessionStorage.setItem(STOPPED_KEY, JSON.stringify({ at: Date.now(), max, next }));
+  } catch {
+    /* storage blocked: the round stops all the same, without the note */
+  }
+  return true;
+}
+
+/** Why the round stopped, said on this page for as long as it is open; null when it did not. */
+function stoppedNote(o: FleetOptions): string | null {
+  const here = stopped.get(o.doc);
+  if (here) return here;
+  try {
+    const box = o.doc.defaultView?.sessionStorage;
+    const note = JSON.parse(box?.getItem(STOPPED_KEY) ?? 'null') as { at: number; max: number; next: number } | null;
+    box?.removeItem(STOPPED_KEY);
+    if (!note || Date.now() - note.at > 60_000) return null;
+    const text = o.t('fleet.roundStopped', { max: note.max, body: shortLabel(o, note.next) });
+    stopped.set(o.doc, text);
+    return text;
+  } catch {
+    return null;
+  }
+}
+const stopped = new WeakMap<Document, string>();
+
 function readout(doc: Document, text: string) {
   const box = el(doc, 'span', 'fut-fread');
   const tip = el(doc, 'span', 'tip');
@@ -307,6 +338,49 @@ function keepReserveOnSelectAll(o: FleetOptions): void {
   });
 }
 
+/** The reserve that holds for the fleet on the form: the one of the action that prepared it, else the game's buttons. */
+function reserveInForce(o: FleetOptions, fd: FleetDispatcher): Reserve {
+  const settings = loadSettings(o.store);
+  const profile = activeProfile(profileFor(loadProfiles(o.store), o.bodyId), settings);
+  const by = pickedByHand(fd) ? undefined : pageState.get(o.doc)?.by;
+  if (by === 'expedition') return EMPTY_RESERVE;
+  if (by === 'fleetsave') return profile.saveReserve ?? EMPTY_RESERVE;
+  const use = by === 'moon' ? 'collect' : by === 'transport' || by === 'deploy' ? 'send' : (by ?? 'game');
+  return reserveFor(profile.reserve, settings, use);
+}
+
+/**
+ * The deuterium left here is less than the reserve asks: the fuel (or an amount written by hand) takes from it.
+ * Said on both pages, nothing is held back: the player may well want the fleet to go.
+ */
+function warnReserve(o: FleetOptions): void {
+  const { doc } = o;
+  const fd = getDispatcher();
+  if (!fd) return;
+  const keep = fd.shipsToSend.length ? reserveInForce(o, fd).resources.deuterium : 0;
+  const fuel = Math.ceil(Number(fd.getConsumption()) || 0);
+  const left = Math.max(0, (Number(fd.deuteriumOnPlanet) || 0) - (Number(fd.cargoDeuterium) || 0) - fuel);
+  const n = (v: number) => v.toLocaleString(o.locale);
+  // Already below it, with nothing taken now: nothing to say.
+  const taken = fuel + (Number(fd.cargoDeuterium) || 0) > 0;
+  const text = taken && keep > left ? o.t('fleet.reserveShort', { left: n(left), keep: n(keep), fuel: n(fuel) }) : '';
+  // Page 1: a line of its own under what the bar says; page 2: over the game's send button.
+  const said = doc.querySelector('.fut-fread')?.parentElement;
+  const send = doc.querySelector('#fleet2 #buttonz');
+  for (const [host, before] of [[said?.parentElement, said?.nextSibling ?? null], [send?.parentElement, send]] as const) {
+    if (!host) continue;
+    let line = host.querySelector<HTMLElement>(':scope > .fut-ffuel');
+    if (!line) {
+      if (!text) continue;
+      line = el(doc, 'div', 'fut-fexpwarn fut-ffuel');
+      line.setAttribute('role', 'status');
+      host.insertBefore(line, before);
+    }
+    line.hidden = !text;
+    if (line.textContent !== text) line.textContent = text;
+  }
+}
+
 /** On each ship of page 1, how many the ships reserve keeps on this body (when its switch is on). */
 function markShipReserve(o: FleetOptions, keep: Record<string, number>): void {
   const { doc, t } = o;
@@ -397,7 +471,8 @@ function watchSelectedCargo(o: FleetOptions, target: (fd: FleetDispatcher) => nu
       }
     }
     const buttons = doc.querySelector('#fleet2 #buttonz');
-    let line = doc.querySelector<HTMLElement>('.fut-fexpwarn');
+    warnReserve(pageState.get(doc)?.o ?? o);
+    let line = doc.querySelector<HTMLElement>('.fut-fexpwarn:not(.fut-ffuel)');
     if (short && buttons && !line) {
       line = el(doc, 'div', 'fut-fexpwarn');
       line.setAttribute('role', 'alert');
@@ -434,7 +509,7 @@ function watchSelectedCargo(o: FleetOptions, target: (fd: FleetDispatcher) => nu
     if (at?.id === 'fleet2') (doc.defaultView ?? globalThis).setTimeout(() => pageState.get(doc)?.recount?.(), 0);
   });
   doc.addEventListener('keyup', (e) => {
-    if (e.key === 'Enter') later();
+    if (e.key === 'Enter' || (e.target as Element | null)?.closest?.('#fleet2')) later();
   });
 }
 
@@ -512,13 +587,15 @@ function followFuel(doc: Document, fd: FleetDispatcher & { futFuel?: boolean }):
     fd.refreshConsumption = () => {
       redraw();
       const state = pageState.get(doc);
-      if (busy || state?.preparing || !state?.loaded) return;
+      if (busy || !state || state.preparing) return;
       busy = true;
       try {
         // Changed by hand: no longer followed.
-        state.loaded = reloadCargo(fd, state.loaded) ?? undefined;
+        if (state.loaded) state.loaded = reloadCargo(fd, state.loaded) ?? undefined;
       } finally {
         busy = false;
+        const at = pageState.get(doc);
+        if (at) warnReserve(at.o);
       }
     };
   }
@@ -1224,7 +1301,7 @@ export function renderFleetTools(o: FleetOptions): void {
   state.o = o;
   pageState.set(doc, state);
 
-  const out = readout(doc, t('fleet.readyHint'));
+  const out = readout(doc, stoppedNote(o) ?? t('fleet.readyHint'));
   // What is said after a redraw (a tile lit, Trasporto on) lands in the bar on the page, not in the one it replaced.
   state.say = out.say;
   const say = (msg: string, err = false) => (pageState.get(doc)?.say ?? out.say)(msg, err);
@@ -1903,7 +1980,7 @@ export function renderFleetTools(o: FleetOptions): void {
         current.o.store.set(DELIVERY_KEY, done ? null : { ...d, need });
         if (done) return false;
         const nextBody = nextInRound(current.active, current.o.bodyId, current.o.bodies, roundSkips(current.active.mode, loadSettings(current.o.store)));
-        if (nextBody === null) return false;
+        if (nextBody === null || slotsFull(current.o, fd, nextBody)) return false;
         navigate(repeatUrl(href, nextBody, current.active));
         return true;
       }
@@ -1914,14 +1991,14 @@ export function renderFleetTools(o: FleetOptions): void {
         // Expeditions from this same planet or moon: open it again, prepared, while a slot is still free
         // after this send; then stop here. Same compliance as the round (see ./repeat.ts): a normal page
         // change after the player's own send, the next fleet is only prepared.
-        if (freeExpeditionSlots(fd.expeditionCount, fd.maxExpeditionCount) <= 1) return false;
+        if (freeExpeditionSlots(fd.expeditionCount, fd.maxExpeditionCount) <= 1 || slotsFull(current.o, fd, current.o.bodyId)) return false;
         navigate(repeatUrl(href, current.o.bodyId, current.active));
         return true;
       }
       // Expeditions go round and round: once this send took the last free slot, the round is over.
       if (current.active.mode === 'expedition' && freeExpeditionSlots(fd.expeditionCount, fd.maxExpeditionCount) <= 1) return false;
       const next = nextInRound(current.active, current.o.bodyId, current.o.bodies, roundSkips(current.active.mode, loadSettings(current.o.store)));
-      if (next === null) return false;
+      if (next === null || slotsFull(current.o, fd, next)) return false;
       navigate(repeatUrl(href, next, current.active));
       return true;
     });
