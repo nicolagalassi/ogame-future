@@ -4,8 +4,18 @@ import en from '../src/i18n/en.json';
 import fr from '../src/i18n/fr.json';
 import de from '../src/i18n/de.json';
 import { detectLocale, translator } from '../src/core/i18n';
+import { withoutSame } from '../scripts/same-text.mjs';
 
 describe('i18n', () => {
+  it('the published script leaves out only texts the translator takes from English', () => {
+    for (const [locale, dict] of [['it', it_], ['fr', fr], ['de', de]] as const) {
+      const kept: Record<string, string> = withoutSame(dict, en);
+      expect(Object.keys(kept).length).toBeLessThan(Object.keys(dict).length);
+      for (const [key, text] of Object.entries(dict)) expect(kept[key] ?? (en as Record<string, string>)[key], `${locale} ${key}`).toBe(text);
+    }
+    expect(translator('it')('no.such.key')).toBe('no.such.key');
+  });
+
   it('every language has the same keys as English', () => {
     const keys = Object.keys(en).sort();
     for (const dict of [it_, fr, de]) expect(Object.keys(dict).sort()).toEqual(keys);

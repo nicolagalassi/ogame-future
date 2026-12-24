@@ -18,8 +18,8 @@ const VERSION = 1;
 // 'sync.state': the device sync's code (data/device-sync), which opens the player's synced data; 'sync.lock' is about this device.
 export const SECRETS = ['ptre.teamKey', 'ostats.key', 'ostatsSync.token', 'sync.state', 'sync.lock', 'sync.inbox'];
 // 'future:sync.inbox:…': values from the other devices waiting to be joined here (data/device-sync).
-// 'future:sync.dirty:…': keys written since the last sync, for this device only.
-const secret = (key: string) => SECRETS.some((s) => key.endsWith(`:${s}`)) || key.startsWith('future:sync.inbox:') || key.startsWith('future:sync.dirty:');
+// 'future:sync.dirty:…': keys written since the last sync, for this device only; 'sync.gone' and 'sync.kept': what was deleted here, and copies of it.
+const secret = (key: string) => SECRETS.some((s) => key.endsWith(`:${s}`)) || ['inbox', 'dirty', 'gone', 'kept'].some((s) => key.startsWith(`future:sync.${s}:`));
 /** About this device, not the account: Future's errors (core/errors) neither leave in a file nor arrive from one. */
 // 'exp.recent': the journal's last days, worked out again from the journal (data/recent-journal).
 const deviceOnly = (key: string) => key === `${PREFIX}${ERRORS_KEY}` || key.endsWith(':exp.recent');

@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.40.2',
+    date: '2026-12-24',
+    items: [
+      ['fix', {
+        it: 'Sincronizza: se un dispositivo perde un dato, ora torna dagli altri invece di sparire ovunque. Le spedizioni registrate mentre arrivano dati non si perdono più.',
+        en: 'Sync: if a device loses some data, it now comes back from the others instead of vanishing everywhere. Expeditions logged while data comes in are no longer lost.',
+        fr: 'Synchro : si un appareil perd une donnée, elle revient des autres au lieu de disparaître partout. Les expéditions enregistrées pendant une réception ne se perdent plus.',
+        de: 'Sync: Verliert ein Gerät Daten, kommen sie jetzt von den anderen zurück, statt überall zu verschwinden. Expeditionen, die beim Empfang erfasst werden, gehen nicht mehr verloren.',
+      }],
+      ['better', {
+        it: 'Quello che cancelli su un altro dispositivo si può rimettere da Impostazioni, Sincronizza. Aggiorna Future su tutti i dispositivi.',
+        en: 'What you delete on another device can be put back from Settings, Sync. Update Future on all your devices.',
+        fr: 'Ce que tu supprimes sur un autre appareil peut être remis depuis Réglages, Synchro. Mets Future à jour sur tous tes appareils.',
+        de: 'Was du auf einem anderen Gerät löschst, lässt sich in den Einstellungen unter Sync zurückholen. Aktualisiere Future auf allen Geräten.',
+      }],
+    ],
+  },
+  {
     version: '1.40.1',
     date: '2026-12-24',
     items: [
@@ -133,16 +151,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Round of all: it goes through every planet of each player, also those seen lately or in the same system as another target.',
       fr: 'Tour de tous : il passe par toutes les planètes de chaque joueur, même vues récemment ou dans le même système qu\'une autre cible.',
       de: 'Runde durch alle: Sie geht durch alle Planeten jedes Spielers, auch kürzlich gesehene oder im selben System wie ein anderes Ziel.',
-    }]],
-  },
-  {
-    version: '1.36.2',
-    date: '2026-12-23',
-    items: [['fix', {
-      it: 'Bersagli: via le linee gialle tra i giocatori della lista. Chi ha un pianeta nel sistema aperto ha solo lo sfondo più chiaro.',
-      en: 'Targets: no more yellow lines between the players of the list. Whoever has a planet in the open system just has a lighter row.',
-      fr: 'Cibles : plus de lignes jaunes entre les joueurs de la liste. Celui qui a une planète dans le système ouvert a juste une ligne plus claire.',
-      de: 'Ziele: keine gelben Linien mehr zwischen den Spielern der Liste. Wer einen Planeten im offenen System hat, hat nur eine hellere Zeile.',
     }]],
   },
 ];

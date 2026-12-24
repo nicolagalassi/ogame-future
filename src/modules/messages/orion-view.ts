@@ -10,6 +10,7 @@ import type { Store } from '../../core/storage';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { SHIPS, TECH_NAMES_KEY, techName, type TechNames } from '../../data/tech-names';
 import { dayStart, msu, periodRange, type OrionValue, type Period } from '../../engines/expeditions';
+import { noteErased } from '../../engines/erased';
 import { ARCHIVE_KEY, balance, balanceRes, emptyArchive, inferredEntries, shareTier, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
 import type { T } from '../../core/i18n';
 import { CHART_COLORS, MIX_COLORS, themed } from '../../core/sheet';
@@ -563,6 +564,7 @@ export function orionView(c: OrionViewContext): HTMLElement[] {
         state.armed = null;
         const a = loadOrion(c.store);
         const { [r.id]: _gone, ...entries } = a.entries;
+        noteErased(c.store, ARCHIVE_KEY, Date.now(), [r.id]);
         c.store.set(ARCHIVE_KEY, { ...a, entries });
         c.redraw();
       });
@@ -663,4 +665,7 @@ export function orionCsv(events: OrionEvent[], shipOf: (text: string) => { id: n
   return `﻿${[head.join(';'), ...lines].join('\n')}`;
 }
 
-export const clearOrion = (store: Store): void => store.set(ARCHIVE_KEY, emptyArchive());
+export const clearOrion = (store: Store): void => {
+  noteErased(store, ARCHIVE_KEY, Date.now());
+  store.set(ARCHIVE_KEY, emptyArchive());
+};

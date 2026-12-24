@@ -10,6 +10,7 @@ import { formatUnits } from '../../core/format';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import type { Outcome } from '../../data/messages';
 import { breakdown, byDay, dayTotals, daySeries, entriesIn, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidStats, raidTargets, valueMix, type Bucket, type Journal, type Period, type PeriodStats } from '../../engines/expeditions';
+import { noteErased } from '../../engines/erased';
 import { resIconSvg } from '../../core/res-icons';
 import { iconSvg } from '../fleet/icons';
 import { shipIcon, shipName } from '../../data/ship-icons';
@@ -933,6 +934,7 @@ export function openJournal(o: JournalOptions): void {
         return;
       }
       confirmClear = false;
+      noteErased(store, JOURNAL_KEY, Date.now());
       store.set(JOURNAL_KEY, {});
       draw();
     });

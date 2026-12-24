@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.40.1
+// @version      1.40.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1091,8 +1091,8 @@
     const data = res.ok ? await res.json().catch(() => null) : null;
     const rows = rowsOf(data);
     const planets = res.ok ? parseOsyncPlanets(data, playerId) : [];
-    const first = rows[0];
-    const fields = first && typeof first === "object" ? Object.keys(first) : data && typeof data === "object" && !Array.isArray(data) ? Object.keys(data) : [];
+    const first2 = rows[0];
+    const fields = first2 && typeof first2 === "object" ? Object.keys(first2) : data && typeof data === "object" && !Array.isArray(data) ? Object.keys(data) : [];
     note({ at: now, status: res.status, rows: rows.length, planets: planets.length }, fields.slice(0, 20));
     return res.ok ? planets : null;
   }
@@ -1130,8 +1130,8 @@
     const d = data;
     const rows = Array.isArray(d) ? d : ["notes", "targets", "items", "data"].map((k) => d?.[k]).find(Array.isArray) ?? [];
     const targets = res.ok ? parseOsyncTargets(data) : [];
-    const first = rows[0];
-    const fields = first && typeof first === "object" ? Object.keys(first) : d && typeof d === "object" && !Array.isArray(d) ? Object.keys(d) : [];
+    const first2 = rows[0];
+    const fields = first2 && typeof first2 === "object" ? Object.keys(first2) : d && typeof d === "object" && !Array.isArray(d) ? Object.keys(d) : [];
     deps.store.set(OSYNC_TARGETS_LAST_KEY, { at: now, status: res.status, rows: rows.length, targets: targets.length, fields: fields.slice(0, 20) });
     if (!res.ok) return { ok: false, message: res.status === 401 ? "no-token" : `HTTP ${res.status}`, targets: [] };
     return { ok: true, message: "", targets };
@@ -1491,7 +1491,7 @@
   var PREFIX = "future:";
   var VERSION = 1;
   var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox"];
-  var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`)) || key2.startsWith("future:sync.inbox:") || key2.startsWith("future:sync.dirty:");
+  var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`)) || ["inbox", "dirty", "gone", "kept"].some((s) => key2.startsWith(`future:sync.${s}:`));
   var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}` || key2.endsWith(":exp.recent");
   function exportBackup(kv, now) {
     const data = {};
@@ -1502,7 +1502,7 @@
     if (!file || file.app !== "future" || file.version !== VERSION || !file.data || typeof file.data !== "object" || Array.isArray(file.data)) return null;
     return Object.fromEntries(Object.entries(file.data).filter(([k]) => k.startsWith(PREFIX) && !deviceOnly(k)));
   }
-  function importBackup(kv, text, merge = (_key, _mine, theirs) => theirs, only) {
+  function importBackup(kv, text, merge = (_key, _mine, theirs) => theirs, only2) {
     let file;
     try {
       file = JSON.parse(text);
@@ -1511,7 +1511,7 @@
     }
     const data = dataOf(file);
     if (!data) throw new Error("backup: not a Future backup");
-    const entries = Object.entries(data).filter(([key2]) => !only || only(key2));
+    const entries = Object.entries(data).filter(([key2]) => !only2 || only2(key2));
     for (const [key2, value] of entries) kv.set(key2, merge(key2, kv.get(key2, void 0), value));
     return entries.length;
   }
@@ -2326,22 +2326,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       else groups.push([s]);
     }
     return groups.map((g) => {
-      const first = g[0];
+      const first2 = g[0];
       const last2 = g[g.length - 1];
       const status = g.some((s) => s.report) ? "collected" : now - last2.at < INFERRED_GAP ? "running" : "expired";
       return {
-        id: g.find((s) => s.id)?.id || `inbox:${first.coords}:${first.at}`,
+        id: g.find((s) => s.id)?.id || `inbox:${first2.coords}:${first2.at}`,
         name: "",
-        coords: first.coords,
+        coords: first2.coords,
         level: 0,
         stars: 0,
         mode: "",
         kind: "",
-        spawnedAt: first.at,
+        spawnedAt: first2.at,
         wave: 0,
         waves: 0,
         located: true,
-        firstSeen: first.at,
+        firstSeen: first2.at,
         lastSeen: last2.at,
         status,
         endedAt: status === "running" ? 0 : last2.at,
@@ -2620,6 +2620,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
     return out;
   };
+  var figures = (v) => v && typeof v === "object" ? Object.values(v).reduce((n, x) => n + figures(x), 0) : v === void 0 ? 0 : 1;
   function mergeJournal(mine, theirs) {
     const next = { ...theirs, ...mine };
     const summaries = Object.keys(next).filter(summaryOf);
@@ -2635,6 +2636,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
     }
     for (const [id, e] of Object.entries(theirs)) {
+      const own2 = mine[id];
+      if (own2 && next[id] && isMap(e) && figures({ ...e, share: 0 }) > figures({ ...own2, share: 0 })) next[id] = own2.share ? { ...e, share: own2.share } : e;
       const kept = next[id];
       if (isMap(e) && isMap(e.share) && isTime(e.share.at) && kept && (!kept.share || e.share.at > kept.share.at)) next[id] = { ...kept, share: e.share };
     }
@@ -2717,6 +2720,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return merge && mine !== void 0 && mine !== null ? merge(mine, theirs) : theirs;
   }
 
+  // src/engines/erased.ts
+  var ERASED_KEY = "synced.erased";
+  var EMPTIED_KEY = "sync.emptied";
+  var ALL = "*";
+  var isMap2 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  function loadErased(value) {
+    const out = {};
+    if (!isMap2(value)) return out;
+    for (const [key2, ids] of Object.entries(value)) {
+      if (isMap2(ids)) out[key2] = Object.fromEntries(Object.entries(ids).filter((e) => typeof e[1] === "number"));
+    }
+    return out;
+  }
+  function joinErased(...lists) {
+    const out = {};
+    for (const list of lists) {
+      for (const [key2, ids] of Object.entries(list)) {
+        const into = out[key2] ?? (out[key2] = {});
+        for (const [id, at] of Object.entries(ids)) into[id] = Math.max(into[id] ?? 0, at);
+      }
+    }
+    return out;
+  }
+  function noteErased(store, key2, now, ids = [ALL]) {
+    store.set(ERASED_KEY, joinErased(loadErased(store.get(ERASED_KEY, null)), { [key2]: Object.fromEntries(ids.map((id) => [id, now])) }));
+    if (ids.includes(ALL)) store.set(EMPTIED_KEY, { ...store.get(EMPTIED_KEY, {}), [key2]: now });
+  }
+
   // src/engines/sync-plan.ts
   var DELETED = "-";
   var isPlain = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -2797,12 +2828,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const copy = list ? [] : {};
     const mix = [3735928559, 1103547991];
     mixText(mix, list ? "[" : "{");
-    let first = true;
+    let first2 = true;
     for (const k of Object.keys(value)) {
       const text = JSON.stringify(value[k]);
       if (text === void 0 && !list) continue;
-      mixText(mix, `${first ? "" : ","}${list ? "" : `${JSON.stringify(k)}:`}${text ?? "null"}`);
-      first = false;
+      mixText(mix, `${first2 ? "" : ","}${list ? "" : `${JSON.stringify(k)}:`}${text ?? "null"}`);
+      first2 = false;
       copy[k] = JSON.parse(text ?? "null");
       await pause();
     }
@@ -2830,27 +2861,66 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     h22 = Math.imul(h22 ^ h22 >>> 16, 2246822507) ^ Math.imul(h1 ^ h1 >>> 13, 3266489909);
     return (4294967296 * (2097151 & h22) + (h1 >>> 0)).toString(36);
   }
-  var isMap2 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  var isMap3 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   var isArchive2 = (name) => shortName(name) === ARCHIVE_KEY;
+  var isHistory = (name) => shortName(name) === HISTORY_KEY;
+  var isKept = (name) => isArchive2(name) || isHistory(name) || shortName(name) === JOURNAL_KEY;
+  var BATTLE = "b";
+  var REWARD = "r";
+  var FUEL = "f";
+  var fuelId = (f) => isMap3(f) ? `${FUEL}${String(f.at)}|${String(f.coords)}` : FUEL;
   function records(name, value) {
-    if (!isStatsKey(name) || !isMap2(value)) return null;
-    if (isArchive2(name)) return isMap2(value.entries) ? value.entries : null;
-    return value;
+    if (!isStatsKey(name)) return null;
+    if (isHistory(name)) return Array.isArray(value) ? Object.fromEntries(value.filter(isMap3).map((d) => [String(d.day), d])) : null;
+    if (!isMap3(value)) return null;
+    if (!isArchive2(name)) return value;
+    const out = isMap3(value.entries) ? { ...value.entries } : {};
+    if (isMap3(value.battles)) for (const [id, b] of Object.entries(value.battles)) out[BATTLE + id] = b;
+    if (isMap3(value.rewards)) for (const [id, r] of Object.entries(value.rewards)) out[REWARD + id] = r;
+    if (Array.isArray(value.fuel)) for (const f of value.fuel) out[fuelId(f)] = f;
+    return out;
   }
+  function only(name, value, keep) {
+    const pick = (map, prefix = "") => isMap3(map) ? Object.fromEntries(Object.entries(map).filter(([id]) => keep(prefix + id))) : {};
+    if (isHistory(name)) return Array.isArray(value) ? value.filter((d) => isMap3(d) && keep(String(d.day))) : value;
+    if (!isArchive2(name)) return pick(value);
+    const a = isMap3(value) ? value : {};
+    return { ...a, entries: pick(a.entries), battles: pick(a.battles, BATTLE), rewards: pick(a.rewards, REWARD), fuel: Array.isArray(a.fuel) ? a.fuel.filter((f) => keep(fuelId(f))) : [] };
+  }
+  var timeOf = (r) => {
+    if (!isMap3(r)) return 0;
+    for (const t of [r.at, r.lastSeen, r.firstSeen]) if (typeof t === "number" && t > 0) return t;
+    return 0;
+  };
+  function vanished(name, value, base3, erased, mark2) {
+    if (!base3 || base3.h === DELETED) return false;
+    const gone = value === null || value === void 0;
+    if (isKept(name)) {
+      if (!changedHere(value, base3)) return false;
+      const here = records(name, value) ?? {};
+      const known = erased[shortName(name)] ?? {};
+      return (base3.ids ?? []).some((id) => !Object.hasOwn(here, id) && known[id] === void 0);
+    }
+    if (gone) return mark2 !== 1;
+    if (mark2 === 2) return true;
+    return addOnly(name) && isMap3(value) && Object.keys(base3.f ?? {}).some((k) => !k.includes(PATH) && !Object.hasOwn(value, k));
+  }
+  var addOnly = (name) => name === ACCOUNTS_KEY || name === ACCOUNT_NAMES_KEY || shortName(name) === ERASED_KEY;
   function idsOf(name, value) {
     const r = records(name, value);
     return r ? Object.keys(r).sort() : void 0;
   }
-  var baseOf = (name, value, rev) => {
+  var baseOf = (name, value, rev, t) => {
+    const at = t === void 0 ? {} : { t };
     const ids = idsOf(name, value);
-    if (ids) return { h: hashOf(value), rev, ids };
-    if (isPlain(value)) return { h: hashOf(value), rev, f: fieldHashes(value) };
-    return { h: hashOf(value), rev };
+    if (ids) return { h: hashOf(value), rev, ids, ...at };
+    if (isPlain(value)) return { h: hashOf(value), rev, f: fieldHashes(value), ...at };
+    return { h: hashOf(value), rev, ...at };
   };
   var changedHere = (value, base3) => hashOf(value) !== (base3?.h ?? DELETED);
-  function plan(local, base3, accounts, only) {
+  function plan(local, base3, accounts, only2) {
     const out = [];
-    const names = new Set(only ? [...only] : [...local.keys(), ...Object.keys(base3)]);
+    const names = new Set(only2 ? [...only2] : [...local.keys(), ...Object.keys(base3)]);
     for (const name of [...names].sort()) {
       if (!isSynced(name, accounts)) continue;
       const value = local.has(name) ? local.get(name) : null;
@@ -2858,30 +2928,67 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
     return out;
   }
-  function settle2(name, mine, theirs, rev, base3, joining) {
-    const next = baseOf(name, theirs, rev);
+  function settle2(name, mine, theirs, rev, base3, joining, ctx = {}) {
+    const next = baseOf(name, theirs, rev, ctx.theirsAt);
+    if (isKept(name) && ctx.now !== void 0) next.at = ctx.now;
     const local = mine ?? null;
     const remote = theirs ?? null;
-    if (!changedHere(local, base3)) return { write: remote, base: next, pending: false };
+    if (isKept(name)) return settleRecords(name, local, remote, base3, next, ctx);
+    const removed = local !== null && remote === null ? { removed: local } : {};
+    if (!changedHere(local, base3) && !(addOnly(name) && remote !== local)) return { write: remote, base: next, pending: false, ...removed };
     if (hashOf(local) === hashOf(remote)) return { write: void 0, base: next, pending: false };
+    if (local === null && ctx.lost) return { write: remote, base: next, pending: false };
+    if (ctx.lost) base3 = void 0;
+    if (addOnly(name) && (isPlain(local) || local === null) && (isPlain(remote) || remote === null)) {
+      const out = joinFields(local ?? {}, remote ?? {}, void 0, joining);
+      if (base3?.f) {
+        for (const k of Object.keys(out)) if (local && remote && k in local && k in remote) out[k] = joinFields({ [k]: local[k] }, { [k]: remote[k] }, base3.f, joining)[k] ?? out[k];
+      }
+      return { write: out, base: next, pending: hashOf(out) !== next.h };
+    }
     if (isStatsKey(name)) {
       if (remote === null || local === null) return { write: local === null ? remote : void 0, base: next, pending: local !== null };
       const joined = mergeStored(name, local, remote);
-      const gone = new Set((base3?.ids ?? []).filter((id) => !(id in (records(name, local) ?? {})) || !(id in (records(name, remote) ?? {}))));
-      const recs = records(name, joined);
-      if (recs && gone.size) {
-        const kept = Object.fromEntries(Object.entries(recs).filter(([id]) => !gone.has(id)));
-        const out = isArchive2(name) ? { ...joined, entries: kept } : kept;
-        return { write: out, base: next, pending: hashOf(out) !== next.h };
-      }
-      return { write: joined, base: next, pending: hashOf(joined) !== next.h };
-    }
-    if (isPlain(local) && isPlain(remote)) {
-      const out = joinFields(local, remote, base3?.f, joining);
+      const [l, r] = [records(name, local) ?? {}, records(name, remote) ?? {}];
+      const gone = new Set((base3?.ids ?? []).filter((id) => !Object.hasOwn(l, id) || !Object.hasOwn(r, id)));
+      const out = gone.size && isMap3(joined) ? only(name, joined, (id) => !gone.has(id)) : joined;
       return { write: out, base: next, pending: hashOf(out) !== next.h };
     }
-    if (joining) return { write: remote, base: next, pending: false };
+    const theirsWins = joining || ctx.mineAt !== void 0 && ctx.theirsAt !== void 0 && ctx.theirsAt > ctx.mineAt;
+    if (isPlain(local) && isPlain(remote)) {
+      const out = joinFields(local, remote, base3?.f, theirsWins);
+      return { write: out, base: next, pending: hashOf(out) !== next.h };
+    }
+    if (theirsWins) return { write: remote, base: next, pending: false, ...removed };
     return { write: void 0, base: next, pending: true };
+  }
+  function settleRecords(name, local, remote, base3, next, ctx) {
+    if (hashOf(local) === hashOf(remote)) return { write: void 0, base: next, pending: false };
+    const mine = records(name, local) ?? {};
+    const theirs = records(name, remote) ?? {};
+    const known = ctx.erased?.[shortName(name)] ?? {};
+    const oldest = (ctx.now ?? 0) - KEEP_MS;
+    const journal = shortName(name) === JOURNAL_KEY;
+    const full = journal && Math.min(Object.keys(mine).length, Object.keys(theirs).length) >= MAX_ENTRIES;
+    const all2 = known[ALL] ?? -1;
+    const emptiedHere = (ctx.emptiedAt ?? -1) > (base3?.at ?? -1);
+    const deleted = (id, record3, here) => {
+      const at = timeOf(record3);
+      return known[id] !== void 0 || at <= all2 && (here || emptiedHere) || journal && (full || at < oldest);
+    };
+    const gone = /* @__PURE__ */ new Set();
+    for (const id of base3?.ids ?? []) {
+      const here = Object.hasOwn(mine, id);
+      if (here !== Object.hasOwn(theirs, id) && deleted(id, here ? mine[id] : theirs[id], here)) gone.add(id);
+    }
+    if (gone.size && next.ids) next.ids = next.ids.filter((id) => !gone.has(id));
+    const dropped = Object.keys(mine).some((id) => gone.has(id)) ? { removed: only(name, local, (id) => gone.has(id)) } : {};
+    if (!changedHere(local, base3) && !Object.keys(mine).some((id) => !Object.hasOwn(theirs, id) && !gone.has(id))) {
+      return { write: remote, base: next, pending: false, ...dropped };
+    }
+    const joined = local === null ? remote : remote === null ? local : mergeStored(name, local, remote);
+    const out = gone.size ? only(name, joined, (id) => !gone.has(id)) : joined;
+    return { write: hashOf(out) === hashOf(local) ? void 0 : out, base: next, pending: hashOf(out) !== next.h, ...dropped };
   }
   var DEPTH = 3;
   var PATH = "";
@@ -2932,34 +3039,62 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var markNames = (kv) => kv.keys().filter((k) => k.startsWith(MARK_PREFIX)).map((k) => k.slice(MARK_PREFIX.length));
   function clearMarks(kv) {
     for (const name of markNames(kv)) kv.delete(MARK_PREFIX + name);
+    for (const k of kv.keys()) if (k.startsWith(GONE_PREFIX)) kv.delete(k);
   }
   var WRITTEN = 1;
   var READ = 2;
+  var JOINING = 3;
   var markOf = (kv, name) => kv.get(MARK_PREFIX + name, 0);
-  var mark = (kv, name) => {
-    if (markOf(kv, name) !== WRITTEN) kv.set(MARK_PREFIX + name, WRITTEN);
+  var isWritten = (kv, name) => {
+    const m = markOf(kv, name);
+    return m === WRITTEN || m > READ;
+  };
+  var writtenAt = (kv, name) => {
+    const at = Math.abs(markOf(kv, name));
+    return at > JOINING ? at : void 0;
+  };
+  var markJoined = (kv, name, at) => {
+    mark(kv, name, at || void 0);
+    if (goneOf(kv, name) === WAS_MISSING) kv.delete(GONE_PREFIX + name);
+  };
+  var mark = (kv, name, at) => {
+    const next = isStatsKey(name) ? WRITTEN : at ?? writtenAt(kv, name) ?? WRITTEN;
+    if (markOf(kv, name) !== next) kv.set(MARK_PREFIX + name, next);
   };
   var markRead = (kv, name) => {
-    if (markOf(kv, name) === WRITTEN) kv.set(MARK_PREFIX + name, READ);
+    if (isWritten(kv, name)) kv.set(MARK_PREFIX + name, -(writtenAt(kv, name) ?? -READ));
   };
   var unmark = (kv, name) => {
-    if (markOf(kv, name) === READ) kv.delete(MARK_PREFIX + name);
+    if (isWritten(kv, name)) return;
+    if (markOf(kv, name) !== 0) kv.delete(MARK_PREFIX + name);
+    if (goneOf(kv, name)) kv.delete(GONE_PREFIX + name);
   };
-  function markWrites(kv) {
-    const written = (name) => {
-      if (out.tracking && isSynced(name)) mark(kv, name);
+  var clean = (kv, name) => {
+    kv.delete(MARK_PREFIX + name);
+    if (goneOf(kv, name)) kv.delete(GONE_PREFIX + name);
+  };
+  var GONE_PREFIX = "future:sync.gone:";
+  var DELETED_HERE = 1;
+  var WAS_MISSING = 2;
+  var goneOf = (kv, name) => kv.get(GONE_PREFIX + name, 0);
+  function markWrites(kv, now = Date.now) {
+    const written = (name, gone) => {
+      if (!out.tracking || !isSynced(name)) return;
+      mark(kv, name, now());
+      if (gone) kv.set(GONE_PREFIX + name, DELETED_HERE);
     };
     const out = {
       tracking: !!loadSyncState(kv),
       get: (k, f) => kv.get(k, f),
       set: (k, v) => {
+        if (out.tracking && isSynced(k) && !isStatsKey(k) && kv.get(k, null) === null && !goneOf(kv, k)) kv.set(GONE_PREFIX + k, WAS_MISSING);
         kv.set(k, v);
-        written(k);
+        written(k, v === null || v === void 0);
       },
       keys: () => kv.keys(),
       delete: (k) => {
         kv.delete(k);
-        written(k);
+        written(k, true);
       }
     };
     return out;
@@ -3078,8 +3213,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const mac = new Uint8Array(await crypto.subtle.sign("HMAC", keys.names, utf8.encode(name)));
     return toBase64(mac).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 32);
   }
-  async function seal(keys, name, value) {
-    const plain2 = await through(timed("crypto", () => utf8.encode(JSON.stringify({ n: name, v: value }))), new CompressionStream("deflate-raw"));
+  async function seal(keys, name, value, t) {
+    const plain2 = await through(timed("crypto", () => utf8.encode(JSON.stringify({ n: name, v: value, t }))), new CompressionStream("deflate-raw"));
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, keys.data, plain2));
     const out = new Uint8Array(iv.length + ct.length);
@@ -3094,7 +3229,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const plain2 = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.subarray(0, 12) }, keys.data, raw.subarray(12));
       const flat = await through(new Uint8Array(plain2), new DecompressionStream("deflate-raw"));
       const out = timed("crypto", () => JSON.parse(fromUtf8.decode(flat)));
-      return typeof out.n === "string" ? { n: out.n, v: out.v } : null;
+      return typeof out.n === "string" ? { n: out.n, v: out.v, ...typeof out.t === "number" ? { t: out.t } : {} } : null;
     } catch {
       return null;
     }
@@ -3184,7 +3319,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   async function syncRound(d, keys, s, reason, readOnly, deadline) {
     let accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
     const followed2 = new Set(s.accounts ?? []);
-    const since = chosen(accounts).some((a) => !followed2.has(a)) ? 0 : s.since;
+    let since = chosen(accounts).some((a) => !followed2.has(a)) ? 0 : s.since;
     const at = (d.now ?? Date.now)();
     const full = since === 0 || !s.full || s.fullFrom !== void 0 || at - s.full >= FULL_EVERY;
     const marked = readOnly ? [] : markNames(d.kv);
@@ -3193,7 +3328,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       markRead(d.kv, name);
       local.set(name, await own(d.kv.get(name, null)));
     };
+    const waits = new Set(inboxNames(d.kv));
     for (const name of marked) {
+      if (waits.has(name)) continue;
       if (isSynced(name, accounts)) await read(name);
       else d.kv.delete(MARK_PREFIX + name);
     }
@@ -3206,19 +3343,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       for (const name of all2) {
         if (name <= from) continue;
         if (d.background && done && performance.now() - t >= (d.slice ?? FULL_SLICE)) break;
-        if (!local.has(name)) await read(name);
+        if (!local.has(name) && !waits.has(name)) await read(name);
         done++;
         fullFrom = name;
       }
       if (fullFrom === all2.at(-1)) fullFrom = void 0;
     }
-    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts, local.keys());
+    const lost = /* @__PURE__ */ new Set();
+    for (const [name, value] of local) {
+      if (!changedHere(value, s.base[name]) || !vanished(name, value, s.base[name], erasedFor(d.kv, name), goneOf(d.kv, name))) continue;
+      lost.add(name);
+      const rev = s.base[name].rev;
+      since = Math.min(since, Math.max(0, rev - 1));
+      s = { ...s, base: { ...s.base, [name]: { ...s.base[name], rev: Math.max(0, rev - 1) } } };
+    }
+    const at0 = (name) => {
+      const t = writtenAt(d.kv, name);
+      return t === void 0 ? void 0 : Math.max(t, (s.base[name]?.t ?? 0) + 1);
+    };
+    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts, [...local.keys()].filter((n) => !lost.has(n)));
+    const times2 = new Map(pushes.map((p) => [p.name, at0(p.name)]));
     const names = /* @__PURE__ */ new Map();
     const items = [];
     for (const p of pushes) {
       const k = await hiddenName(keys, p.name);
       names.set(k, p.name);
-      items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value), ifRev: p.ifRev });
+      items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value, times2.get(p.name)), ifRev: p.ifRev });
     }
     const body = JSON.stringify({ since, items });
     const tNet = performance.now();
@@ -3243,18 +3393,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const base3 = { ...s.base };
     for (const [k, rev] of Object.entries(answer.accepted)) {
       const name = names.get(k);
-      if (name !== void 0) base3[name] = baseOf(name, local.get(name) ?? null, rev);
+      if (name === void 0) continue;
+      base3[name] = { ...baseOf(name, local.get(name) ?? null, rev, times2.get(name)), ...isKept(name) ? { at } : {} };
     }
     const refused = new Set([...names].filter(([k]) => !Object.hasOwn(answer.accepted, k)).map(([, name]) => name));
-    for (const name of marked) if (!refused.has(name)) unmark(d.kv, name);
+    for (const name of local.keys()) if (!refused.has(name) && !lost.has(name)) unmark(d.kv, name);
     const opened2 = [];
     for (const it of answer.items) {
       const o = it.v === null ? null : await unseal(keys, it.v);
       const name = o?.n ?? names.get(it.k) ?? (await knownNames(keys, base3)).get(it.k);
       if (name === void 0 || o && await hiddenName(keys, name) !== it.k) continue;
-      opened2.push({ it, name, value: o ? o.v : null });
+      opened2.push({ it, name, value: o ? o.v : null, t: o?.t });
     }
-    opened2.sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
+    opened2.sort((a, b) => first(b.name) - first(a.name));
+    const erasedIn = new Map(opened2.filter((o) => shortName(o.name) === ERASED_KEY).map((o) => [o.name, loadErased(o.value)]));
     const before = chosen(accounts);
     let pending3 = false;
     let again = false;
@@ -3264,31 +3416,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const incoming = opened2.find((o) => o.name === ACCOUNTS_KEY);
       const keep = { ...accounts };
       for (const [a, on] of Object.entries(loadAccounts(incoming?.value))) keep[a] = keep[a] || on;
-      const sized = opened2.map((o) => ({ ...o, size: o.it.v?.length ?? 0 })).sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY) || a.size - b.size);
-      for (const { it, name, value } of sized) {
+      const sized = opened2.map((o) => ({ ...o, size: o.it.v?.length ?? 0 })).sort((a, b) => first(b.name) - first(a.name) || a.size - b.size);
+      for (const { it, name, value, t } of sized) {
         if (!isSynced(name, keep)) continue;
         const waiting = readKept(d.kv.get(INBOX_PREFIX + name, null));
         if (waiting && waiting.rev >= it.rev || (base3[name]?.rev ?? 0) >= it.rev) continue;
         const theirs = await own(value);
-        const mine = await readMine(d.kv, name);
+        const { mine, wroteAt } = await readMine(d.kv, name);
         if (hashOf(mine) === hashOf(theirs)) {
-          base3[name] = baseOf(name, theirs, it.rev);
+          base3[name] = baseOf(name, theirs, it.rev, t);
           d.kv.delete(INBOX_PREFIX + name);
           continue;
         }
-        const r = timed("merge", () => settle2(name, mine, theirs, it.rev, base3[name], s.joining));
-        const ready = { rev: it.rev, base: r.base, pending: r.pending, ...r.write !== void 0 ? { v: r.write } : {} };
+        const ctx = context(d.kv, name, mine, base3[name], t, at, erasedIn, wroteAt);
+        const r = timed("merge", () => settle2(name, mine, theirs, it.rev, base3[name], s.joining, ctx));
+        if (r.removed !== void 0) keepCopy(d.kv, name, r.removed, at);
+        const ready = { rev: it.rev, base: r.base, pending: r.pending, ...ctx.mineAt === void 0 ? {} : { t: ctx.mineAt }, ...r.write !== void 0 ? { v: r.write } : {} };
         if (r.write !== theirs && (it.v?.length ?? 0) <= SMALL) {
           const text3 = JSON.stringify(theirs);
           if (text3.length <= SMALL) ready.theirs = theirs;
         }
         const text2 = timed("merge", () => JSON.stringify(ready));
         d.kv.set(INBOX_PREFIX + name, text2);
+        if (markOf(d.kv, name) === JOINING) d.kv.set(MARK_PREFIX + name, wroteAt === void 0 ? READ : -wroteAt);
         got++;
         await breathe();
       }
     } else {
-      const r = await joinReceived(d.kv, opened2.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev })), base3, s.joining, accounts);
+      const r = await joinReceived(d.kv, opened2.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev, t: o.t })), base3, s.joining, accounts, at);
       got = r.got;
       pending3 = r.pending;
       again = r.pending;
@@ -3298,29 +3453,74 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       chooseAccount(d.kv, d.open, true);
       accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
     }
+    let stuck = false;
     for (const [k, name] of names) {
       if (Object.hasOwn(answer.accepted, k)) continue;
       if (markOf(d.kv, name) === 0) d.kv.set(MARK_PREFIX + name, READ);
-      if (!answered.has(k)) pending3 = true;
+      if (!answered.has(k)) {
+        pending3 = true;
+        stuck = true;
+      }
     }
     const now = chosen(accounts);
     if (now.some((a) => !before.includes(a))) {
       again = true;
       pending3 = true;
     }
-    const state = { ...s, since: answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || fullFrom !== void 0 || d.background && s.joining, accounts: before, ...full && !readOnly ? { fullFrom, ...fullFrom === void 0 ? { full: at } : {} } : {} };
+    const state = { ...s, since: stuck ? 0 : answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || fullFrom !== void 0 || d.background && s.joining, accounts: before, ...full && !readOnly ? { fullFrom, ...fullFrom === void 0 ? { full: at } : {} } : {} };
     return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
   }
-  async function joinReceived(kv, items, base3, joining, accounts) {
+  var first = (name) => name === ACCOUNTS_KEY ? 2 : shortName(name) === ERASED_KEY ? 1 : 0;
+  function erasedFor(kv, name, received) {
+    const account = accountOf(name);
+    if (!account || !isStatsKey(name)) return {};
+    const key2 = `future:${account}:${ERASED_KEY}`;
+    const waiting = readKept(kv.get(INBOX_PREFIX + key2, null));
+    return joinErased(loadErased(kv.get(key2, null)), loadErased(waiting?.v), received?.get(key2) ?? {});
+  }
+  function context(kv, name, mine, base3, theirsAt, now, received, at = writtenAt(kv, name)) {
+    const erased = erasedFor(kv, name, received);
+    const account = accountOf(name);
+    return {
+      erased,
+      emptiedAt: account && isKept(name) ? kv.get(`future:${account}:${EMPTIED_KEY}`, {})[shortName(name)] : void 0,
+      now,
+      theirsAt,
+      mineAt: at === void 0 ? void 0 : Math.max(at, (base3?.t ?? 0) + 1),
+      lost: vanished(name, mine, base3, erased, goneOf(kv, name))
+    };
+  }
+  var COPY_PREFIX = "future:sync.kept:";
+  function keepCopy(kv, name, removed, at) {
+    const before = kv.get(COPY_PREFIX + name, null);
+    kv.set(COPY_PREFIX + name, { at, v: before && isStatsKey(name) ? mergeStored(name, before.v, removed) : removed });
+  }
+  var copies = (kv) => kv.keys().filter((k) => k.startsWith(COPY_PREFIX));
+  var removedAt = (kv) => Math.max(0, ...copies(kv).map((k) => kv.get(k, null)?.at ?? 0));
+  function restoreRemoved(kv) {
+    const kept = copies(kv);
+    for (const k of kept) {
+      const name = k.slice(COPY_PREFIX.length);
+      const old = kv.get(k, null);
+      const now = kv.get(name, null);
+      if (old && isStatsKey(name)) kv.set(name, mergeStored(name, now, old.v));
+      else if (old && now === null) kv.set(name, old.v);
+      kv.delete(k);
+    }
+    return kept.length;
+  }
+  async function joinReceived(kv, items, base3, joining, accounts, now) {
     let pending3 = false;
     let got = 0;
-    const ordered = [...items].sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
-    for (const { name, value, rev } of ordered) {
+    const ordered = [...items].sort((a, b) => first(b.name) - first(a.name));
+    for (const { name, value, rev, t } of ordered) {
       if (!isSynced(name, accounts)) continue;
       const theirs = await own(value);
-      let mine = await readMine(kv, name);
-      for (let i = 0; i < 3 && markOf(kv, name) === WRITTEN; i++) mine = await readMine(kv, name);
-      const settled2 = timed("merge", () => settle2(name, mine, theirs, rev, base3[name], joining));
+      let { mine, wroteAt } = await readMine(kv, name);
+      for (let i = 0; i < 3 && isWritten(kv, name) && markOf(kv, name) !== JOINING; i++) ({ mine, wroteAt } = await readMine(kv, name));
+      const ctx = context(kv, name, mine, base3[name], t, now, void 0, wroteAt);
+      const settled2 = timed("merge", () => settle2(name, mine, theirs, rev, base3[name], joining, ctx));
+      if (settled2.removed !== void 0) keepCopy(kv, name, settled2.removed, now);
       if (settled2.write !== void 0 && timed("hash", () => hashOf(settled2.write) !== hashOf(mine))) {
         if (settled2.write === null) kv.delete(name);
         else kv.set(name, settled2.write);
@@ -3328,15 +3528,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
       base3[name] = settled2.base;
       pending3 || (pending3 = settled2.pending);
-      if (settled2.pending) mark(kv, name);
-      else kv.delete(MARK_PREFIX + name);
+      if (settled2.pending) markJoined(kv, name, Math.max(ctx.mineAt ?? 0, t ?? 0));
+      else clean(kv, name);
       if (name === ACCOUNTS_KEY) accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
     }
     return { got, pending: pending3, accounts };
   }
   async function readMine(kv, name) {
-    markRead(kv, name);
-    return own(kv.get(name, null));
+    const wroteAt = writtenAt(kv, name);
+    if (isWritten(kv, name)) kv.set(MARK_PREFIX + name, JOINING);
+    return { mine: await own(kv.get(name, null)), wroteAt };
   }
   async function own(value) {
     let from = performance.now();
@@ -3361,7 +3562,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       for (const [name, it] of Object.entries(old)) kv.set(INBOX_PREFIX + name, it);
       kv.delete(OLD_INBOX);
     }
-    const names = inboxNames(kv).sort((a, b) => Number(b === ACCOUNTS_KEY) - Number(a === ACCOUNTS_KEY));
+    const names = inboxNames(kv).sort((a, b) => first(b) - first(a));
     if (!names.length) return null;
     const state = loadSyncState(kv);
     if (!state) {
@@ -3376,6 +3577,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     let done = 0;
     let since = state.since;
     let longest = 0;
+    const over = [];
     memoHashes(true);
     try {
       for (const name of names) {
@@ -3386,17 +3588,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         if (raw === null) continue;
         try {
           let it = readKept(raw);
+          if ((base3[name]?.rev ?? 0) >= it.rev) {
+            over.push(name);
+            continue;
+          }
           if (isReady(it)) {
             const taken = isSynced(name, accounts);
-            if (taken && it.v !== void 0 && markOf(kv, name) === WRITTEN) {
+            if (taken && it.v !== void 0 && isWritten(kv, name)) {
               const theirs = it.theirs !== void 0 ? it.theirs : JSON.stringify(it.v).length <= SMALL && !it.pending ? it.v : void 0;
               if (theirs === void 0) {
                 since = Math.min(since, it.rev - 1);
                 pending3 = true;
-                kv.delete(INBOX_PREFIX + name);
+                over.push(name);
                 continue;
               }
-              it = { v: theirs, rev: it.rev };
+              it = { v: theirs, rev: it.rev, ...it.base.t === void 0 ? {} : { t: it.base.t } };
             } else {
               if (taken) {
                 if (it.v === null) kv.delete(name);
@@ -3404,23 +3610,23 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
                 base3[name] = it.base;
                 pending3 || (pending3 = it.pending);
                 if (it.v !== void 0) got++;
-                if (it.pending) mark(kv, name);
-                else if (it.v !== void 0) kv.delete(MARK_PREFIX + name);
+                if (it.pending) markJoined(kv, name, Math.max(it.t ?? 0, it.base.t ?? 0));
+                else if (it.v !== void 0) clean(kv, name);
                 if (name === ACCOUNTS_KEY) accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
               }
-              kv.delete(INBOX_PREFIX + name);
+              over.push(name);
               longest = Math.max(longest, performance.now() - t1);
               continue;
             }
           }
-          kv.delete(INBOX_PREFIX + name);
-          const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev }], base3, state.joining, accounts);
+          over.push(name);
+          const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev, t: it.t }], base3, state.joining, accounts, Date.now());
           got += r.got;
           pending3 || (pending3 = r.pending);
           accounts = r.accounts;
         } catch (e) {
           recordError("sync.inbox", e);
-          kv.delete(INBOX_PREFIX + name);
+          over.push(name);
           since = 0;
         }
         longest = Math.max(longest, performance.now() - t1);
@@ -3431,6 +3637,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const left = names.length - done;
     const next = { ...state, since, base: baseFor(base3, accounts), joining: state.joining && (left > 0 || state.since === 0), pending: state.pending || pending3 || left > 0, boot: { ms: Math.round(performance.now() - t0), longest: Math.round(longest), n: done } };
     kv.set(SYNC_STATE_KEY, next);
+    for (const name of over) kv.delete(INBOX_PREFIX + name);
     return { state: next, got, left };
   }
   var releaseSyncLock = (kv) => kv.delete(LOCK_KEY);
@@ -3516,6 +3723,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.40.2",
+      date: "2026-12-24",
+      items: [
+        ["fix", {
+          it: "Sincronizza: se un dispositivo perde un dato, ora torna dagli altri invece di sparire ovunque. Le spedizioni registrate mentre arrivano dati non si perdono più.",
+          en: "Sync: if a device loses some data, it now comes back from the others instead of vanishing everywhere. Expeditions logged while data comes in are no longer lost.",
+          fr: "Synchro : si un appareil perd une donnée, elle revient des autres au lieu de disparaître partout. Les expéditions enregistrées pendant une réception ne se perdent plus.",
+          de: "Sync: Verliert ein Gerät Daten, kommen sie jetzt von den anderen zurück, statt überall zu verschwinden. Expeditionen, die beim Empfang erfasst werden, gehen nicht mehr verloren."
+        }],
+        ["better", {
+          it: "Quello che cancelli su un altro dispositivo si può rimettere da Impostazioni, Sincronizza. Aggiorna Future su tutti i dispositivi.",
+          en: "What you delete on another device can be put back from Settings, Sync. Update Future on all your devices.",
+          fr: "Ce que tu supprimes sur un autre appareil peut être remis depuis Réglages, Synchro. Mets Future à jour sur tous tes appareils.",
+          de: "Was du auf einem anderen Gerät löschst, lässt sich in den Einstellungen unter Sync zurückholen. Aktualisiere Future auf allen Geräten."
+        }]
+      ]
+    },
     {
       version: "1.40.1",
       date: "2026-12-24",
@@ -3634,16 +3859,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Round of all: it goes through every planet of each player, also those seen lately or in the same system as another target.",
         fr: "Tour de tous : il passe par toutes les planètes de chaque joueur, même vues récemment ou dans le même système qu'une autre cible.",
         de: "Runde durch alle: Sie geht durch alle Planeten jedes Spielers, auch kürzlich gesehene oder im selben System wie ein anderes Ziel."
-      }]]
-    },
-    {
-      version: "1.36.2",
-      date: "2026-12-23",
-      items: [["fix", {
-        it: "Bersagli: via le linee gialle tra i giocatori della lista. Chi ha un pianeta nel sistema aperto ha solo lo sfondo più chiaro.",
-        en: "Targets: no more yellow lines between the players of the list. Whoever has a planet in the open system just has a lighter row.",
-        fr: "Cibles : plus de lignes jaunes entre les joueurs de la liste. Celui qui a une planète dans le système ouvert a juste une ligne plus claire.",
-        de: "Ziele: keine gelben Linien mehr zwischen den Spielern der Liste. Wer einen Planeten im offenen System hat, hat nur eine hellere Zeile."
       }]]
     }
   ];
@@ -4306,7 +4521,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.off": "No",
     "planetMenu.age": "Minuti dall'ultima volta che hai aperto questo pianeta o luna (la sincronizzazione non lo azzera)",
     "planetMenu.gateWait": "Portale della luna in ricarica: di nuovo pronto alle {time} (stima dal livello del portale)",
-    "dash.title": "Dashboard",
     "dash.close": "Chiudi",
     "dash.noData": "nessun dato: premi Sincronizza",
     "dash.points": "Punti",
@@ -4365,14 +4579,12 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "queue.building": "Edificio",
     "queue.research": "Ricerca",
     "queue.ship": "Cantiere",
-    "queue.shipMecha": "Mecha",
     "queue.lfbuilding": "Edificio forma di vita",
     "queue.lfresearch": "Ricerca forma di vita",
     "queue.endsAt": "Finisce {time}",
     "dash.moves": "Investimenti più convenienti",
     "dash.rates": "Tassi M : C : D",
     "dash.newColony": "nuova colonia",
-    "dash.account": "Account",
     "dash.lfGuessedHint": "Ricerca dedotta dai livelli: apri la pagina Ricerche FV di questo pianeta per sapere quale è attiva.",
     "dash.needLevels": "Per il bonus del livello delle specie apri:",
     "dash.openLfSettings": "Impostazioni forme di vita",
@@ -4389,7 +4601,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.invest.deuterium": "Deuterio",
     "dash.invest.lfBuilding": "Edifici FV",
     "dash.invest.lfResearch": "Ricerche FV",
-    "dash.invest.plasma": "Plasma",
     "dash.invest.astro": "Astrofisica",
     "dash.movesNone": "Servono i livelli delle miniere: premi Sincronizza.",
     "dash.movesHint": "Miniere, plasma e nuova colonia (astrofisica + attrezzatura media di un pianeta) per giorni di ritorno ai tassi scelti; ogni passo conta i precedenti. Non conta energia né sconti delle forme di vita.",
@@ -4397,7 +4608,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "mine.crystal": "Miniera di cristallo",
     "mine.deuterium": "Sintetizzatore di deuterio",
     "fleet.noShips": "Nessuna nave su questo pianeta.",
-    "fleet.fleetsave": "Fleetsave",
     "fleet.galaxy": "Galassia",
     "fleet.system": "Sistema",
     "fleet.position": "Posizione",
@@ -4445,7 +4655,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.repeatShort": "Ripeti",
     "fleet.speedAsk.q": "Velocità {pct}% anche per i prossimi fleetsave del giro?",
     "fleet.speedAsk.yes": "Sì",
-    "fleet.speedAsk.no": "No",
     "fleet.acs.delay": "Ritardo ACS:",
     "fleet.acs.spare": "Tempo per unirti:",
     "fleet.acs.tooLate": "troppo tardi",
@@ -4462,7 +4671,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.btn.transport": "Trasporto",
     "fleet.btn.deploy": "Schiera",
     "fleet.btn.expedition": "Spedizione",
-    "fleet.btn.fleetsave": "Fleetsave",
     "fleet.tip.moon": "Trasporta le risorse sulla luna di questo pianeta, con i cargo necessari",
     "fleet.tip.transport": "Accende il trasporto: scrivi destinazione e risorse (o clicca un tuo pianeta nel menu), poi accendi le navi da carico, anche più tipi in ordine. Di nuovo per spegnerlo",
     "fleet.tip.deploy": "Accende lo schieramento: scegli le navi, destinazione e risorse (o clicca un tuo pianeta nel menu), poi accendi le navi da carico, anche più tipi in ordine. Di nuovo per spegnerlo",
@@ -4519,14 +4727,12 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "plan.missingHere": "Mancano qui",
     "plan.empty": "Il piano è vuoto. Apri un edificio o una ricerca e usa «Pianifica».",
     "plan.grandTotal": "Costo totale del piano",
-    "tech.rangeShort": "{from}→{to}",
     "fleetSim.simulate": "Simula",
     "fleetSim.hint": "Apre il simulatore con queste navi, in una nuova scheda: se arrivano su un tuo pianeta o luna difendi tu, con navi e difese di quel corpo; altrimenti le attacchi tu dove arrivano.",
     "fleetSim.scanAge": "Tempo dall'ultima scansione",
     "tech.packsShort": "{n} pacchetti",
     "tech.packs": "Vale {msu} MSU (3:2:1) = {n} Pacchetti Metallo. Un pacchetto vale un giorno di produzione di metallo dell'account: {day}.",
     "tech.packsGap": "Mancano {msu} MSU sul pianeta = {m} pacchetti.",
-    "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Ignora cibo",
     "fleet.foodHint": "Il cibo resta sul pianeta in ogni flotta, anche con i tasti del gioco.",
     "fleet.err.noDelivery": "Nessuna consegna del piano in corso.",
@@ -4546,7 +4752,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "msg.out.ship": "Navi",
     "msg.out.nothing": "Niente",
     "msg.out.trader": "Mercante",
-    "msg.out.item": "Item",
     "msg.out.blackhole": "Buco nero",
     "msg.out.early": "Rientro anticipato",
     "msg.out.late": "Ritardo",
@@ -4560,9 +4765,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "msg.size.2": "Comune",
     "msg.depletion": "Esaurimento {n}",
     "msg.discovery": "Scoperta",
-    "msg.lfXp": "+{n} XP",
     "msg.shareHint": "Raid o riciclo fatto con altri (ACS): il diario conta solo questa parte del bottino o dei detriti. Le perdite restano tue per intero.",
-    "msg.sharePart": "= {v} MSU",
     "msg.share": "Tua quota",
     "msg.dmUnit": "MO",
     "msg.pill.lifeform": "Forme di vita",
@@ -4642,9 +4845,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "ship.213": "Corazzata",
     "ship.214": "Morte Nera",
     "ship.215": "Incrociatore da Battaglia",
-    "ship.217": "Crawler",
-    "ship.218": "Reaper",
-    "ship.219": "Pathfinder",
     "msg.return": "Rientro",
     "bar.dashHint": "produzione al giorno in MSU",
     "bar.planItems": "{n} voci",
@@ -4668,7 +4868,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.average": "Media",
     "dash.planets": "Pianeti",
     "dash.moons": "Lune",
-    "dash.orion": "Orion",
     "dash.orionNote": "Scanner e Centro controllo: i livelli si leggono dalla pagina Orion (scheda «Centro controllo»), aprila una volta su ogni pianeta.",
     "dash.moon": "Luna",
     "dash.minesHint": "In azzurro il livello più alto dell'account. Produzione dall'ultima lettura di accountInfo.",
@@ -4678,9 +4877,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.lfBuildings": "Edifici",
     "dash.lfResearch": "Ricerche",
     "lf.1": "Umani",
-    "lf.2": "Rock'tal",
     "lf.3": "Mecha",
-    "lf.4": "Kaelesh",
     "dash.unitsNone": "Nessuna unità nei dati salvati.",
     "dash.valueMsu": "Valore",
     "dash.scrapHint": "Il Rottamatore del gioco restituisce dal 35% del costo in su, contrattando (qui fino al 100%). La vendita la fai nella pagina del Mercante.",
@@ -4763,15 +4960,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "spy.remove": "Togli dalla tabella e cancella il messaggio della spiata",
     "spy.removeShared": "Togli dalla tabella (spiata condivisa: il messaggio resta)",
     "spy.hint": "Una riga per spiata, per 3 giorni; un report cancellato nel gioco esce dalla tabella. Le spiate superate da una più recente dello stesso pianeta o luna sono attenuate e non contano nel totale. Bottino: risorse che puoi portare via. Nome: apre il report. ⋯: le 6 razzie del giorno, un clic sulle navi apre Flotta.",
-    "spy.status.inactive": "i",
-    "spy.status.longinactive": "I",
-    "spy.status.vacation": "v",
-    "spy.status.banned": "b",
-    "spy.status.noob": "n",
-    "spy.status.strong": "s",
     "spy.status.honorableTarget": "o",
     "spy.status.outlaw": "fuorilegge",
-    "spy.status.admin": "admin",
     "dash.queuesTitle": "Code in corso",
     "dash.queuesScale": "barre su {h} h",
     "dash.queuesHint": "Campanella: avviso nella pagina quando finisce.",
@@ -4779,7 +4969,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "remind.remove": "Togli il promemoria",
     "remind.now": "Adesso ({time})",
     "remind.late": "Finito alle {time}",
-    "remind.ok": "OK",
     "move.chip": "Trasferimento verso [{to}], arrivo {time}",
     "move.clash": "Una tua flotta di questo pianeta o della sua luna è ancora in volo all'arrivo: il gioco interromperebbe il trasferimento.",
     "move.remind": "{name}: il trasferimento verso [{to}] arriva tra un'ora",
@@ -4826,9 +5015,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.footData": "galassia + API pubblica",
     "marks.fleetPlanet": "Flotta verso il pianeta {coords} (attività del pianeta)",
     "marks.fleetMoon": "Flotta verso la luna {coords} (attività della luna)",
-    "marks.ago": "{n}{u}",
-    "marks.unit.m": "m",
-    "marks.unit.h": "h",
     "marks.unit.d": "g",
     "marks.seenOnly": "Visto in galassia, l'API non lo elenca ancora · clic: mostra il sistema",
     "marks.showSystem": "Mostra il sistema in galassia",
@@ -4909,7 +5095,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "exp.kind.raid": "Raid",
     "exp.kind.total": "Totale",
     "exp.totalNet": "Netto di tutto",
-    "exp.totalOrion": "Orion",
     "exp.total": "Totale",
     "exp.totalMsu": "Totale MSU",
     "exp.artefacts": "Artefatti",
@@ -4936,7 +5121,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "spy.col.fleet": "Flotta",
     "spy.report": "Rapporto di spionaggio",
     "spy.reportHint": "Apre il report completo su {name}",
-    "spy.shared": "ally",
     "spy.sharedHint": "Report condiviso dall’alleanza (Comunicazione › Rapporti di spionaggio condivisi)",
     "spy.hidden": "nascosta",
     "spy.simulateHint": "Simula con {tool} in una nuova scheda, con le tue ricerche e i tuoi bonus",
@@ -4946,7 +5130,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.area.fleet": "Flotta",
     "settings.area.mail": "Posta e galassia",
     "settings.area.commands": "Comandi",
-    "settings.area.account": "Account",
     "settings.msgGroup": "Messaggi",
     "settings.section.menu": "Menu pianeti",
     "settings.section.mail": "Posta e spiate",
@@ -5005,7 +5188,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.general": "Impostazioni",
     "fleet.generalHint": "Navi da carico, preferiti, spedizione, Ripeti e tasti: nelle Impostazioni di Future",
     "settings.section.fleet": "Invio",
-    "settings.section.fleetsave": "Fleetsave",
     "settings.section.expedition": "Spedizioni",
     "settings.section.keys": "Tasti",
     "settings.mainShipHint": "La nave da carico usata per prima da Trasporto, Schiera e Su luna.",
@@ -5134,7 +5316,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.writeShort": "Scrivi",
     "tech.population": "Popolazione richiesta per il livello {level}",
     "tech.populationShort": "non basta su questo pianeta",
-    "tech.satShort": "sat.",
     "tech.satNeed": "Servono {n} satelliti solari ({energy} energia) per costruire questi livelli senza andare sotto zero",
     "tech.satDeficit": "Servono {n} satelliti solari ({energy} energia) per riportare l'energia in positivo",
     "tech.satBalance": "energia ora {energy}",
@@ -5191,9 +5372,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.send.maxHint": "clic: tutto quello che c'è qui",
     "fleet.send.clearBtn": "Svuota",
     "fleet.send.clearHint": "svuota i campi delle risorse",
-    "res.short.metal": "M",
-    "res.short.crystal": "C",
-    "res.short.deuterium": "D",
     "fleet.use.collect": "Su luna e Accentra: trasporto",
     "settings.use.collect": "Spenta: partono anche i cargo della riserva, poi tornano.",
     "fleet.use.collectDeploy": "Accentra: schieramento",
@@ -5337,7 +5515,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.paidHint": "Valore dai tuoi {n} riscatti veri di questo tipo (il riscatto tipico), navi al costo di costruzione.",
     "orion.planNoProd": "non tutte le {waves}: la produzione di litio è ferma",
     "orion.totalCost": "costo totale {v}",
-    "orion.prod": "+{v}/h",
     "orion.stopsIn": "conversione finita tra {h}",
     "orion.fullIn": "deposito pieno tra {h}",
     "orion.prodFull": "deposito pieno: produzione ferma",
@@ -5353,7 +5530,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.lnHeld": "{v} da tenere per {n} anomalie",
     "orion.lnHeldOne": "{v} da tenere per 1 anomalia",
     "orion.lnBar": "{v} in cassa",
-    "orion.lnBarCap": "{v} in cassa su {cap}",
     "orion.lnLearn": "{v} offerte viste: poi le classi S–C",
     "orion.wholeMission": "intera missione",
     "orion.extraHint": "Budget della scheda ≈{budget} MSU (dal moltiplicatore imparato per questo tipo e modalità); le risorse ne prendono una parte, il resto ≈{extra} va alle altre ricompense, contate al {rate}%.",
@@ -5386,7 +5562,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.ok.expSplit": "cargo divisi per {slots} slot",
     "fleet.emptyHint": "Nessuna nave qui. Puoi segnare questo corpo da saltare nei giri.",
     "fleet.tip.skipEmpty": "Qui non ci sono navi: apre il prossimo pianeta o luna del giro con la stessa azione già pronta. Da qui non parte nulla.",
-    "ping.label": "Ping {ms} ms",
     "ping.hint": "Il server ha risposto in {ms} ms; la pagina si è caricata in {s} s. Misurato al caricamento di questa pagina: un invio fatto ora arriva al server con un ritardo simile.",
     "ping.hintShort": "Il server ha risposto in {ms} ms. Misurato al caricamento di questa pagina.",
     "fleet.send.allBtn": "Tutto",
@@ -5412,7 +5587,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.save.listTitle": "Fleetsave per corpo",
     "fleet.save.listHint": "Dove fugge la flotta di ogni pianeta e luna, e cosa lascia a casa. Tocca un corpo per cambiarlo.",
     "fleet.save.hold": "Ore di stazionamento",
-    "fleet.save.hours": "{n} h",
     "fleet.save.pickOwn": "Tuo pianeta o luna",
     "fleet.rule.saveReserveOnly": "senza destinazione",
     "threat.attack": "Attacco in arrivo alle {time}",
@@ -5442,7 +5616,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tour.name.board": "Plancia e menu pianeti",
     "tour.name.fleet": "Pagina Flotta",
     "tour.name.settings": "Impostazioni",
-    "tour.name.dashboard": "Dashboard",
     "tour.name.planner": "Piano",
     "tour.name.journal": "Diario",
     "tour.name.galaxy": "Galassia",
@@ -5531,8 +5704,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "exp.raidHeroCount": "raid",
     "exp.raidAvg": "a raid",
     "exp.raidTargets": "Bersagli migliori",
-    "settings.section.ptre": "PTRE",
-    "settings.section.ostats": "OStats",
     "osync.consent": "OStats Sync (sync.ostats.eu) raccoglie i dati dei team che lo usano.\nCollegando questo account di gioco al tuo account OStats, la scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto, chiesti a ogni apertura della scheda.\nAl collegamento Future invia a OStats il codice di accesso, il tuo universo, il tuo nick e il tuo id giocatore. Dopo invia l'id del giocatore di cui apri la scheda, chiede bacheca bersagli e note del team quando clicchi «Scarica da OStats» nella lista OStats (solo lettura), chiede gli orari di attività di un giocatore quando clicchi «Orari» nella sua scheda (solo lettura: con l'id del giocatore partono il giorno chiesto e il fuso orario del tuo browser) e, solo quando clicchi il pulsante di invio nella tabella spiate, quel rapporto: giocatore, coordinate, risorse, navi e difese. Nient'altro: né galassia, né altri rapporti, né i tuoi pianeti.\nPTRE e OStats sono alternativi: con entrambi collegati scegli qui sotto dove va il pulsante di invio.\nIl collegamento resta in questo browser, uno per dispositivo, e non finisce nei backup.",
     "osync.account": "Account OStats",
     "osync.offHint": "Apre OStats in una nuova scheda: accedi e conferma.",
@@ -5559,7 +5730,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "osync.sheetHint": "Si chiedono a ogni apertura della scheda; riaprendola entro due minuti no, di nuovo dalle {next}. «Aggiorna» chiede subito.",
     "osync.goneAll": "OStats ha tutti i suoi {n} pianeti",
     "osync.goneAllHint": "OStats Sync ha appena dato tanti pianeti quanti ne elenca l'API: il team sa dove sono ora. Queste sono le posizioni lasciate, utili solo per seguire uno spostamento.",
-    "mark.flag.ostats": "OStats (team)",
     "osync.targetsSync": "Scarica da OStats",
     "osync.targetsSyncHint": "Porta qui la bacheca bersagli dei tuoi team su OStats, con le note. Solo lettura: Future non invia niente.",
     "osync.targetsSynced": "Il team ha {n} bersagli su OStats; {added} nuovi qui.",
@@ -5596,7 +5766,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "osync.unavailableHint": "Non disponibile nell’estensione: usa la versione userscript.",
     "ptre.consent": "PTRE (ptre.chez.gg) è il database del tuo team: rapporti di spionaggio, attività e pianeti dei giocatori, raccolti dai membri del team.\nCon la team key Future invia a PTRE solo quello che scegli tu con un click: un rapporto di spionaggio dalla tabella spiate (solo il suo id API); id e nome di un giocatore quando apri le sue info PTRE nella scheda; id e nome dei giocatori con la bandierina PTRE quando sincronizzi i bersagli. Ogni invio porta la team key, il tuo universo e la versione di Future. Senza key non parte niente. Con «Invii mentre giochi» acceso parte anche quello descritto sotto.\nLa key resta in questo browser e non finisce nei backup.",
     "ptre.open": "Apri PTRE",
-    "ptre.key": "Team key",
     "ptre.keyHint": "La trovi su PTRE, nella pagina del tuo team. Salvandola accetti gli invii descritti sopra.",
     "ptre.keyOnHint": "«Salva su PTRE», il pulsante PTRE nelle schede e la bandierina PTRE.",
     "ptre.keySave": "Salva",
@@ -5613,7 +5782,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "ptre.noKey": "Team key mancante",
     "ptre.noServer": "universo non riconosciuto",
     "ptre.playerHint": "Attività del giocatore e miglior rapporto del team, da PTRE",
-    "ptre.frame.last24h": "24h",
     "ptre.frame.2days": "2 g",
     "ptre.frame.3days": "3 g",
     "ptre.frame.week": "Sett.",
@@ -5627,8 +5795,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "ptre.noBest": "Nessun rapporto del team su questo giocatore.",
     "ptre.report": "Rapporto su PTRE",
     "ptre.profile": "Profilo su PTRE",
-    "ptre.failed": "PTRE: {message}",
-    "mark.flag.ptre": "PTRE (team)",
     "ptre.sync": "Sincronizza con PTRE",
     "ptre.syncHint": "Manda a PTRE i giocatori con la bandierina PTRE e prende i bersagli del team",
     "ptre.synced": "Il team ha {n} bersagli su PTRE; {added} nuovi qui.",
@@ -5639,7 +5805,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "ptre.errorsCount": "Ultimi errori di PTRE ({n})",
     "osync.sentTitle": "Cosa invia Future a OStats",
     "ptre.sentTitle": "Cosa invia Future a PTRE",
-    "settings.section.team": "Team",
     "ptre.autoWhatTitle": "Cosa parte mentre giochi",
     "ptre.autoWhat": "Spento finché non lo accendi. Acceso, Future manda a PTRE senza un click per ogni invio: per ogni sistema che apri in galassia, i pianeti e le lune nuovi, cambiati o spariti (la prima volta che apri un sistema, tutte le posizioni occupate, di ogni giocatore) (id, giocatore, nome, classifica e stato) e l'attività dei giocatori che segui (bandierina o aperti di recente); i controspionaggi che leggi in posta (chi ti ha spiato, da dove, quando); e quando apri la scheda di un giocatore chiede a PTRE i suoi pianeti, al massimo una volta l'ora.",
     "ptre.autoOn": "Invii mentre giochi accesi.",
@@ -5669,7 +5834,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "welcome.donate": "Offrimi un caffè",
     "welcome.close": "Chiudi",
     "settings.support": "Sostieni Future",
-    "settings.donate": "Ko-fi",
     "settings.donateHint": "Future è gratis e senza pubblicità. Se ti è utile, puoi offrire un caffè a chi lo sviluppa.",
     "welcome.again": "Benvenuto",
     "welcome.againHint": "Rivedi la schermata della prima installazione: le funzioni in breve, la guida, Ko-fi.",
@@ -5684,7 +5848,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.kind.experience": "Esperienza FdV",
     "orion.rankPer": "{kind}: {v} per litio",
     "orion.rankPerM": "{kind}: {v} per 1M di litio",
-    "orion.rankNone": "{kind}: 0",
     "orion.excluded": "esclusa",
     "orion.sortLabel": "Ordina",
     "orion.dataToggle": "Dati di Future sulle anomalie",
@@ -5729,12 +5892,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.ofMission": "la missione intera",
     "orion.ofMissionEst": "la missione intera (stima)",
     "orion.fromWavesHint": "Pronto ora, navi al costo di costruzione: {now} MSU per {cost} di litio. Le ondate che mancano sono stimate con lo stesso rapporto tra MSU e litio.",
-    "orion.nowMsu": "≈{v} MSU",
     "card.activity": "In corso",
     "settings.cardGroup": "Scheda del pianeta",
     "settings.card": "Scheda al passaggio",
     "settings.cardHint": "Cosa si apre fermando il mouse su un pianeta o una luna.",
-    "settings.card.future": "Future",
     "settings.card.game": "Gioco",
     "settings.card.off": "Nessuna",
     "settings.cardParts": "Cosa mostra",
@@ -5786,13 +5947,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "theme.plancia.desc": "Quella di sempre: blu notte, giallo pedina, angoli decisi.",
     "theme.rame": "Rame",
     "theme.rame.desc": "Una notte calda: grafite e rame, angoli medi, una linea di rame sotto la scheda in uso.",
-    "theme.nebula": "Nebula",
     "theme.nebula.desc": "Una notte con luce viola: superfici ardesia, un chiarore viola sulla fascia del titolo, riquadri tondi, lettere morbide, bottone viola pieno.",
-    "theme.neon": "Neon",
     "theme.neon.desc": "Una sala giochi a luci basse: finestra blu notte, schede a pillola, solo la scheda aperta accesa in ciano.",
     "fleet.skipUseTitle": "Dove vale «Salta questo corpo»",
     "fleet.skipUse.expedition": "Spedizioni",
-    "fleet.skipUse.fleetsave": "Fleetsave",
     "fleet.skipUse.collect": "Accentra",
     "fleet.skipUse.none": "nessun giro",
     "settings.skipUse.expedition": "Il giro delle spedizioni passa oltre i corpi segnati.",
@@ -5832,6 +5990,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dsync.badCode": "Codice non valido: controlla di averlo copiato tutto.",
     "dsync.otherTab": "Un'altra scheda sta già sincronizzando.",
     "dsync.failed": "Non riuscita: {error}.",
+    "dsync.restore": "Dati cancellati da altri dispositivi",
+    "dsync.restoreHint": "Cancellati qui il {date} perché li hai cancellati altrove. Rimettendoli tornano su tutti.",
+    "dsync.restoreBtn": "Rimetti",
+    "dsync.restored": "Dati rimessi: ricarico la pagina…",
     "dsync.leave": "Scollega questo dispositivo",
     "dsync.leaveHint": "Qui i dati restano e smettono di sincronizzarsi. Per ricollegarlo serve il codice, che trovi sugli altri dispositivi.",
     "dsync.leaveBtn": "Scollega",
@@ -5888,11 +6050,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.fullInK": "pieno tra {v}",
     "orion.wavesK": "{n} ondate",
     "orion.cargoShort": "stiva {cap}: {lc} CP o {sc} CL",
-    "orion.msuShort": "≈{v} MSU",
     "orion.col.yield": "Resa",
     "orion.sortK": "Ordina",
     "orion.waveOf": "Ondata {n} di {of}",
-    "orion.perHourShort": "{v}/h",
     "spy.spiedAt": "Spiato alle {time} · +15 min alle {later} ({age} fa)",
     "spy.spiedTime": "+15 min alle {later}",
     "orion.maxFromScan": "il tipo migliore visto nello scanner",
@@ -6961,7 +7121,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.lnHeld": "{v} held back for {n} anomalies",
     "orion.lnHeldOne": "{v} held back for 1 anomaly",
     "orion.lnBar": "{v} in the bar",
-    "orion.lnBarCap": "{v} in the bar of {cap}",
     "orion.lnLearn": "{v} offers seen, then grades S–C",
     "orion.wholeMission": "whole mission",
     "orion.extraHint": "Card budget ≈{budget} MSU (from the multiplier learned for this type and mode); the resources take part of it, the rest ≈{extra} goes to the other rewards, counted at {rate}%.",
@@ -7440,6 +7599,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dsync.badCode": "That code is not valid: check you copied all of it.",
     "dsync.otherTab": "Another tab is already syncing.",
     "dsync.failed": "Failed: {error}.",
+    "dsync.restore": "Data deleted by other devices",
+    "dsync.restoreHint": "Deleted here on {date} because you deleted it elsewhere. Putting it back returns it everywhere.",
+    "dsync.restoreBtn": "Put back",
+    "dsync.restored": "Data put back: reloading the page…",
     "dsync.leave": "Disconnect this device",
     "dsync.leaveHint": "The data stays here and stops syncing. To reconnect you need the code, which you find on your other devices.",
     "dsync.leaveBtn": "Disconnect",
@@ -7525,8 +7688,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.title": "Tableau de bord",
     "dash.close": "Fermer",
     "dash.noData": "aucune donnée : appuyez sur Synchroniser",
-    "dash.points": "Points",
-    "dash.production": "Production",
     "dash.dayShort": "j",
     "dash.daysShort": "j",
     "alert.stale.one": "Données de plus d'une heure sur 1 corps",
@@ -7539,7 +7700,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.factFleet": "flotte",
     "dash.factStock": "sur les corps",
     "dash.factRank": "sur {of}",
-    "dash.factPoints": "points",
     "dash.nextRung": "Après le prochain investissement : {value} par jour",
     "dash.checks": "À vérifier",
     "dash.move": "Déplacement de {name}",
@@ -7547,7 +7707,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.allGood": "Tout va bien.",
     "dash.todoPlan": "plan :",
     "dash.colBody": "Corps",
-    "dash.investOptions": "Options",
     "dash.investIntro": "Classés par retour : les jours de production qui remboursent le coût, aux taux {rates}.",
     "dash.investLeftOut": "Exclus : {kinds}.",
     "dash.ratesTitle": "Taux d’échange (métal : cristal : deutérium)",
@@ -7568,7 +7727,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.storeNeedNew": "Entrepôt niveau {need} requis",
     "dash.colTech": "Technologie",
     "dash.colSpecies": "Espèce",
-    "dash.total": "Total",
     "alert.missing": "Données manquantes sur {count} planètes",
     "alert.full": "Hangars pleins sur {count} planètes",
     "alert.soonFull": "{count} planètes pleines d'ici 6 heures",
@@ -7605,7 +7763,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.invest.deuterium": "Deutérium",
     "dash.invest.lfBuilding": "Bâtiments FDV",
     "dash.invest.lfResearch": "Recherches FDV",
-    "dash.invest.plasma": "Plasma",
     "dash.invest.astro": "Astrophysique",
     "dash.movesNone": "Niveaux des mines requis : Synchroniser.",
     "dash.movesHint": "Mines, plasma et nouvelle colonie (astrophysique + équipement moyen d'une planète) par jours d'amortissement à vos taux ; chaque étape compte les précédentes. Sans énergie ni réductions formes de vie.",
@@ -7613,15 +7770,11 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "mine.crystal": "Mine de cristal",
     "mine.deuterium": "Synthétiseur de deutérium",
     "fleet.noShips": "Aucun vaisseau ici.",
-    "fleet.fleetsave": "Fleetsave",
     "fleet.galaxy": "Galaxie",
     "fleet.system": "Système",
-    "fleet.position": "Position",
-    "fleet.type": "Type",
     "fleet.typePlanet": "Planète",
     "fleet.typeMoon": "Lune",
     "fleet.typeDebris": "Champ de débris",
-    "fleet.mission": "Mission",
     "fleet.speed": "Vitesse",
     "fleet.defaultMission": "Mission par défaut",
     "fleet.fleetsaveHint": "D'abord la mission : elle choisit le type de cible habituel (Recycler → champ de débris, Stationner (allié) → lune ; Voyage seulement vers la position 16, là où le jeu l'a). Système vide = celui du corps de départ ; +1 ou -1 = un système plus loin ou en arrière, pour chaque corps. Il a ses propres vaisseaux et ressources à garder et ignore les interrupteurs des réserves. Sans position, le fleetsave est éteint.",
@@ -7675,10 +7828,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.off": "non",
     "fleet.pickDest": "choisir la destination",
     "fleet.btn.moon": "Vers lune",
-    "fleet.btn.transport": "Transport",
     "fleet.btn.deploy": "Stationner",
     "fleet.btn.expedition": "Expédition",
-    "fleet.btn.fleetsave": "Fleetsave",
     "fleet.tip.moon": "Transporter les ressources vers la lune de cette planète avec les cargos nécessaires",
     "fleet.tip.transport": "Active le transport : saisissez destination et ressources (ou cliquez une de vos planètes dans le menu), puis allumez les transporteurs, plusieurs types dans l’ordre si besoin. Encore pour le désactiver",
     "fleet.tip.deploy": "Active le stationnement : choisissez les vaisseaux, destination et ressources (ou cliquez une de vos planètes dans le menu), puis allumez les transporteurs, plusieurs types dans l’ordre si besoin. Encore pour le désactiver",
@@ -7719,7 +7870,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tech.res.energy": "Énergie",
     "tech.time": "Durée",
     "tech.endIfNow": "Fin si lancé maintenant : {time}",
-    "tech.planBtn": "Plan",
     "tech.addOne": "Planifier niv. {level}",
     "tech.addRange": "Planifier niv. {from}–{to}",
     "tech.inPlan": "Planifié ✓",
@@ -7735,14 +7885,12 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "plan.missingHere": "Manque ici",
     "plan.empty": "Le plan est vide. Ouvrez un bâtiment ou une recherche et utilisez « Planifier ».",
     "plan.grandTotal": "Coût total du plan",
-    "tech.rangeShort": "{from}→{to}",
     "fleetSim.simulate": "Simuler",
     "fleetSim.hint": "Ouvre le simulateur avec ces vaisseaux dans un nouvel onglet : s'ils viennent sur ta planète ou ta lune, tu défends avec les vaisseaux et défenses de ce corps ; sinon tu les attaques là où ils arrivent.",
     "fleetSim.scanAge": "Temps depuis le dernier scan",
     "tech.packsShort": "{n} paquets",
     "tech.packs": "Vaut {msu} MSU (3:2:1) = {n} paquets de métal. Un paquet vaut une journée de production de métal du compte : {day}.",
     "tech.packsGap": "Il manque {msu} MSU sur la planète = {m} paquets.",
-    "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Ignorer la nourriture",
     "fleet.foodHint": "La nourriture reste sur la planète dans chaque flotte, même avec les boutons du jeu.",
     "fleet.err.noDelivery": "Aucune livraison du plan en cours.",
@@ -7766,19 +7914,13 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "msg.out.blackhole": "Trou noir",
     "msg.out.early": "Retour anticipé",
     "msg.out.late": "Retard",
-    "msg.out.pirate": "Pirates",
-    "msg.out.alien": "Aliens",
-    "msg.out.artefact": "Artefacts",
     "msg.out.lifeform": "Expérience forme de vie",
     "msg.out.unknown": "Autre",
     "msg.size.0": "Épique",
-    "msg.size.1": "Rare",
     "msg.size.2": "Commune",
     "msg.depletion": "Épuisement {n}",
     "msg.discovery": "Découverte",
-    "msg.lfXp": "+{n} XP",
     "msg.shareHint": "Raid ou recyclage partagé (AG) : le journal ne compte que cette part du butin ou des débris. Tes pertes restent entières.",
-    "msg.sharePart": "= {v} MSU",
     "msg.share": "Ta part",
     "msg.dmUnit": "MN",
     "msg.pill.lifeform": "Forme de vie",
@@ -7786,7 +7928,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "recap.count": "{n} expéditions",
     "fresh.title": "Lues à l’instant",
     "fresh.close": "Fermer",
-    "msg.artefacts": "{n} artefacts",
     "msg.msuHint": "Valeur en unités métal (1 cristal = 1,5, 1 deutérium = 3)",
     "msg.res.metal": "Métal",
     "msg.res.crystal": "Cristal",
@@ -7864,13 +8005,11 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "msg.return": "Retour",
     "bar.dashHint": "production par jour en MSU",
     "bar.planItems": "{n} éléments",
-    "bar.planEmpty": "Plan",
     "bar.ready": "Prêt",
     "bar.coloniesFree": "{n} à coloniser",
     "bar.coloniesHint": "Planètes colonisées sur celles que permet ton astrophysique",
     "bar.planHint": "ce qui manque au compte, en MSU, ressources en route comprises",
     "dash.tab.summary": "Résumé",
-    "dash.tab.mines": "Mines",
     "dash.tab.facilities": "Installations",
     "dash.tab.lifeforms": "Formes de vie",
     "dash.tab.ships": "Vaisseaux",
@@ -7884,7 +8023,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.average": "Moyenne",
     "dash.planets": "Planètes",
     "dash.moons": "Lunes",
-    "dash.orion": "Orion",
     "dash.orionNote": "Scanner et Centre de contrôle : les niveaux sont lus sur la page Orion (onglet « Centre de contrôle »), ouvrez-la une fois sur chaque planète.",
     "dash.moon": "Lune",
     "dash.minesHint": "En bleu, le niveau le plus haut du compte. Production depuis la dernière lecture d'accountInfo.",
@@ -7894,9 +8032,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.lfBuildings": "Bâtiments",
     "dash.lfResearch": "Recherches",
     "lf.1": "Humains",
-    "lf.2": "Rock'tal",
     "lf.3": "Mécas",
-    "lf.4": "Kaelesh",
     "dash.unitsNone": "Aucune unité dans les données.",
     "dash.valueMsu": "Valeur",
     "dash.scrapHint": "Le ferrailleur rend à partir de 35 % du coût en négociant (jusqu'à 100 % ici). La vente se fait sur la page du Marchand.",
@@ -7948,8 +8084,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.historyEmpty": "L'historique se remplit tout seul : un point par jour chaque fois que vous ouvrez la Vue d'ensemble. Revenez demain pour voir les premières variations.",
     "dash.historySpan": "{n} derniers j",
     "dash.historyPerDay": "{v}/j",
-    "dash.historyUp": "↑{n} places",
-    "dash.historyDown": "↓{n} places",
     "dash.historyReal": "sur {n} j",
     "dash.historyFew": "peu de jours enregistrés",
     "dash.historyProd": "Production par jour (MSU)",
@@ -7979,15 +8113,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "spy.remove": "Retirer du tableau et supprimer le message du rapport",
     "spy.removeShared": "Retirer du tableau (rapport partagé : le message reste)",
     "spy.hint": "Une ligne par rapport, pendant 3 jours ; un rapport supprimé dans le jeu quitte le tableau. Les rapports dépassés par un plus récent de la même planète ou lune sont atténués et ne comptent pas dans le total. Butin : ressources emportables. Nom : ouvre le rapport. ⋯ : les 6 pillages du jour, un clic sur les vaisseaux ouvre Flotte.",
-    "spy.status.inactive": "i",
-    "spy.status.longinactive": "I",
-    "spy.status.vacation": "v",
-    "spy.status.banned": "b",
     "spy.status.noob": "d",
     "spy.status.strong": "f",
-    "spy.status.honorableTarget": "h",
     "spy.status.outlaw": "hors-la-loi",
-    "spy.status.admin": "admin",
     "dash.queuesTitle": "Files en cours",
     "dash.queuesScale": "barres sur {h} h",
     "dash.queuesHint": "Cloche : un message sur la page à la fin.",
@@ -7995,7 +8123,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "remind.remove": "Retirer le rappel",
     "remind.now": "Maintenant ({time})",
     "remind.late": "Terminé à {time}",
-    "remind.ok": "OK",
     "move.chip": "Déplacement vers [{to}], arrivée {time}",
     "move.clash": "Une de vos flottes de cette planète ou de sa lune vole encore à l'arrivée : le jeu interromprait le déplacement.",
     "move.remind": "{name} : le déplacement vers [{to}] arrive dans une heure",
@@ -8011,7 +8138,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "msg.combat.converterHint": "Ouvre le rapport dans le convertisseur Ogotcha (nouvel onglet)",
     "mark.flag.watch": "À surveiller",
     "mark.flag.target": "Cible",
-    "mark.flag.danger": "Danger",
     "mark.flag.friend": "Ami",
     "mark.none": "Retirer",
     "mark.change": "clic pour changer, Maj+clic pour le dernier utilisé",
@@ -8042,15 +8168,11 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.footData": "galaxie + API publique",
     "marks.fleetPlanet": "Flotte vers la planète {coords} (activité de la planète)",
     "marks.fleetMoon": "Flotte vers la lune {coords} (activité de la lune)",
-    "marks.ago": "{n}{u}",
-    "marks.unit.m": "m",
-    "marks.unit.h": "h",
     "marks.unit.d": "j",
     "marks.seenOnly": "Vue en galaxie, pas encore dans l'API · clic : afficher le système",
     "marks.showSystem": "Afficher le système en galaxie",
     "marks.col.coords": "Coord.",
     "marks.col.debris": "CDR",
-    "marks.col.planet": "Plan.",
     "marks.col.moon": "Lune",
     "marks.col.seen": "Vu",
     "marks.gone": "Plus à ce joueur · {n}",
@@ -8122,13 +8244,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "exp.raidNet": "Net raids",
     "exp.kind.expedition": "Expéditions",
     "exp.kind.discovery": "Missions d'exploration",
-    "exp.kind.raid": "Raids",
-    "exp.kind.total": "Total",
     "exp.totalNet": "Net de tout",
-    "exp.totalOrion": "Orion",
-    "exp.total": "Total",
-    "exp.totalMsu": "Total MSU",
-    "exp.artefacts": "Artefacts",
     "exp.artefactsAvg": "Artefacts par mission",
     "fleet.jumpgateKept": "{count} vaisseaux restent ici",
     "fleet.jumpgateOff": "Réserve porte de saut désactivée : tous les vaisseaux peuvent sauter",
@@ -8152,7 +8268,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "spy.col.fleet": "Flotte",
     "spy.report": "Rapport d’espionnage",
     "spy.reportHint": "Ouvre le rapport complet sur {name}",
-    "spy.shared": "ally",
     "spy.sharedHint": "Rapport partagé par l’alliance (Communication › Rapports d’espionnage partagés)",
     "spy.hidden": "cachée",
     "spy.simulateHint": "Simuler avec {tool} dans un nouvel onglet, avec vos recherches et bonus",
@@ -8163,7 +8278,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.area.mail": "Messages et galaxie",
     "settings.area.commands": "Commandes",
     "settings.area.account": "Compte",
-    "settings.msgGroup": "Messages",
     "settings.section.menu": "Menu des planètes",
     "settings.section.mail": "Messagerie et espionnage",
     "settings.section.data": "Données",
@@ -8187,18 +8301,15 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.hl.none": "Aucun seuil : la colonne reste sans couleur.",
     "settings.hl.bad": "Seuil non valide : tapez un nombre, k, M, G acceptés (par exemple 1G).",
     "settings.color.yellow": "Jaune",
-    "settings.color.orange": "Orange",
     "settings.color.red": "Rouge",
     "settings.color.green": "Vert",
     "settings.color.blue": "Bleu",
     "settings.color.purple": "Violet",
     "settings.backupHint": "Tout Future. L'import remplace réglages et plan ; les statistiques sont fusionnées.",
-    "spy.col.actionsName": "Actions",
     "hs.ptreAge": "Différence depuis le classement PTRE du {time}",
     "hs.sincePtre": "{n} points depuis le classement PTRE du {time}",
     "hs.top": "Haut de page",
     "spy.col.n": "Numéro",
-    "spy.col.act": "Act.",
     "spy.col.coords": "Coord.",
     "spy.colHint": "Clic : trier. Glisser, ou Alt + flèches : déplacer la colonne",
     "spy.moon": "Lune",
@@ -8207,7 +8318,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "spy.wave": "n°{n}",
     "spy.onPlanet": "Sur la planète",
     "spy.from": "depuis {name} [{coords}]",
-    "spy.total": "Total",
     "spy.waveHint": "Pillage {n} : ouvre Flotte depuis {name} avec {count} {ship} et la cible remplie",
     "shortcut.galaxyLeft": "Système précédent",
     "shortcut.galaxyRight": "Système suivant",
@@ -8221,7 +8331,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.general": "Paramètres",
     "fleet.generalHint": "Transporteurs, favoris, expédition, Répéter et touches : dans les paramètres de Future",
     "settings.section.fleet": "Envoi",
-    "settings.section.fleetsave": "Fleetsave",
     "settings.section.expedition": "Expéditions",
     "settings.section.keys": "Touches",
     "settings.mainShipHint": "Le transporteur utilisé d’abord par Transport, Stationner et Vers la lune.",
@@ -8258,7 +8367,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.expShipHint": "Le vaisseau qui porte la charge ; s’il manque, aucun autre ne le remplace.",
     "fleet.actionsLabel": "Préparer une flotte",
     "fleet.editRulesHint": "Vaisseaux et ressources à garder ici, et réserve de la porte de saut.",
-    "bar.prod": "Production",
     "bar.msuDay": "MSU/j",
     "bar.missing": "manque",
     "totals.stock": "En stock",
@@ -8300,7 +8408,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.dockTargets.top": "Au-dessus des planètes",
     "settings.dockTargets.menu": "Sous le menu",
     "settings.dockTargets.off": "Masquées",
-    "settings.dockJournal": "Journal",
     "settings.dockJournalHint": "Le gain du jour, sous le menu du jeu.",
     "settings.dockShow": "Ce qu’elle montre",
     "settings.dockShowHint": "Sous le gain du jour. Les aperçus utilisent tes chiffres, ou un exemple s’il n’y en a pas.",
@@ -8308,9 +8415,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.dockShow.resources": "Quelles ressources",
     "settings.dockShow.yesterday": "Par rapport à hier",
     "settings.dockShowAlone": "Avec au moins deux sources",
-    "settings.dockSources": "Sources",
     "settings.dockSourcesHint": "Ce qui compte dans le gain net du jour : expéditions, raids et Orion.",
-    "totals.sum": "Total",
     "totals.perDay": "{v} par jour",
     "totals.storage": "entrepôts pleins à {pct} %",
     "totals.turn": "Clic : en stock ou par jour",
@@ -8344,13 +8449,11 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.bigDebrisSaved": "Mis en évidence à partir de {n}.",
     "settings.bigDebrisBad": "Écrivez un nombre, par exemple 1M.",
     "marks.home": "Planète mère",
-    "marks.note": "Note",
     "marks.notePlaceholder": "Note sur ce joueur…",
     "marks.noteNeedsFlag": "Marquez le joueur pour écrire une note.",
     "marks.writeShort": "Écrire",
     "tech.population": "Population requise pour le niveau {level}",
     "tech.populationShort": "insuffisante sur cette planète",
-    "tech.satShort": "sat.",
     "tech.satNeed": "Il faut {n} satellites solaires ({energy} énergie) pour construire ces niveaux sans passer sous zéro",
     "tech.satDeficit": "Il faut {n} satellites solaires ({energy} énergie) pour repasser l'énergie au-dessus de zéro",
     "tech.satBalance": "énergie actuelle {energy}",
@@ -8365,20 +8468,16 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.rule.unset": "à définir",
     "fleet.zone.round": "Tournée",
     "fleet.zone.reserves": "Réserves",
-    "fleet.zone.dest": "Destination",
-    "fleet.zone.mission": "Mission",
     "fleet.btn.collectShort": "Collecte",
     "fleet.btn.collectTransport": "Collecte : transport",
     "fleet.btn.collectDeploy": "Collecte : stationnement",
     "fleet.btn.skip": "Passer",
     "fleet.tip.skip": "Rien à déplacer ici : ouvre la planète ou la lune suivante du tour avec la même action prête. Rien ne part d'ici.",
     "fleet.tip.collect": "Pour les expéditions depuis plusieurs lunes : amène vaisseaux et ressources en trop sur la lune principale, en gardant les réserves",
-    "fleet.collect.transport": "1 · Transport",
     "fleet.collect.deploy": "2 · Stationnement",
     "fleet.collectPick": "Après C ou V, cliquez une planète ou une lune dans la liste à droite pour l’y envoyer.",
     "fleet.collectNoFav": "pas de lune principale (Paramètres)",
     "fleet.send.label": "Transport et Stationner : destination et ressources",
-    "fleet.send.dest": "Destination",
     "fleet.send.destHint": "galaxie, système, position (vides = ceux de ce corps) ; on peut coller 1:234:5",
     "fleet.send.pick": "Vos planètes et lunes",
     "fleet.send.pickHint": "écrit les coordonnées et le type du corps choisi",
@@ -8390,7 +8489,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.send.small": "PT",
     "fleet.send.large": "GT",
     "fleet.send.pathfinder": "Écl",
-    "fleet.send.recycler": "Rec",
     "fleet.send.probe": "Sonde",
     "fleet.send.cargoWith": "Préparer avec",
     "fleet.send.cargoHint": "allumez un ou plusieurs vaisseaux : le premier sert d’abord, les autres couvrent le reste ; chaque clic prépare à nouveau la flotte (destination, mission, chargement)",
@@ -8407,9 +8505,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.send.maxHint": "clic : tout ce qu'il y a ici",
     "fleet.send.clearBtn": "Vider",
     "fleet.send.clearHint": "vider les champs des ressources",
-    "res.short.metal": "M",
-    "res.short.crystal": "C",
-    "res.short.deuterium": "D",
     "fleet.use.collect": "Vers lune et Collecte : transport",
     "settings.use.collect": "Désactivé : les transporteurs de la réserve partent aussi, puis reviennent.",
     "fleet.use.collectDeploy": "Collecte : stationnement",
@@ -8523,8 +8618,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.col.coords": "Coord.",
     "orion.col.level": "Niv.",
     "orion.col.stars": "Étoiles",
-    "orion.col.mode": "Mode",
-    "orion.col.kind": "Type",
     "orion.col.waves": "Vagues",
     "orion.col.status": "État",
     "orion.col.paid": "Lithium payé",
@@ -8553,7 +8646,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.paidHint": "Valeur d'après tes {n} rachats réels de ce type (le rachat typique), vaisseaux au coût de construction.",
     "orion.planNoProd": "pas les {waves} : la production de lithium est arrêtée",
     "orion.totalCost": "coût total {v}",
-    "orion.prod": "+{v}/h",
     "orion.stopsIn": "conversion terminée dans {h}",
     "orion.fullIn": "stockage plein dans {h}",
     "orion.prodFull": "stockage plein : production arrêtée",
@@ -8569,7 +8661,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.lnHeld": "{v} à garder pour {n} anomalies",
     "orion.lnHeldOne": "{v} à garder pour 1 anomalie",
     "orion.lnBar": "{v} en stock",
-    "orion.lnBarCap": "{v} en stock sur {cap}",
     "orion.lnLearn": "{v} offres vues, puis les classes S–C",
     "orion.wholeMission": "mission entière",
     "orion.extraHint": "Budget de la carte ≈{budget} MSU (multiplicateur appris pour ce type et ce mode) ; les ressources en prennent une partie, le reste ≈{extra} va aux autres récompenses, comptées à {rate} %.",
@@ -8582,7 +8673,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tech.phalanxSystems": "±{n} systèmes",
     "tech.phalanxNow": "maintenant",
     "tech.phalanxPlan": "dans le plan",
-    "tech.iasShort": "Lithium +{v}/h",
     "tech.ias": "Production de lithium de ce scanner pendant la conversion : {from}/h → {to}/h au niveau {level} (formule de la communauté : 15,36 × L × 1,1^L × vitesse économique)",
     "orion.simOpen": "Simuler cette vague dans {tool} (nouvel onglet) : tu attaques, l’anomalie défend avec ses vaisseaux et ses défenses ; ajoute tes vaisseaux dans le simulateur",
     "orion.nowCost": "pour {v} de lithium",
@@ -8602,7 +8692,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.ok.expSplit": "transporteurs répartis sur {slots} empl.",
     "fleet.emptyHint": "Aucun vaisseau ici. Vous pouvez marquer ce corps à sauter dans les tours.",
     "fleet.tip.skipEmpty": "Aucun vaisseau ici : ouvre la planète ou lune suivante du tour avec la même action prête. Rien ne part d'ici.",
-    "ping.label": "Ping {ms} ms",
     "ping.hint": "Le serveur a répondu en {ms} ms ; la page s'est chargée en {s} s. Mesuré au chargement de cette page : un envoi fait maintenant arrive au serveur avec un retard semblable.",
     "ping.hintShort": "Le serveur a répondu en {ms} ms. Mesuré au chargement de cette page.",
     "fleet.send.allBtn": "Tout",
@@ -8618,7 +8707,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.cargoPickedHint": "Capacité de fret des vaisseaux choisis : {n}",
     "fleet.btn.touchCollect": "Collecter",
     "fleet.btn.touchDeploy": "Collecter",
-    "fleet.btn.touchSubTransport": "transport",
     "fleet.btn.touchSubDeploy": "stationner",
     "fleet.rulesShort": "Règles",
     "settings.section.bodies": "Réserves",
@@ -8628,7 +8716,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.save.listTitle": "Fleetsave par corps",
     "fleet.save.listHint": "Où fuit la flotte de chaque planète et lune, et ce qu'elle laisse. Touchez un corps pour le modifier.",
     "fleet.save.hold": "Heures de stationnement",
-    "fleet.save.hours": "{n} h",
     "fleet.save.pickOwn": "Votre planète ou lune",
     "fleet.rule.saveReserveOnly": "sans cible",
     "threat.attack": "Attaque à {time}",
@@ -8642,7 +8729,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "mission.9": "Détruire la lune",
     "mission.18": "Exploration",
     "flights.title": "Flottes en vol",
-    "settings.section.guide": "Guide",
     "tour.next": "Suivant",
     "tour.back": "Retour",
     "tour.done": "Terminé",
@@ -8659,10 +8745,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tour.name.fleet": "Page Flotte",
     "tour.name.settings": "Réglages",
     "tour.name.dashboard": "Tableau de bord",
-    "tour.name.planner": "Plan",
-    "tour.name.journal": "Journal",
     "tour.name.galaxy": "Galaxie",
-    "tour.name.messages": "Messages",
     "tour.name.tech": "Bâtiments et recherche",
     "tour.where.board": "Chaque page.",
     "tour.where.fleet": "Vaisseaux, missions, réserves.",
@@ -8744,11 +8827,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tour.fleet.9": "Suivant et Envoyer|Le bouton du jeu, à portée de pouce. Appuyer reste ton choix.",
     "tour.fleet.10": "Terminé|Ensuite : cible du fleetsave (touchez Fleetsave), vaisseau principal, puis essaie Expédition.\nLe ? à côté de chaque zone la réexplique.",
     "exp.raidDebris": "dont débris",
-    "exp.raidHeroCount": "raids",
     "exp.raidAvg": "par raid",
     "exp.raidTargets": "Meilleures cibles",
-    "settings.section.ptre": "PTRE",
-    "settings.section.ostats": "OStats",
     "osync.consent": "OStats Sync (sync.ostats.eu) rassemble les données des équipes qui l’utilisent.\nUne fois ce compte de jeu connecté à votre compte OStats, la fiche d’un joueur affiche aussi les planètes vues par vos équipes, demandées à chaque ouverture de la fiche.\nÀ la connexion, Future envoie à OStats le code d’accès, votre univers, votre pseudo et votre id de joueur. Ensuite il envoie l’id du joueur dont vous ouvrez la fiche, demande le tableau des cibles et les notes de l’équipe quand vous cliquez sur « Récupérer d’OStats » dans la liste OStats (lecture seule), demande les horaires d’activité d’un joueur quand vous cliquez sur « Horaires » dans sa fiche (lecture seule : le jour demandé et le fuseau horaire de votre navigateur partent avec l’id du joueur) et, seulement quand vous cliquez sur le bouton d’envoi du tableau d’espionnage, ce rapport : joueur, coordonnées, ressources, vaisseaux et défenses. Rien d’autre : ni galaxie, ni autres rapports, ni vos planètes.\nPTRE et OStats sont des alternatives : si les deux sont connectés, choisissez ci-dessous où va le bouton d’envoi.\nLa connexion reste dans ce navigateur, une par appareil, et n’entre pas dans les sauvegardes.",
     "osync.account": "Compte OStats",
     "osync.offHint": "Ouvre OStats dans un nouvel onglet : connectez-vous et confirmez.",
@@ -8812,7 +8892,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "osync.unavailableHint": "Indisponible dans l’extension : utilisez le userscript.",
     "ptre.consent": "PTRE (ptre.chez.gg) est la base de données de ton équipe : rapports d'espionnage, activité et planètes des joueurs, réunis par les membres de l'équipe.\nAvec la team key, Future n'envoie à PTRE que ce que tu choisis d'un clic : un rapport d'espionnage depuis le tableau des espionnages (seulement son id API) ; l'id et le nom d'un joueur quand tu ouvres ses infos PTRE sur sa fiche ; l'id et le nom des joueurs marqués PTRE quand tu synchronises les cibles. Chaque envoi porte la team key, ton univers et la version de Future. Sans key, rien ne part. Avec «Envoyer en jouant» allumé, ce qui est décrit plus bas part aussi.\nLa key reste dans ce navigateur et ne va jamais dans une sauvegarde.",
     "ptre.open": "Ouvrir PTRE",
-    "ptre.key": "Team key",
     "ptre.keyHint": "Tu la trouves sur PTRE, sur la page de ton équipe. En l'enregistrant, tu acceptes les envois décrits ci-dessus.",
     "ptre.keyOnHint": "« Enregistrer sur PTRE », le bouton PTRE des fiches et le drapeau PTRE.",
     "ptre.keySave": "Enregistrer",
@@ -8829,7 +8908,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "ptre.noKey": "team key manquante",
     "ptre.noServer": "univers non reconnu",
     "ptre.playerHint": "Activité du joueur et meilleur rapport de l'équipe, depuis PTRE",
-    "ptre.frame.last24h": "24h",
     "ptre.frame.2days": "2 j",
     "ptre.frame.3days": "3 j",
     "ptre.frame.week": "Sem.",
@@ -8885,18 +8963,15 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "welcome.donate": "Offrez-moi un café",
     "welcome.close": "Fermer",
     "settings.support": "Soutenir Future",
-    "settings.donate": "Ko-fi",
     "settings.donateHint": "Future est gratuit et sans publicité. S'il vous est utile, vous pouvez offrir un café à son développeur.",
     "welcome.again": "Bienvenue",
     "welcome.againHint": "Revoir l'écran de la première installation : les fonctions en bref, le guide, Ko-fi.",
     "welcome.againDo": "Revoir",
     "msg.anomaly": "Anomalie",
-    "msg.lithium": "Lithium",
     "orion.kind.metal": "Métal",
     "orion.kind.crystal": "Cristal",
     "orion.kind.deuterium": "Deutérium",
     "orion.kind.ships": "Vaisseaux aléatoires",
-    "orion.kind.artifacts": "Artefacts",
     "orion.kind.experience": "XP formes de vie",
     "orion.rankPer": "{kind} : {v} par lithium",
     "orion.rankPerM": "{kind} : {v} par 1M de lithium",
@@ -8913,7 +8988,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.rarity": "Rareté : {tier} ({n} sur {of})",
     "orion.rarity.common": "commune",
     "orion.rarity.uncommon": "peu commune",
-    "orion.rarity.rare": "rare",
     "orion.rarity.veryRare": "très rare",
     "orion.rarityHint": "Environ 1 offre du scanner sur {n} est de ce type.",
     "orion.rarityLearning": "Apprentissage à partir de vos scans : {n} offres sur {of} ; d'ici là, les données de la communauté complètent.",
@@ -8945,18 +9019,15 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.ofMission": "la mission entière",
     "orion.ofMissionEst": "la mission entière (estimation)",
     "orion.fromWavesHint": "Prêt maintenant, vaisseaux à leur coût de construction : {now} MSU pour {cost} de lithium. Les vagues restantes sont estimées au même rapport MSU/lithium.",
-    "orion.nowMsu": "≈{v} MSU",
     "card.activity": "En cours",
     "settings.cardGroup": "Fiche de la planète",
     "settings.card": "Fiche au survol",
     "settings.cardHint": "Ce qui s’ouvre quand la souris s’arrête sur une planète ou une lune.",
-    "settings.card.future": "Future",
     "settings.card.game": "Jeu",
     "settings.card.off": "Aucune",
     "settings.cardParts": "Ce qu’elle montre",
     "settings.cardPartsHint": "Les parties de la fiche de Future.",
     "settings.cardPart.activity": "En cours",
-    "settings.cardPart.mines": "Mines",
     "settings.cardPart.facilities": "Installations",
     "settings.cardPart.lifeform": "Forme de vie",
     "settings.cardPart.links": "Liens",
@@ -8983,7 +9054,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.rules.values": "Valeurs par corps",
     "fleet.useGroup.collect": "Collecte",
     "fleet.useGroup.send": "Envois",
-    "fleet.useGroup.plan": "Plan",
     "fleet.useGroup.game": "Jeu",
     "fleet.use.always": "toujours",
     "fleet.use.alwaysHint": "Ici la réserve s'applique toujours.",
@@ -9008,7 +9078,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "theme.neon.desc": "Une salle d'arcade lumières tamisées : fenêtre bleu nuit, onglets en pilule, seul l'onglet ouvert allumé en cyan.",
     "fleet.skipUseTitle": "Où vaut « Sauter ce corps »",
     "fleet.skipUse.expedition": "Expéditions",
-    "fleet.skipUse.fleetsave": "Fleetsave",
     "fleet.skipUse.collect": "Collecte",
     "fleet.skipUse.none": "aucun tour",
     "settings.skipUse.expedition": "Le tour des expéditions saute les corps marqués.",
@@ -9048,6 +9117,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dsync.badCode": "Code non valide : vérifie que tu l'as copié en entier.",
     "dsync.otherTab": "Un autre onglet synchronise déjà.",
     "dsync.failed": "Échec : {error}.",
+    "dsync.restore": "Données supprimées par d’autres appareils",
+    "dsync.restoreHint": "Supprimées ici le {date} car tu les as supprimées ailleurs. Les remettre les rend à tous.",
+    "dsync.restoreBtn": "Remettre",
+    "dsync.restored": "Données remises : la page se recharge…",
     "dsync.leave": "Déconnecter cet appareil",
     "dsync.leaveHint": "Les données restent ici et ne se synchronisent plus. Pour le reconnecter, il faut le code, que tu trouves sur tes autres appareils.",
     "dsync.leaveBtn": "Déconnecter",
@@ -9060,7 +9133,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dsync.wipeFail": "Effacement impossible : réessaie.",
     "news.title": "Nouveautés de Future",
     "news.running": "Tu utilises la version {version}.",
-    "news.version": "Version {version}",
     "news.donate": "Offre-moi un café",
     "news.site": "Site",
     "news.unseen": "Nouveautés à lire",
@@ -9104,11 +9176,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.fullInK": "plein dans {v}",
     "orion.wavesK": "{n} vagues",
     "orion.cargoShort": "soute {cap} : {lc} GT ou {sc} PT",
-    "orion.msuShort": "≈{v} MSU",
     "orion.col.yield": "Rendement",
     "orion.sortK": "Trier",
     "orion.waveOf": "Vague {n} sur {of}",
-    "orion.perHourShort": "{v}/h",
     "spy.spiedAt": "Espionné à {time} · +15 min à {later} (il y a {age})",
     "spy.spiedTime": "+15 min à {later}",
     "orion.maxFromScan": "le meilleur type vu au scanner",
@@ -9122,7 +9192,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "planetMenu.moon": "Mond",
     "res.metal": "Metall",
     "res.crystal": "Kristall",
-    "res.deuterium": "Deuterium",
     "toolbar.settings": "Einstellungen",
     "toolbar.lastSync": "letzte Aktualisierung {time}",
     "settings.totals": "Rohstoffsummen",
@@ -9130,7 +9199,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.off": "Aus",
     "planetMenu.age": "Minuten seit du diesen Planeten oder Mond zuletzt geöffnet hast (eine Synchronisierung setzt das nicht zurück)",
     "planetMenu.gateWait": "Sprungtor des Mondes lädt auf: wieder bereit um {time} (geschätzt aus der Stufe des Sprungtors)",
-    "dash.title": "Dashboard",
     "dash.close": "Schließen",
     "dash.noData": "keine Daten: Synchronisieren drücken",
     "dash.points": "Punkte",
@@ -9189,7 +9257,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "queue.building": "Gebäude",
     "queue.research": "Forschung",
     "queue.ship": "Werft",
-    "queue.shipMecha": "Mecha",
     "queue.lfbuilding": "Lebensform-Gebäude",
     "queue.lfresearch": "Lebensform-Forschung",
     "queue.endsAt": "Endet {time}",
@@ -9210,10 +9277,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.investKinds": "Was vorschlagen",
     "dash.invest.metal": "Metall",
     "dash.invest.crystal": "Kristall",
-    "dash.invest.deuterium": "Deuterium",
     "dash.invest.lfBuilding": "LF-Gebäude",
     "dash.invest.lfResearch": "LF-Forschung",
-    "dash.invest.plasma": "Plasma",
     "dash.invest.astro": "Astrophysik",
     "dash.movesNone": "Minenstufen nötig: Synchronisieren.",
     "dash.movesHint": "Minen, Plasma und neue Kolonie (Astrophysik + durchschnittliche Ausstattung eines Planeten) nach Amortisationstagen zu deinen Kursen; jeder Schritt zählt die vorherigen. Ohne Energie und Lebensform-Rabatte.",
@@ -9221,12 +9286,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "mine.crystal": "Kristallmine",
     "mine.deuterium": "Deuteriumsynthetisierer",
     "fleet.noShips": "Keine Schiffe hier.",
-    "fleet.fleetsave": "Fleetsave",
     "fleet.galaxy": "Galaxie",
-    "fleet.system": "System",
-    "fleet.position": "Position",
     "fleet.type": "Typ",
-    "fleet.typePlanet": "Planet",
     "fleet.typeMoon": "Mond",
     "fleet.typeDebris": "Trümmerfeld",
     "fleet.mission": "Auftrag",
@@ -9236,14 +9297,11 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.save": "Speichern",
     "fleet.saved": "Gespeichert.",
     "fleet.copied": "Kopiert. Aktualisierte Körper: {count}.",
-    "fleet.reserve": "Reserve",
     "mission.1": "Angreifen",
-    "mission.3": "Transport",
     "mission.4": "Stationieren",
     "mission.5": "Halten",
     "mission.6": "Spionage",
     "mission.8": "Abbau",
-    "mission.15": "Expedition",
     "mission.16": "Reise",
     "fleet.editTitlePlanet": "Reserven von {body}",
     "fleet.editTitleMoon": "Reserven des Mondes {body}",
@@ -9283,10 +9341,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.off": "aus",
     "fleet.pickDest": "Ziel wählen",
     "fleet.btn.moon": "Zum Mond",
-    "fleet.btn.transport": "Transport",
     "fleet.btn.deploy": "Stationieren",
-    "fleet.btn.expedition": "Expedition",
-    "fleet.btn.fleetsave": "Fleetsave",
     "fleet.tip.moon": "Rohstoffe mit den nötigen Frachtern auf den Mond dieses Planeten bringen",
     "fleet.tip.transport": "Schaltet Transport ein: Ziel und Rohstoffe eingeben (oder einen deiner Planeten im Menü anklicken), dann die Frachter einschalten, auch mehrere Typen der Reihe nach. Nochmal zum Ausschalten",
     "fleet.tip.deploy": "Schaltet Stationieren ein: Schiffe, Ziel und Rohstoffe wählen (oder einen deiner Planeten im Menü anklicken), dann die Frachter einschalten, auch mehrere Typen der Reihe nach. Nochmal zum Ausschalten",
@@ -9323,11 +9378,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tech.colOne": "Pro Einheit",
     "tech.res.metal": "Metall",
     "tech.res.crystal": "Kristall",
-    "tech.res.deuterium": "Deuterium",
     "tech.res.energy": "Energie",
     "tech.time": "Dauer",
     "tech.endIfNow": "Ende bei Start jetzt: {time}",
-    "tech.planBtn": "Plan",
     "tech.addOne": "St. {level} planen",
     "tech.addRange": "St. {from}–{to} planen",
     "tech.inPlan": "Geplant ✓",
@@ -9343,14 +9396,12 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "plan.missingHere": "Fehlt hier",
     "plan.empty": "Der Plan ist leer. Öffne ein Gebäude oder eine Forschung und nutze „Planen“.",
     "plan.grandTotal": "Gesamtkosten des Plans",
-    "tech.rangeShort": "{from}→{to}",
     "fleetSim.simulate": "Simulieren",
     "fleetSim.hint": "Öffnet den Simulator mit diesen Schiffen in einem neuen Tab: Fliegen sie deinen Planeten oder Mond an, verteidigst du mit dessen Schiffen und Verteidigung; sonst greifst du sie dort an, wo sie ankommen.",
     "fleetSim.scanAge": "Zeit seit dem letzten Scan",
     "tech.packsShort": "{n} Pakete",
     "tech.packs": "Wert {msu} MSU (3:2:1) = {n} Metallpakete. Ein Paket ist ein Tag Metallproduktion des Accounts: {day}.",
     "tech.packsGap": "Auf dem Planeten fehlen {msu} MSU = {m} Pakete.",
-    "tech.discountShort": "−{pct}%",
     "fleet.foodShort": "Nahrung ignorieren",
     "fleet.foodHint": "Nahrung bleibt bei jeder Flotte auf dem Planeten, auch mit den Knöpfen des Spiels.",
     "fleet.err.noDelivery": "Keine Plan-Lieferung aktiv.",
@@ -9375,7 +9426,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "msg.out.early": "Frühe Rückkehr",
     "msg.out.late": "Verspätung",
     "msg.out.pirate": "Piraten",
-    "msg.out.alien": "Aliens",
     "msg.out.artefact": "Artefakte",
     "msg.out.lifeform": "Lebensform-Erfahrung",
     "msg.out.unknown": "Sonstiges",
@@ -9386,9 +9436,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "msg.discovery": "Entdeckung",
     "msg.lfXp": "+{n} EP",
     "msg.shareHint": "Raid oder Abbau mit anderen (AKS): Das Tagebuch zählt nur diesen Teil der Beute oder Trümmer. Deine Verluste bleiben ganz.",
-    "msg.sharePart": "= {v} MSU",
     "msg.share": "Dein Anteil",
-    "msg.dmUnit": "DM",
     "msg.pill.lifeform": "Lebensform",
     "msg.pill.early": "Früh",
     "recap.count": "{n} Expeditionen",
@@ -9398,7 +9446,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "msg.msuHint": "Wert in Metalleinheiten (1 Kristall = 1,5, 1 Deuterium = 3)",
     "msg.res.metal": "Metall",
     "msg.res.crystal": "Kristall",
-    "msg.res.deuterium": "Deuterium",
     "msg.res.food": "Nahrung",
     "msg.res.darkMatter": "Dunkle Materie",
     "msg.spy.fleet": "Flotte",
@@ -9409,7 +9456,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "msg.spy.counter": "Spioniert von {name} [{coords}]",
     "msg.transport": "Lieferung",
     "msg.deploy": "Angekommen",
-    "msg.recycle": "Recycling",
     "msg.empty": "Ohne Rohstoffe",
     "msg.debrisLeft": "{n} übrig",
     "msg.combat.won": "Gewonnen",
@@ -9446,7 +9492,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "exp.byDay": "Tag für Tag",
     "exp.day": "Tag",
     "exp.countShort": "Anz.",
-    "exp.dmShort": "DM",
     "exp.shipsShort": "Schiffe (MSU)",
     "exp.export": "Exportieren",
     "exp.exportHint": "Tagebuch als JSON-Datei herunterladen (Backup)",
@@ -9459,20 +9504,14 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "ship.206": "Kreuzer",
     "ship.207": "Schlachtschiff",
     "ship.208": "Kolonieschiff",
-    "ship.209": "Recycler",
     "ship.210": "Spionagesonde",
-    "ship.211": "Bomber",
     "ship.212": "Solarsatellit",
     "ship.213": "Zerstörer",
     "ship.214": "Todesstern",
     "ship.215": "Schlachtkreuzer",
-    "ship.217": "Crawler",
-    "ship.218": "Reaper",
-    "ship.219": "Pathfinder",
     "msg.return": "Rückkehr",
     "bar.dashHint": "Produktion pro Tag in MSU",
     "bar.planItems": "{n} Einträge",
-    "bar.planEmpty": "Plan",
     "bar.ready": "Bereit",
     "bar.coloniesFree": "{n} noch frei",
     "bar.coloniesHint": "Kolonisierte Planeten von denen, die deine Astrophysik erlaubt",
@@ -9484,7 +9523,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.tab.ships": "Schiffe",
     "dash.tab.defence": "Verteidigung",
     "dash.tab.scrap": "Schrotthändler",
-    "dash.tab.links": "Links",
     "dash.prodHourNote": "{value} pro Stunde",
     "dash.fleetValue": "Flotte (Rohstoffe)",
     "dash.unitsNote": "{n} Einheiten, voller Preis",
@@ -9492,7 +9530,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.average": "Durchschnitt",
     "dash.planets": "Planeten",
     "dash.moons": "Monde",
-    "dash.orion": "Orion",
     "dash.orionNote": "Scanner und Kontrollzentrum: Die Stufen werden auf der Orion-Seite gelesen (Reiter „Kontrollzentrum“); einmal auf jedem Planeten öffnen.",
     "dash.moon": "Mond",
     "dash.minesHint": "Blau: höchste Stufe im Account. Produktion aus der letzten accountInfo-Abfrage.",
@@ -9502,9 +9539,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.lfBuildings": "Gebäude",
     "dash.lfResearch": "Forschung",
     "lf.1": "Menschen",
-    "lf.2": "Rock'tal",
-    "lf.3": "Mechas",
-    "lf.4": "Kaelesh",
     "dash.unitsNone": "Keine Einheiten in den gespeicherten Daten.",
     "dash.valueMsu": "Wert",
     "dash.scrapHint": "Der Schrotthändler gibt ab 35 % der Kosten zurück, mit Verhandeln mehr (hier bis 100 %). Verkauft wird auf der Händlerseite.",
@@ -9572,7 +9606,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "spy.inactiveOnly": "Nur Inaktive",
     "spy.none": "Keine Spionageberichte in den letzten 3 Tagen. Berichte, die du im Postfach öffnest, landen von selbst hier.",
     "spy.noneFiltered": "Kein Ziel passt zu diesen Filtern.",
-    "spy.col.target": "Name",
     "spy.col.age": "Alter",
     "spy.col.loot": "Beute",
     "spy.col.def": "Verteid.",
@@ -9587,12 +9620,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "spy.remove": "Aus der Tabelle entfernen und die Berichtsnachricht löschen",
     "spy.removeShared": "Aus der Tabelle entfernen (geteilter Bericht: die Nachricht bleibt)",
     "spy.hint": "Eine Zeile pro Bericht, 3 Tage lang; ein im Spiel gelöschter Bericht verlässt die Tabelle. Berichte, die von einem neueren desselben Planeten oder Mondes überholt sind, sind abgeschwächt und zählen nicht zur Summe. Beute: Ressourcen, die du mitnehmen kannst. Name: öffnet den Bericht. ⋯: die 6 Raids des Tages, ein Klick auf die Schiffe öffnet Flotte.",
-    "spy.status.inactive": "i",
-    "spy.status.longinactive": "I",
     "spy.status.vacation": "u",
     "spy.status.banned": "g",
-    "spy.status.noob": "n",
-    "spy.status.strong": "s",
     "spy.status.honorableTarget": "e",
     "spy.status.outlaw": "Geächtet",
     "spy.status.admin": "Admin",
@@ -9603,7 +9632,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "remind.remove": "Erinnerung entfernen",
     "remind.now": "Jetzt ({time})",
     "remind.late": "Fertig um {time}",
-    "remind.ok": "OK",
     "move.chip": "Umsiedlung nach [{to}], Ankunft {time}",
     "move.clash": "Eine deiner Flotten dieses Planeten oder seines Mondes ist bei Ankunft noch unterwegs: das Spiel würde die Umsiedlung abbrechen.",
     "move.remind": "{name}: die Umsiedlung nach [{to}] kommt in einer Stunde an",
@@ -9650,15 +9678,11 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.footData": "Galaxie + öffentliche API",
     "marks.fleetPlanet": "Flotte zum Planeten {coords} (Aktivität des Planeten)",
     "marks.fleetMoon": "Flotte zum Mond {coords} (Aktivität des Mondes)",
-    "marks.ago": "{n}{u}",
-    "marks.unit.m": "m",
-    "marks.unit.h": "h",
     "marks.unit.d": "T",
     "marks.seenOnly": "In der Galaxie gesehen, noch nicht in der API · Klick: System zeigen",
     "marks.showSystem": "System in der Galaxie zeigen",
     "marks.col.coords": "Koord.",
     "marks.col.debris": "TF",
-    "marks.col.planet": "Plan.",
     "marks.col.moon": "Mond",
     "marks.col.seen": "Alter",
     "marks.gone": "Nicht mehr seine · {n}",
@@ -9678,7 +9702,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "marks.sort": "Sortieren",
     "marks.sort.fleet": "Flotte",
     "marks.sort.check": "Zu prüfen",
-    "marks.sort.name": "Name",
     "marks.sort.rank": "Rang",
     "marks.col.player": "Spieler",
     "marks.points": "Punkte und Ränge",
@@ -9730,10 +9753,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "exp.raidNet": "Raids netto",
     "exp.kind.expedition": "Expeditionen",
     "exp.kind.discovery": "Erkundungsmissionen",
-    "exp.kind.raid": "Raids",
     "exp.kind.total": "Gesamt",
     "exp.totalNet": "Netto von allem",
-    "exp.totalOrion": "Orion",
     "exp.total": "Gesamt",
     "exp.totalMsu": "Gesamt MSU",
     "exp.artefacts": "Artefakte",
@@ -9760,7 +9781,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "spy.col.fleet": "Flotte",
     "spy.report": "Spionagebericht",
     "spy.reportHint": "Öffnet den ganzen Bericht über {name}",
-    "spy.shared": "ally",
     "spy.sharedHint": "Von der Allianz geteilter Bericht (Kommunikation › Geteilte Spionageberichte)",
     "spy.hidden": "versteckt",
     "spy.simulateHint": "Mit {tool} in einem neuen Tab simulieren, mit deinen Forschungen und Boni",
@@ -9776,7 +9796,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.section.mail": "Posteingang und Spionage",
     "settings.section.data": "Daten",
     "settings.totalsHint": "Rohstoffe und Produktion des ganzen Accounts.",
-    "settings.sim": "Simulator",
     "settings.simHint": "Der Simulator hinter Simulieren, mit deinen Forschungen.",
     "settings.shared": "Von der Allianz geteilte Berichte",
     "settings.sharedHint": "Auch die in Kommunikation geteilten Berichte, markiert «ally».",
@@ -9795,7 +9814,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.hl.none": "Keine Schwelle: die Spalte bleibt ohne Farbe.",
     "settings.hl.bad": "Ungültige Schwelle: gib eine Zahl ein, k, M, G erlaubt (zum Beispiel 1G).",
     "settings.color.yellow": "Gelb",
-    "settings.color.orange": "Orange",
     "settings.color.red": "Rot",
     "settings.color.green": "Grün",
     "settings.color.blue": "Blau",
@@ -9810,9 +9828,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "spy.col.coords": "Koord.",
     "spy.colHint": "Klick: sortieren. Ziehen oder Alt + Pfeile: Spalte verschieben",
     "spy.moon": "Mond",
-    "spy.planet": "Planet",
     "spy.waves": "Die 6 Raids des Tages",
-    "spy.wave": "#{n}",
     "spy.onPlanet": "Auf dem Planeten",
     "spy.from": "von {name} [{coords}]",
     "spy.total": "Summe",
@@ -9829,7 +9845,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.general": "Einstellungen",
     "fleet.generalHint": "Transporter, Favoriten, Expedition, Wiederholen und Tasten: in den Einstellungen von Future",
     "settings.section.fleet": "Versand",
-    "settings.section.fleetsave": "Fleetsave",
     "settings.section.expedition": "Expeditionen",
     "settings.section.keys": "Tasten",
     "settings.mainShipHint": "Der Transporter, den Transport, Stationieren und Zum Mond zuerst nutzen.",
@@ -9933,7 +9948,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.summary": "Form der Übersicht",
     "settings.summaryHint": "Dieselben Zahlen, anders gezeichnet.",
     "settings.readingGroup": "Lesbarkeit",
-    "settings.size.normal": "Normal",
     "settings.size.large": "Groß",
     "settings.size.huge": "Sehr groß",
     "settings.summary.bar": "Balken",
@@ -9981,7 +9995,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.btn.skip": "Überspringen",
     "fleet.tip.skip": "Hier gibt es nichts zu bewegen: öffnet den nächsten Planeten oder Mond der Runde mit derselben Aktion vorbereitet. Von hier startet nichts.",
     "fleet.tip.collect": "Für Expeditionen von mehreren Monden: bringt überschüssige Schiffe und Rohstoffe zum Hauptmond, Reserven bleiben",
-    "fleet.collect.transport": "1 · Transport",
     "fleet.collect.deploy": "2 · Stationieren",
     "fleet.collectPick": "Nach C oder V einen Planeten oder Mond in der Liste rechts anklicken, um dorthin zu schicken.",
     "fleet.collectNoFav": "kein Hauptmond (Einstellungen)",
@@ -9997,8 +10010,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.send.res": "Rohstoffe",
     "fleet.send.small": "KT",
     "fleet.send.large": "GT",
-    "fleet.send.pathfinder": "PF",
-    "fleet.send.recycler": "Rec",
     "fleet.send.probe": "Spio",
     "fleet.send.cargoWith": "Vorbereiten mit",
     "fleet.send.cargoHint": "ein oder mehrere Schiffe einschalten: das erste wird zuerst genutzt, die anderen decken den Rest; jeder Klick bereitet die Flotte neu vor (Ziel, Auftrag, Ladung)",
@@ -10015,9 +10026,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.send.maxHint": "Klick: alles, was hier ist",
     "fleet.send.clearBtn": "Leeren",
     "fleet.send.clearHint": "Rohstofffelder leeren",
-    "res.short.metal": "M",
     "res.short.crystal": "K",
-    "res.short.deuterium": "D",
     "fleet.use.collect": "Zum Mond und Sammlung: Transport",
     "settings.use.collect": "Aus: Auch die Frachter der Reserve fliegen und kommen zurück.",
     "fleet.use.collectDeploy": "Sammlung: Stationieren",
@@ -10134,7 +10143,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.col.mode": "Modus",
     "orion.col.kind": "Typ",
     "orion.col.waves": "Wellen",
-    "orion.col.status": "Status",
     "orion.col.paid": "Lithium bezahlt",
     "orion.col.back": "Lithium zurück",
     "orion.status.running": "läuft",
@@ -10161,7 +10169,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.paidHint": "Wert aus deinen {n} echten Einlösungen dieses Typs (die typische Einlösung), Schiffe zu Baukosten.",
     "orion.planNoProd": "nicht alle {waves}: die Lithiumproduktion steht",
     "orion.totalCost": "Gesamtkosten {v}",
-    "orion.prod": "+{v}/h",
     "orion.stopsIn": "Umwandlung endet in {h}",
     "orion.fullIn": "Speicher voll in {h}",
     "orion.prodFull": "Speicher voll: Produktion gestoppt",
@@ -10177,7 +10184,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.lnHeld": "{v} zurückgehalten für {n} Anomalien",
     "orion.lnHeldOne": "{v} zurückgehalten für 1 Anomalie",
     "orion.lnBar": "{v} Vorrat",
-    "orion.lnBarCap": "{v} Vorrat von {cap}",
     "orion.lnLearn": "{v} Angebote gesehen, dann Klassen S–C",
     "orion.wholeMission": "ganze Mission",
     "orion.extraHint": "Budget der Karte ≈{budget} MSU (gelernter Multiplikator für Typ und Modus); die Rohstoffe nehmen einen Teil, der Rest ≈{extra} geht an andere Belohnungen, zu {rate} % gezählt.",
@@ -10190,7 +10196,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tech.phalanxSystems": "±{n} Systeme",
     "tech.phalanxNow": "jetzt",
     "tech.phalanxPlan": "im Plan",
-    "tech.iasShort": "Lithium +{v}/h",
     "tech.ias": "Lithiumproduktion dieses Scanners beim Umwandeln: {from}/h → {to}/h auf Stufe {level} (Community-Formel: 15,36 × L × 1,1^L × Wirtschaftsgeschwindigkeit)",
     "orion.simOpen": "Diese Welle in {tool} simulieren (neuer Tab): du greifst an, die Anomalie verteidigt mit Schiffen und Verteidigung; füge deine Schiffe im Simulator hinzu",
     "orion.nowCost": "für {v} Lithium",
@@ -10210,7 +10215,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.ok.expSplit": "Transporter auf {slots} Slots verteilt",
     "fleet.emptyHint": "Hier sind keine Schiffe. Du kannst diesen Körper in den Runden überspringen lassen.",
     "fleet.tip.skipEmpty": "Hier sind keine Schiffe: öffnet den nächsten Planeten oder Mond der Runde mit derselben vorbereiteten Aktion. Von hier startet nichts.",
-    "ping.label": "Ping {ms} ms",
     "ping.hint": "Der Server hat in {ms} ms geantwortet; die Seite war in {s} s geladen. Beim Laden dieser Seite gemessen: ein jetzt gesendeter Flug erreicht den Server mit ähnlicher Verzögerung.",
     "ping.hintShort": "Der Server hat in {ms} ms geantwortet. Beim Laden dieser Seite gemessen.",
     "fleet.send.allBtn": "Alles",
@@ -10266,8 +10270,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tour.name.board": "Brett und Planetenmenü",
     "tour.name.fleet": "Flottenseite",
     "tour.name.settings": "Einstellungen",
-    "tour.name.dashboard": "Dashboard",
-    "tour.name.planner": "Plan",
     "tour.name.journal": "Tagebuch",
     "tour.name.galaxy": "Galaxie",
     "tour.name.messages": "Nachrichten",
@@ -10355,8 +10357,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "exp.raidHeroCount": "Raids",
     "exp.raidAvg": "pro Raid",
     "exp.raidTargets": "Beste Ziele",
-    "settings.section.ptre": "PTRE",
-    "settings.section.ostats": "OStats",
     "osync.consent": "OStats Sync (sync.ostats.eu) sammelt die Daten der Teams, die es nutzen.\nIst dieses Spielkonto mit deinem OStats-Konto verbunden, zeigt das Blatt eines Spielers auch die Planeten, die deine Teams gesehen haben, bei jedem Öffnen des Blatts gefragt.\nBeim Verbinden sendet Future den Zugangscode, dein Universum, deinen Nick und deine Spieler-ID an OStats. Danach die ID des Spielers, dessen Blatt du öffnest, fragt nach Zielbrett und Notizen des Teams, wenn du in der OStats-Liste auf «Von OStats holen» klickst (nur lesen), fragt nach den Aktivitätszeiten eines Spielers, wenn du auf seinem Blatt auf «Zeiten» klickst (nur lesen: mit der Spieler-ID gehen der gefragte Tag und die Zeitzone deines Browsers mit), und nur wenn du in der Spionagetabelle auf Senden klickst diesen Bericht: Spieler, Koordinaten, Rohstoffe, Schiffe und Verteidigung. Sonst nichts: keine Galaxie, keine anderen Berichte, nicht deine Planeten.\nPTRE und OStats sind Alternativen: sind beide verbunden, wähle unten, wohin der Senden-Knopf geht.\nDie Verbindung bleibt in diesem Browser, eine pro Gerät, und kommt nicht in Backups.",
     "osync.account": "OStats-Konto",
     "osync.offHint": "Öffnet OStats in einem neuen Tab: anmelden und bestätigen.",
@@ -10437,7 +10437,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "ptre.noKey": "Team Key fehlt",
     "ptre.noServer": "Universum nicht erkannt",
     "ptre.playerHint": "Aktivität des Spielers und bester Bericht des Teams, von PTRE",
-    "ptre.frame.last24h": "24h",
     "ptre.frame.2days": "2 T",
     "ptre.frame.3days": "3 T",
     "ptre.frame.week": "Woche",
@@ -10451,7 +10450,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "ptre.noBest": "Kein Bericht des Teams über diesen Spieler.",
     "ptre.report": "Bericht auf PTRE",
     "ptre.profile": "Profil auf PTRE",
-    "ptre.failed": "PTRE: {message}",
     "mark.flag.ptre": "PTRE (Team)",
     "ptre.sync": "Mit PTRE synchronisieren",
     "ptre.syncHint": "Sendet PTRE die Spieler mit der PTRE-Flagge und holt die Ziele des Teams",
@@ -10463,7 +10461,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "ptre.errorsCount": "Letzte Fehler von PTRE ({n})",
     "osync.sentTitle": "Was Future an OStats sendet",
     "ptre.sentTitle": "Was Future an PTRE sendet",
-    "settings.section.team": "Team",
     "ptre.autoWhatTitle": "Was beim Spielen gesendet wird",
     "ptre.autoWhat": "Aus, bis du es einschaltest. Eingeschaltet sendet Future an PTRE ohne einen Klick pro Anfrage: für jedes System, das du in der Galaxie öffnest, neue, geänderte oder verschwundene Planeten und Monde (beim ersten Öffnen eines Systems alle besetzten Positionen, jedes Spielers) (ID, Spieler, Name, Rang und Status) und die Aktivität der Spieler, denen du folgst (Flagge oder kürzlich geöffnet); die Spionageabwehr, die du im Posteingang liest (wer dich ausspioniert hat, von wo, wann); und wenn du den Steckbrief eines Spielers öffnest, fragt es PTRE nach seinen Planeten, höchstens einmal pro Stunde.",
     "ptre.autoOn": "Beim Spielen senden ist an.",
@@ -10493,22 +10490,18 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "welcome.donate": "Spendier mir einen Kaffee",
     "welcome.close": "Schließen",
     "settings.support": "Future unterstützen",
-    "settings.donate": "Ko-fi",
     "settings.donateHint": "Future ist kostenlos und werbefrei. Wenn es dir hilft, kannst du dem Entwickler einen Kaffee spendieren.",
     "welcome.again": "Willkommen",
     "welcome.againHint": "Den Bildschirm der ersten Installation erneut anzeigen: Funktionen in Kürze, Anleitung, Ko-fi.",
     "welcome.againDo": "Erneut zeigen",
     "msg.anomaly": "Anomalie",
-    "msg.lithium": "Lithium",
     "orion.kind.metal": "Metall",
     "orion.kind.crystal": "Kristall",
-    "orion.kind.deuterium": "Deuterium",
     "orion.kind.ships": "Zufällige Schiffe",
     "orion.kind.artifacts": "Artefakte",
     "orion.kind.experience": "Lebensform-XP",
     "orion.rankPer": "{kind}: {v} pro Lithium",
     "orion.rankPerM": "{kind}: {v} pro 1 Mio. Lithium",
-    "orion.rankNone": "{kind}: 0",
     "orion.excluded": "ausgenommen",
     "orion.sortLabel": "Sortieren",
     "orion.dataToggle": "Future-Daten zu den Anomalien",
@@ -10553,12 +10546,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.ofMission": "die ganze Mission",
     "orion.ofMissionEst": "die ganze Mission (Schätzung)",
     "orion.fromWavesHint": "Jetzt bereit, Schiffe zum Baupreis: {now} MSU für {cost} Lithium. Die restlichen Wellen werden mit demselben Verhältnis von MSU zu Lithium geschätzt.",
-    "orion.nowMsu": "≈{v} MSU",
     "card.activity": "Laufend",
     "settings.cardGroup": "Planetenkarte",
     "settings.card": "Karte beim Überfahren",
     "settings.cardHint": "Was sich öffnet, wenn der Mauszeiger auf einem Planeten oder Mond ruht.",
-    "settings.card.future": "Future",
     "settings.card.game": "Spiel",
     "settings.card.off": "Keine",
     "settings.cardParts": "Was sie zeigt",
@@ -10567,7 +10558,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.cardPart.mines": "Minen",
     "settings.cardPart.facilities": "Anlagen",
     "settings.cardPart.lifeform": "Lebensform",
-    "settings.cardPart.links": "Links",
     "settings.rowsGroup": "In den Planetenzeilen",
     "settings.totalsGroup": "Konto-Übersicht",
     "settings.storage": "Speicherfüllung",
@@ -10591,7 +10581,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.rules.values": "Werte je Körper",
     "fleet.useGroup.collect": "Sammlung",
     "fleet.useGroup.send": "Versand",
-    "fleet.useGroup.plan": "Plan",
     "fleet.useGroup.game": "Spiel",
     "fleet.use.always": "immer",
     "fleet.use.alwaysHint": "Hier gilt die Reserve immer.",
@@ -10612,11 +10601,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "theme.rame.desc": "Eine warme Nacht: Graphit und Kupfer, mittlere Ecken, eine Kupferlinie unter dem aktiven Tab.",
     "theme.nebula": "Nebel",
     "theme.nebula.desc": "Eine Nacht mit violettem Licht: schiefergraue Flächen, ein violetter Schimmer auf dem Titelband, runde Felder, weiche Schrift, Knopf in vollem Violett.",
-    "theme.neon": "Neon",
     "theme.neon.desc": "Eine Spielhalle bei gedämpftem Licht: nachtblaues Fenster, Reiter als Pillen, nur der offene Reiter leuchtet cyan.",
     "fleet.skipUseTitle": "Wo «Diesen Körper überspringen» gilt",
     "fleet.skipUse.expedition": "Expeditionen",
-    "fleet.skipUse.fleetsave": "Fleetsave",
     "fleet.skipUse.collect": "Sammeln",
     "fleet.skipUse.none": "keine Runde",
     "settings.skipUse.expedition": "Die Expeditionsrunde lässt die markierten Körper aus.",
@@ -10629,7 +10616,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "touch.fleet": "Flotte",
     "touch.targets": "Ziele",
     "movement.recallAt": "Zurück, wenn jetzt zurückgerufen",
-    "settings.section.sync": "Sync",
     "dsync.consent": "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nDer Sync läuft beim Laden einer Seite, höchstens alle 5 Minuten, ohne sie aufzuhalten: Was von anderen Geräten kommt, zeigt sich ab der nächsten Seite. Oder sofort mit «Jetzt synchronisieren».",
     "dsync.what": "Was synchronisiert wird",
     "dsync.create": "Neuer Code",
@@ -10656,6 +10642,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dsync.badCode": "Ungültiger Code: Prüfe, ob du ihn ganz kopiert hast.",
     "dsync.otherTab": "Ein anderer Tab synchronisiert bereits.",
     "dsync.failed": "Fehlgeschlagen: {error}.",
+    "dsync.restore": "Von anderen Geräten gelöschte Daten",
+    "dsync.restoreHint": "Hier am {date} gelöscht, weil du sie anderswo gelöscht hast. Zurückgeholt sind sie wieder überall.",
+    "dsync.restoreBtn": "Zurückholen",
+    "dsync.restored": "Daten zurückgeholt: Seite wird neu geladen…",
     "dsync.leave": "Dieses Gerät trennen",
     "dsync.leaveHint": "Die Daten bleiben hier und werden nicht mehr synchronisiert. Zum erneuten Verbinden brauchst du den Code, den du auf deinen anderen Geräten findest.",
     "dsync.leaveBtn": "Trennen",
@@ -10668,9 +10658,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dsync.wipeFail": "Löschen fehlgeschlagen: Versuch es noch einmal.",
     "news.title": "Neu in Future",
     "news.running": "Du nutzt Version {version}.",
-    "news.version": "Version {version}",
     "news.donate": "Spendier mir einen Kaffee",
-    "news.site": "Website",
     "news.unseen": "Neues zu lesen",
     "news.kind.new": "Neu",
     "news.kind.better": "Verbessert",
@@ -10712,11 +10700,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.fullInK": "voll in {v}",
     "orion.wavesK": "{n} Wellen",
     "orion.cargoShort": "Laderaum {cap}: {lc} GT oder {sc} KT",
-    "orion.msuShort": "≈{v} MSU",
     "orion.col.yield": "Ertrag",
     "orion.sortK": "Sortieren",
     "orion.waveOf": "Welle {n} von {of}",
-    "orion.perHourShort": "{v}/h",
     "spy.spiedAt": "Spioniert um {time} · +15 Min. um {later} (vor {age})",
     "spy.spiedTime": "+15 Min. um {later}",
     "orion.maxFromScan": "der beste im Scanner gesehene Typ",
@@ -12613,9 +12599,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       const k = el(doc, "span", "k");
       if (glyph2) k.append(glyph2);
       k.append(doc.createTextNode(label));
-      const first = el(doc, "td");
-      first.append(k);
-      tr.append(first, el(doc, "td", "", value), el(doc, "td", "r", rankText));
+      const first2 = el(doc, "td");
+      first2.append(k);
+      tr.append(first2, el(doc, "td", "", value), el(doc, "td", "r", rankText));
       table.append(tr);
       return tr;
     };
@@ -14037,8 +14023,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     sw.addEventListener("change", () => {
       if (!sw.checked) return save({ ...round, on: false });
       const begun = beginRound(round, tab2, listOf(o, tab2).map((p) => p.id), Date.now());
-      const first = roundOf(o, begun).plan.next;
-      save(first && first.system === shownSystem(doc) ? visit(begun, first) : begun);
+      const first2 = roundOf(o, begun).plan.next;
+      save(first2 && first2.system === shownSystem(doc) ? visit(begun, first2) : begun);
     });
     label.append(sw, el(doc, "span", "", t("round.title")));
     label.title = t("round.hint");
@@ -14315,7 +14301,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   function planetTable(o, id, card, lines, here, now) {
     const { doc, store, t, locale } = o;
     const spies = latestSpies(store.get(SPY_BOARD_KEY, {}), id, now);
-    const first = (card?.planets ?? []).reduce((lo, p) => p.id > 0 && (!lo || p.id < lo.id) ? p : lo, null);
+    const first2 = (card?.planets ?? []).reduce((lo, p) => p.id > 0 && (!lo || p.id < lo.id) ? p : lo, null);
     const wrap = el(doc, "div", "pl");
     const cols = el(doc, "div", "cols");
     cols.append(el(doc, "span", "", t("marks.col.coords")), el(doc, "span", "cell-r", t("marks.col.debris")), el(doc, "span", "cell-r", t("galaxy.score.fleet")), el(doc, "span", "cell-r", t("marks.col.planet")), el(doc, "span", "cell-r", t("marks.col.moon")), el(doc, "span", "cell-r", t("marks.col.seen")));
@@ -14323,7 +14309,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     let lastSystem = "";
     lines.forEach((p, i) => {
       const system = p.coords.split(":").slice(0, 2).join(":");
-      const isHome = first?.coords === p.coords;
+      const isHome = first2?.coords === p.coords;
       const row3 = el(doc, "div", `row${i > 0 && system !== lastSystem ? " gap" : ""}${system === here ? " active" : ""}${isHome ? " is-home" : ""}`);
       lastSystem = system;
       const where = el(doc, "span", "where");
@@ -14856,12 +14842,12 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     sendToPtre(o, s, marks, recent, cards);
   }
   function sendToPtre(o, s, marks, recent, cards) {
-    const first = s.rows[0]?.row;
+    const first2 = s.rows[0]?.row;
     const teamKey = teamKeyOf(o.store);
-    if (!o.ptre || !first || !teamKey || !ptreAutoOn(o.store)) return;
+    if (!o.ptre || !first2 || !teamKey || !ptreAutoOn(o.store)) return;
     const sig = s.rows.map((r) => `${r.position}.${r.playerId ?? ""}.${r.planetId ?? ""}.${r.moonId ?? ""}.${r.activity.planet ?? ""}.${r.activity.moon ?? ""}`).join("|");
-    if (ptreSent.get(first) === sig) return;
-    ptreSent.set(first, sig);
+    if (ptreSent.get(first2) === sig) return;
+    ptreSent.set(first2, sig);
     const homes = new Set(Object.values(cards).map((c) => (c.planets ?? []).reduce((lo, p2) => p2.id > 0 && (!lo || p2.id < lo.id) ? p2 : lo, null)?.coords));
     const rows = s.rows.map((r) => ({ ...r, debris: r.debris ? debrisTotal(r.debris) : 0 }));
     const p = galaxyPayloads({ galaxy: s.galaxy, system: s.system, rows }, o.store.get(GALAXY_IDS_KEY, {}), {
@@ -15934,6 +15920,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
           state.armed = null;
           const a = loadOrion(c.store);
           const { [r.id]: _gone, ...entries } = a.entries;
+          noteErased(c.store, ARCHIVE_KEY, Date.now(), [r.id]);
           c.store.set(ARCHIVE_KEY, { ...a, entries });
           c.redraw();
         });
@@ -16029,7 +16016,10 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
     });
     return `\uFEFF${[head2.join(";"), ...lines].join("\n")}`;
   }
-  var clearOrion = (store) => store.set(ARCHIVE_KEY, emptyArchive());
+  var clearOrion = (store) => {
+    noteErased(store, ARCHIVE_KEY, Date.now());
+    store.set(ARCHIVE_KEY, emptyArchive());
+  };
 
   // src/modules/movement/index.ts
   var MISSION_STYLE = `${Object.entries(GAME_MISSION_TONES).map(([m, c]) => `[data-mission-type="${m}"] { --fut-mt: ${c}; }`).join("\n")}
@@ -16462,14 +16452,14 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
       (e.back ? g.back : g.out).push(e);
       groups.set(key2, g);
     }
-    const add = (key2, mission, way, count3, first) => {
+    const add = (key2, mission, way, count3, first2) => {
       if (!count3 || !own2.has(key2)) return;
       const entries = at(key2).own;
       const same = entries.find((x) => x.mission === mission && x.way === way);
       if (same) {
         same.count += count3;
-        same.first = Math.min(same.first, first);
-      } else entries.push({ mission, way, count: count3, first });
+        same.first = Math.min(same.first, first2);
+      } else entries.push({ mission, way, count: count3, first: first2 });
     };
     for (const g of groups.values()) {
       const outIds = new Set(g.out.map((e) => e.id));
@@ -16502,8 +16492,8 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
       const r = out.get(g.to) ?? { going: 0, first: null, back: 0 };
       if (g.out.length) {
         r.going += g.out.length;
-        const first = Math.min(...g.out);
-        r.first = r.first === null ? first : Math.min(r.first, first);
+        const first2 = Math.min(...g.out);
+        r.first = r.first === null ? first2 : Math.min(r.first, first2);
       }
       r.back += Math.max(0, g.back - g.out.length);
       out.set(g.to, r);
@@ -17071,13 +17061,13 @@ ${face("Future Nunito", nunito_700_default)}`;
       const w = parseFloat(cs.width);
       return url && w > 0 ? { url, pos: cs.backgroundPosition, size: cs.backgroundSize, w } : null;
     };
-    const first = techs[0];
-    const probe = first ? read(first) : null;
-    const same = !!probe && JSON.stringify(known[first.dataset.technology]) === JSON.stringify(probe);
+    const first2 = techs[0];
+    const probe = first2 ? read(first2) : null;
+    const same = !!probe && JSON.stringify(known[first2.dataset.technology]) === JSON.stringify(probe);
     for (const tech of techs) {
       const id = tech.dataset.technology;
       if (same && known[id]) continue;
-      const icon2 = tech === first ? probe : read(tech);
+      const icon2 = tech === first2 ? probe : read(tech);
       if (icon2) out[id] = icon2;
     }
     return out;
@@ -17334,7 +17324,7 @@ ${face("Future Nunito", nunito_700_default)}`;
       const lfXp = int2(d.rawLifeformgainedexperience);
       const result = outcome(type, d, artefacts, lfXp);
       const items = json2(d.rawItemsgained, null);
-      const first = Array.isArray(items) ? items[0] : items && typeof items === "object" ? Object.values(items)[0] : null;
+      const first2 = Array.isArray(items) ? items[0] : items && typeof items === "object" ? Object.values(items)[0] : null;
       const sizeRaw = d.rawSize ?? d.rawArtifactssize ?? "";
       const sized = !["nothing", "trader", "blackhole", "lifeform", "unknown"].includes(result);
       return {
@@ -17349,7 +17339,7 @@ ${face("Future Nunito", nunito_700_default)}`;
         res: result === "ship" ? readRes({}) : readRes(json2(d.rawResourcesgained, {})),
         ships: readUnits(json2(d.rawTechnologiesgained, {})),
         lost: readUnits(json2(d.rawShipslost, {})),
-        item: first && typeof first === "object" ? String(first.name ?? "") || null : null,
+        item: first2 && typeof first2 === "object" ? String(first2.name ?? "") || null : null,
         lfXp,
         lifeform: int2(d.rawLifeform),
         artefacts,
@@ -19253,7 +19243,7 @@ ${key2}`;
       line.append(...list);
       return [line];
     };
-    const figures = (k, cls) => {
+    const figures2 = (k, cls) => {
       const e = node("div", `${cls} ${CLS[k]}`);
       e.append(node("b", "", fmt(stock2[k])), node("span", "fut-sum-day", signed(day[k])));
       return says(e, about(k));
@@ -19269,13 +19259,13 @@ ${key2}`;
         bar.append(part);
       }
       const line = node("div", "fut-sum-three");
-      line.append(...KEYS3.map((k) => figures(k, "fut-sum-res")));
+      line.append(...KEYS3.map((k) => figures2(k, "fut-sum-res")));
       box.append(head2(), bar, line, ...foot());
     } else if (o.view === "deeds") {
       const fill = accountFill(o.snapshot, o.now);
       const line = node("div", "fut-sum-tiles");
       for (const k of KEYS3) {
-        const deed = figures(k, "fut-sum-deed");
+        const deed = figures2(k, "fut-sum-deed");
         const full = fill[k];
         deed.style.setProperty("--fut-fill", `${Math.round((full ?? 1) * 100)}%`);
         if (full !== null) says(deed, `${about(k)} · ${t("totals.storage", { pct: Math.round(full * 100) })}`);
@@ -20408,11 +20398,11 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   function readRepeatParams(url) {
     const p = new URL(url).searchParams;
     const mode = p.get("futmode");
-    const first = Number(p.get("futfirst"));
-    if (!mode || !Number.isFinite(first) || first <= 0) return null;
+    const first2 = Number(p.get("futfirst"));
+    if (!mode || !Number.isFinite(first2) || first2 <= 0) return null;
     const dest = Number(p.get("futdest"));
     const speed = Number(p.get("futspeed"));
-    const state = { mode, first, dest: Number.isFinite(dest) && dest > 0 ? dest : null };
+    const state = { mode, first: first2, dest: Number.isFinite(dest) && dest > 0 ? dest : null };
     if (Number.isInteger(speed) && speed >= 5 && speed <= 100 && speed % 5 === 0) state.speed = speed;
     return state;
   }
@@ -23613,8 +23603,19 @@ input.field { width: 190px; }
         const ph = state.phases;
         const phases = ph && !state.error ? t("dsync.phases", { read: dur(ph.read), write: dur(ph.write), hash: dur(ph.hash), crypto: dur(ph.crypto), merge: dur(ph.merge ?? 0), longest: dur(ph.longest), worst: ph.worst ? t(`dsync.ph.${ph.worst}`) : "" }) : "";
         const boot = state.boot && state.boot.n ? t("dsync.boot", { n: state.boot.n, ms: dur(state.boot.ms), longest: dur(state.boot.longest) }) : "";
-        const desc = (state.error === "timeout" ? t("dsync.timeout") : state.error ? t("dsync.lastError", { error: state.error }) : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took + phases : t("dsync.lastNever")) + boot;
+        const desc = (state.error === "timeout" ? t("dsync.timeout") : state.error ? t("dsync.lastError", { error: state.error.replace(/\.$/, "") }).replace(/\.$/, boot ? "" : ".") : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took + phases : t("dsync.lastNever")) + boot;
         rows.push(row3(t("dsync.last"), desc, last2));
+        const removed = sy.removed?.() ?? 0;
+        if (removed) {
+          const back = el4("span", "control");
+          button4(back, t("dsync.restoreBtn"), () => {
+            sy.restore?.();
+            syncStatus = t("dsync.restored");
+            setTimeout(() => location.reload(), RELOAD_AFTER);
+            draw();
+          });
+          rows.push(row3(t("dsync.restore"), t("dsync.restoreHint", { date: new Date(removed).toLocaleDateString(uiLang, { day: "2-digit", month: "2-digit" }) }), back));
+        }
         const leave = el4("span", "control");
         button4(leave, t("dsync.leaveBtn"), () => {
           void sy.leave(false).then(() => {
@@ -24499,12 +24500,12 @@ input.field { width: 190px; }
   var LATER_KEY = "tour.later";
   var LATER_MS = 6 * 36e5;
   var putOff = (d, id) => Date.now() - (d.store.get(LATER_KEY, {})[id] ?? 0) < LATER_MS;
-  function startGuide(d, id, only) {
+  function startGuide(d, id, only2) {
     closeInvite(d.doc);
     const all2 = guideSteps(id, d.t);
-    const steps = only ? only.flatMap((n) => all2[n] ? [all2[n]] : []) : all2;
+    const steps = only2 ? only2.flatMap((n) => all2[n] ? [all2[n]] : []) : all2;
     startTour(d.doc, steps, labels(d.t), () => {
-      if (only) return;
+      if (only2) return;
       markSeen(d, id);
       offerGuides(d, []);
     });
@@ -25252,13 +25253,13 @@ input.field { width: 190px; }
     const line = el3(doc, "div", "fut-colonies");
     const ico = el3(doc, "span", "fut-cell-i");
     ico.innerHTML = iconSvg("planet", 12);
-    const [figures, used, most] = /(\d+)\s*\/\s*(\d+)/.exec(colonies) ?? [];
-    if (!figures) {
+    const [figures2, used, most] = /(\d+)\s*\/\s*(\d+)/.exec(colonies) ?? [];
+    if (!figures2) {
       line.append(ico, el3(doc, "span", "fut-cell-k", colonies));
       return line;
     }
     line.title = o.t("bar.coloniesHint");
-    line.append(ico, el3(doc, "span", "fut-cell-k", colonies.replace(figures, "").trim()), el3(doc, "b", "", `${used}/${most}`));
+    line.append(ico, el3(doc, "span", "fut-cell-k", colonies.replace(figures2, "").trim()), el3(doc, "b", "", `${used}/${most}`));
     const free = Number(most) - Number(used);
     if (free > 0) line.append(el3(doc, "span", "fut-colonies-free", o.t("bar.coloniesFree", { n: free })));
     return line;
@@ -28956,7 +28957,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       return body ? estimateResources(body, o.now) : null;
     };
     const seenAt2 = (id) => o.current && o.current.id === id ? o.now : byId.get(id)?.resourcesAt ?? 0;
-    const timeOf = (ms) => new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+    const timeOf2 = (ms) => new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     const icons = techIcons(doc, o.store);
     let confirmClear = false;
     let focusPending = o.focus !== void 0;
@@ -29120,7 +29121,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const sentMark = (p) => {
       const mark2 = h3("span", "sent");
       mark2.append(icon(doc, "fleet", 12));
-      mark2.title = `${p.arriveAt > o.now ? t("plan.sentArriving", { time: timeOf(p.arriveAt) }) : t("plan.sentArrived")}: ${fmt(p.metal)} · ${fmt(p.crystal)} · ${fmt(p.deuterium)}`;
+      mark2.title = `${p.arriveAt > o.now ? t("plan.sentArriving", { time: timeOf2(p.arriveAt) }) : t("plan.sentArrived")}: ${fmt(p.metal)} · ${fmt(p.crystal)} · ${fmt(p.deuterium)}`;
       return mark2;
     };
     const copyTargets = (bodyId) => {
@@ -29132,10 +29133,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       for (const [id, v] of Object.entries(o.seenLevels?.[String(bodyId)] ?? {})) out[id] = Math.max(out[id] ?? 0, v);
       return out;
     };
-    const copyTo = (plan2, from, to, only) => {
+    const copyTo = (plan2, from, to, only2) => {
       const a = byId.get(from)?.species ?? 0;
       const b = byId.get(to)?.species ?? 0;
-      return copyPlan(plan2, from, to, { levels: levelsOf2(to), sameSpecies: !!a && a === b, only });
+      return copyPlan(plan2, from, to, { levels: levelsOf2(to), sameSpecies: !!a && a === b, only: only2 });
     };
     const copyRow = (bodyId, plan2, chosen2, targets, save) => {
       const row3 = h3("div", "copyrow");
@@ -29535,9 +29536,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       card.append(head2);
       const SIZES2 = [2, 1, 0];
       const sum = (n) => n[0] + n[1] + n[2];
-      const rarityHead = (first) => {
+      const rarityHead = (first2) => {
         const tr = h4("tr");
-        tr.append(h4("th", "", first));
+        tr.append(h4("th", "", first2));
         for (const i of SIZES2) tr.append(h4("th", `rar-${i}`, t(`msg.size.${i}`)));
         tr.append(h4("th", "", t("exp.kind.total")));
         return tr;
@@ -30092,9 +30093,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const hr = h4("tr");
       for (const label of [t("exp.day"), ...cols.map((c) => c.label), t("msg.res.metal"), t("msg.res.crystal"), t("msg.res.deuterium"), t("exp.totalMsu")]) hr.append(h4("th", "", label));
       table.append(hr);
-      const line = (first, row3, cls = "") => {
+      const line = (first2, row3, cls = "") => {
         const tr = h4("tr", cls);
-        tr.append(h4("td", "", first));
+        tr.append(h4("td", "", first2));
         for (const c of cols) {
           const n = row3[c.key];
           tr.append(h4("td", c.key === "artefacts" ? "art" : n < 0 ? "neg" : "", c.key === "artefacts" ? n ? n.toLocaleString(locale) : "—" : n ? sign(n) : "—"));
@@ -30267,6 +30268,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           return;
         }
         confirmClear = false;
+        noteErased(store, JOURNAL_KEY, Date.now());
         store.set(JOURNAL_KEY, {});
         draw();
       });
@@ -30700,7 +30702,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   // src/data/orion.ts
   var isOrionPage = (doc) => /component=orion\b/.test(doc.location?.search ?? "") || !!doc.querySelector("#orioncomponent");
   var parseNumber = (text) => parseInt(String(text ?? "").replace(/[^\d]/g, ""), 10) || 0;
-  var clean = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
+  var clean2 = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
   var coordsText = (text) => /\d+:\d+:\d+/.exec(String(text ?? ""))?.[0] ?? "";
   function durationHours(text) {
     const part = (re) => parseInt(re.exec(String(text ?? ""))?.[1] ?? "0", 10);
@@ -30773,12 +30775,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       if (line.classList.contains("rewardLineEmpty")) continue;
       const icon2 = line.querySelector("resource-icon");
       const type = icon2 ? ["metal", "crystal", "deuterium"].find((k) => icon2.classList.contains(k)) : void 0;
-      const amount = clean(line.querySelector(".rewardAmount")?.textContent);
-      const name = clean(line.querySelector(".rewardName")?.textContent);
+      const amount = clean2(line.querySelector(".rewardAmount")?.textContent);
+      const name = clean2(line.querySelector(".rewardName")?.textContent);
       if (type) r[type] += parseNumber(amount);
       else if (isLithium(line)) r.lithium += parseNumber(amount);
       else {
-        const text = clean(`${name} ${amount}`) || clean(line.textContent);
+        const text = clean2(`${name} ${amount}`) || clean2(line.textContent);
         if (text) r.other.push(text);
         const kind = kindOf(line, name, words);
         if (kind) {
@@ -30792,12 +30794,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
   function isCombat(type, win2) {
     const words = [win2?.scannerLoca?.LOCA_ALL_COMBAT, "Battaglia", "Combat", "Kampf", "Combate", "Walka"].filter(Boolean).map((w) => w.toLowerCase());
-    const t = clean(type).toLowerCase();
+    const t = clean2(type).toLowerCase();
     return !!t && words.some((w) => t.split(/\s*\/\s*/).includes(w));
   }
   function modeOf(card) {
     for (const el4 of Array.from(card.querySelectorAll("span, div"))) {
-      const t = clean(el4.textContent);
+      const t = clean2(el4.textContent);
       if ((t === "PvP" || t === "PvE") && !el4.children.length) return t;
     }
     return "";
@@ -30809,7 +30811,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const costCell = cells.find((c) => c.querySelector("lithium-icon"));
     return {
       coords: coordsText(row3?.querySelector("a")?.textContent),
-      name: clean(card.querySelector(".scannerResultName")?.textContent),
+      name: clean2(card.querySelector(".scannerResultName")?.textContent),
       cost: parseNumber(costCell?.getAttribute("data-tooltip-title") || costCell?.getAttribute("title")),
       rewards: readRewards(card, ".scannerResultRewardsList .rewardLine", words),
       hours: durationHours(cells[2]?.textContent),
@@ -30817,18 +30819,18 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       level: parseNumber(cells[0]?.textContent),
       stars: card.querySelectorAll('img[src*="star"]').length,
       mode: modeOf(card),
-      type: clean(cells[5]?.textContent)
+      type: clean2(cells[5]?.textContent)
     };
   }
   var MISSION_CARD = ".anomalyMission";
   function readMissionCard(card, words) {
     const labels2 = card.querySelectorAll(".missionRouteLabels .routeLabelCell");
     const coords = coordsText(labels2[labels2.length === 1 ? 0 : 1]?.querySelector(".nodeCoords")?.textContent) || coordsText(card.querySelector(".missionDetailsTable .cell:nth-child(3) span:last-child")?.textContent);
-    const [incoming, total2] = (/(\d+)\s*\/\s*(\d+)/.exec(clean(card.querySelector(".nodeWave")?.textContent)) ?? []).slice(1).map(Number);
-    const tags = Array.from(card.querySelectorAll(".missionDetailsSubtitle .titleTypeIcon")).map((x) => clean(x.textContent));
+    const [incoming, total2] = (/(\d+)\s*\/\s*(\d+)/.exec(clean2(card.querySelector(".nodeWave")?.textContent)) ?? []).slice(1).map(Number);
+    const tags = Array.from(card.querySelectorAll(".missionDetailsSubtitle .titleTypeIcon")).map((x) => clean2(x.textContent));
     return {
       id: card.getAttribute("data-space-object-id") ?? "",
-      name: clean(card.querySelector(".missionNameText")?.textContent) || clean(card.querySelector(".missionNameCompact")?.textContent) || coords,
+      name: clean2(card.querySelector(".missionNameText")?.textContent) || clean2(card.querySelector(".missionNameCompact")?.textContent) || coords,
       coords,
       // Under way the cost is on the collect button; a completed mission writes it under its rewards
       // (.missionCompletedCost, "Costi in Litio: 37.166.059", s284-it 2026-12-09) and its button has none.
@@ -31305,8 +31307,8 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         }
         row3.append(n, bar, rw, pay, go);
         const amount = (c) => (c.textContent ?? "").replace(c.querySelector("small")?.textContent ?? "", "");
-        const figures = own2 ? [`${t(`orion.sort.${by}`)}: ${main2.textContent}`, `${t("orion.sort.lithium")}: ${perLithium}`] : [];
-        row3.title = [...figures, ...[...rw.children].map((c) => `${c.title}: ${amount(c)}`), t("orion.boardGo")].join("\n");
+        const figures2 = own2 ? [`${t(`orion.sort.${by}`)}: ${main2.textContent}`, `${t("orion.sort.lithium")}: ${perLithium}`] : [];
+        row3.title = [...figures2, ...[...rw.children].map((c) => `${c.title}: ${amount(c)}`), t("orion.boardGo")].join("\n");
         row3.addEventListener("click", (e) => {
           e.preventDefault();
           const still = doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -32104,6 +32106,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           }
         },
         reset: (kind) => {
+          if (kind === "stats") for (const key2 of RESET_STATS) noteErased(store, key2, Date.now());
           for (const key2 of resetKeys(gm.keys(), namespace, kind)) gm.delete(key2);
           return t(`settings.resetDone.${kind}`);
         },
@@ -32117,7 +32120,9 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           forget: (id) => forgetAccount(gm, id),
           join: (code) => joinSync({ guard, kv: gm, open: openAccount }, code),
           now: () => runSync({ guard, kv: gm, open: openAccount }, "user-sync"),
-          leave: (wipe) => leaveSync({ guard, kv: gm }, wipe)
+          leave: (wipe) => leaveSync({ guard, kv: gm }, wipe),
+          removed: () => removedAt(gm),
+          restore: () => restoreRemoved(gm)
         },
         ostats: {
           available: guard.canReachOstatsSync,
@@ -32571,9 +32576,9 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       const asked2 = guideFromUrl(location.href);
       const invites = () => offerGuides(guide, ["board", "fleet", "galaxy", "messages", "tech"]);
       if (asked2) {
-        const clean2 = new URL(location.href);
-        clean2.searchParams.delete(GUIDE_PARAM);
-        history.replaceState(history.state, "", clean2.toString());
+        const clean3 = new URL(location.href);
+        clean3.searchParams.delete(GUIDE_PARAM);
+        history.replaceState(history.state, "", clean3.toString());
         startWhenReady(guide, asked2);
       } else if (welcomeDue(guide.store)) {
         showWelcome({ ...guide, version: opened2.version, onGuide: () => startWhenReady(guide, "board"), onClose: invites });

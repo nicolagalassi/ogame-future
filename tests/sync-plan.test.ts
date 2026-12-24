@@ -52,7 +52,7 @@ describe('device sync: what comes back', () => {
   it('a key changed only on the other device is taken as it is, a deletion too', () => {
     const base = baseOf(FLEET, { speed: 5 }, 1);
     expect(settle(FLEET, { speed: 5 }, { speed: 9 }, 2, base, false)).toEqual({ write: { speed: 9 }, base: baseOf(FLEET, { speed: 9 }, 2), pending: false });
-    expect(settle(FLEET, { speed: 5 }, null, 2, base, false)).toEqual({ write: null, base: { h: DELETED, rev: 2 }, pending: false });
+    expect(settle(FLEET, { speed: 5 }, null, 2, base, false)).toEqual({ write: null, base: { h: DELETED, rev: 2 }, pending: false, removed: { speed: 5 } });
   });
 
   it('a setting changed on both: this device\'s choice stays and goes up, except right after joining', () => {
@@ -100,12 +100,13 @@ describe('device sync: what comes back', () => {
   it('a record deleted on one side since the last sync does not come back from the other', () => {
     const base = baseOf(JOURNAL, { r1: exp(1), r2: exp(2) }, 1);
     // Here r1 was deleted and r4 logged; there r3 was logged.
-    const s = settle(JOURNAL, { r2: exp(2), r4: exp(4) }, { r1: exp(1), r2: exp(2), r3: exp(3) }, 2, base, false);
+    const s = settle(JOURNAL, { r2: exp(2), r4: exp(4) }, { r1: exp(1), r2: exp(2), r3: exp(3) }, 2, base, false, { erased: { 'exp.journal': { r1: 5 } } });
     expect(Object.keys(s.write as object).sort()).toEqual(['r2', 'r3', 'r4']);
     // Orion's anomalies are joined the same way, inside the archive.
     const a = (ids: string[]) => ({ entries: Object.fromEntries(ids.map((id) => [id, { id, status: 'running', collections: [], lastSeen: 1, endedAt: 0, firstSeen: 1, wave: 1 }])), fuel: [], battles: {}, rewards: {} });
-    const sa = settle(ARCHIVE, a(['x', 'z']), a(['x', 'y']), 2, baseOf(ARCHIVE, a(['x', 'y']), 1), false);
-    expect(Object.keys((sa.write as { entries: object }).entries).sort()).toEqual(['x', 'z']);
+    const sa = settle(ARCHIVE, a(['x', 'z']), a(['x', 'y']), 2, baseOf(ARCHIVE, a(['x', 'y']), 1), false, { erased: { 'orion.archive': { y: 5 } } });
+    // What is here is already right: nothing to write, only to send.
+    expect(sa).toMatchObject({ write: undefined, pending: true });
   });
 
   it('statistics are never lost to a deletion on the other side: they go back up', () => {
