@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fetchImportExport, forgetImportExportRead, importExportOncePerSession, IMPORT_EXPORT_KEY, parseImportExport } from '../src/data/import-export';
-import { isTraderPage, markMerchant, MERCHANT_CLASS } from '../src/modules/merchant';
+import { isTraderPage, markMerchant, MERCHANT_CLASS, MERCHANT_CSS } from '../src/modules/merchant';
 import { NetworkGuard } from '../src/core/guard';
 import { MemoryStore, Store } from '../src/core/storage';
 
@@ -93,5 +93,17 @@ describe('import/export offer', () => {
     expect(isTraderPage('https://x/game/index.php?page=ingame&component=traderOverview')).toBe(true);
     expect(isTraderPage('https://x/game/index.php?page=ingame&component=trader&page2')).toBe(true);
     expect(isTraderPage('https://x/game/index.php?page=ingame&component=overview')).toBe(false);
+  });
+});
+
+describe('the Merchant lit in the menu', () => {
+  it('only paint, only while lit, only the Merchant: nothing that hides, moves, resizes or animates it', () => {
+    const rules = [...MERCHANT_CSS.matchAll(/([^{}]+)\{([^{}]+)\}/g)];
+    expect(rules).toHaveLength(3);
+    const allowed = ['--ie', 'color', 'text-shadow', 'outline', 'outline-offset', 'border-radius', 'box-shadow'];
+    for (const [, selectors, body] of rules) {
+      for (const s of selectors!.split(',')) expect(s).toMatch(/^\s*body\.fut-ie-open #(menuTable|leftMenu) \.menubutton\[data-ipi-hint="ipiToolbarTrader"\]/);
+      for (const d of body!.split(';').map((x) => x.split(':')[0]!.trim()).filter(Boolean)) expect(allowed).toContain(d);
+    }
   });
 });
