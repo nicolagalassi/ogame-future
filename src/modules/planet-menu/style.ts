@@ -33,7 +33,7 @@ body.fut-banner-shift #bannerskyscrapercomponent { margin-left: ${MENU_WIDTH - N
 html { background-color: #030408 !important; }
 
 /* The colony counter makes room for Future's toolbar, as OGLight does (#countColonies hidden);
-   the count stays available in the toolbar tooltip and in the settings panel. */
+   the count shows in the toolbar's last line (.fut-colonies) and in the settings panel. */
 body.fut-on #planetbarcomponent #countColonies { display: none !important; }
 
 ${L} { width: 100% !important; display: flex !important; flex-direction: column; gap: 2px; padding: 0 !important; background: none !important; }
@@ -298,6 +298,13 @@ ${L} .smallplanet a.alert {
 #planetbarcomponent .fut-cell-v.fut-warn { color: var(--warn); } #planetbarcomponent .fut-cell-v.fut-ok { color: var(--ok); }
 /* Sync and settings side by side, each a full-height key: stacked they were 20px tall, too small to hit (Nicola). */
 #planetbarcomponent .fut-side { display: flex; grid-column: 3; grid-row: 1; }
+/* Planets held out of those allowed: a thin line across the band. What is free sits at the far end. */
+#planetbarcomponent .fut-colonies {
+  grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px;
+  border-top: 2px solid var(--bg); font: 11px/14px var(--body); color: var(--on-band); white-space: nowrap; cursor: default;
+}
+#planetbarcomponent .fut-colonies b { flex: none; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/16px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+#planetbarcomponent .fut-colonies-free { flex: none; margin-left: auto; color: var(--ok); }
 #planetbarcomponent .fut-tool {
   position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 32px; padding: 0;
   border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: var(--on-band); cursor: pointer; height: auto !important; min-height: 0 !important;

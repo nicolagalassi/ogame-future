@@ -357,6 +357,8 @@
   "bar.planItems": "{n} Einträge",
   "bar.planEmpty": "Plan",
   "bar.ready": "Bereit",
+  "bar.coloniesFree": "{n} noch frei",
+  "bar.coloniesHint": "Kolonisierte Planeten von denen, die deine Astrophysik erlaubt",
   "bar.planHint": "was dem Konto fehlt, in MSU, inkl. unterwegs",
   "dash.tab.summary": "Übersicht",
   "dash.tab.mines": "Minen",

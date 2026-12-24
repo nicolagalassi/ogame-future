@@ -16,6 +16,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.36.4',
+    date: '2026-12-24',
+    items: [['new', {
+      it: 'Menu dei pianeti: sotto Produzione e Piano leggi quanti pianeti hai su quelli possibili e quanti ne puoi ancora colonizzare.',
+      en: 'Planet menu: under Production and Plan you read how many planets you have out of those allowed, and how many you can still colonise.',
+      fr: 'Menu des planètes : sous Production et Plan, tu vois combien de planètes tu as sur celles possibles et combien il en reste à coloniser.',
+      de: 'Planetenmenü: Unter Produktion und Plan steht, wie viele Planeten du von den möglichen hast und wie viele noch frei sind.',
+    }]],
+  },
+  {
     version: '1.36.3',
     date: '2026-12-24',
     items: [['fix', {
@@ -113,16 +123,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Lighter pages, above all on a phone: Future does less work on every page and no longer holds it up for long while it draws.',
       fr: 'Pages plus légères, surtout sur téléphone : Future travaille moins à chaque page et ne la bloque plus longtemps pendant son affichage.',
       de: 'Leichtere Seiten, vor allem auf dem Handy: Future arbeitet auf jeder Seite weniger und hält sie beim Zeichnen nicht mehr lange auf.',
-    }]],
-  },
-  {
-    version: '1.35.12',
-    date: '2026-12-22',
-    items: [['fix', {
-      it: 'Sincronizzazione: al login il gioco non resta più fermo, i dati degli altri dispositivi si vedono già dalla pagina dopo e, se cambi pagina prima della fine, riprende da dove era.',
-      en: 'Sync: the game no longer hangs after login, data from your other devices shows from the next page, and a sync you leave halfway picks up where it was.',
-      fr: 'Synchronisation : le jeu ne se fige plus à la connexion, les données de vos autres appareils apparaissent dès la page suivante et une synchronisation interrompue reprend où elle en était.',
-      de: 'Synchronisierung: Das Spiel hängt nach dem Login nicht mehr, Daten deiner anderen Geräte erscheinen ab der nächsten Seite, und ein unterbrochener Abgleich macht dort weiter, wo er war.',
     }]],
   },
 ];
