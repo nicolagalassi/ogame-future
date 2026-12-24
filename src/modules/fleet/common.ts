@@ -40,8 +40,22 @@ export function loadProfiles(store: Store): Record<string, FleetProfile> {
   return store.get<Record<string, FleetProfile>>(PROFILES_KEY, {});
 }
 
+/** Trasporto / Schiera of this page: which one is on, where to, what to bring, the cargo tiles lit. */
+type PageSend = Pick<FleetSettings, 'sendMode' | 'sendTarget' | 'sendPick' | 'sendShips'>;
+export const noSend = (): PageSend => ({ sendMode: null, sendTarget: null, sendPick: { metal: null, crystal: null, deuterium: null }, sendShips: [] });
+/**
+ * Kept in this page's memory, never in the saved settings: those are shared by every open tab (and by the synced
+ * devices), so a second fleet tab changed the destination the first one was about to use.
+ */
+const pageSend = new WeakMap<Store, PageSend>();
+
 export function loadSettings(store: Store): FleetSettings {
-  return settingsFrom(store.get<Partial<FleetSettings>>(SETTINGS_KEY, {}));
+  return { ...settingsFrom(store.get<Partial<FleetSettings>>(SETTINGS_KEY, {})), ...(pageSend.get(store) ?? noSend()) };
+}
+
+/** Changes this page's Trasporto / Schiera; nothing is saved. */
+export function setPageSend(store: Store, part: Partial<PageSend>): void {
+  pageSend.set(store, { ...(pageSend.get(store) ?? noSend()), ...part });
 }
 
 export function button(doc: Document, text: string, onClick: () => void, cls = '', title = ''): HTMLButtonElement {

@@ -56,6 +56,8 @@ export interface FleetDispatcher {
   getDuration?(): number;
   resetShips(): void;
   resetCargo(): void;
+  /** False for a mission that carries nothing (espionage). */
+  isCargoAllowed?(): boolean;
   selectShip(id: number, count: number): void;
   getCargoCapacity(): number;
   getConsumption(): number;
