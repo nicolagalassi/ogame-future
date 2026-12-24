@@ -6,7 +6,7 @@
  * hides every key's name (HMAC). The server keeps only those hashes and ciphertexts (sync/vault.ts).
  *
  * What travels and how two devices' values are joined: engines/sync-plan.ts (statistics record by record,
- * nothing a device logged is ever lost). Secrets (PTRE's team key, OStats' token, the code itself) never go.
+ * nothing a device logged is ever lost); between two daily wholes only their news, engines/news-keys.ts. Secrets (PTRE's team key, OStats' token, the code itself) never go.
  *
  * COMPLIANCE (AGENTS.md §1.9, §4): data leaves the browser only after the player made or entered a code, after
  * reading what goes; encrypted on the device. Calls go through core/guard.ts: started by a page load (at most once
@@ -17,9 +17,10 @@
 import { DEVICE_SYNC_BASE, type CallReason, type NetworkGuard } from '../core/guard';
 import type { KeyValueStore } from '../core/storage';
 import { recordError } from '../core/errors';
-import { accountOf, ACCOUNT_NAMES_KEY, ACCOUNTS_KEY, baseFor, baseOf, changedHere, hashOf, isKept, isSynced, loadAccounts, memoHashes, ownCopy, plan, settle, shortName, vanished, type Accounts, type Base, type BaseEntry, type Context } from '../engines/sync-plan';
+import { accountOf, ACCOUNT_NAMES_KEY, ACCOUNTS_KEY, baseFor, baseOf, changedHere, hashOf, idsOf, isKept, isSynced, loadAccounts, memoHashes, ownCopy, plan, settle, shortName, vanished, type Accounts, type Base, type BaseEntry, type Context } from '../engines/sync-plan';
 import { EMPTIED_KEY, ERASED_KEY, joinErased, loadErased, type Erased } from '../engines/erased';
 import { isStatsKey, mergeStored } from '../engines/merge';
+import { joinNews, newsName, newsOf, newsToTell } from '../engines/news-keys';
 
 /** The sync's own state on this device (never synced, never in a backup: it holds the code). */
 export const SYNC_STATE_KEY = 'future:sync.state';
@@ -250,6 +251,12 @@ export interface SyncState {
   full?: number;
   /** A full read under way in the background, a slice per page: the last key read. */
   fullFrom?: string;
+  /** This device's name in the keys of its news (engines/news-keys), made once per code. */
+  device?: string;
+  /** Statistics that go whole at the next sync, their daily whole not taken by the server yet. */
+  whole?: string[];
+  /** The news kept here are joined once more on the next page load: once a day, after the full read. */
+  sweep?: boolean;
 }
 
 export interface SyncDeps {
@@ -478,7 +485,12 @@ async function syncOnce(d: SyncDeps, reason: Extract<CallReason, 'page-load' | '
   track(d.kv, true);
   d = { ...d, kv: metered(d.kv) };
   memoHashes(true);
-  let s = { ...state, base: await own(state.base) };
+  // Its name is kept at once: a page left early never leaves a second one behind.
+  if (!state.device) {
+    state.device = Math.random().toString(36).slice(2, 10);
+    d.kv.set(SYNC_STATE_KEY, state);
+  }
+  let s: SyncState = { ...state, base: await own(state.base) };
   const total = { sent: 0, got: 0, net: 0, bytes: 0 };
   const deadline = AbortSignal.timeout(d.wait ?? (d.background ? BACKGROUND_WAIT : reason === 'page-load' ? LOAD_WAIT : CLICK_WAIT));
   try {
@@ -560,9 +572,30 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
   // A key with a value waiting to be joined is not read: its mark would say "read", and what was written here since
   // that value was prepared would be written over on the next page. Once joined, it goes.
   const waits = new Set(inboxNames(d.kv));
+  const whole = new Set(s.whole);
+  // A statistic written since: only its news goes, unless the whole is due or the player deleted some of it.
+  const told = new Map<string, string>();
+  const tell = async (name: string): Promise<boolean> => {
+    if (!isKept(name) || !since || whole.has(name) || marked.includes(`future:${accountOf(name)}:${ERASED_KEY}`)) return false;
+    const to = newsName(name, s.device!);
+    if (waits.has(to)) return false;
+    markRead(d.kv, name);
+    const value = d.kv.get<unknown>(name, null);
+    const before = d.kv.get<unknown>(to, null);
+    const others = d.kv.keys().filter((k) => k !== to && newsOf(k) === name).map((k) => d.kv.get<unknown>(k, null));
+    const news = timed('hash', () => newsToTell(name, value, s.base[name], before, others, erasedFor(d.kv, name), at));
+    if (news === null) return false;
+    // A first key with nothing in it is not made.
+    if (before !== null || idsOf(name, news.fresh)?.length || idsOf(name, news.edits)?.length) {
+      if (hashOf(news) !== hashOf(before)) d.kv.set(to, news);
+      await read(to);
+    }
+    told.set(name, to);
+    return true;
+  };
   for (const name of marked) {
-    if (waits.has(name)) continue;
-    if (isSynced(name, accounts)) await read(name);
+    if (waits.has(name) || local.has(name)) continue;
+    if (isSynced(name, accounts)) (await tell(name)) || (await read(name));
     else d.kv.delete(MARK_PREFIX + name);
   }
   // In the background a slice of them, from where the last page stopped: a page left early never starts it over.
@@ -575,7 +608,8 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     for (const name of all) {
       if (name <= from) continue;
       if (d.background && done && performance.now() - t >= (d.slice ?? FULL_SLICE)) break;
-      if (!local.has(name) && !waits.has(name)) await read(name);
+      if (waits.has(name)) isKept(name) && whole.add(name);
+      else if (!local.has(name)) await read(name);
       done++;
       fullFrom = name;
     }
@@ -633,7 +667,14 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
   }
   // Read and either taken by the server or the same as it has: done. One not taken keeps its mark.
   const refused = new Set([...names].filter(([k]) => !Object.hasOwn(answer.accepted, k)).map(([, name]) => name));
-  for (const name of local.keys()) if (!refused.has(name) && !lost.has(name)) unmark(d.kv, name);
+  for (const name of local.keys()) {
+    if (!refused.has(name) && !lost.has(name)) {
+      unmark(d.kv, name);
+      whole.delete(name);
+    } else if (isKept(name)) whole.add(name);
+  }
+  // Its news are there: the statistic itself waits for the daily whole. One read whole as well follows its own answer.
+  for (const [name, to] of told) if (!local.has(name) && !refused.has(to)) unmark(d.kv, name);
   // Opened first, the choice of accounts first of all: it decides which of the other keys this device takes.
   const opened: { it: Pulled; name: string; value: unknown; t?: number }[] = [];
   for (const it of answer.items) {
@@ -717,12 +758,12 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
   }
   // In the background a join not finished stays one until what it received is joined (applyInbox).
   // With nothing kept aside it is over: the next sync sends this device's data.
-  const state: SyncState = { ...s, since: stuck ? 0 : answer.rev, base: baseFor(base, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending || fullFrom !== undefined || (d.background && s.joining), accounts: before, ...(full && !readOnly ? { fullFrom, ...(fullFrom === undefined ? { full: at } : {}) } : {}) };
+  const state: SyncState = { ...s, since: stuck ? 0 : answer.rev, base: baseFor(base, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending || fullFrom !== undefined || (d.background && s.joining), accounts: before, ...(full && !readOnly ? { fullFrom, ...(fullFrom === undefined ? { full: at, sweep: true } : {}) } : {}), whole: [...whole] };
   return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
 }
 
-/** The order values are taken in: the choice of accounts, what the player deleted, then the rest. */
-const first = (name: string) => (name === ACCOUNTS_KEY ? 2 : shortName(name) === ERASED_KEY ? 1 : 0);
+/** The order values are taken in: the choice of accounts, what the player deleted, then the rest, news last. */
+const first = (name: string) => (name === ACCOUNTS_KEY ? 2 : shortName(name) === ERASED_KEY ? 1 : newsOf(name) ? -1 : 0);
 
 /** What the player deleted of the account `name` belongs to: known here, waiting to be joined, or just received. */
 function erasedFor(kv: KeyValueStore, name: string, received?: Map<string, Erased>): Erased {
@@ -766,6 +807,9 @@ export function restoreRemoved(kv: KeyValueStore): number {
     else if (old && now === null) kv.set(name, old.v);
     kv.delete(k);
   }
+  // Put back for every device, at the next sync.
+  const state = loadSyncState(kv);
+  if (state && kept.length) kv.set(SYNC_STATE_KEY, { ...state, pending: true, whole: [...new Set([...(state.whole ?? []), ...kept.map((k) => k.slice(COPY_PREFIX.length)).filter(isKept)])] } satisfies SyncState);
   return kept.length;
 }
 
@@ -789,7 +833,10 @@ async function joinReceived(kv: KeyValueStore, items: { name: string; value: unk
     // The same value read again (an account read from the start) is neither written nor counted as news.
     if (settled.write !== undefined && timed('hash', () => hashOf(settled.write) !== hashOf(mine))) {
       if (settled.write === null) kv.delete(name);
-      else kv.set(name, settled.write);
+      else {
+        takeNews(kv, name, settled.write);
+        kv.set(name, settled.write);
+      }
       got++;
     }
     base[name] = settled.base;
@@ -800,6 +847,19 @@ async function joinReceived(kv: KeyValueStore, items: { name: string; value: unk
     if (name === ACCOUNTS_KEY) accounts = loadAccounts(kv.get<unknown>(ACCOUNTS_KEY, null));
   }
   return { got, pending, accounts };
+}
+
+/** Another device's news joined into the statistic they belong to, before they are kept themselves: a page left in between joins them again. */
+function takeNews(kv: KeyValueStore, name: string, news: unknown): void {
+  const of = newsOf(name);
+  if (!of) return;
+  const next = timed('merge', () => joinNews(of, kv.get<unknown>(of, null), news, erasedFor(kv, of)));
+  if (next === undefined) return;
+  const own = markOf(kv, of) !== 0;
+  kv.set(of, next);
+  // Written, for a value of it still waiting to be joined; else, nothing of this device to send.
+  if (own || inboxNames(kv).includes(of)) mark(kv, of);
+  else kv.delete(MARK_PREFIX + of);
 }
 
 /** This device's value of a key to join, as the sync's own copy, and when it was written; a write from here on shows in its mark. */
@@ -842,8 +902,16 @@ export async function applyInbox(kv: KeyValueStore, budget = Infinity): Promise<
     kv.delete(OLD_INBOX);
   }
   const names = inboxNames(kv).sort((a, b) => first(b) - first(a));
-  if (!names.length) return null;
   const state = loadSyncState(kv);
+  if (!names.length) {
+    // Once a day, on a page with nothing else to join, all the news kept here again: some came while an older Future
+    // ran, or the browser lost the statistic since.
+    if (state?.sweep) {
+      for (const name of kv.keys()) if (newsOf(name)) takeNews(kv, name, kv.get<unknown>(name, null));
+      kv.set(SYNC_STATE_KEY, { ...state, sweep: false } satisfies SyncState);
+    }
+    return null;
+  }
   if (!state) {
     clearInbox(kv);
     return null;
@@ -888,7 +956,10 @@ export async function applyInbox(kv: KeyValueStore, budget = Infinity): Promise<
           } else {
             if (taken) {
               if (it.v === null) kv.delete(name);
-              else if (it.v !== undefined) kv.set(name, it.v);
+              else if (it.v !== undefined) {
+                takeNews(kv, name, it.v);
+                kv.set(name, it.v);
+              }
               base[name] = it.base;
               pending ||= it.pending;
               if (it.v !== undefined) got++;

@@ -9,6 +9,7 @@
  * COMPLIANCE (AGENTS.md §1.9): local data only, no network.
  */
 import type { Store } from '../core/storage';
+import { freshIds } from './news-keys';
 
 export const ERASED_KEY = 'synced.erased';
 /** When this device's own player emptied a key: stays here, so another device's emptying never explains a loss of this one. */
@@ -41,8 +42,19 @@ export function joinErased(...lists: Erased[]): Erased {
   return out;
 }
 
+/** The ids of the news of `key` kept here, this device's and the others' (engines/news-keys): seen by its player. */
+function newsSeen(store: Store, key: string): string[] {
+  const out: string[] = [];
+  for (const k of store.keys()) {
+    if (!k.startsWith('synced.new.') || !k.endsWith(`.${key}`)) continue;
+    out.push(...(freshIds(`${store.namespace}:${key}`, store.get<unknown>(k, null))));
+  }
+  return out;
+}
+
 /** The player deletes records of `key` (all of them when no id is given): noted before the value is written. */
 export function noteErased(store: Store, key: string, now: number, ids: string[] = [ALL]): void {
-  store.set(ERASED_KEY, joinErased(loadErased(store.get<unknown>(ERASED_KEY, null)), { [key]: Object.fromEntries(ids.map((id) => [id, now])) }));
+  const all = ids.includes(ALL) ? [...ids, ...newsSeen(store, key)] : ids;
+  store.set(ERASED_KEY, joinErased(loadErased(store.get<unknown>(ERASED_KEY, null)), { [key]: Object.fromEntries(all.map((id) => [id, now])) }));
   if (ids.includes(ALL)) store.set(EMPTIED_KEY, { ...store.get<Record<string, number>>(EMPTIED_KEY, {}), [key]: now });
 }

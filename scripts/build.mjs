@@ -4,8 +4,9 @@
 // --watch rebuilds on every change in src/ (used by `npm run dev`; the dev browser picks it up on the next page load).
 import { context } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { stripCssComments } from './css-comments.mjs';
-import { withoutSame } from './same-text.mjs';
+import { LANGS, oneLanguage, textRows } from './same-text.mjs';
 
 // Read on every build: the watcher must not write an older version over a newer one.
 const readPkg = () => JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -77,13 +78,21 @@ const ctx = await context({
       });
     },
   }, {
-    // Texts equal to the English ones travel once (./same-text.mjs).
+    // The four languages side by side, each key written once (./same-text.mjs).
     name: 'same-text',
     setup(build) {
-      build.onLoad({ filter: /[\\/]i18n[\\/](it|fr|de)\.json$/ }, (args) => {
-        const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
-        return { contents: JSON.stringify(withoutSame(read(args.path), read(args.path.replace(/\w+\.json$/, 'en.json'))), null, 2), loader: 'json' };
+      const file = (name) => fileURLToPath(new URL(`../src/i18n/${name}`, import.meta.url));
+      build.onLoad({ filter: /[\\/]i18n[\\/](en|it|fr|de)\.json$/ }, (args) => {
+        const lang = LANGS.indexOf(args.path.slice(-7, -5));
+        return { contents: `import rows from 'future:texts';\nimport { oneLanguage } from 'future:one-language';\nexport default oneLanguage(rows, ${lang});`, loader: 'js' };
       });
+      build.onResolve({ filter: /^future:/ }, (args) => ({ path: args.path.slice(7), namespace: 'texts' }));
+      build.onLoad({ filter: /^texts$/, namespace: 'texts' }, () => ({
+        contents: textRows(Object.fromEntries(LANGS.map((l) => [l, JSON.parse(readFileSync(file(`${l}.json`), 'utf8'))]))),
+        loader: 'json',
+        watchFiles: LANGS.map((l) => file(`${l}.json`)),
+      }));
+      build.onLoad({ filter: /^one-language$/, namespace: 'texts' }, () => ({ contents: `export ${oneLanguage}`, loader: 'js' }));
     },
   }, {
     name: 'userscript-header',

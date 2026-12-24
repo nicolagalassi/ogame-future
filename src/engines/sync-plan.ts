@@ -115,23 +115,37 @@ export function hashOf(value: unknown): string {
  */
 export async function ownCopy<T>(value: T, pause: () => Promise<void>): Promise<T> {
   if (!value || typeof value !== 'object') return value;
+  const mix: Mix = [0xdeadbeef, 0x41c6ce57];
+  const copy = await copyInto(mix, value, pause, true);
+  memo?.set(copy, mixed(mix));
+  return copy as T;
+}
+
+/** More entries than this inside a value (Orion's anomalies, the players of the marks): copied one by one too. */
+const LARGE = 64;
+async function copyInto(mix: Mix, value: object, pause: () => Promise<void>, top: boolean): Promise<object> {
   const list = Array.isArray(value);
   const copy: unknown[] | Record<string, unknown> = list ? [] : {};
-  const mix: Mix = [0xdeadbeef, 0x41c6ce57];
   mixText(mix, list ? '[' : '{');
   let first = true;
   // The same text JSON.stringify gives for the whole value, so the same hash.
   for (const k of Object.keys(value)) {
-    const text = JSON.stringify((value as Record<string, unknown>)[k]) as string | undefined;
-    if (text === undefined && !list) continue;
-    mixText(mix, `${first ? '' : ','}${list ? '' : `${JSON.stringify(k)}:`}${text ?? 'null'}`);
+    const v = (value as Record<string, unknown>)[k];
+    const lead = `${first ? '' : ','}${list ? '' : `${JSON.stringify(k)}:`}`;
+    if (top && v && typeof v === 'object' && Object.keys(v).length > LARGE) {
+      mixText(mix, lead);
+      (copy as Record<string, unknown>)[k] = await copyInto(mix, v, pause, false);
+    } else {
+      const text = JSON.stringify(v) as string | undefined;
+      if (text === undefined && !list) continue;
+      mixText(mix, lead + (text ?? 'null'));
+      (copy as Record<string, unknown>)[k] = JSON.parse(text ?? 'null');
+    }
     first = false;
-    (copy as Record<string, unknown>)[k] = JSON.parse(text ?? 'null');
     await pause();
   }
   mixText(mix, list ? ']' : '}');
-  memo?.set(copy, mixed(mix));
-  return copy as T;
+  return copy;
 }
 
 type Mix = [number, number];
@@ -170,7 +184,7 @@ const fuelId = (f: unknown) => (isMap(f) ? `${FUEL}${String(f.at)}|${String(f.co
 
 /** The records of a statistics value by id: the entries of a journal-like map, the days of the history, Orion's
  * anomalies with its battles, rewards and fuel. */
-function records(name: string, value: unknown): Record<string, unknown> | null {
+export function records(name: string, value: unknown): Record<string, unknown> | null {
   if (!isStatsKey(name)) return null;
   if (isHistory(name)) return Array.isArray(value) ? Object.fromEntries(value.filter(isMap).map((d) => [String(d.day), d])) : null;
   if (!isMap(value)) return null;
@@ -183,7 +197,7 @@ function records(name: string, value: unknown): Record<string, unknown> | null {
 }
 
 /** The value with only the records `keep` accepts. */
-function only(name: string, value: unknown, keep: (id: string) => boolean): unknown {
+export function only(name: string, value: unknown, keep: (id: string) => boolean): unknown {
   const pick = (map: unknown, prefix = '') => (isMap(map) ? Object.fromEntries(Object.entries(map).filter(([id]) => keep(prefix + id))) : {});
   if (isHistory(name)) return Array.isArray(value) ? value.filter((d) => isMap(d) && keep(String(d.day))) : value;
   if (!isArchive(name)) return pick(value);
@@ -192,7 +206,7 @@ function only(name: string, value: unknown, keep: (id: string) => boolean): unkn
 }
 
 /** When a record happened; an anomaly, when it was last seen. */
-const timeOf = (r: unknown): number => {
+export const timeOf = (r: unknown): number => {
   if (!isMap(r)) return 0;
   for (const t of [r.at, r.lastSeen, r.firstSeen]) if (typeof t === 'number' && t > 0) return t;
   return 0;
@@ -348,6 +362,9 @@ function settleRecords(name: string, local: unknown, remote: unknown, base: Base
     const here = Object.hasOwn(mine, id);
     if (here !== Object.hasOwn(theirs, id) && deleted(id, here ? mine[id] : theirs[id], here)) gone.add(id);
   }
+  // Never in the whole both had, only among the news: deleted by its id since they agreed.
+  const agreed = base?.at;
+  if (agreed !== undefined) for (const id of Object.keys(known)) if (Object.hasOwn(mine, id) && !Object.hasOwn(theirs, id) && known[id]! > agreed) gone.add(id);
   // Those are settled: gone from the base too, so the next sync does not look for them again.
   if (gone.size && next.ids) next.ids = next.ids.filter((id) => !gone.has(id));
   const dropped = Object.keys(mine).some((id) => gone.has(id)) ? { removed: only(name, local, (id) => gone.has(id)) } : {};
