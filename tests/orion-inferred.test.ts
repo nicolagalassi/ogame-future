@@ -45,7 +45,7 @@ describe('Orion: anomalies known only from the inbox', () => {
     const t = translator('it');
     openJournal({ doc: document, store, now: NOW, locale: 'it', t, kind: 'orion' });
     const root = document.getElementById('fut-journal')!.shadowRoot!;
-    expect([...root.querySelectorAll('button')].some((b) => /Anomalie Orion · 2/.test(b.textContent ?? ''))).toBe(true);
+    expect([...root.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === 'Orion · 2')).toBe(true);
     const rows = [...root.querySelectorAll('table.otable tr')].slice(1);
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.getAttribute('title') === t('orion.inferred'))).toBe(true);
@@ -73,10 +73,10 @@ describe('Orion journal: by type', () => {
     expect([...root.querySelectorAll('.otypes .obar b')].map((x) => x.textContent)).toEqual(['×40', '×10']);
     // The summary says what the lithium returned in all, as the scanner's ×.
     expect(root.querySelector('.hero-sub')!.textContent).toContain('×25 MSU per litio');
-    // Where the gain came from: one bar whose parts fill it, and a symbol with its amount for each resource received.
-    const segs = [...root.querySelectorAll<HTMLElement>('.ohero .mix i')];
-    expect(segs.reduce((n, x) => n + parseFloat(x.style.width), 0)).toBeCloseTo(100, 3);
-    expect(root.querySelectorAll('.ohero .oparts .hero-part:first-child .ochip')).toHaveLength(segs.filter((x) => !x.title.startsWith('Navi')).length);
+    // Where the gain came from: each resource with its amount, its share of the whole in the tooltip.
+    const tiles = [...root.querySelectorAll<HTMLElement>('.hero .res-tile')];
+    expect(tiles.map((x) => x.querySelector('b')!.textContent)).toEqual(['50,0M', '0', '0']);
+    expect(tiles.reduce((n, x) => n + Number(/\((\d+)%\)/.exec(x.title)![1]), 0)).toBe(100);
     // The verdict's colour, as on the Orion page: the best type top, a quarter of it poor.
     expect([...root.querySelectorAll('.otypes .obar')].map((x) => x.className)).toEqual(['obar ot-top', 'obar ot-poor']);
     // Each anomaly's yield as a tag in the table, and the same rows as cards for a narrow window, with their names.
