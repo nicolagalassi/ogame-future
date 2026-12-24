@@ -3,7 +3,6 @@
  * second tab. Whatever the player did, what leaves is what was shown and the reserves stay home. One seed = one
  * story, so a broken one can be told again (tests/fleet-stories.test.ts).
  */
-// @ts-expect-error jsdom ships no types; only its window is used here.
 import { JSDOM } from 'jsdom';
 import { vi } from 'vitest';
 import { MemoryStore, Store } from '../src/core/storage';
