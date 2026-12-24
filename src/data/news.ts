@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.40.0',
+    date: '2026-12-24',
+    items: [
+      ['better', {
+        it: 'Il Diario sotto il menu si legge a colpo d’occhio: il guadagno di oggi, una barra e ogni cifra con il suo nome.',
+        en: 'The Journal under the menu reads at a glance: today’s gain, a bar, and every figure with its name.',
+        fr: 'Le Journal sous le menu se lit d’un coup d’œil : le gain du jour, une barre et chaque chiffre avec son nom.',
+        de: 'Das Tagebuch unter dem Menü ist auf einen Blick lesbar: der heutige Gewinn, ein Balken und jede Zahl mit ihrem Namen.',
+      }],
+      ['better', {
+        it: 'In Impostazioni, Menu pianeti scegli cosa mostra guardando le anteprime: da dove arriva, quali risorse o rispetto a ieri.',
+        en: 'In Settings, Planet menu you pick what it shows from previews: where it came from, which resources, or compared with yesterday.',
+        fr: 'Dans Réglages, Menu des planètes, tu choisis ce qu’il montre avec des aperçus : d’où il vient, quelles ressources ou par rapport à hier.',
+        de: 'In Einstellungen, Planetenmenü wählst du per Vorschau, was es zeigt: woher er kommt, welche Rohstoffe oder im Vergleich zu gestern.',
+      }],
+    ],
+  },
+  {
     version: '1.39.0',
     date: '2026-12-24',
     items: [
@@ -123,21 +141,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Round of all: the planets of the player you are looking at open under their line, with the one on screen highlighted.',
       fr: 'Tour de tous : les planètes du joueur que tu regardes s\'ouvrent sous sa ligne, celle à l\'écran en évidence.',
       de: 'Runde durch alle: Unter dem Spieler, den du gerade ansiehst, öffnen sich seine Planeten, der angezeigte ist hervorgehoben.',
-    }]],
-  },
-  {
-    version: '1.36.0',
-    date: '2026-12-23',
-    items: [['new', {
-      it: 'Bersagli, «Giro di tutti»: M passa tra i pianeti di tutti i giocatori della lista, uno dopo l\'altro. Vedi a che punto sei e puoi saltare chi è in vacanza.',
-      en: 'Targets, "Round of all": M goes through the planets of every player in the list, one after the other. You see how far you are and can skip players on vacation.',
-      fr: 'Cibles, « Tour de tous » : M parcourt les planètes de tous les joueurs de la liste, l\'un après l\'autre. Tu vois où tu en es et peux sauter les joueurs en vacances.',
-      de: 'Ziele, „Runde durch alle“: M geht die Planeten aller Spieler der Liste nacheinander durch. Du siehst, wie weit du bist, und kannst Urlauber auslassen.',
-    }], ['better', {
-      it: 'Bersagli rifatti per chi attacca: prima flotta, spiate e pianeti, i punti con un clic. I detriti si accendono solo se sono cambiati. Sul telefono la lista sta sotto la galassia, a grandezza leggibile.',
-      en: 'Targets rebuilt for attackers: fleet, spy reports and planets first, points one click away. Debris lights up only when it has changed. On a phone the list sits under the galaxy, at a readable size.',
-      fr: 'Cibles refaites pour les attaquants : flotte, espionnages et planètes d\'abord, les points en un clic. Les débris ne s\'allument que s\'ils ont changé. Sur téléphone, la liste est sous la galaxie, à une taille lisible.',
-      de: 'Ziele neu für Angreifer: zuerst Flotte, Spionage und Planeten, Punkte mit einem Klick. Trümmer leuchten nur, wenn sie sich geändert haben. Am Handy steht die Liste lesbar unter der Galaxie.',
     }]],
   },
 ];
