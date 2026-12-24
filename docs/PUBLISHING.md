@@ -163,7 +163,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 | # | Cosa | Dove | Precedente |
 |---|---|---|---|
 | 1 | Banner verticale spostato a destra della larghezza in più del menu pianeti (mai nascosto né coperto); se il giocatore ingrandisce il menu (+10% o +20%, spento all'inizio) si sposta di altri 23 o 45 px | `planet-menu/style.ts` | OGLight (margin-left sul banner) |
-| 2 | Etichetta «Mercante» colorata finché l'offerta del giorno è da usare | `merchant/index.ts` | OGLight, **non verificato** |
+| 2 | Voce «Mercante» colorata, con contorno e fondo appena tinto, finché l'offerta del giorno è da usare | `merchant/index.ts` | OGLight, **non verificato** |
 | 3 | «Ripeti»: dopo l'invio del giocatore apre il corpo successivo con lo stesso pulsante già applicato; l'invio resta un clic | `fleet/repeat.ts` | OGLight (raccolta / spedizione / fleetsave) |
 | 4 | Tabella spiate: un clic toglie la riga e cancella il rapporto nel gioco | `messages/spy-table.ts` | nessuno |
 | 5 | Pagina flotta: un clic su un corpo del menu pianeti lo imposta come destinazione | `fleet/index.ts` (`watchPlanetPick`) | non verificato (missione di default sì) |
@@ -266,7 +266,7 @@ Yes. Every request goes through one file, src/core/guard.ts, which refuses anyth
 
 UI MODIFICATIONS
 - Planet menu widened on the right (the vertical banner is moved, never hidden or covered). Some of the game's own marks in that menu, such as the planet count and the construction icon, are replaced by Future's.
-- Dashboard, plan, journal and settings as windows over the page; a small journal box under the left menu; the "Merchant" label coloured (gray area 2).
+- Dashboard, plan, journal and settings as windows over the page; a small journal box under the left menu; the "Merchant" entry coloured and outlined (gray area 2).
 - Extra buttons on the fleet page; Future's panel in place of the game's cost list and amount field on buildings, research and shipyard.
 - Inbox: reports drawn as cards, a spy table, the "Future" tab. The game's API button of a report is redrawn in the card.
 - Galaxy: marks, a player card, the debris value over the debris icon.
@@ -293,7 +293,7 @@ Open source (MIT). The published file is bundled but not minified; full source o
 GRAY AREAS (for your approval)
 Each one can be changed or removed on its own if you do not approve it.
 1. Vertical banner moved right by the planet menu's extra width (never hidden). Players with poor eyesight can enlarge the menu by 10% or 20% (off by default): the banner then moves by the extra 23 or 45 px.
-2. "Merchant" label coloured while the daily offer is unused.
+2. "Merchant" entry coloured, outlined and lightly tinted while the daily offer is unused; its place, size, text and link stay the game's.
 3. Fleet "Repeat": after the player sends, the next planet opens with the same button already applied; one click per send.
 4. Spy table: one click removes the row and presses the game's own delete button of that report.
 5. Fleet page: a click on a planet or moon in the planet menu sets it as destination instead of opening it.

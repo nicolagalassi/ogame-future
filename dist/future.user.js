@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.43.1
+// @version      1.43.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2864,7 +2864,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var ACCOUNT_NAMES_KEY = "future:synced.names";
   var ACCOUNT = /^future:([^:]+:\d+):/;
   var accountOf = (name) => ACCOUNT.exec(name)?.[1] ?? null;
-  var loadAccounts = (value) => isPlain(value) ? Object.fromEntries(Object.entries(value).filter(([, on]) => typeof on === "boolean")) : {};
+  var loadAccounts = (value) => isPlain(value) ? Object.fromEntries(Object.entries(value).filter(([, on2]) => typeof on2 === "boolean")) : {};
   function isSynced(name, accounts) {
     if (!name.startsWith("future:")) return false;
     const short = shortName(name);
@@ -2875,8 +2875,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var baseFor = (base3, accounts) => Object.fromEntries(Object.entries(base3).filter(([name]) => isSynced(name, accounts)));
   var memo = null;
   var memoUsers = 0;
-  function memoHashes(on) {
-    memoUsers = Math.max(0, memoUsers + (on ? 1 : -1));
+  function memoHashes(on2) {
+    memoUsers = Math.max(0, memoUsers + (on2 ? 1 : -1));
     if (!memoUsers) memo = null;
     else memo ?? (memo = /* @__PURE__ */ new WeakMap());
   }
@@ -3115,8 +3115,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var MARK_PREFIX = "future:sync.dirty:";
   var FULL_EVERY = 24 * 36e5;
   var FULL_SLICE = 150;
-  var track = (kv, on) => {
-    if ("tracking" in kv) kv.tracking = on;
+  var track = (kv, on2) => {
+    if ("tracking" in kv) kv.tracking = on2;
   };
   var markNames = (kv) => kv.keys().filter((k) => k.startsWith(MARK_PREFIX)).map((k) => k.slice(MARK_PREFIX.length));
   function clearMarks(kv) {
@@ -3527,7 +3527,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (d.background) {
       const incoming = opened2.find((o) => o.name === ACCOUNTS_KEY);
       const keep = { ...accounts };
-      for (const [a, on] of Object.entries(loadAccounts(incoming?.value))) keep[a] = keep[a] || on;
+      for (const [a, on2] of Object.entries(loadAccounts(incoming?.value))) keep[a] = keep[a] || on2;
       const sized = opened2.map((o) => ({ ...o, size: o.it.v?.length ?? 0 })).sort((a, b) => first(b.name) - first(a.name) || a.size - b.size);
       for (const { it, name, value, t } of sized) {
         if (!isSynced(name, keep)) continue;
@@ -3798,8 +3798,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   var accountsHere = (kv) => [...new Set(kv.keys().map(accountOf).filter((a) => a !== null))].sort();
   var syncedAccount = (kv, account) => loadAccounts(kv.get(ACCOUNTS_KEY, null))[account] === true;
-  function chooseAccount(kv, account, on) {
-    kv.set(ACCOUNTS_KEY, { ...loadAccounts(kv.get(ACCOUNTS_KEY, null)), [account]: on });
+  function chooseAccount(kv, account, on2) {
+    kv.set(ACCOUNTS_KEY, { ...loadAccounts(kv.get(ACCOUNTS_KEY, null)), [account]: on2 });
   }
   function followOpenAccount(kv, account) {
     const state = loadSyncState(kv);
@@ -3859,6 +3859,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS2 = [
+    {
+      version: "1.43.2",
+      date: "2026-12-24",
+      items: [
+        ["better", {
+          it: "Mercante: quando l’import/export è disponibile, il tasto nel menu ha un contorno azzurro e si nota subito.",
+          en: "Merchant: while the import/export offer is waiting, its button in the menu has a light blue outline and stands out.",
+          fr: "Marchand : quand l’offre d’import/export est disponible, son bouton dans le menu a un contour bleu clair et se remarque tout de suite.",
+          de: "Händler: Solange das Import/Export-Angebot wartet, hat der Knopf im Menü einen hellblauen Rahmen und fällt sofort auf."
+        }]
+      ]
+    },
     {
       version: "1.43.1",
       date: "2026-12-24",
@@ -3988,24 +4000,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "The option that folds the game’s text in the inbox is no longer in the Journal: find it in Settings, Inbox and spying.",
           fr: "L’option qui replie le texte du jeu dans la messagerie n’est plus dans le Journal : elle est dans Réglages, « Messagerie et espionnage ».",
           de: "Die Option, die den Spieltext im Postfach einklappt, ist nicht mehr im Tagebuch: Sie steht in den Einstellungen unter „Posteingang und Spionage“."
-        }]
-      ]
-    },
-    {
-      version: "1.40.0",
-      date: "2026-12-24",
-      items: [
-        ["better", {
-          it: "Il Diario sotto il menu si legge a colpo d’occhio: il guadagno di oggi, una barra e ogni cifra con il suo nome.",
-          en: "The Journal under the menu reads at a glance: today’s gain, a bar, and every figure with its name.",
-          fr: "Le Journal sous le menu se lit d’un coup d’œil : le gain du jour, une barre et chaque chiffre avec son nom.",
-          de: "Das Tagebuch unter dem Menü ist auf einen Blick lesbar: der heutige Gewinn, ein Balken und jede Zahl mit ihrem Namen."
-        }],
-        ["better", {
-          it: "In Impostazioni, Menu pianeti scegli cosa mostra guardando le anteprime: da dove arriva, quali risorse o rispetto a ieri.",
-          en: "In Settings, Planet menu you pick what it shows from previews: where it came from, which resources, or compared with yesterday.",
-          fr: "Dans Réglages, Menu des planètes, tu choisis ce qu’il montre avec des aperçus : d’où il vient, quelles ressources ou par rapport à hier.",
-          de: "In Einstellungen, Planetenmenü wählst du per Vorschau, was es zeigt: woher er kommt, welche Rohstoffe oder im Vergleich zu gestern."
         }]
       ]
     }
@@ -10329,9 +10323,9 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     if (current?.doc === doc) scheduleTouchBar();
   }
   var held = false;
-  function holdTouchBar(on) {
-    held = on;
-    if (!on && current) scheduleTouchBar();
+  function holdTouchBar(on2) {
+    held = on2;
+    if (!on2 && current) scheduleTouchBar();
   }
   var queued = false;
   function scheduleTouchBar() {
@@ -11314,7 +11308,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function roundBar(o, tab2, round2, listed) {
     const { doc, store, t } = o;
-    const on = round2.on && round2.tab === tab2;
+    const on2 = round2.on && round2.tab === tab2;
     const save = (next) => {
       store.set(ROUND_KEY, next);
       openSide(o, {});
@@ -11326,7 +11320,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const sw = el(doc, "input", "sw");
     sw.type = "checkbox";
     sw.setAttribute("role", "switch");
-    sw.checked = on;
+    sw.checked = on2;
     sw.addEventListener("change", () => {
       if (!sw.checked) return save({ ...round2, on: false });
       const begun = beginRound(round2, tab2, listOf(o, tab2).map((p) => p.id), Date.now());
@@ -11337,7 +11331,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     label.title = t("round.hint");
     line.append(label);
     box.append(line);
-    if (!on) return box;
+    if (!on2) return box;
     const { plan: plan2, list } = roundOf(o, round2, listed);
     const nameOf = (id) => list.find((p) => p.id === id)?.name || `#${id}`;
     const count3 = el(doc, "span", "count");
@@ -12865,15 +12859,15 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
       chart.style.setProperty("--up", String(maxUp || (maxDown ? 0 : 1)));
       chart.style.setProperty("--down", String(maxDown));
       cols.forEach((c, i) => {
-        const on = focus === c.start;
-        const col = h("button", `col${on ? " on" : ""}${c.busy ? "" : " empty"}`);
+        const on2 = focus === c.start;
+        const col = h("button", `col${on2 ? " on" : ""}${c.busy ? "" : " empty"}`);
         col.type = "button";
         col.dataset.key = `col-${c.start}`;
         const parts = c.up.filter((x) => x.msu).map((x) => `${x.name} ${fmt(x.msu)}`);
         if (c.down) parts.push(`${lossWord} −${fmt(c.down)}`);
         col.title = [when(c.start), c.what, msuWord(c.net), ...parts].join(" · ");
         col.setAttribute("aria-label", col.title);
-        col.setAttribute("aria-pressed", String(on));
+        col.setAttribute("aria-pressed", String(on2));
         if (!wide) col.append(h("span", `tot${c.net < 0 ? " neg" : ""}`, c.busy ? sign(c.net) : ""));
         const stack = h("span", "stack");
         stack.style.height = `${maxUp ? upOf(c) / maxUp * 100 : 0}%`;
@@ -12897,7 +12891,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
           col.append(loss);
         }
         col.append(h("span", "lbl", label(c, i)));
-        col.addEventListener("click", () => pick(on ? null : c.start));
+        col.addEventListener("click", () => pick(on2 ? null : c.start));
         chart.append(col);
       });
       const body = [chart];
@@ -13549,13 +13543,17 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
   var MERCHANT_CLASS = "fut-ie-open";
   var STYLE_ID2 = "fut-merchant-style";
   var MERCHANT = '.menubutton[data-ipi-hint="ipiToolbarTrader"]';
-  var CSS6 = `body.${MERCHANT_CLASS} #menuTable ${MERCHANT} .textlabel, body.${MERCHANT_CLASS} #leftMenu ${MERCHANT} .textlabel { color: #4FE3FF !important; text-shadow: 0 0 4px rgba(79, 227, 255, 0.65), 0 0 9px rgba(79, 227, 255, 0.35); }`;
+  var on = (rest) => ["#menuTable", "#leftMenu"].map((menu) => `body.${MERCHANT_CLASS} ${menu} ${MERCHANT}${rest}`).join(", ");
+  var MERCHANT_CSS = `
+${on("")} { --ie: #4FE3FF; border-radius: 5px; box-shadow: inset 0 0 0 40px color-mix(in srgb, var(--ie) 18%, transparent); }
+${on(":not(:focus-visible)")} { outline: 2px solid var(--ie); outline-offset: -3px; }
+${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-mix(in srgb, var(--ie) 65%, transparent), 0 0 9px color-mix(in srgb, var(--ie) 35%, transparent); }`;
   var isTraderPage = (href) => /[?&]component=trader/i.test(href);
   function markMerchant(doc, state) {
     if (!doc.getElementById(STYLE_ID2)) {
       const style = doc.createElement("style");
       style.id = STYLE_ID2;
-      style.textContent = CSS6;
+      style.textContent = MERCHANT_CSS;
       doc.head.append(style);
     }
     doc.body.classList.toggle(MERCHANT_CLASS, state?.available === true);
@@ -18302,13 +18300,13 @@ input[type="checkbox"] { accent-color: var(--accent); }
       badge.textContent = t("fleet.rule.empty");
       return badge;
     }
-    const on = key2 ? settings[key2] : true;
-    badge.classList.add(on ? "on" : "off");
+    const on2 = key2 ? settings[key2] : true;
+    badge.classList.add(on2 ? "on" : "off");
     const ids = o.bodies.flatMap((b) => [b.planetId, b.moonId]).filter((x) => x !== null);
     const same = sameSection(profiles, o.bodyId, ids, section3);
     const names = same.map((id) => shortName2(o, id));
     const where = same.length ? t("fleet.rule.alsoOn", { list: names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "") }) : t("fleet.rule.onlyHere");
-    badge.textContent = on ? where : `${t("fleet.rule.offAll")} · ${where}`;
+    badge.textContent = on2 ? where : `${t("fleet.rule.offAll")} · ${where}`;
     badge.title = same.length ? `${t("fleet.rule.sameTitle")}
 ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return badge;
@@ -18579,11 +18577,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       [t("fleet.rule.resources"), res ? formatUnits(res, locale) : null]
     ];
   }
-  function switchButton(doc, label, on, onFlip, title = "") {
+  function switchButton(doc, label, on2, onFlip, title = "") {
     const b = el(doc, "button", "switch");
     b.type = "button";
     b.setAttribute("role", "switch");
-    b.setAttribute("aria-checked", String(on));
+    b.setAttribute("aria-checked", String(on2));
     b.setAttribute("aria-label", label);
     if (title) b.title = title;
     b.append(el(doc, "i", "sw-track"));
@@ -18906,11 +18904,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     });
     return b;
   }
-  function ruleSwitch(doc, label, on, onClick, value) {
+  function ruleSwitch(doc, label, on2, onClick, value) {
     const b = el(doc, "button", "fut-fchip");
     b.type = "button";
     b.setAttribute("role", "switch");
-    b.setAttribute("aria-checked", String(on));
+    b.setAttribute("aria-checked", String(on2));
     b.append(el(doc, "i", "pip"), el(doc, "b", "", label));
     if (value !== void 0) {
       const v = el(doc, "span", "val");
@@ -19653,8 +19651,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     });
   }
   function skipUsesText(t, uses) {
-    const on = SKIP_USES.filter((u) => uses.includes(u)).map((u) => t(`fleet.skipUse.${u}`));
-    return on.length ? on.join(", ") : t("fleet.skipUse.none");
+    const on2 = SKIP_USES.filter((u) => uses.includes(u)).map((u) => t(`fleet.skipUse.${u}`));
+    return on2.length ? on2.join(", ") : t("fleet.skipUse.none");
   }
   function skipSwitch(o, redraw) {
     const { doc, t } = o;
@@ -20414,7 +20412,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return fold(query).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
   }
   var OLD_TABS = { ptre: "team", ostats: "team" };
-  var CSS7 = `
+  var CSS6 = `
 :host { --panel-w: 880px; }
 .panel { height: min(760px, calc(100vh - 80px)); gap: 0; padding: 0; }
 @media (pointer: coarse) { .backdrop[style*="scale"] .panel { height: 100%; min-height: 0; } }
@@ -20619,7 +20617,7 @@ input.field { width: 190px; }
       return input;
     };
     const style = el4("style");
-    style.textContent = WINDOW_SHEET + CSS7 + (o.rules ? RULES_CSS : "");
+    style.textContent = WINDOW_SHEET + CSS6 + (o.rules ? RULES_CSS : "");
     const backdrop = el4("div", "backdrop");
     const panel2 = el4("div", "panel");
     panel2.setAttribute("role", "dialog");
@@ -20916,13 +20914,13 @@ input.field { width: 190px; }
         if (!accounts.length) return;
         rows.push(group(t("dsync.accounts"), icon(doc, "planet", 14)), el4("div", "notes", t(state ? "dsync.accountsHint" : "dsync.accountsPick")));
         for (const a of accounts) {
-          rows.push(row3(a.name, accountDesc(a), yesNo(state ? a.synced : picks.has(a.id), (on) => {
+          rows.push(row3(a.name, accountDesc(a), yesNo(state ? a.synced : picks.has(a.id), (on2) => {
             if (!state) {
-              if (on) picks.add(a.id);
+              if (on2) picks.add(a.id);
               else picks.delete(a.id);
               return;
             }
-            sy.choose(a.id, on);
+            sy.choose(a.id, on2);
             if (syncBusy) syncAgain = true;
             else run(sy.now);
           })));
@@ -21295,14 +21293,14 @@ input.field { width: 190px; }
         const partsBox = el4("span", "control chips");
         partsBox.setAttribute("role", "group");
         for (const p of CARD_PARTS) {
-          const on = parts.includes(p);
+          const on2 = parts.includes(p);
           const b = el4("button", "seg", t(`settings.cardPart.${p}`));
           b.type = "button";
-          b.setAttribute("aria-pressed", String(on));
-          if (on) b.prepend(icon(doc, "check", 12));
+          b.setAttribute("aria-pressed", String(on2));
+          if (on2) b.prepend(icon(doc, "check", 12));
           b.disabled = mode !== "future";
           b.addEventListener("click", () => {
-            setMenu({ cardParts: CARD_PARTS.filter((x) => x === p ? !on : parts.includes(x)) });
+            setMenu({ cardParts: CARD_PARTS.filter((x) => x === p ? !on2 : parts.includes(x)) });
             draw();
           });
           partsBox.append(b);
@@ -21347,15 +21345,15 @@ input.field { width: 190px; }
         const sources = el4("span", "control chips");
         sources.setAttribute("role", "group");
         for (const k of SOURCES) {
-          const on = dock.sources.includes(k);
+          const on2 = dock.sources.includes(k);
           const b = el4("button", "seg", t({ expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" }[k]));
           b.type = "button";
           b.disabled = !journalOn;
-          b.setAttribute("aria-pressed", String(on));
-          if (on) b.prepend(icon(doc, "check", 12));
+          b.setAttribute("aria-pressed", String(on2));
+          if (on2) b.prepend(icon(doc, "check", 12));
           b.addEventListener("click", () => {
-            if (on && dock.sources.length === 1) return;
-            setDock({ sources: SOURCES.filter((x) => x === k ? !on : dock.sources.includes(x)) });
+            if (on2 && dock.sources.length === 1) return;
+            setDock({ sources: SOURCES.filter((x) => x === k ? !on2 : dock.sources.includes(x)) });
             draw();
           });
           sources.append(b);
@@ -21739,14 +21737,14 @@ input.field { width: 190px; }
         if (!shown3.length) continue;
         nav.append(el4("div", "area", t(`settings.area.${area}`)));
         for (const s of shown3) {
-          const on = !query && s === section3;
+          const on2 = !query && s === section3;
           const b = el4("button", "item", t(`settings.section.${s}`));
           b.type = "button";
           b.dataset.section = s;
-          if (on) b.setAttribute("aria-current", "page");
+          if (on2) b.setAttribute("aria-current", "page");
           b.addEventListener("click", () => go(s));
           nav.append(b);
-          const heads = on ? Array.from(page.querySelectorAll(".group, h5.fut-fsec")) : [];
+          const heads = on2 ? Array.from(page.querySelectorAll(".group, h5.fut-fsec")) : [];
           if (heads.length < 2) continue;
           const subs = el4("div", "subs");
           heads.forEach((h4, i) => {
@@ -22030,16 +22028,16 @@ input.field { width: 190px; }
     out.push(group(t("tour.all"), "help"));
     for (const id of GUIDES) out.push(row3(t(`tour.name.${id}`), t(`tour.where.${id}`), action(t("tour.start"), () => o.onStart(id))));
     if (o.onWelcome) out.push(row3(t("welcome.again"), t("welcome.againHint"), action(t("welcome.againDo"), o.onWelcome)));
-    const on = o.store.get(OFFER_KEY, true);
+    const on2 = o.store.get(OFFER_KEY, true);
     const sw = el4("span", "control");
     const b = el4("button", "switch");
     b.type = "button";
     b.setAttribute("role", "switch");
-    b.setAttribute("aria-checked", String(on));
+    b.setAttribute("aria-checked", String(on2));
     b.setAttribute("aria-label", t("tour.offer"));
     b.append(el4("i", "sw-track"));
     b.addEventListener("click", () => {
-      o.store.set(OFFER_KEY, !on);
+      o.store.set(OFFER_KEY, !on2);
       o.redraw();
     });
     sw.append(b);
@@ -22273,25 +22271,25 @@ input.field { width: 190px; }
   }
 
   // src/modules/planet-menu/index.ts
-  function setGameTip(link, on) {
+  function setGameTip(link, on2) {
     if (!link) return;
     const apply = () => {
       const tip = link._tippy;
       if (!tip) return;
-      if (on) tip.enable();
+      if (on2) tip.enable();
       else {
         tip.hide();
         tip.disable();
       }
     };
     apply();
-    if (!on && !link.dataset.futNoTip) {
+    if (!on2 && !link.dataset.futNoTip) {
       link.dataset.futNoTip = "1";
       link.addEventListener("mouseover", () => {
         if (link.dataset.futNoTip === "1") apply();
       }, true);
     }
-    if (on) delete link.dataset.futNoTip;
+    if (on2) delete link.dataset.futNoTip;
   }
   var STYLE_ID5 = "fut-planet-menu-style";
   var ICONS2 = {
@@ -24825,10 +24823,10 @@ td.pos { color: var(--ok); }
           spCell.title = t(`lf.${sp}`);
         }
         tr.append(cell, spCell);
-        const on = planets.map((p) => pick(p).find((a) => a.id === id));
-        const values = on.flatMap((a) => a ? [a.level] : []);
+        const on2 = planets.map((p) => pick(p).find((a) => a.id === id));
+        const values = on2.flatMap((a) => a ? [a.level] : []);
         const max = values.length > 1 && values.some((v) => v !== Math.max(...values)) ? Math.max(...values) : -1;
-        on.forEach((a) => {
+        on2.forEach((a) => {
           const cell2 = levelCell(a?.level ?? 0, max);
           if (a?.guessed) {
             cell2.classList.add("guess");
@@ -25203,7 +25201,7 @@ td.pos { color: var(--ok); }
       if (age.textContent !== text) age.textContent = text;
     };
   }
-  var CSS8 = `
+  var CSS7 = `
 .fut-fsim { ${WINDOW_TOKENS} }
 .fut-fsim { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 6px; padding: 4px 8px;
   border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text);
@@ -25216,7 +25214,7 @@ td.pos { color: var(--ok); }
     if (!doc.getElementById("fut-fsim-style")) {
       const style = doc.createElement("style");
       style.id = "fut-fsim-style";
-      style.textContent = CSS8;
+      style.textContent = CSS7;
       doc.head.append(style);
     }
     const clock2 = phalanxClock(o);
@@ -25342,9 +25340,9 @@ td.pos { color: var(--ok); }
       style.textContent = STYLE;
       doc.head.append(style);
     }
-    const on = loadSettings(store).gateOn;
+    const on2 = loadSettings(store).gateOn;
     const stored = profileFor(loadProfiles(store), bodyId).gate;
-    const reserve = on ? stored : {};
+    const reserve = on2 ? stored : {};
     const all2 = {};
     let kept = 0;
     gate.querySelectorAll(".ship_input_row").forEach((row3) => {
@@ -25373,10 +25371,10 @@ td.pos { color: var(--ok); }
       all2[id] = amount;
     });
     gate.querySelector("#sendall")?.setAttribute("onclick", `setMaxIntInput("#jumpgateForm", ${JSON.stringify(all2)})`);
-    switchBar(doc, gate, store, bodyId, t, on, kept, onOpenRules);
+    switchBar(doc, gate, store, bodyId, t, on2, kept, onOpenRules);
     return kept;
   }
-  function switchBar(doc, gate, store, bodyId, t, on, kept, onOpenRules) {
+  function switchBar(doc, gate, store, bodyId, t, on2, kept, onOpenRules) {
     let bar = gate.querySelector(".fut-jgbar");
     if (!bar) {
       bar = doc.createElement("div");
@@ -25384,13 +25382,13 @@ td.pos { color: var(--ok); }
       gate.prepend(bar);
     }
     const label = doc.createElement("span");
-    label.textContent = on ? t("fleet.jumpgateKept", { count: kept.toLocaleString() }) : t("fleet.jumpgateOff");
+    label.textContent = on2 ? t("fleet.jumpgateKept", { count: kept.toLocaleString() }) : t("fleet.jumpgateOff");
     const toggle = doc.createElement("button");
     toggle.type = "button";
     toggle.setAttribute("role", "switch");
-    toggle.setAttribute("aria-checked", String(on));
+    toggle.setAttribute("aria-checked", String(on2));
     toggle.setAttribute("aria-label", t("fleet.rule.gate"));
-    toggle.title = `${t("fleet.rule.gate")}: ${on ? t("fleet.on") : t("fleet.off")}`;
+    toggle.title = `${t("fleet.rule.gate")}: ${on2 ? t("fleet.on") : t("fleet.off")}`;
     toggle.innerHTML = `${iconSvg("gate", 15)}<i class="track"></i>`;
     toggle.addEventListener("click", (e) => {
       e.preventDefault();
@@ -26561,9 +26559,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const gapAll = have ? planMissing(items, have) : null;
       const gap = have ? planMissing(scope, have) : null;
       const short = gap ? gap.metal + gap.crystal + gap.deuterium : 0;
-      const toggle = (r, on) => {
+      const toggle = (r, on2) => {
         const next = new Set(chosen2);
-        for (const i of r.indexes) on ? next.delete(i) : next.add(i);
+        for (const i of r.indexes) on2 ? next.delete(i) : next.add(i);
         if (next.size) picked.set(bodyId, next);
         else picked.delete(bodyId);
         draw();
@@ -26581,14 +26579,14 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       name.append(label);
       const chips = h3("div", "pchips");
       for (const r of rows) {
-        const on = isOn2(r);
+        const on2 = isOn2(r);
         const chip2 = h3("button", "pchip");
         chip2.type = "button";
-        chip2.setAttribute("aria-pressed", String(on));
+        chip2.setAttribute("aria-pressed", String(on2));
         chip2.title = `${r.name} · ${what(r)} · ${fmt(r.cost.metal)} / ${fmt(r.cost.crystal)} / ${fmt(r.cost.deuterium)} — ${t("plan.pickHint")}`;
         chip2.setAttribute("aria-label", `${r.name} ${what(r)}`);
         chip2.append(techIconEl(doc, icons[String(r.id)], 20), h3("span", "", brief(r)));
-        chip2.addEventListener("click", () => toggle(r, on));
+        chip2.addEventListener("click", () => toggle(r, on2));
         chips.append(chip2);
       }
       for (const q2 of waiting) chips.append(queuedChip(q2));
@@ -26657,14 +26655,14 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       if (open2) {
         const list = h3("div", "grows");
         for (const r of rows) {
-          const on = isOn2(r);
-          const row3 = h3("div", `grow pick${on ? " on" : ""}`);
+          const on2 = isOn2(r);
+          const row3 = h3("div", `grow pick${on2 ? " on" : ""}`);
           const pick = h3("button", "gbody");
           pick.type = "button";
           pick.title = t("plan.pickHint");
-          pick.setAttribute("aria-pressed", String(on));
+          pick.setAttribute("aria-pressed", String(on2));
           pick.append(techIconEl(doc, icons[String(r.id)], 20), h3("span", "", r.name), h3("span", "lv", what(r)));
-          pick.addEventListener("click", () => toggle(r, on));
+          pick.addEventListener("click", () => toggle(r, on2));
           row3.append(pick, h3("span"), ...triple(r.cost));
           const a = h3("div", "acts");
           const x = h3("button", "x");
@@ -27535,7 +27533,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
   // src/modules/highscore/index.ts
   var ptreSeen = /* @__PURE__ */ new WeakMap();
   var isHighscorePage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "highscore";
-  var CSS9 = `
+  var CSS8 = `
 #ranks, #fut-hs-top { ${WINDOW_TOKENS} }
 #ranks { --fut-up: var(--ok); --fut-down: #E57B70; --fut-mute: var(--muted); --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
 #fut-hs-top { --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
@@ -27618,7 +27616,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
     if (!o.doc.getElementById("fut-hs-style")) {
       const style = o.doc.createElement("style");
       style.id = "fut-hs-style";
-      style.textContent = CSS9;
+      style.textContent = CSS8;
       o.doc.head.append(style);
     }
     decorateHighscore(o);
@@ -27738,10 +27736,10 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
     b.type = "button";
     b.className = cls;
     b.append(icon(doc, "bell", 12));
-    const paint = (on) => {
-      b.classList.toggle("on", on);
-      b.setAttribute("aria-pressed", String(on));
-      b.title = t(on ? "remind.remove" : "remind.add");
+    const paint = (on2) => {
+      b.classList.toggle("on", on2);
+      b.setAttribute("aria-pressed", String(on2));
+      b.title = t(on2 ? "remind.remove" : "remind.add");
       b.setAttribute("aria-label", `${b.title}: ${r.label}`);
     };
     paint(hasReminder(store.get(REMINDERS_KEY, []), r.id));
@@ -27835,7 +27833,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
     b.addEventListener("click", say);
     return b;
   }
-  var CSS10 = `
+  var CSS9 = `
 .fut-move-end { float: left; margin-left: 4px; line-height: 17px; color: #9FB4C8; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 .fut-move-obell { float: left; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin: 0 4px; padding: 0; box-sizing: border-box;
   border: 1px solid #263142; border-radius: calc(4px * var(--fut-t-round, 1)); background: #0F141B; color: #9AA3AE; cursor: pointer; }
@@ -27849,7 +27847,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
     if (!doc.getElementById("fut-move-style")) {
       const style = doc.createElement("style");
       style.id = "fut-move-style";
-      style.textContent = CSS10;
+      style.textContent = CSS9;
       doc.head.append(style);
     }
     const end = move.end - o.offset;
@@ -28047,7 +28045,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
 
   // src/modules/orion/index.ts
   var STYLE_ID6 = "fut-orion-style";
-  var CSS11 = `
+  var CSS10 = `
 .fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-card, .fut-or-sim, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint("tile", 10)}; --line: ${tint("tile", 14)}; }
 .fut-or-x, .fut-or-box, .fut-or-sum { box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left; }
 .fut-or-x *, .fut-or-box *, .fut-or-sum * { box-sizing: border-box; }
@@ -28282,7 +28280,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
     if (!doc.getElementById(STYLE_ID6)) {
       const style = el(doc, "style");
       style.id = STYLE_ID6;
-      style.textContent = CSS11;
+      style.textContent = CSS10;
       doc.head.append(style);
     }
     const loadLedger = () => store.get(LEDGER_KEY, {});
@@ -28382,11 +28380,11 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       true
     );
     const countSwitch = (coords, name) => {
-      const on = !loadIgnored()[coords];
+      const on2 = !loadIgnored()[coords];
       const b = el(doc, "button", "fut-or-row fut-or-sw");
       b.type = "button";
       b.setAttribute("role", "switch");
-      b.setAttribute("aria-checked", String(on));
+      b.setAttribute("aria-checked", String(on2));
       b.title = t("orion.toggleHint");
       b.append(el(doc, "i"));
       b.setAttribute("aria-label", `${t("orion.countSwitch")}: ${name} [${coords}]`);
@@ -28608,11 +28606,11 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         const rank = by === "rarity" ? " fut-or-rank" : "";
         if (rar) {
           const x = part("span", `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
-          const on = pipsOf(rar.tier);
+          const on2 = pipsOf(rar.tier);
           const gems = el(doc, "span", "fut-or-gems");
-          for (let i = 1; i <= RARITY_TIERS.length; i++) gems.append(el(doc, "i", i <= on ? "on" : ""));
+          for (let i = 1; i <= RARITY_TIERS.length; i++) gems.append(el(doc, "i", i <= on2 ? "on" : ""));
           x.append(gems, el(doc, "small", "", t(`orion.rarity.${rar.tier}`)));
-          const label = t("orion.rarity", { tier: t(`orion.rarity.${rar.tier}`), n: on, of: RARITY_TIERS.length });
+          const label = t("orion.rarity", { tier: t(`orion.rarity.${rar.tier}`), n: on2, of: RARITY_TIERS.length });
           x.setAttribute("role", "img");
           x.setAttribute("aria-label", label);
           x.title = [
@@ -28620,7 +28618,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
             t("orion.rarityHint", { n: groupInt(rar.oneIn, locale) }),
             // Learned from this player's scanner; until enough offers, the source's shares fill in (and are credited).
             rarity.seeded ? t("orion.rarityLearning", { n: groupInt(rarity.own, locale), of: groupInt(LEARN_OFFERS, locale) }) : t("orion.rarityLearned", { n: groupInt(rarity.own, locale) }),
-            on >= 3 && rar.count < 3 ? t("orion.rarityFew") : "",
+            on2 >= 3 && rar.count < 3 ? t("orion.rarityFew") : "",
             rarity.seeded ? `${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : ""
           ].filter(Boolean).join("\n");
           tagbox.append(x);
@@ -29279,7 +29277,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           state: () => loadSyncState(gm),
           start: (picked2) => startSync({ guard, kv: gm, open: openAccount }, picked2),
           accounts: () => describeAccounts(gm, openAccount).map((a) => ({ ...a, open: a.id === openAccount, synced: syncedAccount(gm, a.id) })),
-          choose: (id, on) => chooseAccount(gm, id, on),
+          choose: (id, on2) => chooseAccount(gm, id, on2),
           forget: (id) => forgetAccount(gm, id),
           join: (code) => joinSync({ guard, kv: gm, open: openAccount }, code),
           now: () => runSync({ guard, kv: gm, open: openAccount }, "user-sync"),

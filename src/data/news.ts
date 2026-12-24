@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.43.2',
+    date: '2026-12-24',
+    items: [
+      ['better', {
+        it: 'Mercante: quando l’import/export è disponibile, il tasto nel menu ha un contorno azzurro e si nota subito.',
+        en: 'Merchant: while the import/export offer is waiting, its button in the menu has a light blue outline and stands out.',
+        fr: 'Marchand : quand l’offre d’import/export est disponible, son bouton dans le menu a un contour bleu clair et se remarque tout de suite.',
+        de: 'Händler: Solange das Import/Export-Angebot wartet, hat der Knopf im Menü einen hellblauen Rahmen und fällt sofort auf.',
+      }],
+    ],
+  },
+  {
     version: '1.43.1',
     date: '2026-12-24',
     items: [
@@ -144,24 +156,6 @@ export const NEWS: NewsEntry[] = [
         en: 'The option that folds the game’s text in the inbox is no longer in the Journal: find it in Settings, Inbox and spying.',
         fr: 'L’option qui replie le texte du jeu dans la messagerie n’est plus dans le Journal : elle est dans Réglages, « Messagerie et espionnage ».',
         de: 'Die Option, die den Spieltext im Postfach einklappt, ist nicht mehr im Tagebuch: Sie steht in den Einstellungen unter „Posteingang und Spionage“.',
-      }],
-    ],
-  },
-  {
-    version: '1.40.0',
-    date: '2026-12-24',
-    items: [
-      ['better', {
-        it: 'Il Diario sotto il menu si legge a colpo d’occhio: il guadagno di oggi, una barra e ogni cifra con il suo nome.',
-        en: 'The Journal under the menu reads at a glance: today’s gain, a bar, and every figure with its name.',
-        fr: 'Le Journal sous le menu se lit d’un coup d’œil : le gain du jour, une barre et chaque chiffre avec son nom.',
-        de: 'Das Tagebuch unter dem Menü ist auf einen Blick lesbar: der heutige Gewinn, ein Balken und jede Zahl mit ihrem Namen.',
-      }],
-      ['better', {
-        it: 'In Impostazioni, Menu pianeti scegli cosa mostra guardando le anteprime: da dove arriva, quali risorse o rispetto a ieri.',
-        en: 'In Settings, Planet menu you pick what it shows from previews: where it came from, which resources, or compared with yesterday.',
-        fr: 'Dans Réglages, Menu des planètes, tu choisis ce qu’il montre avec des aperçus : d’où il vient, quelles ressources ou par rapport à hier.',
-        de: 'In Einstellungen, Planetenmenü wählst du per Vorschau, was es zeigt: woher er kommt, welche Rohstoffe oder im Vergleich zu gestern.',
       }],
     ],
   },
