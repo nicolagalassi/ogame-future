@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { readPlanetList } from '../src/data/planet-list';
 import { readScore, watchScore } from '../src/data/score';
 import { accountAlerts, bodyRows, summarize } from '../src/engines/account';
