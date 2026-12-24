@@ -1108,6 +1108,8 @@
   "fleet.cargoPicked": "Laderaum {n}",
   "fleet.cargoShort": "Laderaum {n} von {need}",
   "fleet.expShort": "Expedition mit zu wenig Laderaum: {room} von {need}. Es fehlen {n} × {ship}.",
+  "fleet.reserveShort": "Deuterium unter der Reserve: {left} von {keep} bleiben ({fuel} Treibstoff).",
+  "fleet.roundStopped": "Runde angehalten: alle Flottenslots belegt ({max}). Als Nächstes wäre {body} dran gewesen.",
   "fleet.cargoPickedHint": "Laderaum der gewählten Schiffe: {n}",
   "fleet.btn.touchCollect": "Sammeln",
   "fleet.btn.touchDeploy": "Sammeln",

@@ -227,6 +227,7 @@ export async function story(seed: number): Promise<{ faults: Fault[]; sent: numb
   };
   const send = async () => {
       steps.push('invia');
+      const warned = !!doc.querySelector('#fleet2 .fut-ffuel:not([hidden])');
       click('#sendFleet');
       if (chance(0.4)) click('#sendFleet');
       await settle(1);
@@ -247,7 +248,8 @@ export async function story(seed: number): Promise<{ faults: Fault[]; sent: numb
         }
         (['metal', 'crystal', 'deuterium'] as const).forEach((k, i) => {
           const home = w.res[i]! - f.cargo[i]! - (k === 'deuterium' ? f.fuel : 0);
-          // The fuel alone can go below the deuterium kept: then no deuterium is on board.
+          // The fuel alone can go below the deuterium kept: then no deuterium is on board, and it was said.
+          if (k === 'deuterium' && home < keep.resources[k] && use !== 'game' && !byHand && !warned) fault('avviso riserva', `${use}: resta ${home}, riserva ${keep.resources[k]}, nessun avviso`);
           if (home < Math.min(keep.resources[k], w.res[i]!) && f.cargo[i]! > 0) fault('riserva risorse', `[${said()}] ${use}: ${k} resta ${home}, riserva ${keep.resources[k]}`);
         });
       }
@@ -255,6 +257,7 @@ export async function story(seed: number): Promise<{ faults: Fault[]; sent: numb
       if (f.target.galaxy === c.galaxy && f.target.system === c.system && f.target.position === c.position && f.target.type === c.type) fault('verso se stessi', `missione ${f.mission}`);
       if (by === 'expedition' && !byHand && f.mission !== 15) fault('missione', `spedizione partita come ${f.mission}`);
       if (by === 'last' && !byHand && f.mission === 5 && f.hours !== 8) fault('ore', `ultima flotta con ${f.hours} ore invece di 8`);
+      if (went.length && fd.fleetCount + 1 >= fd.maxFleetCount) fault('slot', 'il giro prosegue senza slot liberi');
       if (went.length > 1) fault('un clic', `${went.length} pagine aperte`);
       for (const u of went) if (by === 'expedition' && f.mission !== 15) fault('giro', `il giro continua dopo una missione ${f.mission}: ${u.length}`);
   };

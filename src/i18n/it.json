@@ -1108,6 +1108,8 @@
   "fleet.cargoPicked": "Stiva {n}",
   "fleet.cargoShort": "Stiva {n} di {need}",
   "fleet.expShort": "Spedizione con poca stiva: {room} su {need}. Mancano {n} × {ship}.",
+  "fleet.reserveShort": "Deuterio sotto la riserva: ne restano {left} su {keep} ({fuel} di carburante).",
+  "fleet.roundStopped": "Giro fermo: slot flotta tutti occupati ({max}). Il prossimo era {body}.",
   "fleet.cargoPickedHint": "Stiva delle navi selezionate: {n}",
   "fleet.btn.touchCollect": "Accentra",
   "fleet.btn.touchDeploy": "Accentra",

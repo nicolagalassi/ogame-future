@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.42.0',
+    date: '2026-12-24',
+    items: [
+      ['new', {
+        it: 'Flotta: un avviso ti dice quando una flotta porta il deuterio sotto la tua riserva, per esempio per il carburante.',
+        en: 'Fleet: a warning tells you when a fleet takes the deuterium below your reserve, for example because of the fuel.',
+        fr: 'Flotte : un avertissement signale quand une flotte fait passer le deutérium sous votre réserve, par exemple à cause du carburant.',
+        de: 'Flotte: Ein Hinweis zeigt, wenn eine Flotte das Deuterium unter deine Reserve bringt, etwa durch den Treibstoff.',
+      }],
+      ['better', {
+        it: 'Il giro si ferma quando gli slot flotta sono tutti occupati, e ti dice quale era il corpo successivo.',
+        en: 'The round stops when all fleet slots are taken, and tells you which body was next.',
+        fr: 'Le tour s’arrête quand tous les emplacements de flotte sont occupés et indique quel astre était le suivant.',
+        de: 'Die Runde hält an, wenn alle Flottenslots belegt sind, und nennt den nächsten Himmelskörper.',
+      }],
+    ],
+  },
+  {
     version: '1.41.1',
     date: '2026-12-24',
     items: [
@@ -150,18 +168,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Useful links have a page of their own in the Dashboard, Links tab, with a drawing for each site and species. Targets now holds only players.',
         fr: 'Les liens utiles ont leur propre page dans le Dashboard, onglet Liens, avec un dessin par site et par espèce. Les Cibles ne gardent que les joueurs.',
         de: 'Die nützlichen Links haben eine eigene Seite im Dashboard, Tab Links, mit einer Zeichnung je Seite und Spezies. Bei den Zielen stehen nur noch Spieler.',
-      }],
-    ],
-  },
-  {
-    version: '1.37.1',
-    date: '2026-12-24',
-    items: [
-      ['better', {
-        it: 'Menu dei pianeti: le due grandezze in più sono più misurate, +10% e +20%.',
-        en: 'Planet menu: the two larger sizes are gentler, +10% and +20%.',
-        fr: 'Menu des planètes : les deux grandes tailles sont plus mesurées, +10 % et +20 %.',
-        de: 'Planetenmenü: Die zwei größeren Stufen sind dezenter, +10 % und +20 %.',
       }],
     ],
   },
