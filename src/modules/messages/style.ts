@@ -351,8 +351,7 @@ ${RARITY_COLORS.map((c, i) => `.rar-${i} { --rar: ${c}; }`).join(' ')}
 .ship-info b { font-size: 12px; font-variant-numeric: tabular-nums; }
 .ship-name { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 h4.lost { margin: 10px 0 6px; color: var(--bad); }
-.foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
-.opt { position: relative; min-height: 24px; display: flex; gap: 6px; align-items: center; color: var(--text-2); font-size: 12px; cursor: pointer; }
+.foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
 .acts { display: flex; gap: 6px; }
 @container (max-width: 560px) { .kpi .value { font-size: 15px; } }
 /* Expeditions as a statement: net gain first, where it came from, then the columns. */

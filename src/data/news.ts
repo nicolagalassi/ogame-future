@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.40.1',
+    date: '2026-12-24',
+    items: [
+      ['better', {
+        it: 'L’opzione che chiude il testo del gioco nella posta non è più nel Diario: la trovi in Impostazioni, Posta e spiate.',
+        en: 'The option that folds the game’s text in the inbox is no longer in the Journal: find it in Settings, Inbox and spying.',
+        fr: 'L’option qui replie le texte du jeu dans la messagerie n’est plus dans le Journal : elle est dans Réglages, « Messagerie et espionnage ».',
+        de: 'Die Option, die den Spieltext im Postfach einklappt, ist nicht mehr im Tagebuch: Sie steht in den Einstellungen unter „Posteingang und Spionage“.',
+      }],
+    ],
+  },
+  {
     version: '1.40.0',
     date: '2026-12-24',
     items: [
@@ -131,16 +143,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Targets: no more yellow lines between the players of the list. Whoever has a planet in the open system just has a lighter row.',
       fr: 'Cibles : plus de lignes jaunes entre les joueurs de la liste. Celui qui a une planète dans le système ouvert a juste une ligne plus claire.',
       de: 'Ziele: keine gelben Linien mehr zwischen den Spielern der Liste. Wer einen Planeten im offenen System hat, hat nur eine hellere Zeile.',
-    }]],
-  },
-  {
-    version: '1.36.1',
-    date: '2026-12-23',
-    items: [['better', {
-      it: 'Giro di tutti: sotto il giocatore che stai guardando si apre la lista dei suoi pianeti, con quello a schermo in evidenza.',
-      en: 'Round of all: the planets of the player you are looking at open under their line, with the one on screen highlighted.',
-      fr: 'Tour de tous : les planètes du joueur que tu regardes s\'ouvrent sous sa ligne, celle à l\'écran en évidence.',
-      de: 'Runde durch alle: Unter dem Spieler, den du gerade ansiehst, öffnen sich seine Planeten, der angezeigte ist hervorgehoben.',
     }]],
   },
 ];

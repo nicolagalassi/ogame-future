@@ -12,7 +12,6 @@ import type { Outcome } from '../../data/messages';
 import { breakdown, byDay, dayTotals, daySeries, entriesIn, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidStats, raidTargets, valueMix, type Bucket, type Journal, type Period, type PeriodStats } from '../../engines/expeditions';
 import { resIconSvg } from '../../core/res-icons';
 import { iconSvg } from '../fleet/icons';
-import { FOLD_KEY } from './index';
 import { shipIcon, shipName } from '../../data/ship-icons';
 import { techName } from '../../data/tech-names';
 import type { T } from '../../core/i18n';
@@ -910,16 +909,8 @@ export function openJournal(o: JournalOptions): void {
       }
     }
 
-    // Options and data.
+    // Data: export and clear. How the inbox reads is chosen in the settings.
     const foot = h('div', 'foot');
-    const opt = h('label', 'opt');
-    const box = h('input');
-    box.type = 'checkbox';
-    box.className = 'sw';
-    box.setAttribute('role', 'switch');
-    box.checked = store.get<boolean>(FOLD_KEY, true);
-    box.addEventListener('change', () => store.set(FOLD_KEY, box.checked));
-    opt.append(box, h('i', 'sw-track'), document.createTextNode(t('exp.fold')));
     const acts = h('div', 'acts');
     const exp = h('button', 'act', t('exp.export'));
     exp.title = t('exp.exportHint');
@@ -976,7 +967,7 @@ export function openJournal(o: JournalOptions): void {
       });
       acts.append(csv, json, wipe);
     } else if (Object.keys(journal).length) acts.append(exp, clear);
-    foot.append(opt, acts);
+    foot.append(acts);
     parts.push(foot);
 
     panel.replaceChildren(...parts);
