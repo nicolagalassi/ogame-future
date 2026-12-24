@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.41.0
+// @version      1.41.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3860,6 +3860,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.41.1",
+      date: "2026-12-24",
+      items: [
+        ["fix", {
+          it: "Flotta: parte sempre quello che vedi. Cambiando risorse, navi o destinazione la flotta si prepara di nuovo, e il deuterio di riserva resta a casa a ogni velocità.",
+          en: "Fleet: what you see is what leaves. Change resources, ships or destination and the fleet is prepared again, and the deuterium reserve stays home at any speed.",
+          fr: "Flotte : ce que vous voyez est ce qui part. Si vous changez ressources, vaisseaux ou destination, la flotte est préparée à nouveau, et la réserve de deutérium reste sur place à toute vitesse.",
+          de: "Flotte: Es startet immer das, was du siehst. Änderst du Rohstoffe, Schiffe oder Ziel, wird die Flotte neu vorbereitet, und die Deuterium-Reserve bleibt bei jedem Tempo zu Hause."
+        }],
+        ["better", {
+          it: "La flotta è pronta subito, anche con Ripeti, e «Ultima» ricorda le ore di stazionamento e di spedizione.",
+          en: "The fleet is ready at once, also with Repeat, and “Last” remembers the holding and expedition hours.",
+          fr: "La flotte est prête tout de suite, aussi avec Répéter, et « Dernière » retient les heures de stationnement et d’expédition.",
+          de: "Die Flotte ist sofort bereit, auch mit Wiederholen, und „Letzte“ merkt sich die Halte- und Expeditionsstunden."
+        }]
+      ]
+    },
+    {
       version: "1.41.0",
       date: "2026-12-24",
       items: [
@@ -3988,24 +4006,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Planet menu: the two larger sizes are gentler, +10% and +20%.",
           fr: "Menu des planètes : les deux grandes tailles sont plus mesurées, +10 % et +20 %.",
           de: "Planetenmenü: Die zwei größeren Stufen sind dezenter, +10 % und +20 %."
-        }]
-      ]
-    },
-    {
-      version: "1.37.0",
-      date: "2026-12-24",
-      items: [
-        ["new", {
-          it: "Riepilogo delle risorse ridisegnato e più basso: barra, tessere, nastro o la tabella di prima, anche sopra i pianeti. Si sceglie in Impostazioni, Menu pianeti.",
-          en: "The resource summary is redrawn and shorter: bar, tiles, ribbon or the old table, also above the planets. Choose it in Settings, Planet menu.",
-          fr: "Le résumé des ressources est redessiné et moins haut : barre, tuiles, ruban ou l'ancien tableau, aussi au-dessus des planètes. À choisir dans Réglages, Menu des planètes.",
-          de: "Die Rohstoffübersicht ist neu gezeichnet und niedriger: Balken, Kacheln, Band oder die alte Tabelle, auch über den Planeten. Wählbar in Einstellungen, Planetenmenü."
-        }],
-        ["new", {
-          it: "Menu dei pianeti più grande per chi vede poco: due grandezze in più, alto contrasto e la colonna del piano che si può nascondere.",
-          en: "A larger planet menu for whoever finds it small: two more sizes, high contrast, and a plan column you can hide.",
-          fr: "Menu des planètes plus grand pour mieux voir : deux tailles de plus, contraste élevé et colonne du plan masquable.",
-          de: "Größeres Planetenmenü für bessere Lesbarkeit: zwei weitere Größen, hoher Kontrast und eine ausblendbare Plan-Spalte."
         }]
       ]
     }
@@ -17381,6 +17381,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       }
     }
     ourSelection.set(fd, selectionKey(fd));
+    handPicked.delete(fd);
     return total2;
   }
   var handPicked = /* @__PURE__ */ new WeakMap();
@@ -17394,13 +17395,23 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     fd.refresh();
     return true;
   }
-  function loadCargo(fd, profile, order) {
+  function loadedAs(fd, cargo, load) {
+    return { load, cargo, fuel: Math.ceil(Number(fd.getConsumption()) || 0), ships: selectionKey(fd) };
+  }
+  function fillCargo(fd, load) {
     const fuel = Math.ceil(Number(fd.getConsumption()) || 0);
-    const load = cargoLoad(onPlanet(fd), profile.reserve, fuel, fd.getCargoCapacity(), order);
-    fd.cargoMetal = load.metal;
-    fd.cargoCrystal = load.crystal;
-    fd.cargoDeuterium = load.deuterium;
-    return { reserve: profile.reserve, order, cargo: load, fuel };
+    const cargo = load(fuel, fd.getCargoCapacity());
+    fd.cargoMetal = cargo.metal;
+    fd.cargoCrystal = cargo.crystal;
+    fd.cargoDeuterium = cargo.deuterium;
+    return loadedAs(fd, cargo, load);
+  }
+  function loadCargo(fd, profile, order) {
+    return fillCargo(fd, (fuel, room) => cargoLoad(onPlanet(fd), profile.reserve, fuel, room, order));
+  }
+  function nothing(fd, reason) {
+    clearOurSelection(fd);
+    return { ok: false, reason, ships: 0, cargo: 0 };
   }
   var total = (r) => r.metal + r.crystal + r.deuterium;
   function reloadCargo(fd, loaded) {
@@ -17408,14 +17419,24 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const fuel = Math.ceil(Number(fd.getConsumption()) || 0);
     if (fuel === loaded.fuel) return loaded;
     if (!cargoUntouched(loaded.cargo, now, fd.deuteriumOnPlanet, fuel)) return null;
-    const next = loadCargo(fd, { reserve: loaded.reserve, save: null }, loaded.order);
+    const next = fillCargo(fd, loaded.load);
     fd.refresh();
     return next;
   }
-  function finish(fd, mission, ships, cargo) {
+  function refillCargo(fd, loaded) {
+    return selectionKey(fd) ? fillCargo(fd, loaded.load) : null;
+  }
+  function focusNext(fd) {
+    const win2 = pageWindow();
+    if (win2.document?.readyState !== "interactive" || !win2.requestAnimationFrame) return fd.focusSubmitFleet1();
+    win2.requestAnimationFrame(() => {
+      if (fd.currentPage === "fleet1" && (!win2.document.activeElement || win2.document.activeElement === win2.document.body)) fd.focusSubmitFleet1();
+    });
+  }
+  function finish(fd, mission, ships, cargo, focus = true) {
     fd.mission = mission;
     fd.refresh();
-    fd.focusSubmitFleet1();
+    if (focus) focusNext(fd);
     return { ok: ships > 0, reason: ships > 0 ? void 0 : "fleet.err.noShips", ships, cargo };
   }
   function toMove(fd, profile) {
@@ -17425,7 +17446,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   function prepareTransport(fd, doc, profile, settings, target, hold) {
     profile = { ...profile, reserve: reserveFor(profile.reserve, settings, "collect", hold) };
     const amount = toMove(fd, profile);
-    if (amount <= 0) return { ok: false, reason: "fleet.err.noResources", ships: 0, cargo: 0 };
+    if (amount <= 0) return nothing(fd, "fleet.err.noResources");
     const ships = cargoShipsFor(amount, stock(fd, profile), settings.mainShip, settings.secondShip);
     const count3 = selectShips(fd, ships);
     setTarget(fd, doc, target);
@@ -17472,20 +17493,13 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const profile = { ...base3, reserve: reserveFor(base3.reserve, settings, "plan", hold) };
     const free = deliveryLoad(onPlanet(fd), profile.reserve, 0, Number.MAX_SAFE_INTEGER, need);
     const amount = free.metal + free.crystal + free.deuterium;
-    if (amount <= 0) return { ok: false, reason: "fleet.err.noResources", ships: 0, cargo: 0 };
+    if (amount <= 0) return nothing(fd, "fleet.err.noResources");
     const count3 = selectShips(fd, cargoShipsFor(amount, stock(fd, profile), settings.mainShip, settings.secondShip));
     setTarget(fd, doc, target);
     setSpeedBar(fd, doc, settings.transportSpeed);
     fd.mission = TRANSPORT;
-    let cargo = 0;
-    if (count3 > 0) {
-      const load = deliveryLoad(onPlanet(fd), profile.reserve, Math.ceil(Number(fd.getConsumption()) || 0), fd.getCargoCapacity(), need);
-      fd.cargoMetal = load.metal;
-      fd.cargoCrystal = load.crystal;
-      fd.cargoDeuterium = load.deuterium;
-      cargo = load.metal + load.crystal + load.deuterium;
-    }
-    return finish(fd, TRANSPORT, count3, cargo);
+    const loaded = count3 > 0 ? fillCargo(fd, (fuel, room) => deliveryLoad(onPlanet(fd), profile.reserve, fuel, room, need)) : void 0;
+    return { ...finish(fd, TRANSPORT, count3, loaded ? total(loaded.cargo) : 0), loaded };
   }
   function expeditionLimits(fd, universe) {
     const cls = fd.apiDataJson?.characterClassId ?? 0;
@@ -17511,13 +17525,16 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const system = expeditionSystem(here.system, settings.expeditionSpread, { systems: universe.systems ?? 499, donut: universe.donutSystem ?? true }, rand);
     setTarget(fd, doc, { galaxy: here.galaxy, system, position: 16, type: 1 });
     setSpeedBar(fd, doc, 100);
-    fd.expeditionTime = 1;
+    setExpeditionTime(fd, 1);
+    return { ...finish(fd, EXPEDITION, count3, 0), target, system, slots };
+  }
+  function setExpeditionTime(fd, hours) {
+    fd.expeditionTime = hours;
     const $ = pageWindow().jQuery;
     try {
-      $?.("#expeditiontime").val("1");
+      $?.("#expeditiontime").val(String(hours));
     } catch {
     }
-    return { ...finish(fd, EXPEDITION, count3, 0), target, system, slots };
   }
   function prepareLast(fd, doc, profile, settings, last2) {
     profile = { ...profile, reserve: reserveFor(profile.reserve, settings, "last") };
@@ -17527,6 +17544,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const count3 = selectShips(fd, ships);
     setTarget(fd, doc, last2.target);
     setSpeedBar(fd, doc, last2.speed);
+    if (last2.hours !== void 0 && last2.mission === HOLD_MISSION) setHoldingTime(fd, doc, last2.hours);
+    if (last2.hours !== void 0 && last2.mission === EXPEDITION) setExpeditionTime(fd, last2.hours);
     return finish(fd, last2.mission, count3, 0);
   }
   function selectionKey(fd) {
@@ -17537,15 +17556,16 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     if (!key2 || key2 === ourSelection.get(fd)) return null;
     return Object.fromEntries((fd.shipsToSend ?? []).filter((s) => s.number > 0).map((s) => [s.id, s.number]));
   }
-  function prepareSend(fd, doc, settings, target, pick, mission, cargoShips, keep = {}, keepRes = { metal: 0, crystal: 0, deuterium: 0 }) {
+  function prepareSend(fd, doc, settings, target, pick, mission, cargoShips, keep = {}, keepRes = { metal: 0, crystal: 0, deuterium: 0 }, focus = true) {
     const order = [...new Set(typeof cargoShips === "number" ? [cargoShips] : cargoShips)];
     const all2 = onPlanet(fd);
     const here = { metal: Math.max(0, all2.metal - keepRes.metal), crystal: Math.max(0, all2.crystal - keepRes.crystal), deuterium: Math.max(0, all2.deuterium - keepRes.deuterium) };
     const wanted = pickedLoad(here, pick, 0, Number.MAX_SAFE_INTEGER);
     const amount = wanted.metal + wanted.crystal + wanted.deuterium;
     const picked2 = playerSelection(fd);
-    if (picked2) handPicked.set(fd, picked2);
-    const manual = { ...picked2 ?? handPicked.get(fd) ?? {} };
+    const hand = picked2 ?? handPicked.get(fd);
+    if (hand) handPicked.set(fd, hand);
+    const manual = { ...hand };
     const minimum = {};
     for (const id of order) {
       if (manual[id]) minimum[id] = manual[id];
@@ -17554,23 +17574,27 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     const othersCapacity = Object.entries(manual).reduce((sum, [id, n]) => sum + n * shipCapacity(fd, Number(id)), 0);
     const have = shipsOnPlanet(fd);
     const stock2 = order.map((id) => ({ id, available: Math.max(0, (have[String(id)] ?? 0) - (keep[String(id)] ?? 0)), capacity: shipCapacity(fd, id) }));
-    if (!stock2.some((x) => x.available > 0) && !Object.keys(manual).length) return { ok: false, reason: "fleet.err.noCargoShip", ships: 0, cargo: 0, missing: 0 };
-    if (mission === "transport" && amount <= 0) return { ok: false, reason: "fleet.err.nothingPicked", ships: 0, cargo: 0, missing: 0 };
+    if (!stock2.some((x) => x.available > 0) && !Object.keys(manual).length) return { ...keepManual(fd, "fleet.err.noCargoShip"), missing: 0 };
+    if (mission === "transport" && amount <= 0) return { ...keepManual(fd, "fleet.err.nothingPicked"), missing: 0 };
     const mix = cargoMix(Math.max(0, amount - othersCapacity), order, stock2, minimum);
     const count3 = selectShips(fd, { ...manual, ...mix.ships });
+    if (hand) handPicked.set(fd, hand);
     setTarget(fd, doc, target);
     setSpeedBar(fd, doc, settings.transportSpeed);
     const code = mission === "transport" ? TRANSPORT : DEPLOY;
     fd.mission = code;
-    let cargo = 0;
-    if (count3 > 0) {
-      const load = pickedLoad(here, pick, Math.ceil(Number(fd.getConsumption()) || 0), fd.getCargoCapacity());
-      fd.cargoMetal = load.metal;
-      fd.cargoCrystal = load.crystal;
-      fd.cargoDeuterium = load.deuterium;
-      cargo = load.metal + load.crystal + load.deuterium;
+    const loaded = count3 > 0 ? fillCargo(fd, (fuel, room) => pickedLoad(here, pick, fuel, room)) : void 0;
+    return { ...finish(fd, code, count3, loaded ? total(loaded.cargo) : 0, focus), loaded, missing: mix.missing };
+  }
+  function keepManual(fd, reason) {
+    const manual = handPicked.get(fd);
+    if (manual && selectionKey(fd) === ourSelection.get(fd)) {
+      selectShips(fd, manual);
+      handPicked.set(fd, manual);
+      fd.refresh();
+      return { ok: false, reason, ships: 0, cargo: 0 };
     }
-    return { ...finish(fd, code, count3, cargo), missing: mix.missing };
+    return nothing(fd, reason);
   }
   function aimSend(fd, doc, target, mission) {
     setTarget(fd, doc, target);
@@ -17585,7 +17609,8 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       ships: Object.fromEntries(fd.shipsToSend.map((s) => [String(s.id), s.number])),
       target: { galaxy: fd.targetPlanet.galaxy, system: fd.targetPlanet.system, position: fd.targetPlanet.position, type: fd.targetPlanet.type },
       mission: fd.mission,
-      speed: Math.round(fd.speedPercent * 10)
+      speed: Math.round(fd.speedPercent * 10),
+      ...fd.mission === HOLD_MISSION ? { hours: Number(fd.holdingTime) || 0 } : fd.mission === EXPEDITION ? { hours: Number(fd.expeditionTime) || 1 } : {}
     };
   }
 
@@ -17619,10 +17644,13 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
       skip: state.mode === "collect" || state.mode === "collectDeploy" || state.mode === "plan" ? state.dest : null,
       onlyWithMoon: state.mode === "moon"
     };
+    const place3 = (id) => list.findIndex((b) => b.planetId === id || b.moonId === id);
+    const steps = (from, to) => (place3(to) - place3(from) + list.length) % list.length || list.length;
+    const first2 = place3(state.first) < 0 ? list[0]?.planetId ?? state.first : state.first;
     let at = bodyId;
     for (let n = 0; n <= list.length; n++) {
       const next = nextBody(list, at, opts);
-      if (next === null || next === state.first) return null;
+      if (next === null || steps(at, first2) <= steps(at, next)) return null;
       if (!skipIds.includes(next)) return next;
       at = next;
     }
@@ -17812,10 +17840,10 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fin.bad { border-color: var(--neg); }
 .fut-fin.g, .fut-fin.p { width: 34px; text-align: center; }
 .fut-fin.s { width: 46px; text-align: center; }
-.fut-fin.amount { width: calc(13ch + 14px); text-align: right; }
+.fut-fin.amount { width: calc(13ch + 18px); text-align: right; }
 .fut-fpick { width: 24px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); }
 @media (hover: hover) and (pointer: fine) { .fut-fpick:hover { border-color: var(--line-hover); color: var(--hi); } }
-.fut-fseg { display: inline-flex; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); overflow: hidden; }
+.fut-fseg { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); overflow: hidden; }
 .fut-fseg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 30px; height: 24px; padding: 0 7px; border: 0; background: none; color: var(--dim); }
 .fut-fseg button + button { border-left: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) { .fut-fseg button:hover { color: var(--txt); } }
@@ -17831,7 +17859,7 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fall { width: 24px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--tile); cursor: pointer; }
 .fut-fall .l1 { fill: var(--m); } .fut-fall .l2 { fill: var(--c); } .fut-fall .l3 { fill: var(--d); }
 @media (hover: hover) and (pointer: fine) { .fut-fall:hover { border-color: var(--line-hover); color: var(--hi); } }
-#fleet1 #technologies li .fut-fkeep { position: absolute; left: 2px; bottom: 24px; z-index: 2; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint("veil", 88)}; color: ${themed("amber")}; font: 700 10px/14px Verdana, Arial, sans-serif; pointer-events: auto; cursor: help; }
+#fleet1 #technologies li .fut-fkeep { position: absolute; left: 2px; bottom: 24px; z-index: 2; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint("veil", 88)}; color: ${themed("amber")}; font: 700 11px/14px Verdana, Arial, sans-serif; pointer-events: auto; cursor: help; }
 .fut-fcap { flex: none; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 4px 10px; border-radius: calc(4px * var(--fut-t-round, 1));
   background: ${tint("accent", 10)}; box-shadow: inset 0 0 0 1px ${themed("accent-line")}, 0 0 10px ${tint("accent", 18)};
   color: ${themed("accent-hi")}; font: 700 12px Verdana, Arial, sans-serif; white-space: nowrap; text-shadow: 0 0 6px ${tint("accent-hi", 35)}; }
@@ -17841,18 +17869,18 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fcap.short .ico { color: var(--neg); }
 #fleet1 #technologies li.fut-fshort .icon { box-shadow: inset 0 0 0 2px var(--neg), 0 0 0 1px var(--neg), 0 0 12px color-mix(in srgb, var(--neg) 70%, transparent) !important; }
 #fleet1 #technologies li.fut-fshort input { box-shadow: 0 0 0 2px var(--neg) !important; }
-#fleet1 #technologies li .fut-fmissing { position: absolute; left: 50%; top: 22px; z-index: 5; transform: translateX(-50%); padding: 1px 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--neg); color: ${themed("glare")}; font: 700 10px/13px Verdana, Arial, sans-serif; white-space: nowrap; pointer-events: auto; cursor: help; box-shadow: 0 1px 4px ${tint("shade", 60)}; }
+#fleet1 #technologies li .fut-fmissing { position: absolute; left: 50%; top: 22px; z-index: 5; transform: translateX(-50%); padding: 1px 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--neg); color: ${themed("glare")}; font: 700 11px/13px Verdana, Arial, sans-serif; white-space: nowrap; pointer-events: auto; cursor: help; box-shadow: 0 1px 4px ${tint("shade", 60)}; }
 .fut-fexpwarn { margin: 6px 0; padding: 6px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg) 14%, transparent); box-shadow: inset 0 0 0 1px var(--neg); color: var(--neg); font: 700 12px/1.4 Verdana, Arial, sans-serif; }
 .fut-fexpwarn[hidden] { display: none; }
 .fut-fcap:empty { display: none; }
 .fut-ffoot { align-items: center; }
 .fut-fkeephost { position: relative; }
-.fut-fkeepres { position: absolute; left: 2px; bottom: 2px; z-index: 2; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint("veil", 88)}; color: ${themed("amber")}; font: 700 10px/14px Verdana, Arial, sans-serif; white-space: nowrap; pointer-events: auto; cursor: help; }
+.fut-fkeepres { position: absolute; left: 2px; bottom: 2px; z-index: 2; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: ${tint("veil", 88)}; color: ${themed("amber")}; font: 700 11px/14px Verdana, Arial, sans-serif; white-space: nowrap; pointer-events: auto; cursor: help; }
 .fut-fcargo { grid-column: 3; grid-row: 1 / span 2; display: flex; align-items: center; gap: 4px; padding-left: 10px; border-left: 1px solid var(--line-soft); }
 .fut-fcl { position: relative; width: 48px; height: 48px; padding: 0; overflow: hidden; border: 1px solid var(--tile-line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--tile); color: var(--hi); }
 .fut-fcl .pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.85; }
-.fut-fcl b { position: absolute; top: 2px; left: 2px; padding: 0 3px; border-radius: calc(3px * var(--fut-t-round, 1)); background: rgba(8, 13, 20, 0.8); font-size: 10px; line-height: 14px; }
-.fut-fcl .n { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0; background: rgba(8, 13, 20, 0.82); color: var(--hi); font-size: 10px; line-height: 13px; text-align: center; }
+.fut-fcl b { position: absolute; top: 2px; left: 2px; padding: 0 3px; border-radius: calc(3px * var(--fut-t-round, 1)); background: rgba(8, 13, 20, 0.8); font-size: 11px; line-height: 14px; }
+.fut-fcl .n { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0; background: rgba(8, 13, 20, 0.82); color: var(--hi); font-size: 11px; line-height: 13px; text-align: center; }
 .fut-fcl .n:empty { display: none; }
 .fut-fcl[hidden] { display: none; }
 @media (hover: hover) and (pointer: fine) { .fut-fcl:hover { border-color: var(--accent); } }
@@ -17866,7 +17894,7 @@ ${TONED.split(", ").map((x) => `${x}.used, ${x}[aria-pressed="true"]`).join(", "
 .fut-fcl[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-fcl[aria-pressed="true"] .pic { opacity: 1; }
 .fut-fcl .ord { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--accent); color: var(--on-accent);
-  font-size: 10px; font-style: normal; font-weight: 700; line-height: 14px; text-align: center; }
+  font-size: 11px; font-style: normal; font-weight: 700; line-height: 14px; text-align: center; }
 #planetList.fut-fpickdest a.planetlink:not(.active), #planetList.fut-fpickdest a.moonlink:not(.active) { cursor: crosshair; }
 #planetbarcomponent #planetList a.fut-fpicked { outline: 2px dashed ${themed("accent")}; outline-offset: -3px; }
 
@@ -18120,8 +18148,13 @@ input[type="checkbox"] { accent-color: var(--accent); }
   function loadProfiles(store) {
     return store.get(PROFILES_KEY, {});
   }
+  var noSend = () => ({ sendMode: null, sendTarget: null, sendPick: { metal: null, crystal: null, deuterium: null }, sendShips: [] });
+  var pageSend = /* @__PURE__ */ new WeakMap();
   function loadSettings(store) {
-    return settingsFrom(store.get(SETTINGS_KEY, {}));
+    return { ...settingsFrom(store.get(SETTINGS_KEY, {})), ...pageSend.get(store) ?? noSend() };
+  }
+  function setPageSend(store, part) {
+    pageSend.set(store, { ...pageSend.get(store) ?? noSend(), ...part });
   }
   function button2(doc, text, onClick, cls = "", title = "") {
     const b = el(doc, "button", `fut-fbtn ${cls}`.trim(), text);
@@ -18793,10 +18826,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return t ? { galaxy: t.galaxy, system: t.system, position: t.position, type: b?.moonId === twin ? 3 : 1 } : null;
   }
   function topScore(store) {
+    const known = topScores.get(store);
+    if (known) return known;
     const ranks = store.get(UNIVERSE_RANKS_KEY, null);
     const best = ranks ? Math.max(0, ...Object.values(ranks.ranks).map(([, points]) => points)) : 0;
+    if (best > 0) topScores.set(store, best);
     return best > 0 ? best : void 0;
   }
+  var topScores = /* @__PURE__ */ new WeakMap();
   function universeSpeed(doc) {
     const n = Number(doc.querySelector('meta[name="ogame-universe-speed"]')?.getAttribute("content"));
     return Number.isFinite(n) && n > 0 ? n : 1;
@@ -19000,7 +19037,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const later2 = () => (doc.defaultView ?? globalThis).setTimeout(draw, 0);
     for (const type of ["input", "keyup", "change", "click"]) list.addEventListener(type, later2);
     doc.addEventListener("click", (e) => {
-      if (e.target?.closest?.("#sendall, a.send_all, #resetall, a.reset_all, #fleet2, #continueToFleet2")) later2();
+      const at = e.target?.closest?.("#sendall, a.send_all, #resetall, a.reset_all, #fleet2, #continueToFleet2");
+      if (at) later2();
+      if (at?.id === "fleet2") (doc.defaultView ?? globalThis).setTimeout(() => pageState.get(doc)?.recount?.(), 0);
     });
     doc.addEventListener("keyup", (e) => {
       if (e.key === "Enter") later2();
@@ -19041,22 +19080,50 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       }, 0);
     });
   }
-  function followFuel(doc) {
-    const fd = getDispatcher();
-    if (!fd || fd.futFuel || typeof fd.refreshConsumption !== "function") return;
+  function followFuel(doc, fd) {
+    if (fd.futFuel) return;
     fd.futFuel = true;
-    const redraw = fd.refreshConsumption.bind(fd);
     let busy = false;
-    fd.refreshConsumption = () => {
-      redraw();
+    if (typeof fd.refreshConsumption === "function") {
+      const redraw = fd.refreshConsumption.bind(fd);
+      fd.refreshConsumption = () => {
+        redraw();
+        const state = pageState.get(doc);
+        if (busy || state?.preparing || !state?.loaded) return;
+        busy = true;
+        try {
+          state.loaded = reloadCargo(fd, state.loaded) ?? void 0;
+        } finally {
+          busy = false;
+        }
+      };
+    }
+    const resetCargo = fd.resetCargo.bind(fd);
+    fd.resetCargo = () => {
+      resetCargo();
       const state = pageState.get(doc);
-      if (busy || !state?.loaded) return;
-      busy = true;
-      try {
-        state.loaded = reloadCargo(fd, state.loaded) ?? void 0;
-      } finally {
-        busy = false;
-      }
+      if (!state || state.preparing) return;
+      if (state.loaded) state.loaded = fd.isCargoAllowed?.() === false ? void 0 : refillCargo(fd, state.loaded) ?? void 0;
+      state.recount?.();
+    };
+    const resetShips = fd.resetShips.bind(fd);
+    fd.resetShips = () => {
+      resetShips();
+      const state = pageState.get(doc);
+      if (!state || state.preparing) return;
+      if (state.loaded) resetCargo();
+      state.loaded = void 0;
+      state.recount?.();
+    };
+  }
+  function keepAim(fd) {
+    const set2 = fd.setTargetPlanet?.bind(fd);
+    if (!set2 || fd.futAim) return;
+    fd.futAim = true;
+    fd.setTargetPlanet = (next) => {
+      const now = fd.targetPlanet;
+      if (fd.currentPage === "fleet1" && next && Number(next.type) !== Number(now.type)) return;
+      set2(next);
     };
   }
   function keepReserveOnLoadAll(o) {
@@ -19070,10 +19137,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       (doc.defaultView ?? globalThis).setTimeout(() => {
         const current3 = pageState.get(doc)?.o ?? o;
         const mode = pageState.get(doc)?.active?.mode;
-        if (mode === "expedition" || mode === "fleetsave") return;
+        if (mode === "expedition") return;
         const settings = loadSettings(current3.store);
-        const keep = reserveFor(activeProfile(profileFor(loadProfiles(current3.store), current3.bodyId), settings).reserve, settings, "game").resources;
-        if (!keep.metal && !keep.crystal && !keep.deuterium) return;
+        const profile = activeProfile(profileFor(loadProfiles(current3.store), current3.bodyId), settings);
+        const keep = (mode === "fleetsave" ? profile.saveReserve ?? EMPTY_RESERVE : reserveFor(profile.reserve, settings, "game")).resources;
         const fd = getDispatcher();
         if (!fd) return;
         const left = cappedByReserve(
@@ -19085,6 +19152,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         fd.cargoMetal = left.metal;
         fd.cargoCrystal = left.crystal;
         fd.cargoDeuterium = left.deuterium;
+        const state = pageState.get(doc);
+        const food = Number(fd.cargoFood) || 0;
+        if (state) {
+          const here = () => ({ metal: Number(fd.metalOnPlanet) || 0, crystal: Number(fd.crystalOnPlanet) || 0, deuterium: Number(fd.deuteriumOnPlanet) || 0 });
+          state.loaded = loadedAs(fd, left, (fuel, room) => cappedByReserve(cargoLoad(here(), EMPTY_RESERVE, fuel, room - food), here(), keep, fuel));
+        }
         fd.refresh();
       }, 0);
     });
@@ -19168,12 +19241,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   var SEND_CARGO = [202, 203, 219, 209, 210];
   var SEND_SHORT = { 202: "fleet.send.small", 203: "fleet.send.large", 219: "fleet.send.pathfinder", 209: "fleet.send.recycler", 210: "fleet.send.probe" };
   var SEND_IF_HOLD = /* @__PURE__ */ new Set([210]);
-  function sendPanel(o, peek, onCargo, onTarget) {
+  function sendPanel(o, peek, onCargo, onChange) {
     const { doc, t } = o;
     const settings = loadSettings(o.store);
     const save = (part) => {
-      o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), ...part });
-      if ("sendTarget" in part) onTarget();
+      setPageSend(o.store, part);
+      onChange();
     };
     const origin = originCoords(doc);
     const panel2 = el(doc, "div", "fut-fsend");
@@ -19333,8 +19406,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         return;
       }
       const have = shipsOnPlanet(fd);
-      const w = pickedLoad({ metal: fd.metalOnPlanet, crystal: fd.crystalOnPlanet, deuterium: fd.deuteriumOnPlanet }, readPick(), 0, Number.MAX_SAFE_INTEGER);
+      const now = loadSettings(o.store);
+      const keep = reserveFor(activeProfile(profileFor(loadProfiles(o.store), o.bodyId), now).reserve, now, "send");
+      const above = { metal: fd.metalOnPlanet - keep.resources.metal, crystal: fd.crystalOnPlanet - keep.resources.crystal, deuterium: fd.deuteriumOnPlanet - keep.resources.deuterium };
+      const w = pickedLoad(above, readPick(), 0, Number.MAX_SAFE_INTEGER);
       const amount = w.metal + w.crystal + w.deuterium;
+      for (const id of SEND_CARGO) have[String(id)] = Math.max(0, (have[String(id)] ?? 0) - (keep.ships[String(id)] ?? 0));
       const stock2 = SEND_CARGO.map((id) => ({ id, available: have[String(id)] ?? 0, capacity: shipCapacity(fd, id) }));
       const mix = cargoMix(amount, lit, stock2);
       for (const [id, n] of counts2) {
@@ -19478,11 +19555,12 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     }
     const settings = loadSettings(o.store);
     if (settings.sendMode) {
-      o.store.set(SETTINGS_KEY, { ...settings, sendTarget: { galaxy: target.galaxy, system: target.system, position: target.position, type: target.type === 3 ? 3 : 1 } });
+      setPageSend(o.store, { sendTarget: { galaxy: target.galaxy, system: target.system, position: target.position, type: target.type === 3 ? 3 : 1 } });
       renderFleetTools(o);
     } else {
       const keep = fd.mission === 3 || fd.mission === 4;
       const mission = keep ? null : settings.defaultMission === 4 ? "deploy" : settings.defaultMission === 3 ? "transport" : null;
+      holdWhileChecking(doc, fd);
       aimSend(fd, doc, target, mission);
     }
     markPicked(doc, id);
@@ -19508,6 +19586,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       if (!twin || !target) return;
       const here = now.bodies.find((b) => b.planetId === now.bodyId || b.moonId === now.bodyId);
       const twinId = here ? here.moonId === now.bodyId ? here.planetId : here.moonId : null;
+      holdWhileChecking(doc, fd);
       aimSend(fd, doc, target, settings.defaultMission === 4 ? "deploy" : "transport");
       markPicked(doc, twinId);
       pageState.get(doc)?.say?.(now.t("fleet.defaultAimed", { mission: now.t(`mission.${settings.defaultMission}`), body: `${target.name ?? ""} [${target.galaxy}:${target.system}:${target.position}]${target.type === 3 ? ` · ${now.t("fleet.typeMoon")}` : ""}`.trim() }));
@@ -19547,13 +19626,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const navigate = o.navigate ?? ((url) => doc.location.assign(url));
     if (!doc.documentElement.dataset.futSendPage) {
       doc.documentElement.dataset.futSendPage = "1";
-      o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), sendMode: null, sendTarget: null, sendPick: { metal: null, crystal: null, deuterium: null }, sendShips: [] });
+      setPageSend(o.store, noSend());
     }
     const link = readMissionLink(href);
     let focusRes = false;
     if (link && !doc.documentElement.dataset.futMissionLink) {
       doc.documentElement.dataset.futMissionLink = "1";
-      o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), sendMode: link.mode, sendTarget: link.target });
+      setPageSend(o.store, { sendMode: link.mode, sendTarget: link.target });
       focusRes = true;
     }
     const settings = loadSettings(o.store);
@@ -19579,8 +19658,24 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     state.say = out.say;
     const say = (msg, err = false) => (pageState.get(doc)?.say ?? out.say)(msg, err);
     const report = (r, okKey, vars = {}) => {
-      state.loaded = r.ok ? r.loaded : void 0;
+      follow(r);
       return r.ok ? say(t(okKey, { ships: r.ships.toLocaleString(o.locale), cargo: r.cargo.toLocaleString(o.locale), ...vars })) : say(t(r.reason ?? "fleet.err.noShips"), true);
+    };
+    const follow = (r) => {
+      if (!r.ok && state.loaded) getDispatcher()?.resetCargo();
+      state.loaded = r.ok ? r.loaded : void 0;
+      const form = (fd) => ({ ships: fd.shipsToSend.reduce((n, x) => n + x.number, 0), cargo: (Number(fd.cargoMetal) || 0) + (Number(fd.cargoCrystal) || 0) + (Number(fd.cargoDeuterium) || 0) });
+      const key2 = (f) => `${f.ships}/${f.cargo}`;
+      const at = getDispatcher();
+      state.told = r.ok && at ? key2(form(at)) : null;
+      state.recount = () => {
+        const fd = getDispatcher();
+        if (!fd || fd.currentPage !== "fleet1" || !state.told) return;
+        const now = form(fd);
+        if (key2(now) === state.told) return;
+        state.told = now.ships ? key2(now) : null;
+        say(now.ships ? t("fleet.ok.cargo", { ships: now.ships.toLocaleString(o.locale), cargo: now.cargo.toLocaleString(o.locale) }) : t("fleet.readyHint"));
+      };
     };
     const expUniverse = () => ({
       economySpeed: universeSpeed(doc),
@@ -19605,15 +19700,16 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         releaseHold();
         return say(t(fd ? "fleet.err.page1" : "fleet.err.notReady"), true);
       }
-      void whenTargetIdle(fd).then(() => {
-        try {
-          fn(fd);
-          state.prepared = Math.round(fd.speedPercent * 10);
-          drawCargo?.();
-        } finally {
-          releaseHold();
-        }
-      });
+      holdWhileChecking(doc, fd);
+      state.preparing = true;
+      try {
+        fn(fd);
+        state.prepared = Math.round(fd.speedPercent * 10);
+        drawCargo?.();
+      } finally {
+        state.preparing = false;
+        releaseHold();
+      }
     };
     let drawSkip = () => {
     };
@@ -19627,6 +19723,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const same = prev && prev.mode === mode;
       state.active = REPEATABLE.includes(mode) ? { mode, first: same ? prev.first : o.bodyId, dest, ...same && prev.speed ? { speed: prev.speed } : {} } : null;
       markUsed(mode);
+      state.by = mode;
+      if (mode !== "transport" && mode !== "deploy" && loadSettings(o.store).sendShips.length) {
+        setPageSend(o.store, { sendShips: [] });
+        for (const b of Array.from(doc.querySelectorAll(".fut-fsend .fut-fcl"))) {
+          b.setAttribute("aria-pressed", "false");
+          b.querySelector(".ord")?.remove();
+        }
+      }
       drawSkip();
       showPickArmed(o);
     };
@@ -19661,12 +19765,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       collect: (dest) => withDispatcher((fd) => {
         const target = dest ? bodyTarget(o.bodies, dest) : null;
         if (!dest || !target) return say(t("fleet.err.noDest"), true);
+        if (dest === o.bodyId) return report(keepManual(fd, "fleet.err.sameBody"), "");
         begin("collect", dest);
         reportRound(prepareTransport(fd, doc, profile, settings, target, queuedHold()));
       }),
       collectDeploy: (dest) => withDispatcher((fd) => {
         const target = dest ? bodyTarget(o.bodies, dest) : null;
         if (!dest || !target) return say(t("fleet.err.noDest"), true);
+        if (dest === o.bodyId) return report(keepManual(fd, "fleet.err.sameBody"), "");
         begin("collectDeploy", dest);
         reportRound(prepareDeploy(fd, doc, profile, settings, target, queuedHold()));
       }),
@@ -19711,49 +19817,64 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const now = loadSettings(o.store);
       const next = now.sendMode === mode ? null : mode;
       const sendTarget2 = next && !now.sendTarget ? twinTarget(o.bodies, o.bodyId) : now.sendTarget;
-      o.store.set(SETTINGS_KEY, { ...now, sendMode: next, sendTarget: sendTarget2, sendShips: [] });
+      setPageSend(o.store, { sendMode: next, sendTarget: sendTarget2, sendShips: [] });
       const fd = getDispatcher();
       if (fd && next) clearOurSelection(fd);
+      if (next) {
+        state.active = null;
+        state.by = mode;
+      }
       redraw();
       if (next) say(t(next === "transport" ? "fleet.send.onTransport" : "fleet.send.onDeploy"));
       doc.querySelector(".fut-fsend .fut-fin.p")?.focus();
     }
+    const othersFleet = (fd) => !!state.by && state.by !== "transport" && state.by !== "deploy" && fd.shipsToSend.length > 0 && !pickedByHand(fd);
     function aim() {
       const fd = getDispatcher();
-      if (!fd || fd.currentPage !== "fleet1") return;
-      void whenTargetIdle(fd).then(() => {
-        const now = loadSettings(o.store);
-        if (!now.sendMode) return;
-        const target = sendTargetOf(o, now.sendTarget, fd.currentPlanet);
-        if (target) aimSend(fd, doc, target, now.sendMode);
-      });
+      if (!fd || fd.currentPage !== "fleet1" || othersFleet(fd)) return;
+      const now = loadSettings(o.store);
+      if (!now.sendMode) return;
+      const target = sendTargetOf(o, now.sendTarget, fd.currentPlanet);
+      if (!target) return;
+      holdWhileChecking(doc, fd);
+      aimSend(fd, doc, target, now.sendMode);
+    }
+    function sendChanged() {
+      const fd = getDispatcher();
+      if (!fd || fd.currentPage !== "fleet1" || othersFleet(fd)) return;
+      const now = loadSettings(o.store);
+      if (!now.sendMode) return;
+      const wants = Object.values(now.sendPick).some((n) => (n ?? 0) > 0);
+      if (now.sendShips.length || fd.shipsToSend.length && (wants || state.loaded)) (state.send ?? sendWith)(now.sendShips, false);
+      else aim();
     }
     function toggleCargo(ship) {
       const now = loadSettings(o.store);
       const order = now.sendShips.includes(ship) ? now.sendShips.filter((x) => x !== ship) : [...now.sendShips, ship];
-      o.store.set(SETTINGS_KEY, { ...now, sendShips: order });
+      setPageSend(o.store, { sendShips: order });
       redraw();
       doc.querySelector(`.fut-fsend .fut-fcl[data-ship="${ship}"]`)?.focus();
       (pageState.get(doc)?.send ?? sendWith)(order);
     }
-    function sendWith(order) {
+    function sendWith(order, focus = true) {
       withDispatcher((fd) => {
         const now = loadSettings(o.store);
         if (!now.sendMode) return;
         const target = sendTargetOf(o, now.sendTarget, fd.currentPlanet);
-        if (!target) return say(t("fleet.err.noTarget"), true);
+        if (!target) return report(keepManual(fd, "fleet.err.noTarget"), "");
         const c = fd.currentPlanet;
-        if (c.galaxy === target.galaxy && c.system === target.system && c.position === target.position && (c.type ?? 1) === target.type)
-          return say(t("fleet.err.sameBody"), true);
+        if (c.galaxy === target.galaxy && c.system === target.system && c.position === target.position && (c.type ?? 1) === target.type) return report(keepManual(fd, "fleet.err.sameBody"), "");
         begin(now.sendMode);
         const keep = reserveFor(profile.reserve, now, "send");
-        const r = prepareSend(fd, doc, now, target, now.sendPick, now.sendMode, order, keep.ships, keep.resources);
+        const r = prepareSend(fd, doc, now, target, now.sendPick, now.sendMode, order, keep.ships, keep.resources, focus);
         if (!order.length && !r.ok) {
-          clearOurSelection(fd);
+          follow(r);
           return say(t("fleet.send.noneLit"));
         }
-        if (r.ok && r.missing > 0)
+        if (r.ok && r.missing > 0) {
+          follow(r);
           return say(t("fleet.ok.cargoShort", { ships: r.ships.toLocaleString(o.locale), cargo: r.cargo.toLocaleString(o.locale), missing: r.missing.toLocaleString(o.locale) }), true);
+        }
         report(r, "fleet.ok.cargo");
       });
     }
@@ -19970,7 +20091,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       bottom.append(out.box);
       bar.append(top);
       if (settings.sendMode) {
-        bar.append(sendPanel(o, out.peek, toggleCargo, aim));
+        bar.append(sendPanel(o, out.peek, toggleCargo, sendChanged));
         aim();
       }
       if (focusRes) doc.querySelector(".fut-fsend .fut-fresin.metal input")?.focus();
@@ -19999,7 +20120,6 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     if (fleet2) {
       fixSpeedBarTouch(doc);
       followSpeed(doc);
-      followFuel(doc);
       keepReserveOnLoadAll(o);
       markResourceReserve(o, profile.reserve.resources);
     }
@@ -20078,6 +20198,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     registerActions(doc, o.store, t, {});
     void whenDispatcherReady().then((fd) => {
       if (!fd) return;
+      followFuel(doc, fd);
+      keepAim(fd);
       showPickArmed(o);
       applyFood(o.store, fd);
       const ships = readShipsInfo(fd);
@@ -20098,7 +20220,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
         const current3 = pageState.get(doc);
         if (current3?.active?.mode === "plan") {
           const d = current3.o.store.get(DELIVERY_KEY, null);
-          if (!d) return false;
+          const to = d ? bodyTarget(current3.o.bodies, d.target) : null;
+          const tp = fd.targetPlanet;
+          if (!d || !to || Number(tp.galaxy) !== to.galaxy || Number(tp.system) !== to.system || Number(tp.position) !== to.position || Number(tp.type) !== to.type) return false;
           const need = {
             metal: Math.max(0, d.need.metal - fd.cargoMetal),
             crystal: Math.max(0, d.need.crystal - fd.cargoCrystal),
@@ -20113,6 +20237,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
           return true;
         }
         if (!current3?.active || !loadSettings(current3.o.store).repeat) return false;
+        if (current3.active.mode === "expedition" && Number(fd.mission) !== 15) return false;
         if (current3.active.mode === "expedition" && loadSettings(current3.o.store).expeditionStay) {
           if (freeExpeditionSlots(fd.expeditionCount, fd.maxExpeditionCount) <= 1) return false;
           navigate(repeatUrl(href, current3.o.bodyId, current3.active));
@@ -20126,12 +20251,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       });
       if (incoming && fd.currentPage === "fleet1" && !doc.documentElement.dataset.futAutoRun) {
         doc.documentElement.dataset.futAutoRun = "1";
-        const go = () => {
-          if (incoming.mode === "collect" || incoming.mode === "collectDeploy" || incoming.mode === "plan") run[incoming.mode](incoming.dest);
-          else run[incoming.mode]();
-        };
-        if (doc.readyState === "complete") setTimeout(go, 0);
-        else doc.defaultView?.addEventListener("load", () => setTimeout(go, 0), { once: true });
+        if (incoming.mode === "collect" || incoming.mode === "collectDeploy" || incoming.mode === "plan") run[incoming.mode](incoming.dest);
+        else run[incoming.mode]?.();
       }
       if (fleet2) watchAcs(doc, t, o.locale, o.offset ?? 0);
     });
@@ -20214,14 +20335,20 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     } catch {
     }
   }
-  function whenTargetIdle(fd, timeoutMs = 5e3) {
-    const busy = () => Boolean(fd.fetchTargetPlayerDataTimeout);
-    if (!busy()) return Promise.resolve();
+  var checking = (fd) => Boolean(fd.fetchTargetPlayerDataTimeout);
+  function holdWhileChecking(doc, fd) {
+    const win2 = doc.defaultView;
+    if (!win2 || fd.futHeld || !checking(fd)) return;
+    fd.futHeld = true;
+    const release = holdContinue(doc, 5e3);
     const started = Date.now();
-    return new Promise((resolve) => {
-      const check = () => !busy() || Date.now() - started > timeoutMs ? resolve() : setTimeout(check, 50);
-      check();
-    });
+    const look = () => {
+      if (!checking(fd)) {
+        fd.futHeld = false;
+        release();
+      } else if (Date.now() - started < 5e3) win2.setTimeout(look, 10);
+    };
+    look();
   }
 
   // src/modules/settings/index.ts

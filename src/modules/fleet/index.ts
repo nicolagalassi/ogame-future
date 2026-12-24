@@ -24,7 +24,7 @@ import { PLAN_KEY, QUEUED_KEY, reservedFor, SENT_KEY, type Plan, type Queued, ty
 import { expeditionItemBoost, ITEMS_KEY, LF_BONUS_KEY, type ActiveItems, type LfBonuses } from '../../data/bonuses';
 import type { Store } from '../../core/storage';
 import { ARCHIVE_KEY, loadArchive, noteFuel, type Archive } from '../../engines/orion';
-import { CARGO_SHIPS, activeProfile, reserveFor, parseAmount, parseCoords, profileFor, SETTINGS_KEY, LAST_FLEET_KEY, DELIVERY_KEY, type Delivery, type LastFleet, type Reserve, roundSkips, SKIP_USES, type SkipUse, type FleetSettings, type ResourcePick, type SendTarget, pickedLoad, cargoMix, resolveSend, EXPEDITION_MAX_KEY, type ExpeditionMaxSeen, freeExpeditionSlots, expeditionShare, expeditionShortfall, expeditionTarget, EXPEDITION_SHIPS, liveFleetsave } from '../../engines/fleet';
+import { CARGO_SHIPS, EMPTY_RESERVE, cargoLoad, activeProfile, reserveFor, parseAmount, parseCoords, profileFor, SETTINGS_KEY, LAST_FLEET_KEY, DELIVERY_KEY, type Delivery, type LastFleet, type Reserve, roundSkips, SKIP_USES, type SkipUse, type FleetSettings, type ResourcePick, type SendTarget, pickedLoad, cargoMix, resolveSend, EXPEDITION_MAX_KEY, type ExpeditionMaxSeen, freeExpeditionSlots, expeditionShare, expeditionShortfall, expeditionTarget, EXPEDITION_SHIPS, liveFleetsave } from '../../engines/fleet';
 import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import { universeOf } from '../messages/spy-table';
 import { SNAPSHOT_KEY, type AccountSnapshot } from '../../data/account-info';
@@ -47,6 +47,9 @@ import {
   clearOurSelection,
   pickedByHand,
   reloadCargo,
+  refillCargo,
+  loadedAs,
+  keepManual,
   type FleetMode,
   type LoadedCargo,
   type PrepareResult,
@@ -61,7 +64,7 @@ export { RULES_CSS } from './style';
 import { keyLabel, keymap, registerActions, setTouchNote } from '../shortcuts';
 import { iconSvg, type IconName } from './icons';
 import { SHIP_ICONS, shipName } from '../../data/ship-icons';
-import { button, el, isMoon, isolate, loadProfiles, loadSettings, saveTarget, shortLabel, type FleetBody, type FleetOptions } from './common';
+import { button, el, isMoon, isolate, loadProfiles, loadSettings, noSend, saveTarget, setPageSend, shortLabel, type FleetBody, type FleetOptions } from './common';
 // Moved out of this file: re-exported so its users (settings, main, tests) import as before.
 export { loadProfiles, loadSettings, type FleetBody, type FleetOptions } from './common';
 export { bodyRulesPanel, type BodyRulesOptions, type RulesKind } from './rules';
@@ -75,7 +78,15 @@ const pageState = new WeakMap<
     prepared?: number;
     /** The cargo the last preparation loaded above a reserve, followed while the speed changes on page 2. */
     loaded?: LoadedCargo;
-    rerun?: (mode: FleetMode, dest?: number | null) => void; say?: (msg: string, err?: boolean) => void; send?: (order: number[]) => void }
+    /** A preparation is running: the game's own resets it calls are not the player's. */
+    preparing?: boolean;
+    /** The action whose fleet was prepared last on this page. */
+    by?: FleetMode;
+    /** The form (ships and cargo) the bar last said was ready; null when it said nothing about one. */
+    told?: string | null;
+    /** Says again what is ready, when the form is no longer the one said. */
+    recount?: () => void;
+    rerun?: (mode: FleetMode, dest?: number | null) => void; say?: (msg: string, err?: boolean) => void; send?: (order: number[], focus?: boolean) => void }
 >();
 const REPEATABLE: FleetMode[] = ['moon', 'collect', 'collectDeploy', 'expedition', 'fleetsave', 'plan'];
 /** Rounds that offer "Salta" (nothing worth moving here: on to the next body). */
@@ -139,10 +150,15 @@ function twinTarget(bodies: FleetBody[], id: number): SendTarget | null {
 
 /** Points of the universe's first player, from the cached public highscore; undefined when not known yet. */
 function topScore(store: Store): number | undefined {
+  // Read once per page: it goes through every player of the universe, and the strip asks at every key.
+  const known = topScores.get(store);
+  if (known) return known;
   const ranks = store.get<UniverseRanks | null>(UNIVERSE_RANKS_KEY, null);
   const best = ranks ? Math.max(0, ...Object.values(ranks.ranks).map(([, points]) => points)) : 0;
+  if (best > 0) topScores.set(store, best);
   return best > 0 ? best : undefined;
 }
+const topScores = new WeakMap<Store, number>();
 
 function universeSpeed(doc: Document): number {
   const n = Number(doc.querySelector('meta[name="ogame-universe-speed"]')?.getAttribute('content'));
@@ -412,7 +428,10 @@ function watchSelectedCargo(o: FleetOptions, target: (fd: FleetDispatcher) => nu
   for (const type of ['input', 'keyup', 'change', 'click']) list.addEventListener(type, later);
   // Also the mission picked on page 2 and the step from page 1 to page 2 (button or Invio).
   doc.addEventListener('click', (e) => {
-    if ((e.target as Element | null)?.closest?.('#sendall, a.send_all, #resetall, a.reset_all, #fleet2, #continueToFleet2')) later();
+    const at = (e.target as Element | null)?.closest?.('#sendall, a.send_all, #resetall, a.reset_all, #fleet2, #continueToFleet2');
+    if (at) later();
+    // Back on page 1 with another speed or cargo: the bar says what is on the form now.
+    if (at?.id === 'fleet2') (doc.defaultView ?? globalThis).setTimeout(() => pageState.get(doc)?.recount?.(), 0);
   });
   doc.addEventListener('keyup', (e) => {
     if (e.key === 'Enter') later();
@@ -484,23 +503,60 @@ function followSpeed(doc: Document): void {
  * fuel saved stayed on the moon). Each time the game redraws its fuel, the cargo Future loaded is loaded again
  * with it. COMPLIANCE: wraps the game's own redraw only to set the form's cargo fields; the player still sends.
  */
-function followFuel(doc: Document): void {
-  const fd = getDispatcher() as (FleetDispatcher & { futFuel?: boolean }) | null;
-  if (!fd || fd.futFuel || typeof fd.refreshConsumption !== 'function') return;
+function followFuel(doc: Document, fd: FleetDispatcher & { futFuel?: boolean }): void {
+  if (fd.futFuel) return;
   fd.futFuel = true;
-  const redraw = fd.refreshConsumption.bind(fd);
   let busy = false;
-  fd.refreshConsumption = () => {
-    redraw();
+  if (typeof fd.refreshConsumption === 'function') {
+    const redraw = fd.refreshConsumption.bind(fd);
+    fd.refreshConsumption = () => {
+      redraw();
+      const state = pageState.get(doc);
+      if (busy || state?.preparing || !state?.loaded) return;
+      busy = true;
+      try {
+        // Changed by hand: no longer followed.
+        state.loaded = reloadCargo(fd, state.loaded) ?? undefined;
+      } finally {
+        busy = false;
+      }
+    };
+  }
+  // The hold the game empties when a ship's number changes (refillCargo), and «0» which starts the player afresh.
+  const resetCargo = fd.resetCargo.bind(fd);
+  fd.resetCargo = () => {
+    resetCargo();
     const state = pageState.get(doc);
-    if (busy || !state?.loaded) return;
-    busy = true;
-    try {
-      // Changed by hand: no longer followed.
-      state.loaded = reloadCargo(fd, state.loaded) ?? undefined;
-    } finally {
-      busy = false;
-    }
+    if (!state || state.preparing) return;
+    // A mission without cargo (espionage): it stays empty.
+    if (state.loaded) state.loaded = fd.isCargoAllowed?.() === false ? undefined : (refillCargo(fd, state.loaded) ?? undefined);
+    state.recount?.();
+  };
+  const resetShips = fd.resetShips.bind(fd);
+  fd.resetShips = () => {
+    resetShips();
+    const state = pageState.get(doc);
+    if (!state || state.preparing) return;
+    // Its load goes with it.
+    if (state.loaded) resetCargo();
+    state.loaded = undefined;
+    state.recount?.();
+  };
+}
+
+/**
+ * The game's answer to the check it starts with the page tells the target it asked about: this body. Towards the
+ * moon (or the planet) at the same coordinates it would turn the target back into where the fleet stands, so on
+ * page 1 an answer about another kind of body is let go. COMPLIANCE: no request; page 2 checks the target again.
+ */
+function keepAim(fd: FleetDispatcher & { futAim?: boolean; setTargetPlanet?: (t: FleetDispatcher['targetPlanet']) => void }): void {
+  const set = fd.setTargetPlanet?.bind(fd);
+  if (!set || fd.futAim) return;
+  fd.futAim = true;
+  fd.setTargetPlanet = (next) => {
+    const now = fd.targetPlanet;
+    if (fd.currentPage === 'fleet1' && next && Number(next.type) !== Number(now.type)) return;
+    set(next);
   };
 }
 
@@ -515,10 +571,12 @@ function keepReserveOnLoadAll(o: FleetOptions): void {
     (doc.defaultView ?? globalThis).setTimeout(() => {
       const current = pageState.get(doc)?.o ?? o;
       const mode = pageState.get(doc)?.active?.mode;
-      if (mode === 'expedition' || mode === 'fleetsave') return;
+      if (mode === 'expedition') return;
       const settings = loadSettings(current.store);
-      const keep = reserveFor(activeProfile(profileFor(loadProfiles(current.store), current.bodyId), settings).reserve, settings, 'game').resources;
-      if (!keep.metal && !keep.crystal && !keep.deuterium) return;
+      const profile = activeProfile(profileFor(loadProfiles(current.store), current.bodyId), settings);
+      // A fleetsave has a reserve of its own: that one stays home here too.
+      const keep = (mode === 'fleetsave' ? (profile.saveReserve ?? EMPTY_RESERVE) : reserveFor(profile.reserve, settings, 'game')).resources;
+      // Also with no reserve: a faster speed after it asks for more fuel, and the hold makes room for it.
       const fd = getDispatcher();
       if (!fd) return;
       const left = cappedByReserve(
@@ -530,6 +588,13 @@ function keepReserveOnLoadAll(o: FleetOptions): void {
       fd.cargoMetal = left.metal;
       fd.cargoCrystal = left.crystal;
       fd.cargoDeuterium = left.deuterium;
+      // A new speed after it changes the fuel: the same reserve is kept with that one too.
+      const state = pageState.get(doc);
+      const food = Number((fd as { cargoFood?: number }).cargoFood) || 0;
+      if (state) {
+        const here = () => ({ metal: Number(fd.metalOnPlanet) || 0, crystal: Number(fd.crystalOnPlanet) || 0, deuterium: Number(fd.deuteriumOnPlanet) || 0 });
+        state.loaded = loadedAs(fd, left, (fuel, room) => cappedByReserve(cargoLoad(here(), EMPTY_RESERVE, fuel, room - food), here(), keep, fuel));
+      }
       fd.refresh();
     }, 0);
   });
@@ -654,13 +719,13 @@ function sendPanel(
   o: FleetOptions,
   peek: (node: HTMLElement, name: string, detail: string) => void,
   onCargo: (ship: number) => void,
-  onTarget: () => void,
+  onChange: () => void,
 ): HTMLElement {
   const { doc, t } = o;
   const settings = loadSettings(o.store);
-  const save = (part: Partial<FleetSettings>) => {
-    o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), ...part });
-    if ('sendTarget' in part) onTarget();
+  const save = (part: Parameters<typeof setPageSend>[1]) => {
+    setPageSend(o.store, part);
+    onChange();
   };
   const origin = originCoords(doc);
   const panel = el(doc, 'div', 'fut-fsend');
@@ -835,8 +900,13 @@ function sendPanel(
       return;
     }
     const have = shipsOnPlanet(fd);
-    const w = pickedLoad({ metal: fd.metalOnPlanet, crystal: fd.crystalOnPlanet, deuterium: fd.deuteriumOnPlanet }, readPick(), 0, Number.MAX_SAFE_INTEGER);
+    // What stays home by the reserves is not counted: the tile says what the click prepares.
+    const now = loadSettings(o.store);
+    const keep = reserveFor(activeProfile(profileFor(loadProfiles(o.store), o.bodyId), now).reserve, now, 'send');
+    const above = { metal: fd.metalOnPlanet - keep.resources.metal, crystal: fd.crystalOnPlanet - keep.resources.crystal, deuterium: fd.deuteriumOnPlanet - keep.resources.deuterium };
+    const w = pickedLoad(above, readPick(), 0, Number.MAX_SAFE_INTEGER);
     const amount = w.metal + w.crystal + w.deuterium;
+    for (const id of SEND_CARGO) have[String(id)] = Math.max(0, (have[String(id)] ?? 0) - (keep.ships[String(id)] ?? 0));
     const stock = SEND_CARGO.map((id) => ({ id, available: have[String(id)] ?? 0, capacity: shipCapacityOf(fd, id) }));
     const mix = cargoMix(amount, lit, stock);
     for (const [id, n] of counts) {
@@ -1025,12 +1095,13 @@ function pickDestination(o: FleetOptions, fd: FleetDispatcher, id: number, targe
   const settings = loadSettings(o.store);
   if (settings.sendMode) {
     // Trasporto / Schiera on: its destination fields take the body (and the form follows them).
-    o.store.set(SETTINGS_KEY, { ...settings, sendTarget: { galaxy: target.galaxy, system: target.system, position: target.position, type: target.type === 3 ? 3 : 1 } });
+    setPageSend(o.store, { sendTarget: { galaxy: target.galaxy, system: target.system, position: target.position, type: target.type === 3 ? 3 : 1 } });
     renderFleetTools(o);
   } else {
     // Ships picked by hand: the destination, and the default mission unless the player chose transport or deploy.
     const keep = fd.mission === 3 || fd.mission === 4;
     const mission = keep ? null : settings.defaultMission === 4 ? 'deploy' : settings.defaultMission === 3 ? 'transport' : null;
+    holdWhileChecking(doc, fd);
     aimSend(fd, doc, target, mission);
   }
   markPicked(doc, id);
@@ -1064,6 +1135,7 @@ function watchDefaultMission(o: FleetOptions, href: string): void {
     if (!twin || !target) return;
     const here = now.bodies.find((b) => b.planetId === now.bodyId || b.moonId === now.bodyId);
     const twinId = here ? (here.moonId === now.bodyId ? here.planetId : here.moonId) : null;
+    holdWhileChecking(doc, fd);
     aimSend(fd, doc, target, settings.defaultMission === 4 ? 'deploy' : 'transport');
     markPicked(doc, twinId);
     pageState.get(doc)?.say?.(now.t('fleet.defaultAimed', { mission: now.t(`mission.${settings.defaultMission}`), body: `${target.name ?? ''} [${target.galaxy}:${target.system}:${target.position}]${target.type === 3 ? ` · ${now.t('fleet.typeMoon')}` : ''}`.trim() }));
@@ -1116,13 +1188,13 @@ export function renderFleetTools(o: FleetOptions): void {
   // another planet or moon) starts clean. Kept across redraws of the same page.
   if (!doc.documentElement.dataset.futSendPage) {
     doc.documentElement.dataset.futSendPage = '1';
-    o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), sendMode: null, sendTarget: null, sendPick: { metal: null, crystal: null, deuterium: null }, sendShips: [] });
+    setPageSend(o.store, noSend());
   }
   const link = readMissionLink(href);
   let focusRes = false;
   if (link && !doc.documentElement.dataset.futMissionLink) {
     doc.documentElement.dataset.futMissionLink = '1';
-    o.store.set(SETTINGS_KEY, { ...loadSettings(o.store), sendMode: link.mode, sendTarget: link.target });
+    setPageSend(o.store, { sendMode: link.mode, sendTarget: link.target });
     focusRes = true;
   }
   const settings = loadSettings(o.store);
@@ -1157,10 +1229,28 @@ export function renderFleetTools(o: FleetOptions): void {
   state.say = out.say;
   const say = (msg: string, err = false) => (pageState.get(doc)?.say ?? out.say)(msg, err);
   const report = (r: PrepareResult, okKey: string, vars: Record<string, string | number> = {}) => {
-    state.loaded = r.ok ? r.loaded : undefined;
+    follow(r);
     return r.ok
       ? say(t(okKey, { ships: r.ships.toLocaleString(o.locale), cargo: r.cargo.toLocaleString(o.locale), ...vars }))
       : say(t(r.reason ?? 'fleet.err.noShips'), true);
+  };
+  /** The cargo just loaded follows the fuel and the ships from here on. */
+  const follow = (r: PrepareResult) => {
+    // Not prepared, and ships picked by hand stay: the load of the action before does not leave with them.
+    if (!r.ok && state.loaded) getDispatcher()?.resetCargo();
+    state.loaded = r.ok ? r.loaded : undefined;
+    const form = (fd: FleetDispatcher) => ({ ships: fd.shipsToSend.reduce((n, x) => n + x.number, 0), cargo: (Number(fd.cargoMetal) || 0) + (Number(fd.cargoCrystal) || 0) + (Number(fd.cargoDeuterium) || 0) });
+    const key = (f: { ships: number; cargo: number }) => `${f.ships}/${f.cargo}`;
+    const at = getDispatcher();
+    state.told = r.ok && at ? key(form(at)) : null;
+    state.recount = () => {
+      const fd = getDispatcher();
+      if (!fd || fd.currentPage !== 'fleet1' || !state.told) return;
+      const now = form(fd);
+      if (key(now) === state.told) return;
+      state.told = now.ships ? key(now) : null;
+      say(now.ships ? t('fleet.ok.cargo', { ships: now.ships.toLocaleString(o.locale), cargo: now.cargo.toLocaleString(o.locale) }) : t('fleet.readyHint'));
+    };
   };
   const expUniverse = () => ({
     economySpeed: universeSpeed(doc),
@@ -1187,17 +1277,18 @@ export function renderFleetTools(o: FleetOptions): void {
       releaseHold();
       return say(t(fd ? 'fleet.err.page1' : 'fleet.err.notReady'), true);
     }
-    // The game checks the target on its own (e.g. right after the page loads): when that
-    // answer lands it rewrites the target, so we prepare only once it is back.
-    void whenTargetIdle(fd).then(() => {
-      try {
-        fn(fd);
-        state.prepared = Math.round(fd.speedPercent * 10);
-        drawCargo?.();
-      } finally {
-        releaseHold();
-      }
-    });
+    // Prepared at once: an answer still on its way to the game's first check cannot change it (keepAim). «Avanti»
+    // waits for that answer: on page 2 it would take the mission away.
+    holdWhileChecking(doc, fd);
+    state.preparing = true;
+    try {
+      fn(fd);
+      state.prepared = Math.round(fd.speedPercent * 10);
+      drawCargo?.();
+    } finally {
+      state.preparing = false;
+      releaseHold();
+    }
   };
   // The "Salta" button, drawn in the round's row under the ships; shown while a skippable round is on.
   let drawSkip = () => {};
@@ -1212,6 +1303,15 @@ export function renderFleetTools(o: FleetOptions): void {
     const same = prev && prev.mode === mode;
     state.active = REPEATABLE.includes(mode) ? { mode, first: same ? prev.first : o.bodyId, dest, ...(same && prev.speed ? { speed: prev.speed } : {}) } : null;
     markUsed(mode);
+    state.by = mode;
+    // Another action prepares the fleet: the cargo tiles of Trasporto / Schiera are no longer what leaves.
+    if (mode !== 'transport' && mode !== 'deploy' && loadSettings(o.store).sendShips.length) {
+      setPageSend(o.store, { sendShips: [] });
+      for (const b of Array.from(doc.querySelectorAll('.fut-fsend .fut-fcl'))) {
+        b.setAttribute('aria-pressed', 'false');
+        b.querySelector('.ord')?.remove();
+      }
+    }
     drawSkip();
     // C or V by key: the crosshair on the planet list at once (a collection's destination is picked there).
     showPickArmed(o);
@@ -1258,6 +1358,7 @@ export function renderFleetTools(o: FleetOptions): void {
       withDispatcher((fd) => {
         const target = dest ? bodyTarget(o.bodies, dest) : null;
         if (!dest || !target) return say(t('fleet.err.noDest'), true);
+        if (dest === o.bodyId) return report(keepManual(fd, 'fleet.err.sameBody'), '');
         begin('collect', dest);
         reportRound(prepareTransport(fd, doc, profile, settings, target, queuedHold()));
       }),
@@ -1265,6 +1366,7 @@ export function renderFleetTools(o: FleetOptions): void {
       withDispatcher((fd) => {
         const target = dest ? bodyTarget(o.bodies, dest) : null;
         if (!dest || !target) return say(t('fleet.err.noDest'), true);
+        if (dest === o.bodyId) return report(keepManual(fd, 'fleet.err.sameBody'), '');
         begin('collectDeploy', dest);
         reportRound(prepareDeploy(fd, doc, profile, settings, target, queuedHold()));
       }),
@@ -1316,55 +1418,77 @@ export function renderFleetTools(o: FleetOptions): void {
     const next = now.sendMode === mode ? null : mode;
     // Nothing typed yet: the destination starts on this body's twin (its moon from the planet, its planet from the moon).
     const sendTarget = next && !now.sendTarget ? twinTarget(o.bodies, o.bodyId) : now.sendTarget;
-    o.store.set(SETTINGS_KEY, { ...now, sendMode: next, sendTarget, sendShips: [] });
+    setPageSend(o.store, { sendMode: next, sendTarget, sendShips: [] });
     // Switching to another kind of send: what another button of ours selected goes (a selection made by hand stays).
     const fd = getDispatcher();
     if (fd && next) clearOurSelection(fd);
+    // The round of that button ends too: its exceptions to the reserves are not for this send.
+    if (next) {
+      state.active = null;
+      state.by = mode;
+    }
     redraw();
     if (next) say(t(next === 'transport' ? 'fleet.send.onTransport' : 'fleet.send.onDeploy'));
     doc.querySelector<HTMLInputElement>('.fut-fsend .fut-fin.p')?.focus();
   }
+  /** On the form there is the fleet of another action (an expedition, «Luna»…): the open panel does not turn it into its own. */
+  const othersFleet = (fd: FleetDispatcher) => !!state.by && state.by !== 'transport' && state.by !== 'deploy' && fd.shipsToSend.length > 0 && !pickedByHand(fd);
   /** The panel's destination and mission on the game's form, for ships picked by hand; quiet, nothing selected. */
   function aim(): void {
     const fd = getDispatcher();
-    if (!fd || fd.currentPage !== 'fleet1') return;
-    void whenTargetIdle(fd).then(() => {
-      const now = loadSettings(o.store);
-      if (!now.sendMode) return;
-      const target = sendTargetOf(o, now.sendTarget, fd.currentPlanet);
-      if (target) aimSend(fd, doc, target, now.sendMode);
-    });
+    if (!fd || fd.currentPage !== 'fleet1' || othersFleet(fd)) return;
+    const now = loadSettings(o.store);
+    if (!now.sendMode) return;
+    const target = sendTargetOf(o, now.sendTarget, fd.currentPlanet);
+    if (!target) return;
+    holdWhileChecking(doc, fd);
+    aimSend(fd, doc, target, now.sendMode);
+  }
+  /**
+   * The destination or the resources changed in the panel: with cargo tiles lit (or ships picked by hand and
+   * resources to bring) the fleet is prepared again, so what leaves is what the panel says. The field keeps the focus.
+   */
+  function sendChanged(): void {
+    const fd = getDispatcher();
+    if (!fd || fd.currentPage !== 'fleet1' || othersFleet(fd)) return;
+    const now = loadSettings(o.store);
+    if (!now.sendMode) return;
+    const wants = Object.values(now.sendPick).some((n) => (n ?? 0) > 0);
+    if (now.sendShips.length || (fd.shipsToSend.length && (wants || state.loaded))) (state.send ?? sendWith)(now.sendShips, false);
+    else aim();
   }
   /** A cargo tile: lit (last in the mix) or put out, then the fleet is prepared again with the tiles still lit. */
   function toggleCargo(ship: number): void {
     const now = loadSettings(o.store);
     const order = now.sendShips.includes(ship) ? now.sendShips.filter((x) => x !== ship) : [...now.sendShips, ship];
-    o.store.set(SETTINGS_KEY, { ...now, sendShips: order });
+    setPageSend(o.store, { sendShips: order });
     redraw();
     doc.querySelector<HTMLElement>(`.fut-fsend .fut-fcl[data-ship="${ship}"]`)?.focus();
     // The bar on the page now prepares it (the redraw replaced this one).
     (pageState.get(doc)?.send ?? sendWith)(order);
   }
-  function sendWith(order: number[]): void {
+  function sendWith(order: number[], focus = true): void {
     withDispatcher((fd) => {
       const now = loadSettings(o.store);
       if (!now.sendMode) return;
       const target = sendTargetOf(o, now.sendTarget, fd.currentPlanet);
-      if (!target) return say(t('fleet.err.noTarget'), true);
+      // Nothing of ours stays ready towards the destination of before.
+      if (!target) return report(keepManual(fd, 'fleet.err.noTarget'), '');
       const c = fd.currentPlanet;
-      if (c.galaxy === target.galaxy && c.system === target.system && c.position === target.position && (c.type ?? 1) === target.type)
-        return say(t('fleet.err.sameBody'), true);
+      if (c.galaxy === target.galaxy && c.system === target.system && c.position === target.position && (c.type ?? 1) === target.type) return report(keepManual(fd, 'fleet.err.sameBody'), '');
       begin(now.sendMode);
       // The reserves (if switched on) stay home here too, unless the settings leave them aside for Trasporto / Schiera.
       const keep = reserveFor(profile.reserve, now, 'send');
-      const r = prepareSend(fd, doc, now, target, now.sendPick, now.sendMode, order, keep.ships, keep.resources);
-      // Every tile put out and nothing picked by hand: what our tiles selected goes.
+      const r = prepareSend(fd, doc, now, target, now.sendPick, now.sendMode, order, keep.ships, keep.resources, focus);
+      // Every tile put out: what our tiles selected is gone (keepManual), the ships picked by hand stay.
       if (!order.length && !r.ok) {
-        clearOurSelection(fd);
+        follow(r);
         return say(t('fleet.send.noneLit'));
       }
-      if (r.ok && r.missing > 0)
+      if (r.ok && r.missing > 0) {
+        follow(r);
         return say(t('fleet.ok.cargoShort', { ships: r.ships.toLocaleString(o.locale), cargo: r.cargo.toLocaleString(o.locale), missing: r.missing.toLocaleString(o.locale) }), true);
+      }
       report(r, 'fleet.ok.cargo');
     });
   }
@@ -1607,7 +1731,7 @@ export function renderFleetTools(o: FleetOptions): void {
     bottom.append(out.box);
     bar.append(top);
     if (settings.sendMode) {
-      bar.append(sendPanel(o, out.peek, toggleCargo, aim));
+      bar.append(sendPanel(o, out.peek, toggleCargo, sendChanged));
       aim();
     }
     if (focusRes) doc.querySelector<HTMLInputElement>('.fut-fsend .fut-fresin.metal input')?.focus();
@@ -1645,7 +1769,6 @@ export function renderFleetTools(o: FleetOptions): void {
   if (fleet2) {
     fixSpeedBarTouch(doc);
     followSpeed(doc);
-    followFuel(doc);
     keepReserveOnLoadAll(o);
     markResourceReserve(o, profile.reserve.resources);
   }
@@ -1738,6 +1861,8 @@ export function renderFleetTools(o: FleetOptions): void {
 
   void whenDispatcherReady().then((fd) => {
     if (!fd) return;
+    followFuel(doc, fd);
+    keepAim(fd);
     showPickArmed(o);
     applyFood(o.store, fd);
     // Names and capacities for the inbox summaries (spy loot, ships found): kept locally.
@@ -1765,7 +1890,10 @@ export function renderFleetTools(o: FleetOptions): void {
       if (current?.active?.mode === 'plan') {
         // Planner delivery: count what left, go on while something is still missing.
         const d = current.o.store.get<Delivery | null>(DELIVERY_KEY, null);
-        if (!d) return false;
+        const to = d ? bodyTarget(current.o.bodies, d.target) : null;
+        const tp = fd.targetPlanet;
+        // Sent somewhere else by hand: nothing was delivered there.
+        if (!d || !to || Number(tp.galaxy) !== to.galaxy || Number(tp.system) !== to.system || Number(tp.position) !== to.position || Number(tp.type) !== to.type) return false;
         const need = {
           metal: Math.max(0, d.need.metal - fd.cargoMetal),
           crystal: Math.max(0, d.need.crystal - fd.cargoCrystal),
@@ -1780,6 +1908,8 @@ export function renderFleetTools(o: FleetOptions): void {
         return true;
       }
       if (!current?.active || !loadSettings(current.o.store).repeat) return false;
+      // Prepared as an expedition, sent by hand as something else (an attack): the round is not what the player is doing.
+      if (current.active.mode === 'expedition' && Number(fd.mission) !== 15) return false;
       if (current.active.mode === 'expedition' && loadSettings(current.o.store).expeditionStay) {
         // Expeditions from this same planet or moon: open it again, prepared, while a slot is still free
         // after this send; then stop here. Same compliance as the round (see ./repeat.ts): a normal page
@@ -1799,14 +1929,8 @@ export function renderFleetTools(o: FleetOptions): void {
     // Once per page: a redraw must not prepare it again.
     if (incoming && fd.currentPage === 'fleet1' && !doc.documentElement.dataset.futAutoRun) {
       doc.documentElement.dataset.futAutoRun = '1';
-      // After the page has fully loaded, so the game's own first target check has started
-      // (withDispatcher then waits for its answer before preparing).
-      const go = () => {
-        if (incoming.mode === 'collect' || incoming.mode === 'collectDeploy' || incoming.mode === 'plan') run[incoming.mode](incoming.dest);
-        else run[incoming.mode]();
-      };
-      if (doc.readyState === 'complete') setTimeout(go, 0);
-      else doc.defaultView?.addEventListener('load', () => setTimeout(go, 0), { once: true });
+      if (incoming.mode === 'collect' || incoming.mode === 'collectDeploy' || incoming.mode === 'plan') run[incoming.mode](incoming.dest);
+      else run[incoming.mode]?.();
     }
     // Joining an ACS: how much this fleet delays it, and until when it can still join (as OGLight).
     // Last, so nothing above (the send hook, the round) waits on it.
@@ -1923,13 +2047,25 @@ export function applyFood(store: Store, fd: FleetDispatcher | null = getDispatch
   }
 }
 
-/** Resolves when the game's own target check is not running (client-side wait, at most 5 s). */
-function whenTargetIdle(fd: FleetDispatcher, timeoutMs = 5000): Promise<void> {
-  const busy = () => Boolean((fd as { fetchTargetPlayerDataTimeout?: unknown }).fetchTargetPlayerDataTimeout);
-  if (!busy()) return Promise.resolve();
+/** Set by the game while its own target check runs; it stays set when that request fails. */
+const checking = (fd: FleetDispatcher) => Boolean((fd as { fetchTargetPlayerDataTimeout?: unknown }).fetchTargetPlayerDataTimeout);
+
+/**
+ * Holds «Avanti» and Invio while a check of the target is still running: at most 5 s, and no more once one was
+ * never answered.
+ */
+function holdWhileChecking(doc: Document, fd: FleetDispatcher & { futHeld?: boolean }): void {
+  const win = doc.defaultView;
+  // Stays set while holding, and for good when the check never ended.
+  if (!win || fd.futHeld || !checking(fd)) return;
+  fd.futHeld = true;
+  const release = holdContinue(doc, 5000);
   const started = Date.now();
-  return new Promise((resolve) => {
-    const check = () => (!busy() || Date.now() - started > timeoutMs ? resolve() : setTimeout(check, 50));
-    check();
-  });
+  const look = () => {
+    if (!checking(fd)) {
+      fd.futHeld = false;
+      release();
+    } else if (Date.now() - started < 5000) win.setTimeout(look, 10);
+  };
+  look();
 }

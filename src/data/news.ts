@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.41.1',
+    date: '2026-12-24',
+    items: [
+      ['fix', {
+        it: 'Flotta: parte sempre quello che vedi. Cambiando risorse, navi o destinazione la flotta si prepara di nuovo, e il deuterio di riserva resta a casa a ogni velocità.',
+        en: 'Fleet: what you see is what leaves. Change resources, ships or destination and the fleet is prepared again, and the deuterium reserve stays home at any speed.',
+        fr: 'Flotte : ce que vous voyez est ce qui part. Si vous changez ressources, vaisseaux ou destination, la flotte est préparée à nouveau, et la réserve de deutérium reste sur place à toute vitesse.',
+        de: 'Flotte: Es startet immer das, was du siehst. Änderst du Rohstoffe, Schiffe oder Ziel, wird die Flotte neu vorbereitet, und die Deuterium-Reserve bleibt bei jedem Tempo zu Hause.',
+      }],
+      ['better', {
+        it: 'La flotta è pronta subito, anche con Ripeti, e «Ultima» ricorda le ore di stazionamento e di spedizione.',
+        en: 'The fleet is ready at once, also with Repeat, and “Last” remembers the holding and expedition hours.',
+        fr: 'La flotte est prête tout de suite, aussi avec Répéter, et « Dernière » retient les heures de stationnement et d’expédition.',
+        de: 'Die Flotte ist sofort bereit, auch mit Wiederholen, und „Letzte“ merkt sich die Halte- und Expeditionsstunden.',
+      }],
+    ],
+  },
+  {
     version: '1.41.0',
     date: '2026-12-24',
     items: [
@@ -144,24 +162,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Planet menu: the two larger sizes are gentler, +10% and +20%.',
         fr: 'Menu des planètes : les deux grandes tailles sont plus mesurées, +10 % et +20 %.',
         de: 'Planetenmenü: Die zwei größeren Stufen sind dezenter, +10 % und +20 %.',
-      }],
-    ],
-  },
-  {
-    version: '1.37.0',
-    date: '2026-12-24',
-    items: [
-      ['new', {
-        it: 'Riepilogo delle risorse ridisegnato e più basso: barra, tessere, nastro o la tabella di prima, anche sopra i pianeti. Si sceglie in Impostazioni, Menu pianeti.',
-        en: 'The resource summary is redrawn and shorter: bar, tiles, ribbon or the old table, also above the planets. Choose it in Settings, Planet menu.',
-        fr: 'Le résumé des ressources est redessiné et moins haut : barre, tuiles, ruban ou l\'ancien tableau, aussi au-dessus des planètes. À choisir dans Réglages, Menu des planètes.',
-        de: 'Die Rohstoffübersicht ist neu gezeichnet und niedriger: Balken, Kacheln, Band oder die alte Tabelle, auch über den Planeten. Wählbar in Einstellungen, Planetenmenü.',
-      }],
-      ['new', {
-        it: 'Menu dei pianeti più grande per chi vede poco: due grandezze in più, alto contrasto e la colonna del piano che si può nascondere.',
-        en: 'A larger planet menu for whoever finds it small: two more sizes, high contrast, and a plan column you can hide.',
-        fr: 'Menu des planètes plus grand pour mieux voir : deux tailles de plus, contraste élevé et colonne du plan masquable.',
-        de: 'Größeres Planetenmenü für bessere Lesbarkeit: zwei weitere Größen, hoher Kontrast und eine ausblendbare Plan-Spalte.',
       }],
     ],
   },
