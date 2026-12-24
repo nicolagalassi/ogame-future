@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.44.0
+// @version      1.44.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3860,6 +3860,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.44.1",
+      date: "2026-12-24",
+      items: [
+        ["better", {
+          it: "Future parla come il gioco: pianeti e lune, ovunque. Nella pagina flotta il tasto dice «Salta pianeta» o «Salta luna», secondo dove sei.",
+          en: "Future speaks like the game: planets and moons, everywhere. On the fleet page the button says «Skip planet» or «Skip moon», depending on where you are.",
+          fr: "Future parle comme le jeu : planètes et lunes, partout. Sur la page flotte, le bouton dit « Sauter planète » ou « Sauter lune », selon où tu es.",
+          de: "Future spricht wie das Spiel: überall Planeten und Monde."
+        }]
+      ]
+    },
+    {
       version: "1.44.0",
       date: "2026-12-24",
       items: [
@@ -3912,9 +3924,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       date: "2026-12-24",
       items: [
         ["fix", {
-          it: "Pagina flotta: le spiegazioni dei tasti non finiscono più dietro «Ripeti» e «Salta corpo».",
-          en: "Fleet page: the explanations of the buttons no longer end up behind «Repeat» and «Skip body».",
-          fr: "Page flotte : les explications des boutons ne passent plus derrière « Répéter » et « Sauter ce corps ».",
+          it: "Pagina flotta: le spiegazioni dei tasti non finiscono più dietro «Ripeti» e «Salta».",
+          en: "Fleet page: the explanations of the buttons no longer end up behind «Repeat» and «Skip».",
+          fr: "Page flotte : les explications des boutons ne passent plus derrière « Répéter » et « Sauter ».",
           de: "Flottenseite: Die Erklärungen der Knöpfe verschwinden nicht mehr hinter «Wiederholen» und «Auslassen»."
         }]
       ]
@@ -3942,10 +3954,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           de: "Flotte: Ein Hinweis zeigt, wenn eine Flotte das Deuterium unter deine Reserve bringt, etwa durch den Treibstoff."
         }],
         ["better", {
-          it: "Il giro si ferma quando gli slot flotta sono tutti occupati, e ti dice quale era il corpo successivo.",
-          en: "The round stops when all fleet slots are taken, and tells you which body was next.",
+          it: "Il giro si ferma quando gli slot flotta sono tutti occupati, e ti dice quale era il pianeta o la luna successiva.",
+          en: "The round stops when all fleet slots are taken, and tells you which planet or moon was next.",
           fr: "Le tour s’arrête quand tous les emplacements de flotte sont occupés et indique quel astre était le suivant.",
-          de: "Die Runde hält an, wenn alle Flottenslots belegt sind, und nennt den nächsten Himmelskörper."
+          de: "Die Runde hält an, wenn alle Flottenslots belegt sind, und nennt den nächsten Planeten oder Mond."
         }]
       ]
     },
@@ -3976,18 +3988,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "The Journal is all new: every tab has the same layout, the result on the left and the details on the right, and the window keeps its height.",
           fr: "Le Journal fait peau neuve : chaque onglet a la même forme, le résultat à gauche et les détails à droite, et la fenêtre garde sa hauteur.",
           de: "Das Tagebuch ist ganz neu: Jeder Reiter ist gleich aufgebaut, links das Ergebnis, rechts die Details, und das Fenster behält seine Höhe."
-        }]
-      ]
-    },
-    {
-      version: "1.40.4",
-      date: "2026-12-24",
-      items: [
-        ["fix", {
-          it: "«Sincronizza ora» non rilegge più tutti i dati in una volta: il controllo del giorno va avanti a pezzi, una pagina dopo l’altra.",
-          en: "“Sync now” no longer reads all your data again in one go: the daily check goes on in pieces, page after page.",
-          fr: "« Synchroniser » ne relit plus toutes les données d’un coup : le contrôle du jour avance par morceaux, page après page.",
-          de: "„Jetzt synchronisieren“ liest nicht mehr alle Daten auf einmal neu: Die tägliche Prüfung läuft stückweise, Seite für Seite."
         }]
       ]
     }
@@ -4673,7 +4673,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.production": ["Production", "Produzione", 0, "Produktion"],
     "dash.dayShort": ["d", "g", "j", "T"],
     "dash.daysShort": ["d", "g", "j", "T"],
-    "alert.stale.one": ["Data older than an hour on 1 body", "Dati vecchi più di un'ora su 1 corpo", "Données de plus d'une heure sur 1 corps", "Daten älter als eine Stunde auf 1 Körper"],
+    "alert.stale.one": ["Data older than an hour on 1 planet or moon", "Dati vecchi più di un'ora su 1 pianeta o luna", "Données de plus d'une heure sur 1 planète ou lune", "Daten älter als eine Stunde auf 1 Planeten oder Mond"],
     "alert.idle.one": ["1 idle planet with something to build", "1 pianeta fermo con qualcosa da fare", "1 planète à l'arrêt avec quelque chose à construire", "1 Planet im Leerlauf mit etwas zu bauen"],
     "alert.soonFull.one": ["1 planet full within 6 hours", "1 pianeta pieno entro 6 ore", "1 planète pleine d'ici 6 heures", "1 Planet in 6 Stunden voll"],
     "alert.full.one": ["Storage full on 1 planet", "Depositi pieni su 1 pianeta", "Hangars pleins sur 1 planète", "Speicher voll auf 1 Planeten"],
@@ -4681,7 +4681,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.factProdDay": ["MSU a day", "MSU al giorno", "MSU par jour", "MSU pro Tag"],
     "dash.factDefence": ["defence", "difese", "défense", "Verteidigung"],
     "dash.factFleet": ["fleet", "flotta", "flotte", "Flotte"],
-    "dash.factStock": ["on bodies", "sui corpi", "sur les corps", "auf den Körpern"],
+    "dash.factStock": ["on planets and moons", "su pianeti e lune", "sur planètes et lunes", "auf Planeten und Monden"],
     "dash.factRank": ["of {of}", "su {of}", "sur {of}", "von {of}"],
     "dash.factPoints": ["points", "punti", 0, "Punkte"],
     "dash.nextRung": ["After the next investment: {value} a day", "Dopo il prossimo investimento: {value} al giorno", "Après le prochain investissement : {value} par jour", "Nach der nächsten Investition: {value} pro Tag"],
@@ -4690,7 +4690,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.moveWhen": ["arrives {time} · in {left}", "arrivo {time} · tra {left}", "arrivée {time} · dans {left}", "Ankunft {time} · in {left}"],
     "dash.allGood": ["All good.", "Tutto a posto.", "Tout va bien.", "Alles in Ordnung."],
     "dash.todoPlan": ["plan:", "piano:", "plan :", "Plan:"],
-    "dash.colBody": ["Body", "Corpo", "Corps", "Körper"],
+    "dash.colBody": ["Planet", "Pianeta", "Planète", 0],
     "dash.investOptions": ["Options", "Opzioni", 0, "Optionen"],
     "dash.investIntro": [
       "Ordered by payback: the days of production that pay the cost back, at rates {rates}.",
@@ -4727,11 +4727,16 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "alert.full": ["Storage full on {count} planets", "Depositi pieni su {count} pianeti", "Hangars pleins sur {count} planètes", "Speicher voll auf {count} Planeten"],
     "alert.soonFull": ["{count} planets full within 6 hours", "{count} pianeti pieni entro 6 ore", "{count} planètes pleines d'ici 6 heures", "{count} Planeten in 6 Stunden voll"],
     "alert.idle": ["{count} idle planets with something to build", "{count} pianeti fermi con qualcosa da fare", "{count} planètes à l'arrêt avec quelque chose à construire", "{count} Planeten im Leerlauf mit etwas zu bauen"],
-    "alert.stock.one": ["Resources to collect on 1 body", "Risorse da raccogliere su 1 corpo", "Ressources à récupérer sur 1 corps", "Rohstoffe abzuholen auf 1 Körper"],
-    "alert.stock": ["Resources to collect on {count} bodies", "Risorse da raccogliere su {count} corpi", "Ressources à récupérer sur {count} corps", "Rohstoffe abzuholen auf {count} Körpern"],
-    "alert.ready.one": ["Ready to build on 1 body", "Pronto da costruire su 1 corpo", "Prêt à construire sur 1 corps", "Baubereit auf 1 Körper"],
-    "alert.ready": ["Ready to build on {count} bodies", "Pronti da costruire su {count} corpi", "Prêt à construire sur {count} corps", "Baubereit auf {count} Körpern"],
-    "alert.stale": ["Data older than an hour on {count} bodies", "Dati vecchi più di un'ora su {count} corpi", "Données de plus d'une heure sur {count} corps", "Daten älter als eine Stunde auf {count} Körpern"],
+    "alert.stock.one": ["Resources to collect on 1 planet or moon", "Risorse da raccogliere su 1 pianeta o luna", "Ressources à récupérer sur 1 planète ou lune", "Rohstoffe abzuholen auf 1 Planeten oder Mond"],
+    "alert.stock": ["Resources to collect on {count} planets and moons", "Risorse da raccogliere su {count} tra pianeti e lune", "Ressources à récupérer sur {count} planètes et lunes", "Rohstoffe abzuholen auf {count} Planeten und Monden"],
+    "alert.ready.one": ["Ready to build on 1 planet or moon", "Pronto da costruire su 1 pianeta o luna", "Prêt à construire sur 1 planète ou lune", "Baubereit auf 1 Planeten oder Mond"],
+    "alert.ready": ["Ready to build on {count} planets and moons", "Pronti da costruire su {count} tra pianeti e lune", "Prêt à construire sur {count} planètes et lunes", "Baubereit auf {count} Planeten und Monden"],
+    "alert.stale": [
+      "Data older than an hour on {count} planets and moons",
+      "Dati vecchi più di un'ora su {count} tra pianeti e lune",
+      "Données de plus d'une heure sur {count} planètes et lunes",
+      "Daten älter als eine Stunde auf {count} Planeten und Monden"
+    ],
     "queue.building": ["Building", "Edificio", "Bâtiment", "Gebäude"],
     "queue.research": ["Research", "Ricerca", "Recherche", "Forschung"],
     "queue.ship": ["Shipyard", "Cantiere", "Chantier", "Werft"],
@@ -4801,14 +4806,14 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.speed": ["Speed", "Velocità", "Vitesse", "Geschwindigkeit"],
     "fleet.defaultMission": ["Default mission", "Missione di default", "Mission par défaut", "Standardauftrag"],
     "fleet.fleetsaveHint": [
-      "Mission first: it picks the usual target type (Harvest → debris field, ACS Defend → moon; Travel only to position 16, where the game has it). Empty system = the one of the body you leave from; +1 or -1 = one system ahead or back, for each body. It has its own ships and resources to keep and ignores the reserve switches. Without a position the fleetsave is off.",
-      "Prima la missione: sceglie il tipo di destinazione più comune (Raccolta → campo detriti, Stazionamento → luna; Viaggio solo verso la posizione 16, dove il gioco ce l'ha). Sistema vuoto = quello del corpo da cui parti; +1 o -1 = un sistema più avanti o più indietro, per ogni corpo. Ha le sue navi e risorse da lasciare e ignora gli interruttori delle riserve. Senza posizione il fleetsave è spento.",
-      "D'abord la mission : elle choisit le type de cible habituel (Recycler → champ de débris, Stationner (allié) → lune ; Voyage seulement vers la position 16, là où le jeu l'a). Système vide = celui du corps de départ ; +1 ou -1 = un système plus loin ou en arrière, pour chaque corps. Il a ses propres vaisseaux et ressources à garder et ignore les interrupteurs des réserves. Sans position, le fleetsave est éteint.",
-      "Zuerst die Mission: sie wählt den üblichen Zieltyp (Abbau → Trümmerfeld, Halten → Mond; Reise nur zu Position 16, wo das Spiel sie hat). Leeres System = das des Startkörpers; +1 oder -1 = ein System weiter oder zurück, für jeden Körper. Er hat eigene Schiffe und Rohstoffe, die bleiben, und ignoriert die Reserve-Schalter. Ohne Position ist der Fleetsave aus."
+      "Mission first: it picks the usual target type (Harvest → debris field, ACS Defend → moon; Travel only to position 16, where the game has it). Empty system = the one you leave from; +1 or -1 = one system ahead or back, for each planet and moon. It has its own ships and resources to keep and ignores the reserve switches. Without a position the fleetsave is off.",
+      "Prima la missione: sceglie il tipo di destinazione più comune (Raccolta → campo detriti, Stazionamento → luna; Viaggio solo verso la posizione 16, dove il gioco ce l'ha). Sistema vuoto = quello da cui parti; +1 o -1 = un sistema più avanti o più indietro, per ogni pianeta e luna. Ha le sue navi e risorse da lasciare e ignora gli interruttori delle riserve. Senza posizione il fleetsave è spento.",
+      "D'abord la mission : elle choisit le type de cible habituel (Recycler → champ de débris, Stationner (allié) → lune ; Voyage seulement vers la position 16, là où le jeu l'a). Système vide = celui de départ ; +1 ou -1 = un système plus loin ou en arrière, pour chaque planète et lune. Il a ses propres vaisseaux et ressources à garder et ignore les interrupteurs des réserves. Sans position, le fleetsave est éteint.",
+      "Zuerst die Mission: sie wählt den üblichen Zieltyp (Abbau → Trümmerfeld, Halten → Mond; Reise nur zu Position 16, wo das Spiel sie hat). Leeres System = das Startsystem; +1 oder -1 = ein System weiter oder zurück, für jeden Planeten und Mond. Er hat eigene Schiffe und Rohstoffe, die bleiben, und ignoriert die Reserve-Schalter. Ohne Position ist der Fleetsave aus."
     ],
     "fleet.save": ["Save", "Salva", "Enregistrer", "Speichern"],
     "fleet.saved": ["Saved.", "Salvato.", "Enregistré.", "Gespeichert."],
-    "fleet.copied": ["Copied. Bodies updated: {count}.", "Copiato. Corpi aggiornati: {count}.", "Copié. Corps mis à jour : {count}.", "Kopiert. Aktualisierte Körper: {count}."],
+    "fleet.copied": ["Copied. Planets and moons updated: {count}.", "Copiato. Pianeti e lune aggiornati: {count}.", "Copié. Planètes et lunes mises à jour : {count}.", "Kopiert. Aktualisierte Planeten und Monde: {count}."],
     "fleet.reserve": ["Reserve", "Riserva", "Réserve", 0],
     "mission.1": ["Attack", "Attacco", "Attaquer", "Angreifen"],
     "mission.3": ["Transport", "Trasporto", "Transporter", 0],
@@ -4885,7 +4890,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "La tournée utilise {pct}% jusqu'ici. Seulement pour cette tournée : le préréglage des paramètres reste tel quel.",
       "Die Runde nutzt bisher {pct}%. Nur für diese Runde: die Vorgabe in den Einstellungen bleibt unverändert."
     ],
-    "fleet.rule.skip": ["Skip this body", "Salta questo corpo", "Sauter ce corps", "Diesen Körper überspringen"],
+    "fleet.rule.skip": ["Skip planet or moon", "Salta pianeta o luna", "Sauter planète ou lune", "Planet oder Mond überspringen"],
     "fleet.rule.skipHint": [
       "Repeat and Skip pass over this planet or moon, empty or not, in the rounds chosen in Settings → Reserves: {uses}.",
       "Ripeti e Salta passano oltre questo pianeta o luna, anche se è vuoto, nei giri scelti in Impostazioni → Riserve: {uses}.",
@@ -5009,9 +5014,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tech.rangeShort": ["{from}→{to}", 0, 0, 0],
     "fleetSim.simulate": ["Simulate", "Simula", "Simuler", "Simulieren"],
     "fleetSim.hint": [
-      "Opens the simulator with these ships, in a new tab: coming at your planet or moon, you defend with that body's ships and defences; otherwise you attack them where they land.",
-      "Apre il simulatore con queste navi, in una nuova scheda: se arrivano su un tuo pianeta o luna difendi tu, con navi e difese di quel corpo; altrimenti le attacchi tu dove arrivano.",
-      "Ouvre le simulateur avec ces vaisseaux dans un nouvel onglet : s'ils viennent sur ta planète ou ta lune, tu défends avec les vaisseaux et défenses de ce corps ; sinon tu les attaques là où ils arrivent.",
+      "Opens the simulator with these ships, in a new tab: coming at your planet or moon, you defend with the ships and defences there; otherwise you attack them where they land.",
+      "Apre il simulatore con queste navi, in una nuova scheda: se arrivano su un tuo pianeta o luna difendi tu, con le navi e le difese che sono lì; altrimenti le attacchi tu dove arrivano.",
+      "Ouvre le simulateur avec ces vaisseaux dans un nouvel onglet : s'ils viennent sur ta planète ou ta lune, tu défends avec les vaisseaux et défenses sur place ; sinon tu les attaques là où ils arrivent.",
       "Öffnet den Simulator mit diesen Schiffen in einem neuen Tab: Fliegen sie deinen Planeten oder Mond an, verteidigst du mit dessen Schiffen und Verteidigung; sonst greifst du sie dort an, wo sie ankommen."
     ],
     "fleetSim.scanAge": ["Time since the last scan", "Tempo dall'ultima scansione", "Temps depuis le dernier scan", "Zeit seit dem letzten Scan"],
@@ -5663,10 +5668,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "plan.accountUnknown": ["press Sync to read them", "premi Aggiorna per leggerle", "appuyez sur Actualiser", "Aktualisieren drücken"],
     "plan.accountCovered": ["The account covers the plan", "L'account copre il piano", "Le compte couvre le plan", "Das Konto deckt den Plan"],
     "plan.accountMissing": ["Account still misses", "Mancano all'account", "Manque au compte", "Dem Konto fehlen"],
-    "plan.onBodies": ["on {n} bodies", "su {n} corpi", "sur {n} corps", "auf {n} Körpern"],
+    "plan.onBodies": ["on {n} planets and moons", "su {n} tra pianeti e lune", "sur {n} planètes et lunes", "auf {n} Planeten und Monden"],
     "plan.collapse": ["Hide the planets", "Chiudi i pianeti", "Masquer les planètes", "Planeten ausblenden"],
     "plan.expand": ["Show the planets", "Mostra i pianeti", "Afficher les planètes", "Planeten zeigen"],
-    "plan.removeAll": ["Remove from all {n} bodies", "Togli da tutti i {n} corpi", "Retirer des {n} corps", "Von allen {n} Körpern entfernen"],
+    "plan.removeAll": ["Remove from all ({n} planets and moons)", "Togli da tutti ({n} tra pianeti e lune)", "Retirer de tous ({n} planètes et lunes)", "Von allen entfernen ({n} Planeten und Monde)"],
     "plan.readyHere": ["Enough resources here", "Qui le risorse bastano", "Ressources suffisantes ici", "Hier reichen die Ressourcen"],
     "bar.targets": ["Targets", "Bersagli", "Cibles", "Ziele"],
     "bar.targetsHint": [
@@ -5736,16 +5741,16 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.rule.resources": ["Resources", "Risorse", "Ressources", "Rohstoffe"],
     "fleet.rule.gate": ["Jump gate", "Portale", "Porte de saut", "Sprungtor"],
     "fleet.rule.shipsHint": [
-      `Ships that stay on the body when Future prepares a fleet and with the game's select-all-ships button. At the top of this tab, "Where the reserves hold", pick the actions that ignore it.`,
-      "Navi che restano sul corpo quando Future prepara una flotta e con il pulsante del gioco che seleziona tutte le navi. In cima a questa scheda, «Dove valgono le riserve», scegli le azioni che la ignorano.",
-      "Vaisseaux qui restent sur le corps quand Future prépare une flotte et avec le bouton du jeu qui sélectionne tous les vaisseaux. En haut de cet onglet, « Où les réserves s'appliquent », choisis les actions qui l'ignorent.",
-      "Schiffe, die auf dem Körper bleiben, wenn Future eine Flotte vorbereitet, und bei der Spielschaltfläche «alle Schiffe auswählen». Oben in diesem Reiter, «Wo die Reserven gelten», wählst du die Aktionen, die sie ignorieren."
+      `Ships that stay on the planet or moon when Future prepares a fleet and with the game's select-all-ships button. At the top of this tab, "Where the reserves hold", pick the actions that ignore it.`,
+      "Navi che restano sul pianeta o sulla luna quando Future prepara una flotta e con il pulsante del gioco che seleziona tutte le navi. In cima a questa scheda, «Dove valgono le riserve», scegli le azioni che la ignorano.",
+      "Vaisseaux qui restent sur la planète ou lune quand Future prépare une flotte et avec le bouton du jeu qui sélectionne tous les vaisseaux. En haut de cet onglet, « Où les réserves s'appliquent », choisis les actions qui l'ignorent.",
+      "Schiffe, die auf dem Planeten oder Mond bleiben, wenn Future eine Flotte vorbereitet, und bei der Spielschaltfläche «alle Schiffe auswählen». Oben in diesem Reiter, «Wo die Reserven gelten», wählst du die Aktionen, die sie ignorieren."
     ],
     "fleet.rule.resourcesHint": [
-      `Resources that stay on the body when Future prepares a fleet and with the game's load-all-resources button. At the top of this tab, "Where the reserves hold", pick the actions that ignore it.`,
-      "Risorse che restano sul corpo quando Future prepara una flotta e con il pulsante del gioco che carica tutte le risorse. In cima a questa scheda, «Dove valgono le riserve», scegli le azioni che la ignorano.",
-      "Ressources qui restent sur le corps quand Future prépare une flotte et avec le bouton du jeu qui charge toutes les ressources. En haut de cet onglet, « Où les réserves s'appliquent », choisis les actions qui l'ignorent.",
-      "Rohstoffe, die auf dem Körper bleiben, wenn Future eine Flotte vorbereitet, und bei der Spielschaltfläche «alle Rohstoffe laden». Oben in diesem Reiter, «Wo die Reserven gelten», wählst du die Aktionen, die sie ignorieren."
+      `Resources that stay on the planet or moon when Future prepares a fleet and with the game's load-all-resources button. At the top of this tab, "Where the reserves hold", pick the actions that ignore it.`,
+      "Risorse che restano sul pianeta o sulla luna quando Future prepara una flotta e con il pulsante del gioco che carica tutte le risorse. In cima a questa scheda, «Dove valgono le riserve», scegli le azioni che la ignorano.",
+      "Ressources qui restent sur la planète ou lune quand Future prépare une flotte et avec le bouton du jeu qui charge toutes les ressources. En haut de cet onglet, « Où les réserves s'appliquent », choisis les actions qui l'ignorent.",
+      "Rohstoffe, die auf dem Planeten oder Mond bleiben, wenn Future eine Flotte vorbereitet, und bei der Spielschaltfläche «alle Rohstoffe laden». Oben in diesem Reiter, «Wo die Reserven gelten», wählst du die Aktionen, die sie ignorieren."
     ],
     "fleet.rule.gateHint": [
       "Ships that stay on the moon when you use the game's jump gate.",
@@ -6017,7 +6022,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Clic : choisit cette ligne, le bouton en haut n'apporte que les lignes choisies",
       "Klick: wählt diese Zeile, der Knopf oben bringt nur die gewählten Zeilen"
     ],
-    "plan.removeBody": ["Remove this body's whole plan", "Togli tutto il piano di questo corpo", "Retirer tout le plan de ce corps", "Ganzen Plan dieses Körpers entfernen"],
+    "plan.removeBody": ["Remove the whole plan from here", "Togli tutto il piano da qui", "Retirer tout le plan d'ici", "Ganzen Plan von hier entfernen"],
     "plan.copy": [
       "Copy the plan to other planets (levels already built are skipped)",
       "Copia il piano su altri pianeti (i livelli già fatti non si copiano)",
@@ -6037,10 +6042,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "plan.copyAll": ["All", "Tutti", "Toutes", "Alle"],
     "planetMenu.fleet": ["Fleet", "Flotta", "Flotte", "Flotte"],
     "planetMenu.fleetHint": [
-      "Value of the ships on this body (cost in resources, 1:1:1), as of its last data update",
-      "Valore delle navi su questo corpo (costo in risorse, 1:1:1), all’ultimo aggiornamento dei suoi dati",
-      "Valeur des vaisseaux sur ce corps (coût en ressources, 1:1:1), à la dernière mise à jour de ses données",
-      "Wert der Schiffe auf diesem Körper (Kosten in Rohstoffen, 1:1:1), Stand der letzten Datenaktualisierung"
+      "Value of the ships here (cost in resources, 1:1:1), as of the last data update",
+      "Valore delle navi che sono qui (costo in risorse, 1:1:1), all’ultimo aggiornamento dei dati",
+      "Valeur des vaisseaux présents ici (coût en ressources, 1:1:1), à la dernière mise à jour des données",
+      "Wert der Schiffe hier (Kosten in Rohstoffen, 1:1:1), Stand der letzten Datenaktualisierung"
     ],
     "settings.fleetPill": ["Fleet value", "Valore della flotta", "Valeur de la flotte", "Flottenwert"],
     "settings.fleetPillHint": [
@@ -6199,8 +6204,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     ],
     "fleet.btn.collect": ["Expedition collection", "Accentra", "Collecte des expéditions", "Expeditionssammlung"],
     "fleet.readyHint": ["Pick what to prepare", "Scegli cosa preparare", "Choisissez quoi préparer", "Wähle, was vorbereitet wird"],
-    "fleet.rule.skipHere": ["Skip this body", "Salta questo corpo", "Sauter ce corps", "Diesen Körper überspringen"],
-    "fleet.rule.skipShort": ["Skip body", "Salta corpo", "Sauter ce corps", "Auslassen"],
+    "fleet.rule.skipHere": ["Skip this planet", "Salta questo pianeta", "Sauter cette planète", "Diesen Planeten überspringen"],
+    "fleet.rule.skipHereMoon": ["Skip this moon", "Salta questa luna", "Sauter cette lune", "Diesen Mond überspringen"],
+    "fleet.rule.skipShort": ["Skip planet", "Salta pianeta", "Sauter planète", "Auslassen"],
+    "fleet.rule.skipShortMoon": ["Skip moon", "Salta luna", "Sauter lune", "Auslassen"],
     "fleet.rule.unset": ["not set", "da impostare", "à définir", "nicht gesetzt"],
     "fleet.zone.round": ["Round", "Giro", "Tournée", "Runde"],
     "fleet.zone.reserves": ["Reserves", "Riserve", "Réserves", "Reserven"],
@@ -6234,13 +6241,18 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.send.label": ["Transport and Deploy: destination and resources", "Trasporto e Schiera: destinazione e risorse", "Transport et Stationner : destination et ressources", "Transport und Stationieren: Ziel und Rohstoffe"],
     "fleet.send.dest": ["Destination", "Destinazione", 0, "Ziel"],
     "fleet.send.destHint": [
-      "galaxy, system, position (empty = this body's); 1:234:5 can be pasted",
-      "galassia, sistema, posizione (vuoti = quelli di questo corpo); si può incollare 1:234:5",
-      "galaxie, système, position (vides = ceux de ce corps) ; on peut coller 1:234:5",
-      "Galaxie, System, Position (leer = die dieses Körpers); 1:234:5 kann eingefügt werden"
+      "galaxy, system, position (empty = those of where you are); 1:234:5 can be pasted",
+      "galassia, sistema, posizione (vuoti = quelli di dove sei); si può incollare 1:234:5",
+      "galaxie, système, position (vides = ceux d'où tu es) ; on peut coller 1:234:5",
+      "Galaxie, System, Position (leer = die von hier); 1:234:5 kann eingefügt werden"
     ],
     "fleet.send.pick": ["Your planets and moons", "I tuoi pianeti e lune", "Vos planètes et lunes", "Deine Planeten und Monde"],
-    "fleet.send.pickHint": ["writes the coordinates and type of the chosen body", "scrive le coordinate e il tipo del corpo scelto", "écrit les coordonnées et le type du corps choisi", "trägt Koordinaten und Typ des gewählten Körpers ein"],
+    "fleet.send.pickHint": [
+      "writes the coordinates and type of the planet or moon you pick",
+      "scrive le coordinate e il tipo del pianeta o della luna che scegli",
+      "écrit les coordonnées et le type de la planète ou lune choisie",
+      "trägt Koordinaten und Typ des gewählten Planeten oder Mondes ein"
+    ],
     "fleet.send.resHint": [
       "empty = none, 2m or 500k work; click the symbol = all",
       "vuoto = niente, si può scrivere 2m o 500k; clic sul simbolo = tutto",
@@ -6248,12 +6260,12 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "leer = nichts, 2m oder 500k gehen; Klick aufs Symbol = alles"
     ],
     "fleet.err.noTarget": [
-      "Type the destination (galaxy:system:position) or pick one of your bodies",
-      "Scrivi la destinazione (galassia:sistema:posizione) o sceglila tra i tuoi corpi",
-      "Saisissez la destination (galaxie:système:position) ou choisissez un de vos corps",
-      "Ziel eingeben (Galaxie:System:Position) oder einen eigenen Körper wählen"
+      "Type the destination (galaxy:system:position) or pick one of your planets or moons",
+      "Scrivi la destinazione (galassia:sistema:posizione) o scegli un tuo pianeta o luna",
+      "Saisissez la destination (galaxie:système:position) ou choisissez une de vos planètes ou lunes",
+      "Ziel eingeben (Galaxie:System:Position) oder einen eigenen Planeten oder Mond wählen"
     ],
-    "fleet.err.sameBody": ["The destination is the body the fleet leaves from", "La destinazione è il corpo da cui parte la flotta", "La destination est le corps de départ de la flotte", "Das Ziel ist der Startkörper der Flotte"],
+    "fleet.err.sameBody": ["The destination is where the fleet leaves from", "La destinazione è la stessa da cui parte la flotta", "La destination est le point de départ de la flotte", "Das Ziel ist der Startort der Flotte"],
     "fleet.err.nothingPicked": [
       "No resources to transport with the chosen amounts",
       "Nessuna risorsa da trasportare con le quantità scelte",
@@ -6306,7 +6318,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "{ships} vaisseaux, {cargo} ressources chargées : il manque {missing} transporteurs pour le reste",
       "{ships} Schiffe, {cargo} Rohstoffe geladen: es fehlen {missing} Frachter für den Rest"
     ],
-    "fleet.err.noCargoShip": ["No cargo ship of this kind on this body", "Nessun cargo di questo tipo su questo corpo", "Aucun transporteur de ce type sur ce corps", "Keine Frachter dieser Art auf diesem Körper"],
+    "fleet.err.noCargoShip": ["No cargo ship of this kind here", "Qui non c'è nessun cargo di questo tipo", "Aucun transporteur de ce type ici", "Keine Frachter dieser Art hier"],
     "fleet.send.max": ["all", "tutto", "tout", "alles"],
     "fleet.send.maxHint": ["click: all there is here", "clic: tutto quello che c'è qui", "clic : tout ce qu'il y a ici", "Klick: alles, was hier ist"],
     "fleet.send.clearBtn": ["Clear", "Svuota", "Vider", "Leeren"],
@@ -6322,7 +6334,12 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Aus: Auch die Frachter der Reserve fliegen und kommen zurück."
     ],
     "fleet.use.collectDeploy": ["Collection: deploy", "Accentra: schieramento", "Collecte : stationnement", "Sammlung: Stationieren"],
-    "settings.use.collectDeploy": ["Off: the body's whole fleet is deployed.", "Spenta: si schiera tutta la flotta del corpo.", "Désactivé : toute la flotte du corps est stationnée.", "Aus: Die ganze Flotte des Körpers wird stationiert."],
+    "settings.use.collectDeploy": [
+      "Off: the planet's or moon's whole fleet is deployed.",
+      "Spenta: si schiera tutta la flotta del pianeta o della luna.",
+      "Désactivé : toute la flotte de la planète ou lune est stationnée.",
+      "Aus: Die ganze Flotte des Planeten oder Mondes wird stationiert."
+    ],
     "fleet.use.send": ["Transport and Deploy", "Trasporto e Schiera", "Transport et Stationner", "Transport und Stationieren"],
     "settings.use.send": [
       "Ships: only the cargo ships Future adds; those picked by hand always go.",
@@ -6331,7 +6348,12 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Schiffe: nur die Frachter, die Future hinzufügt; von Hand gewählte fliegen immer."
     ],
     "fleet.use.plan": ["Bring resources here", "Porta qui le risorse", "Amener les ressources ici", "Ressourcen hierher bringen"],
-    "settings.use.plan": ["The plan's transport from the body you are on.", "Il trasporto del piano dal corpo in cui sei.", "Le transport du plan depuis le corps où tu es.", "Der Transport des Plans vom Körper, auf dem du bist."],
+    "settings.use.plan": [
+      "The plan's transport from the planet or moon you are on.",
+      "Il trasporto del piano dal pianeta o dalla luna in cui sei.",
+      "Le transport du plan depuis la planète ou lune où tu es.",
+      "Der Transport des Plans vom Planeten oder Mond, auf dem du bist."
+    ],
     "fleet.use.last": ["Last fleet", "Ultima flotta", "Dernière flotte", "Letzte Flotte"],
     "settings.use.last": ["The same ships as the last send.", "Le stesse navi dell'ultimo invio.", "Les mêmes vaisseaux que le dernier envoi.", "Dieselben Schiffe wie beim letzten Versand."],
     "fleet.use.game": ["Game buttons", "Tasti del gioco", "Boutons du jeu", "Spielschaltflächen"],
@@ -6342,10 +6364,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "«Alle Schiffe» und «alle Rohstoffe», auch bei Missionen von Hand."
     ],
     "fleet.use.holds": [
-      "On: the reserve stays on the body. Tap to ignore it here.",
-      "Acceso: la riserva resta sul corpo. Tocca per ignorarla qui.",
-      "Activé : la réserve reste sur le corps. Touche pour l'ignorer ici.",
-      "An: Die Reserve bleibt auf dem Körper. Tippen, um sie hier zu ignorieren."
+      "On: the reserve does not leave. Tap to ignore it here.",
+      "Acceso: la riserva non parte. Tocca per ignorarla qui.",
+      "Activé : la réserve ne part pas. Touche pour l'ignorer ici.",
+      "An: Die Reserve fliegt nicht mit. Tippen, um sie hier zu ignorieren."
     ],
     "fleet.use.free": [
       "Off: the reserve does not hold here. Tap to turn it back on.",
@@ -6690,10 +6712,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.ok.expSystem": ["to {coords} (±{n})", "verso {coords} (±{n})", "vers {coords} (±{n})", "nach {coords} (±{n})"],
     "fleet.ok.expSplit": ["cargo shared over {slots} slots", "cargo divisi per {slots} slot", "transporteurs répartis sur {slots} empl.", "Transporter auf {slots} Slots verteilt"],
     "fleet.emptyHint": [
-      "No ships here. You can mark this body to be skipped in the rounds.",
-      "Nessuna nave qui. Puoi segnare questo corpo da saltare nei giri.",
-      "Aucun vaisseau ici. Vous pouvez marquer ce corps à sauter dans les tours.",
-      "Hier sind keine Schiffe. Du kannst diesen Körper in den Runden überspringen lassen."
+      "No ships here. You can have the rounds skip it.",
+      "Nessuna nave qui. Puoi segnare questo posto da saltare nei giri.",
+      "Aucun vaisseau ici. Vous pouvez faire sauter cet endroit dans les tours.",
+      "Hier sind keine Schiffe. Du kannst die Runden hier vorbeiziehen lassen."
     ],
     "fleet.tip.skipEmpty": [
       "No ships here: opens the next planet or moon of the round with the same action prepared. Nothing leaves from here.",
@@ -6729,16 +6751,16 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "API konnte nicht kopiert werden: der Browser erlaubt es nicht"
     ],
     "fleet.keepShips": [
-      "Ships reserve: {n} stay on this body (not for expeditions and the fleetsave)",
-      "Riserva navi: {n} restano su questo corpo (non vale per spedizione e fleetsave)",
-      "Réserve de vaisseaux : {n} restent sur ce corps (pas pour l'expédition et le fleetsave)",
-      "Schiffsreserve: {n} bleiben auf diesem Körper (nicht für Expeditionen und den Fleetsave)"
+      "Ships reserve: {n} stay here (not for expeditions and the fleetsave)",
+      "Riserva navi: {n} restano qui (non vale per spedizione e fleetsave)",
+      "Réserve de vaisseaux : {n} restent ici (pas pour l'expédition et le fleetsave)",
+      "Schiffsreserve: {n} bleiben hier (nicht für Expeditionen und den Fleetsave)"
     ],
     "fleet.keepResHint": [
-      "Resources reserve: {n} stay on this body (not for expeditions and the fleetsave)",
-      "Riserva risorse: {n} restano su questo corpo (non vale per spedizione e fleetsave)",
-      "Réserve de ressources : {n} restent sur ce corps (pas pour l'expédition et le fleetsave)",
-      "Rohstoffreserve: {n} bleiben auf diesem Körper (nicht für Expeditionen und den Fleetsave)"
+      "Resources reserve: {n} stay here (not for expeditions and the fleetsave)",
+      "Riserva risorse: {n} restano qui (non vale per spedizione e fleetsave)",
+      "Réserve de ressources : {n} restent ici (pas pour l'expédition et le fleetsave)",
+      "Rohstoffreserve: {n} bleiben hier (nicht für Expeditionen und den Fleetsave)"
     ],
     "fleet.missingTile": ["{n} short", "mancano {n}", "il manque {n}", "{n} fehlen"],
     "fleet.cargoPicked": ["Cargo {n}", "Stiva {n}", "Fret {n}", "Laderaum {n}"],
@@ -6774,14 +6796,14 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Ce qui reste sur chaque planète et lune quand tu prépares une flotte, et pour quelles actions.",
       "Was auf jedem Planeten und Mond bleibt, wenn du eine Flotte vorbereitest, und bei welchen Aktionen."
     ],
-    "fleet.bodiesAll": ["All bodies", "Tutti i corpi", "Tous les corps", "Alle Körper"],
+    "fleet.bodiesAll": ["All planets and moons", "Tutti i pianeti e le lune", "Toutes les planètes et lunes", "Alle Planeten und Monde"],
     "fleet.save.target": ["Target", "Destinazione", "Destination", "Ziel"],
-    "fleet.save.listTitle": ["Fleetsave per body", "Fleetsave per corpo", "Fleetsave par corps", "Fleetsave pro Körper"],
+    "fleet.save.listTitle": ["Fleetsave per planet and moon", "Fleetsave per pianeta e luna", "Fleetsave par planète et lune", "Fleetsave pro Planet und Mond"],
     "fleet.save.listHint": [
-      "Where the fleet of each planet and moon flees, and what it leaves home. Tap a body to change it.",
-      "Dove fugge la flotta di ogni pianeta e luna, e cosa lascia a casa. Tocca un corpo per cambiarlo.",
-      "Où fuit la flotte de chaque planète et lune, et ce qu'elle laisse. Touchez un corps pour le modifier.",
-      "Wohin die Flotte jedes Planeten und Mondes flieht und was daheim bleibt. Tippe auf einen Körper, um ihn zu ändern."
+      "Where the fleet of each planet and moon flees, and what it leaves home. Tap a row to change it.",
+      "Dove fugge la flotta di ogni pianeta e luna, e cosa lascia a casa. Tocca una riga per cambiarla.",
+      "Où fuit la flotte de chaque planète et lune, et ce qu'elle laisse. Touchez une ligne pour la modifier.",
+      "Wohin die Flotte jedes Planeten und Mondes flieht und was daheim bleibt. Tippe auf eine Zeile, um sie zu ändern."
     ],
     "fleet.save.hold": ["Hold hours", "Ore di stazionamento", "Heures de stationnement", "Haltezeit in Stunden"],
     "fleet.save.hours": ["{n} h", 0, 0, "{n} Std."],
@@ -6840,10 +6862,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tour.step.syncHint": ["The arrows button above the planets.", "Il pulsante con le frecce sopra i pianeti.", "Le bouton à flèches au-dessus des planètes.", "Der Pfeil-Knopf über den Planeten."],
     "tour.step.fleetsave": ["Fleetsave target", "Bersaglio del fleetsave", "Cible du fleetsave", "Ziel des Fleetsave"],
     "tour.step.fleetsaveHint": [
-      "In the Fleetsave tab: where each body's fleet flees.",
-      "Nella scheda Fleetsave: dove fugge la flotta di ogni corpo.",
-      "Dans l'onglet Fleetsave : où fuit la flotte de chaque corps.",
-      "Im Tab Fleetsave: wohin die Flotte jedes Körpers flieht."
+      "In the Fleetsave tab: where the fleet of each planet and moon flees.",
+      "Nella scheda Fleetsave: dove fugge la flotta di ogni pianeta e luna.",
+      "Dans l'onglet Fleetsave : où fuit la flotte de chaque planète et lune.",
+      "Im Tab Fleetsave: wohin die Flotte jedes Planeten und Mondes flieht."
     ],
     "tour.step.mainShip": ["Main ship", "Nave principale", "Vaisseau principal", "Hauptschiff"],
     "tour.step.mainShipHint": [
@@ -6897,10 +6919,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Eine Zeile, eine Wahl|Der Name, darunter die Erklärung, rechts Schalter oder Wert."
     ],
     "tour.settings.2": [
-      "Reserves|On top where they hold, below each body's values. Pick Planets or Moons, then tap a body to edit it.",
-      "Riserve|In alto dove valgono, sotto i valori di ogni corpo. Scegli Pianeti o Lune, poi tocca un corpo per modificarlo.",
-      "Réserves|En haut où elles s'appliquent, dessous les valeurs de chaque corps. Choisis Planètes ou Lunes, puis touche un corps.",
-      "Reserven|Oben, wo sie gelten, darunter die Werte jedes Körpers. Wähle Planeten oder Monde, dann tippe einen Körper an."
+      "Reserves|On top where they hold, below the values of each planet and moon. Pick Planets or Moons, then tap a row to edit it.",
+      "Riserve|In alto dove valgono, sotto i valori di ogni pianeta e luna. Scegli Pianeti o Lune, poi tocca una riga per modificarla.",
+      "Réserves|En haut où elles s'appliquent, dessous les valeurs de chaque planète et lune. Choisis Planètes ou Lunes, puis touche une ligne.",
+      "Reserven|Oben, wo sie gelten, darunter die Werte jedes Planeten und Mondes. Wähle Planeten oder Monde, dann tippe eine Zeile an."
     ],
     "tour.settings.3": [
       "Keys|Change the shortcuts and choose when to show the touch bar.",
@@ -7067,10 +7089,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Plan|Die Gebäude, die du willst, und die fehlenden Rohstoffe. Hinzufügen mit dem Plan-Knopf auf Gebäude- und Forschungsseiten. Klick: öffnet den Plan."
     ],
     "tour.board.3": [
-      "One row per planet|Resources in stock (the bar is the storage), minutes since your last visit, running queues. Below, fleets flying from and to that body.\nRed with a sword or an eye: attack or spy probe incoming, read when a page loads.",
-      "Una riga per pianeta|Risorse in cassa (la barra è il deposito), minuti dall'ultima visita, code in corso. Sotto, le flotte in volo da e per quel corpo.\nRosso con spada o occhio: attacco o spiata in arrivo, letti al caricamento della pagina.",
-      "Une ligne par planète|Ressources en stock (la barre est le hangar), minutes depuis ta dernière visite, files en cours. Dessous, les flottes en vol depuis et vers ce corps.\nRouge avec épée ou œil : attaque ou espionnage en approche, lu au chargement.",
-      "Eine Zeile pro Planet|Rohstoffe im Lager (der Balken ist der Speicher), Minuten seit dem letzten Besuch, laufende Aufträge. Darunter die Flotten von und zu diesem Körper.\nRot mit Schwert oder Auge: Angriff oder Spionage im Anflug, beim Laden gelesen."
+      "One row per planet|Resources in stock (the bar is the storage), minutes since your last visit, running queues. Below, fleets flying from and to that planet and its moon.\nRed with a sword or an eye: attack or spy probe incoming, read when a page loads.",
+      "Una riga per pianeta|Risorse in cassa (la barra è il deposito), minuti dall'ultima visita, code in corso. Sotto, le flotte in volo da e per quel pianeta e la sua luna.\nRosso con spada o occhio: attacco o spiata in arrivo, letti al caricamento della pagina.",
+      "Une ligne par planète|Ressources en stock (la barre est le hangar), minutes depuis ta dernière visite, files en cours. Dessous, les flottes en vol depuis et vers cette planète et sa lune.\nRouge avec épée ou œil : attaque ou espionnage en approche, lu au chargement.",
+      "Eine Zeile pro Planet|Rohstoffe im Lager (der Balken ist der Speicher), Minuten seit dem letzten Besuch, laufende Aufträge. Darunter die Flotten von und zu diesem Planeten und seinem Mond.\nRot mit Schwert oder Auge: Angriff oder Spionage im Anflug, beim Laden gelesen."
     ],
     "tour.board.4": [
       "Sync|Reads the whole account again from the game: levels, research, lifeforms. Press it after building or researching.",
@@ -7133,16 +7155,16 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "3 · Hauptschiff|Tippe dieses Zeichen auf deinem meistgenutzten Transporter an: Future rechnet aus, wie viele es braucht."
     ],
     "tour.fleet.4": [
-      "4 · Reserves|What never leaves this body: ships, resources, jump gate deuterium. A click turns each on or off; values are changed in Rules.",
-      "4 · Riserve|Cosa non parte mai da questo corpo: navi, risorse, deuterio del portale. Un clic accende o spegne; i valori si cambiano in Regole.",
-      "4 · Réserves|Ce qui ne quitte jamais ce corps : vaisseaux, ressources, deutérium du portail. Un clic allume ou éteint ; les valeurs se changent dans Règles.",
-      "4 · Reserven|Was diesen Körper nie verlässt: Schiffe, Rohstoffe, Deuterium des Sprungtors. Ein Klick schaltet ein oder aus; Werte änderst du in Regeln."
+      "4 · Reserves|What never leaves here: ships, resources, jump gate deuterium. A click turns each on or off; values are changed in Rules.",
+      "4 · Riserve|Cosa non parte mai da qui: navi, risorse, deuterio del portale. Un clic accende o spegne; i valori si cambiano in Regole.",
+      "4 · Réserves|Ce qui ne part jamais d'ici : vaisseaux, ressources, deutérium du portail. Un clic allume ou éteint ; les valeurs se changent dans Règles.",
+      "4 · Reserven|Was hier nie wegfliegt: Schiffe, Rohstoffe, Deuterium des Sprungtors. Ein Klick schaltet ein oder aus; Werte änderst du in Regeln."
     ],
     "tour.fleet.5": [
-      "5 · Round|Repeat: after a send you move to the next body, to go round all of them. Skip this body: the round skips it.",
-      "5 · Giro|Ripeti: dopo un invio passi al corpo successivo, per fare il giro di tutti. Salta questo corpo: il giro lo salta.",
-      "5 · Tour|Répéter : après un envoi tu passes au corps suivant, pour faire le tour. Sauter ce corps : le tour le saute.",
-      "5 · Runde|Wiederholen: nach einem Versand geht es zum nächsten Körper, reihum. Diesen Körper überspringen: die Runde lässt ihn aus."
+      "5 · Round|Repeat: after a send you move to the next planet or moon, to go round all of them. Skip planet (or Skip moon): the round skips it.",
+      "5 · Giro|Ripeti: dopo un invio passi al pianeta o luna successivo, per fare il giro di tutti. Salta pianeta (o Salta luna): il giro lo salta.",
+      "5 · Tour|Répéter : après un envoi tu passes à la planète ou lune suivante, pour faire le tour. Sauter planète (ou Sauter lune) : le tour passe outre.",
+      "5 · Runde|Wiederholen: nach einem Versand geht es zum nächsten Planeten oder Mond, reihum. Auslassen: die Runde fliegt hier vorbei."
     ],
     "tour.fleet.6": [
       "Mission|Transport and Deploy ask where; Expedition prepares the expedition; Fleetsave the escape; Last repeats the last fleet. The letter at the top is the key.",
@@ -7151,10 +7173,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Mission|Transport und Stationieren fragen wohin; Expedition bereitet die Expedition vor; Fleetsave die Flucht; Letzte wiederholt die letzte Flotte. Der Buchstabe oben ist die Taste."
     ],
     "tour.fleet.7": [
-      "Destination|To moon: everything to this planet's moon. Collect: brings the planets' resources to one body, by transport or deployment.",
-      "Destinazione|Su luna: tutto verso la luna di questo pianeta. Accentra: porta le risorse dei pianeti su un solo corpo, con trasporto o schieramento.",
-      "Destination|Vers lune : tout vers la lune de cette planète. Collecte : réunit les ressources des planètes sur un corps, en transport ou stationnement.",
-      "Ziel|Zum Mond: alles zum Mond dieses Planeten. Sammeln: bringt die Rohstoffe der Planeten zu einem Körper, per Transport oder Stationierung."
+      "Destination|To moon: everything to this planet's moon. Collect: brings the planets' resources to one planet or moon, by transport or deployment.",
+      "Destinazione|Su luna: tutto verso la luna di questo pianeta. Accentra: porta le risorse dei pianeti su un solo pianeta o luna, con trasporto o schieramento.",
+      "Destination|Vers lune : tout vers la lune de cette planète. Collecte : réunit les ressources des planètes sur une seule planète ou lune, en transport ou stationnement.",
+      "Ziel|Zum Mond: alles zum Mond dieses Planeten. Sammeln: bringt die Rohstoffe der Planeten zu einem Planeten oder Mond, per Transport oder Stationierung."
     ],
     "tour.fleet.8": [
       "Messages|Here Future says what it prepared or what is missing. Point at a button to read what it does.",
@@ -7702,15 +7724,15 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "msg.combat.against": ["{role} against {foe}", "{role} contro {foe}", "{role} contre {foe}", "{role} gegen {foe}"],
     "msg.combat.foeLosses": ["Enemy losses", "Perdite nemiche", "Pertes ennemies", "Feindliche Verluste"],
     "msg.combat.withDebris": ["with the debris {v}", "con i detriti {v}", "avec les débris {v}", "mit Trümmern {v}"],
-    "fleet.rule.offAll": ["off for every body", "spenta per tutti i corpi", "désactivée pour tous les corps", "für alle Körper aus"],
-    "fleet.rules.masters": ["On for every body", "Accese per tutti i corpi", "Activées pour tous les corps", "An für alle Körper"],
+    "fleet.rule.offAll": ["off everywhere", "spenta ovunque", "désactivée partout", "überall aus"],
+    "fleet.rules.masters": ["On for all planets and moons", "Accese per tutti i pianeti e le lune", "Activées pour toutes les planètes et lunes", "An für alle Planeten und Monde"],
     "fleet.rules.mastersHint": [
       "Off: the reserve holds nowhere, its values stay saved.",
       "Spenta: la riserva non vale da nessuna parte, i valori restano salvati.",
       "Désactivée : la réserve ne s'applique nulle part, ses valeurs restent enregistrées.",
       "Aus: Die Reserve gilt nirgends, ihre Werte bleiben gespeichert."
     ],
-    "fleet.rules.values": ["Values per body", "Valori per corpo", "Valeurs par corps", "Werte je Körper"],
+    "fleet.rules.values": ["Values per planet and moon", "Valori per pianeta e luna", "Valeurs par planète et lune", "Werte je Planet und Mond"],
     "fleet.useGroup.collect": ["Collection", "Raccolta", "Collecte", "Sammlung"],
     "fleet.useGroup.send": ["Sends", "Invii", "Envois", "Versand"],
     "fleet.useGroup.plan": ["Plan", "Piano", 0, 0],
@@ -7719,28 +7741,28 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "fleet.use.alwaysHint": ["The reserve always holds here.", "Qui la riserva vale sempre.", "Ici la réserve s'applique toujours.", "Hier gilt die Reserve immer."],
     "fleet.use.none": ["This action loads no resources.", "Questa azione non carica risorse.", "Cette action ne charge pas de ressources.", "Diese Aktion lädt keine Rohstoffe."],
     "fleet.use.foot": [
-      "The resources of levels queued in the game stay on the body in the collection and the plan. Expeditions use no reserve; the fleetsave has its own.",
-      "Le risorse dei livelli in coda nel gioco restano sul corpo nella raccolta e nel piano. La spedizione non usa riserve; il fleetsave ha le sue.",
-      "Les ressources des niveaux en file dans le jeu restent sur le corps dans la collecte et le plan. L'expédition n'utilise pas de réserve ; le fleetsave a la sienne.",
-      "Die Rohstoffe der im Spiel eingereihten Stufen bleiben bei Sammlung und Plan auf dem Körper. Expeditionen nutzen keine Reserve; der Fleetsave hat seine eigene."
+      "The resources of levels queued in the game do not leave with the collection and the plan. Expeditions use no reserve; the fleetsave has its own.",
+      "Le risorse dei livelli in coda nel gioco non partono con la raccolta e il piano. La spedizione non usa riserve; il fleetsave ha le sue.",
+      "Les ressources des niveaux en file dans le jeu ne partent pas avec la collecte et le plan. L'expédition n'utilise pas de réserve ; le fleetsave a la sienne.",
+      "Die Rohstoffe der im Spiel eingereihten Stufen fliegen bei Sammlung und Plan nicht mit. Expeditionen nutzen keine Reserve; der Fleetsave hat seine eigene."
     ],
     "fleet.copy.title": ['Copy "{rule}" of {body} to:', "Copia «{rule}» di {body} su:", "Copier « {rule} » de {body} sur :", "«{rule}» von {body} kopieren auf:"],
     "fleet.copy.srcEmpty": [
-      "This rule is empty here: copying it clears it on the bodies picked.",
-      "Qui la regola è vuota: copiarla la svuota sui corpi scelti.",
-      "Cette règle est vide ici : la copier la vide sur les corps choisis.",
-      "Diese Regel ist hier leer: Kopieren leert sie auf den gewählten Körpern."
+      "This rule is empty here: copying it clears it on the planets and moons you pick.",
+      "Qui la regola è vuota: copiarla la svuota sui pianeti e sulle lune che scegli.",
+      "Cette règle est vide ici : la copier la vide sur les planètes et lunes choisies.",
+      "Diese Regel ist hier leer: Kopieren leert sie auf den gewählten Planeten und Monden."
     ],
     "fleet.copy.saveWarn": [
-      "Galaxy and system are written out: every body will go to the same place. Leave them empty to use each body's own.",
-      "Galassia e sistema sono scritti: tutti i corpi andranno alla stessa destinazione. Lasciali vuoti per usare quelli di ciascun corpo.",
-      "Galaxie et système sont écrits : tous les corps iront au même endroit. Laisse-les vides pour utiliser ceux de chaque corps.",
-      "Galaxie und System sind eingetragen: Alle Körper fliegen zum selben Ziel. Lass sie leer, damit jeder Körper seine eigenen nutzt."
+      "Galaxy and system are written out: every fleet will go to the same place. Leave them empty so each planet and moon uses its own.",
+      "Galassia e sistema sono scritti: tutti andranno alla stessa destinazione. Lasciali vuoti perché ogni pianeta e luna usi i suoi.",
+      "Galaxie et système sont écrits : toutes les flottes iront au même endroit. Laisse-les vides pour que chaque planète et lune utilise les siens.",
+      "Galaxie und System sind eingetragen: Alle fliegen zum selben Ziel. Lass sie leer, damit jeder Planet und Mond seine eigenen nutzt."
     ],
     "fleet.copy.same": ["same", "uguale", "identique", "gleich"],
     "fleet.copy.onlyEmpty": ["Only empty", "Solo vuote", "Seulement vides", "Nur leere"],
-    "fleet.copy.go": ["Copy to the bodies picked ({n})", "Copia sui corpi scelti ({n})", "Copier sur les corps choisis ({n})", "Auf die gewählten Körper kopieren ({n})"],
-    "fleet.copy.clear": ["Clear on the bodies picked ({n})", "Svuota sui corpi scelti ({n})", "Vider sur les corps choisis ({n})", "Auf den gewählten Körpern leeren ({n})"],
+    "fleet.copy.go": ["Copy to those picked ({n})", "Copia su quelli scelti ({n})", "Copier sur la sélection ({n})", "Auf die Auswahl kopieren ({n})"],
+    "fleet.copy.clear": ["Clear on those picked ({n})", "Svuota su quelli scelti ({n})", "Vider sur la sélection ({n})", "Auf der Auswahl leeren ({n})"],
     "settings.section.look": ["Look", "Aspetto", "Apparence", "Aussehen"],
     "settings.themeHint": ["Colours and type of all of Future.", "Colori e caratteri di tutto Future.", "Couleurs et caractères de tout Future.", "Farben und Schrift von ganz Future."],
     "theme.plancia": ["Board", "Plancia", "Plateau", "Spielbrett"],
@@ -7771,41 +7793,41 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Une salle d'arcade lumières tamisées : fenêtre bleu nuit, onglets en pilule, seul l'onglet ouvert allumé en cyan.",
       "Eine Spielhalle bei gedämpftem Licht: nachtblaues Fenster, Reiter als Pillen, nur der offene Reiter leuchtet cyan."
     ],
-    "fleet.skipUseTitle": ["Where «Skip this body» holds", "Dove vale «Salta questo corpo»", "Où vaut « Sauter ce corps »", "Wo «Diesen Körper überspringen» gilt"],
+    "fleet.skipUseTitle": ["Where «Skip planet or moon» holds", "Dove vale «Salta pianeta o luna»", "Où vaut « Sauter planète ou lune »", "Wo «Planet oder Mond überspringen» gilt"],
     "fleet.skipUse.expedition": ["Expeditions", "Spedizioni", "Expéditions", "Expeditionen"],
     "fleet.skipUse.fleetsave": ["Fleetsave", 0, 0, 0],
     "fleet.skipUse.collect": ["Collect", "Accentra", "Collecte", "Sammeln"],
     "fleet.skipUse.none": ["no round", "nessun giro", "aucun tour", "keine Runde"],
     "settings.skipUse.expedition": [
-      "The expedition round passes over the marked bodies.",
-      "Il giro delle spedizioni passa oltre i corpi segnati.",
-      "Le tour des expéditions saute les corps marqués.",
-      "Die Expeditionsrunde lässt die markierten Körper aus."
+      "The expedition round passes over the marked planets and moons.",
+      "Il giro delle spedizioni passa oltre i pianeti e le lune segnati.",
+      "Le tour des expéditions saute les planètes et lunes marquées.",
+      "Die Expeditionsrunde lässt die markierten Planeten und Monde aus."
     ],
     "settings.skipUse.fleetsave": [
-      "The fleetsave round passes over the marked bodies.",
-      "Il giro del fleetsave passa oltre i corpi segnati.",
-      "Le tour du fleetsave saute les corps marqués.",
-      "Die Fleetsave-Runde lässt die markierten Körper aus."
+      "The fleetsave round passes over the marked planets and moons.",
+      "Il giro del fleetsave passa oltre i pianeti e le lune segnati.",
+      "Le tour du fleetsave saute les planètes et lunes marquées.",
+      "Die Fleetsave-Runde lässt die markierten Planeten und Monde aus."
     ],
     "settings.skipUse.collect": ["Transport and deploy, on planets and moons.", "Trasporto e schieramento, su pianeti e lune.", "Transport et stationnement, sur planètes et lunes.", "Transport und Stationierung, auf Planeten und Monden."],
     "fleet.skipUse.holds": [
-      "On: this round skips the marked bodies. Tap to stop skipping them.",
-      "Acceso: questo giro salta i corpi segnati. Tocca per non saltarli.",
-      "Activé : ce tour saute les corps marqués. Touchez pour ne plus les sauter.",
-      "An: diese Runde lässt die markierten Körper aus. Tippen, um sie nicht mehr auszulassen."
+      "On: this round skips the marked planets and moons. Tap to stop skipping them.",
+      "Acceso: questo giro salta i pianeti e le lune segnati. Tocca per non saltarli.",
+      "Activé : ce tour saute les planètes et lunes marquées. Touchez pour ne plus les sauter.",
+      "An: diese Runde lässt die markierten Planeten und Monde aus. Tippen, um sie nicht mehr auszulassen."
     ],
     "fleet.skipUse.free": [
-      "Off: this round also opens the marked bodies. Tap to skip them.",
-      "Spento: questo giro passa anche dai corpi segnati. Tocca per saltarli.",
-      "Désactivé : ce tour passe aussi par les corps marqués. Touchez pour les sauter.",
-      "Aus: diese Runde öffnet auch die markierten Körper. Tippen, um sie auszulassen."
+      "Off: this round also opens the marked planets and moons. Tap to skip them.",
+      "Spento: questo giro passa anche dai pianeti e dalle lune segnati. Tocca per saltarli.",
+      "Désactivé : ce tour passe aussi par les planètes et lunes marquées. Touchez pour les sauter.",
+      "Aus: diese Runde öffnet auch die markierten Planeten und Monde. Tippen, um sie auszulassen."
     ],
     "fleet.skipUse.foot": [
-      "A body to skip is marked in the fleet bar, on that planet or moon.",
-      "Il corpo da saltare si segna nella barra della flotta, su quel pianeta o luna.",
-      "Le corps à sauter se marque dans la barre de la flotte, sur cette planète ou lune.",
-      "Ein auszulassender Körper wird in der Flottenleiste markiert, auf diesem Planeten oder Mond."
+      "A planet or moon to skip is marked in the fleet bar, while you are on it.",
+      "Un pianeta o una luna da saltare si segna nella barra della flotta, quando sei lì.",
+      "Une planète ou lune à sauter se marque dans la barre de la flotte, quand tu y es.",
+      "Ein auszulassender Planet oder Mond wird in der Flottenleiste markiert, wenn du dort bist."
     ],
     "shortcut.fleet": ["Open the fleet", "Apri la flotta", "Ouvrir la flotte", "Flotte öffnen"],
     "touch.fleet": ["Fleet", "Flotta", "Flotte", "Flotte"],
@@ -18658,7 +18680,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       cell.setAttribute("role", "cell");
       const holds = settings.skipIn.includes(use);
       cell.append(
-        switchButton(doc, `${t("fleet.rule.skipHere")}: ${t(`fleet.skipUse.${use}`)}`, holds, () => set2({ skipIn: holds ? settings.skipIn.filter((u) => u !== use) : [...settings.skipIn, use] }), t(holds ? "fleet.skipUse.holds" : "fleet.skipUse.free"))
+        switchButton(doc, `${t("fleet.rule.skip")}: ${t(`fleet.skipUse.${use}`)}`, holds, () => set2({ skipIn: holds ? settings.skipIn.filter((u) => u !== use) : [...settings.skipIn, use] }), t(holds ? "fleet.skipUse.holds" : "fleet.skipUse.free"))
       );
       row3.append(name, cell);
       skips.append(row3);
@@ -19648,14 +19670,16 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   function skipSwitch(o, redraw) {
     const { doc, t } = o;
     const skipped = loadSettings(o.store).skipBodies.includes(o.bodyId);
-    const b = ruleSwitch(doc, t("fleet.rule.skipShort"), skipped, () => {
+    const moon = isMoon(o.bodies, o.bodyId);
+    const here = t(moon ? "fleet.rule.skipHereMoon" : "fleet.rule.skipHere");
+    const b = ruleSwitch(doc, t(moon ? "fleet.rule.skipShortMoon" : "fleet.rule.skipShort"), skipped, () => {
       const now = loadSettings(o.store);
       const others = now.skipBodies.filter((id) => id !== o.bodyId);
       o.store.set(SETTINGS_KEY, { ...now, skipBodies: skipped ? others : [...others, o.bodyId] });
       redraw();
     });
-    b.setAttribute("aria-label", t("fleet.rule.skipHere"));
-    b.title = `${t("fleet.rule.skipHere")}: ${skipped ? t("fleet.on") : t("fleet.off")}. ${t("fleet.rule.skipHint", { uses: skipUsesText(o.t, loadSettings(o.store).skipIn) })}`;
+    b.setAttribute("aria-label", here);
+    b.title = `${here}: ${skipped ? t("fleet.on") : t("fleet.off")}. ${t("fleet.rule.skipHint", { uses: skipUsesText(o.t, loadSettings(o.store).skipIn) })}`;
     return b;
   }
   function renderFleetTools(o) {
@@ -24128,7 +24152,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
     const wrap = h2("div", "table-wrap");
     const table = h2("table", "matrix");
     const hr = h2("tr");
-    hr.append(h2("th", "name", t("dash.colBody")));
+    hr.append(h2("th", "name", t(bodies.length && bodies.every((b) => b.type === "moon") ? "dash.moon" : "dash.colBody")));
     for (const id of ids) {
       const th = h2("th", "num col");
       th.append(ctx.pic(id, 30) ?? h2("span", "col-name", ctx.name(id)));

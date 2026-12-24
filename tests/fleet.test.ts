@@ -897,7 +897,7 @@ describe('rules window', () => {
     // The whole tab is drawn again with the new state.
     const plan = [...root.querySelectorAll('.fut-fuses:not(.one) .fut-fuse:not(.head):not(.sect)')][4]!;
     expect(plan.querySelector('.switch')!.getAttribute('aria-checked')).toBe('false');
-    // «Dove vale Salta questo corpo»: expeditions on by default, fleetsave and collections one tap away.
+    // «Dove vale Salta pianeta o luna»: expeditions on by default, fleetsave and collections one tap away.
     const skipRows = () => [...root.querySelectorAll<HTMLButtonElement>('.fut-fuses.one .switch')];
     expect(skipRows().map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
     skipRows()[1]!.click();
@@ -1193,8 +1193,10 @@ describe('skip in the expedition round', () => {
     expect(went[0]).toContain('cp=13');
     expect(went[0]).toContain('futmode=expedition');
     // The switch on this body adds it to the list, pressing again takes it off.
-    const sw = () => [...doc.querySelectorAll<HTMLButtonElement>('.fut-fround .fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHere')!;
+    const sw = () => [...doc.querySelectorAll<HTMLButtonElement>('.fut-fround .fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHereMoon')!;
     expect(sw().getAttribute('aria-checked')).toBe('false');
+    // On a moon it says moon; on a planet, planet.
+    expect(sw().textContent).toBe('fleet.rule.skipShortMoon');
     sw().click();
     expect(store.get<{ skipBodies: number[] }>('fleet.settings', { skipBodies: [] }).skipBodies).toEqual([12, 11]);
     sw().click();
@@ -1294,7 +1296,7 @@ describe('fleet page without ships', () => {
     const strip = doc.querySelector('#fleet1 > .fut-freserves')!;
     expect(bar.nextElementSibling).toBe(strip);
     expect(strip.nextElementSibling?.id).toBe('warning');
-    const sw = [...bar.querySelectorAll<HTMLButtonElement>('.fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHere')!;
+    const sw = [...bar.querySelectorAll<HTMLButtonElement>('.fut-fchip')].find((b) => b.getAttribute('aria-label') === 'fleet.rule.skipHereMoon')!;
     sw.click();
     expect(store.get<{ skipBodies: number[] }>('fleet.settings', { skipBodies: [] }).skipBodies).toEqual([12]);
     // Redrawn once, not twice; Salta goes round to the first moon.

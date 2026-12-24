@@ -3,6 +3,7 @@ import it_ from '../src/i18n/it.json';
 import en from '../src/i18n/en.json';
 import fr from '../src/i18n/fr.json';
 import de from '../src/i18n/de.json';
+import { NEWS } from '../src/data/news';
 import { detectLocale, translator } from '../src/core/i18n';
 import { LANGS, oneLanguage, textRows, withoutSame } from '../scripts/same-text.mjs';
 
@@ -36,6 +37,16 @@ describe('i18n', () => {
     expect(detectLocale(document)).toBe('it');
     document.head.innerHTML = '<meta name="ogame-language" content="de">';
     expect(detectLocale(document)).toBe('de');
+  });
+
+  it('says planet and moon like the game, never «body» (Nicola, 2026-12-24)', () => {
+    const word = { it: /\bcorp[oi]\b/i, en: /\bbod(y|ies)\b/i, fr: /\bcorps\b/i, de: /k(ö|o)rper/i };
+    // {body} is a placeholder: a planet's or moon's name goes there.
+    const dicts: Record<keyof typeof word, Record<string, string>> = { it: it_, en, fr, de };
+    for (const l of LANGS as (keyof typeof word)[]) {
+      const texts = [...Object.entries(dicts[l]), ...NEWS.flatMap((n) => n.items.map((i) => [`news ${n.version}`, i[1][l]] as [string, string]))];
+      expect(texts.filter(([, v]) => word[l].test(v.replace(/\{\w+\}/g, ''))).map(([k]) => `${l} ${k}`)).toEqual([]);
+    }
   });
 
   it('fills placeholders', () => {
