@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.43.2
+// @version      1.43.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3860,6 +3860,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.43.3",
+      date: "2026-12-24",
+      items: [
+        ["fix", {
+          it: "Diario, scheda Orion: scorrendo, il riepilogo a sinistra non finisce più sopra la tabella delle anomalie.",
+          en: "Journal, Orion tab: when you scroll, the summary on the left no longer ends up over the table of anomalies.",
+          fr: "Journal, onglet Orion : en faisant défiler, le résumé à gauche ne passe plus par-dessus le tableau des anomalies.",
+          de: "Tagebuch, Reiter Orion: Beim Scrollen liegt die Übersicht links nicht mehr über der Tabelle der Anomalien."
+        }]
+      ]
+    },
+    {
       version: "1.43.2",
       date: "2026-12-24",
       items: [
@@ -3988,18 +4000,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "What you delete on another device can be put back from Settings, Sync. Update Future on all your devices.",
           fr: "Ce que tu supprimes sur un autre appareil peut être remis depuis Réglages, Synchro. Mets Future à jour sur tous tes appareils.",
           de: "Was du auf einem anderen Gerät löschst, lässt sich in den Einstellungen unter Sync zurückholen. Aktualisiere Future auf allen Geräten."
-        }]
-      ]
-    },
-    {
-      version: "1.40.1",
-      date: "2026-12-24",
-      items: [
-        ["better", {
-          it: "L’opzione che chiude il testo del gioco nella posta non è più nel Diario: la trovi in Impostazioni, Posta e spiate.",
-          en: "The option that folds the game’s text in the inbox is no longer in the Journal: find it in Settings, Inbox and spying.",
-          fr: "L’option qui replie le texte du jeu dans la messagerie n’est plus dans le Journal : elle est dans Réglages, « Messagerie et espionnage ».",
-          de: "Die Option, die den Spieltext im Postfach einklappt, ist nicht mehr im Tagebuch: Sie steht in den Einstellungen unter „Posteingang und Spionage“."
         }]
       ]
     }
@@ -26837,11 +26837,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .periods .tab:hover { background: var(--hover); }
 .periods .tab[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
 
-.panel > .sheet { flex: 1; min-height: 0; display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: 1fr auto; margin: 12px 12px 0; overflow-y: auto; overscroll-behavior: contain; background: ${themed("zone-fill")}; border-radius: ${themed("zone-radius")}; outline: ${themed("zone-outline")}; outline-offset: -1px; box-shadow: ${themed("zone-shadow")}; }
+.panel > .sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 12px 12px 0; overflow-y: auto; overscroll-behavior: contain; background: ${themed("zone-fill")}; border-radius: ${themed("zone-radius")}; outline: ${themed("zone-outline")}; outline-offset: -1px; box-shadow: ${themed("zone-shadow")}; }
+.pair { flex: 1 0 auto; display: grid; grid-template-columns: 264px minmax(0, 1fr); }
 .side { position: sticky; top: 0; align-self: start; min-width: 0; }
 .main { min-width: 0; border-left: 1px solid var(--line); }
-.main:not(:last-child) { padding-bottom: 8px; }
-.wide { grid-column: 1 / -1; min-width: 0; border-top: 1px solid var(--line); }
+.pair:not(:last-child) .main { padding-bottom: 8px; }
+.wide { flex: none; min-width: 0; border-top: 1px solid var(--line); }
 .sec { padding: 16px; min-width: 0; }
 .side .sec + .sec { border-top: 1px solid var(--line); }
 .main .sec + .sec { padding-top: 8px; }
@@ -26849,7 +26850,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 .card-head h3 { margin: 0; }
 .card-head .act { height: 24px; padding: 0 8px; }
 .none { margin: 0; color: var(--muted); }
-.nothing { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 96px 24px; text-align: center; color: var(--text-2); }
+.nothing { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 96px 24px; text-align: center; color: var(--text-2); }
 .nothing p { max-width: 380px; margin: 0; }
 .nothing .pic.big { width: 72px; height: 72px; }
 
@@ -26933,7 +26934,8 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
 .acts { display: flex; flex-wrap: wrap; gap: 8px; }
 
 @container (max-width: 640px) {
-  .panel > .sheet { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; flex: none; overflow: visible; }
+  .panel > .sheet { flex: none; overflow: visible; }
+  .pair { grid-template-columns: minmax(0, 1fr); }
   .side { position: static; }
   .main { border-left: 0; border-top: 1px solid var(--line); }
   .backdrop .kinds.tabs { padding: 4px 4px 0; gap: 2px; }
@@ -26947,7 +26949,6 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
   .nothing { padding: 48px 24px; }
 }
 @container (min-width: 320px) and (max-width: 640px) { .res-tiles { grid-template-columns: repeat(3, auto); justify-content: space-between; } .res-tile { grid-template-columns: 16px auto; gap: 0 8px; } .res-tile .gi { grid-row: 1 / 3; } .res-tile .rt-k { font-size: 12px; line-height: 16px; } }
-.deep { grid-column: 1 / -1; }
 .deep table.rt { table-layout: fixed; }
 .deep .rt th { color: var(--text-2); padding: 0 6px 6px; border-bottom: 1px solid var(--line-strong); }
 .deep .rt th[class*="rar-"] { color: var(--rar); font-weight: 500; }
@@ -27418,7 +27419,9 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
         side.append(...view2.side);
         const main2 = h("div", "main");
         main2.append(...view2.main);
-        sheet.append(side, main2);
+        const pair = h("div", "pair");
+        pair.append(side, main2);
+        sheet.append(pair);
         if (view2.wide) {
           const wide = h("div", "wide");
           wide.append(...view2.wide);

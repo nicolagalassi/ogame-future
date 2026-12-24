@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.43.3',
+    date: '2026-12-24',
+    items: [
+      ['fix', {
+        it: 'Diario, scheda Orion: scorrendo, il riepilogo a sinistra non finisce più sopra la tabella delle anomalie.',
+        en: 'Journal, Orion tab: when you scroll, the summary on the left no longer ends up over the table of anomalies.',
+        fr: 'Journal, onglet Orion : en faisant défiler, le résumé à gauche ne passe plus par-dessus le tableau des anomalies.',
+        de: 'Tagebuch, Reiter Orion: Beim Scrollen liegt die Übersicht links nicht mehr über der Tabelle der Anomalien.',
+      }],
+    ],
+  },
+  {
     version: '1.43.2',
     date: '2026-12-24',
     items: [
@@ -144,18 +156,6 @@ export const NEWS: NewsEntry[] = [
         en: 'What you delete on another device can be put back from Settings, Sync. Update Future on all your devices.',
         fr: 'Ce que tu supprimes sur un autre appareil peut être remis depuis Réglages, Synchro. Mets Future à jour sur tous tes appareils.',
         de: 'Was du auf einem anderen Gerät löschst, lässt sich in den Einstellungen unter Sync zurückholen. Aktualisiere Future auf allen Geräten.',
-      }],
-    ],
-  },
-  {
-    version: '1.40.1',
-    date: '2026-12-24',
-    items: [
-      ['better', {
-        it: 'L’opzione che chiude il testo del gioco nella posta non è più nel Diario: la trovi in Impostazioni, Posta e spiate.',
-        en: 'The option that folds the game’s text in the inbox is no longer in the Journal: find it in Settings, Inbox and spying.',
-        fr: 'L’option qui replie le texte du jeu dans la messagerie n’est plus dans le Journal : elle est dans Réglages, « Messagerie et espionnage ».',
-        de: 'Die Option, die den Spieltext im Postfach einklappt, ist nicht mehr im Tagebuch: Sie steht in den Einstellungen unter „Posteingang und Spionage“.',
       }],
     ],
   },

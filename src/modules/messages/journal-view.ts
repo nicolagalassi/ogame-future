@@ -522,7 +522,9 @@ export function openJournal(o: JournalOptions): void {
       side.append(...view.side);
       const main = h('div', 'main');
       main.append(...view.main);
-      sheet.append(side, main);
+      const pair = h('div', 'pair');
+      pair.append(side, main);
+      sheet.append(pair);
       if (view.wide) {
         const wide = h('div', 'wide');
         wide.append(...view.wide);

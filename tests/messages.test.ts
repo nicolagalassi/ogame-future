@@ -803,7 +803,8 @@ describe('journal: the day\'s total of every source', () => {
     for (const [tab, result, made] of [['Totale', '−200MSU', 3], ['Spedizioni', '+1,3kMSU', 2], ['Raid', '−1,5kMSU', 2], ['Artefatti', '+3artefatti', 1]] as const) {
       [...root.querySelectorAll<HTMLElement>('.kinds .tab')].find((b) => b.querySelector('.tab-k')!.textContent === tab)!.click();
       expect(root.querySelector('h2')!.textContent).toBe('Diario');
-      expect([...root.querySelector('.sheet')!.children].map((x) => x.className)).toEqual(['side', 'main']);
+      expect([...root.querySelector('.sheet')!.children].map((x) => x.className)).toEqual(['pair']);
+      expect([...root.querySelector('.pair')!.children].map((x) => x.className)).toEqual(['side', 'main']);
       expect([...root.querySelector('.side')!.children].slice(0, 2).map((x) => x.className)).toEqual(['sec hero', 'sec lines']);
       expect(root.querySelector('.hero-v')!.textContent).toBe(result);
       expect(root.querySelectorAll('.lines .ln')).toHaveLength(made);

@@ -28,11 +28,13 @@ export const JOURNAL_CSS = `
 .periods .tab[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
 
 /* One sheet: the result on the left, always in sight; its details on the right; what needs the whole width below. */
-.panel > .sheet { flex: 1; min-height: 0; display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: 1fr auto; margin: 12px 12px 0; overflow-y: auto; overscroll-behavior: contain; background: ${themed('zone-fill')}; border-radius: ${themed('zone-radius')}; outline: ${themed('zone-outline')}; outline-offset: -1px; box-shadow: ${themed('zone-shadow')}; }
+.panel > .sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 12px 12px 0; overflow-y: auto; overscroll-behavior: contain; background: ${themed('zone-fill')}; border-radius: ${themed('zone-radius')}; outline: ${themed('zone-outline')}; outline-offset: -1px; box-shadow: ${themed('zone-shadow')}; }
+/* The result and its details in a row of their own: the result stays in sight until that row ends, never over the zone below. */
+.pair { flex: 1 0 auto; display: grid; grid-template-columns: 264px minmax(0, 1fr); }
 .side { position: sticky; top: 0; align-self: start; min-width: 0; }
 .main { min-width: 0; border-left: 1px solid var(--line); }
-.main:not(:last-child) { padding-bottom: 8px; }
-.wide { grid-column: 1 / -1; min-width: 0; border-top: 1px solid var(--line); }
+.pair:not(:last-child) .main { padding-bottom: 8px; }
+.wide { flex: none; min-width: 0; border-top: 1px solid var(--line); }
 .sec { padding: 16px; min-width: 0; }
 .side .sec + .sec { border-top: 1px solid var(--line); }
 .main .sec + .sec { padding-top: 8px; }
@@ -40,7 +42,7 @@ export const JOURNAL_CSS = `
 .card-head h3 { margin: 0; }
 .card-head .act { height: 24px; padding: 0 8px; }
 .none { margin: 0; color: var(--muted); }
-.nothing { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 96px 24px; text-align: center; color: var(--text-2); }
+.nothing { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 96px 24px; text-align: center; color: var(--text-2); }
 .nothing p { max-width: 380px; margin: 0; }
 .nothing .pic.big { width: 72px; height: 72px; }
 
@@ -130,7 +132,8 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
 
 /* Narrow: one column, the result first; the sources as five equal tabs, always all in sight. */
 @container (max-width: 640px) {
-  .panel > .sheet { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; flex: none; overflow: visible; }
+  .panel > .sheet { flex: none; overflow: visible; }
+  .pair { grid-template-columns: minmax(0, 1fr); }
   .side { position: static; }
   .main { border-left: 0; border-top: 1px solid var(--line); }
   .backdrop .kinds.tabs { padding: 4px 4px 0; gap: 2px; }
@@ -147,7 +150,6 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
 /* Expeditions in depth: the rarity columns in their colours, each count with its share of the row under it. */
 /* In depth: two tables with the same columns (the name, then common, rare, epic and the total). Each outcome is a
    block with a line above it; what it splits into hangs from it on a tree line, smaller; the total closes the table. */
-.deep { grid-column: 1 / -1; }
 .deep table.rt { table-layout: fixed; }
 .deep .rt th { color: var(--text-2); padding: 0 6px 6px; border-bottom: 1px solid var(--line-strong); }
 .deep .rt th[class*="rar-"] { color: var(--rar); font-weight: 500; }
