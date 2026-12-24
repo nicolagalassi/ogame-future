@@ -7,6 +7,9 @@ import { exportBackup } from '../src/core/backup';
 import { MemoryStore } from '../src/core/storage';
 import { accountsHere, applyInbox, chooseAccount, inboxNames, followOpenAccount, forgetAccount, hiddenName, joinSync, leaveSync, loadSyncState, markWrites, MARK_PREFIX, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
 import { parseRequest, Vault, type Sql } from '../sync/vault';
+import { Store } from '../src/core/storage';
+import { noteErased } from '../src/engines/erased';
+import { removedAt, restoreRemoved } from '../src/data/device-sync';
 
 const GAME = 'https://s1-it.ogame.gameforge.com';
 const NS = 'future:s1-it.ogame.gameforge.com:42:';
@@ -568,7 +571,7 @@ describe('a sync reads only the keys written since the last one', () => {
     expect(read.mock.calls.filter(([k]) => k === `${NS}exp.journal`)).toHaveLength(0);
     // Written through the store: marked, read, and sent.
     pc.kv.set(`${NS}fleet.settings`, { speed: 9 });
-    expect(pc.kv.get(MARK_PREFIX + `${NS}fleet.settings`, 0)).toBe(1);
+    expect(pc.kv.get(MARK_PREFIX + `${NS}fleet.settings`, 0)).toBeGreaterThan(0);
     pc.tick(SYNC_EVERY);
     expect((await runSync(pc, 'page-load')).sent).toBe(1);
     expect(pc.kv.get(MARK_PREFIX + `${NS}fleet.settings`, 0)).toBe(0);
@@ -596,7 +599,7 @@ describe('a sync reads only the keys written since the last one', () => {
     down = true;
     pc.tick(SYNC_EVERY);
     expect((await runSync(d, 'page-load')).ok).toBe(false);
-    expect(pc.kv.get(MARK_PREFIX + `${NS}fleet.settings`, 0)).toBe(1);
+    expect(pc.kv.get(MARK_PREFIX + `${NS}fleet.settings`, 0)).toBeGreaterThan(0);
     down = false;
     pc.tick(SYNC_EVERY);
     expect((await runSync(d, 'page-load')).sent).toBe(1);
@@ -722,5 +725,120 @@ describe('a sync never holds the page and never starts over', () => {
     expect(sent).toBe(1);
     expect(pages).toBeGreaterThan(3);
     expect(pages).toBeLessThan(50);
+  });
+});
+
+describe('nothing is lost that the player did not delete (issues 477, 478)', () => {
+  const [J, H, A, F, M] = ['exp.journal', 'account.history', 'orion.archive', 'fleet.settings', 'marks'].map((k) => NS + k) as [string, string, string, string, string];
+  const rec = (at: number, more = {}) => ({ at, kind: 'exp', res: { metal: at }, ...more });
+  const day = (n: number) => ({ day: `2026-11-${String(n).padStart(2, '0')}`, at: n, points: n, rank: 1, prodDay: 1, fleet: 1 });
+  const anomaly = (id: string) => ({ id, status: 'running', collections: [], lastSeen: 1, endedAt: 0, firstSeen: 1, wave: 1 });
+  const archive = (ids: string[]) => ({ entries: Object.fromEntries(ids.map((id) => [id, anomaly(id)])), fuel: [], battles: {}, rewards: {} });
+  /** Two devices alike. `raw`: the browser's own store, where a value can vanish without Future's doing. */
+  async function pair(seed: Record<string, unknown>) {
+    const srv = server();
+    const make = () => {
+      const raw = new MemoryStore();
+      const d = device(srv);
+      return { ...d, raw, kv: markWrites(raw, d.now) };
+    };
+    const pc = make();
+    const phone = make();
+    for (const [k, v] of Object.entries(seed)) pc.kv.set(k, v);
+    await startSync(pc);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    return { pc, phone };
+  }
+  type Dev = Awaited<ReturnType<typeof pair>>['pc'];
+  const later = async (...ds: Dev[]) => {
+    for (let i = 0; i < 3; i++) {
+      for (const d of ds) {
+        d.tick(25 * 3_600_000);
+        await runSync(d, 'user-sync');
+      }
+    }
+  };
+  const idsOn = (d: Dev) => Object.keys(d.kv.get(J, {})).sort();
+
+  it('a value the browser lost comes back from the other device, and empties nobody', async () => {
+    const seed = { [J]: { a: rec(1), b: rec(2) }, [H]: [day(1), day(2)], [A]: archive(['x']), [F]: { speed: 7 }, [M]: { players: { p1: { c: 'red' } } } };
+    const { pc, phone } = await pair(seed);
+    for (const k of Object.keys(seed)) phone.raw.delete(k);
+    await later(phone, pc);
+    for (const d of [pc, phone]) for (const [k, v] of Object.entries(seed)) expect(d.kv.get(k, null)).toEqual(v);
+  });
+
+  it('lost and then written again: what was there joins what is new', async () => {
+    const { pc, phone } = await pair({ [J]: { a: rec(1), b: rec(2) }, [H]: [day(1), day(2)], [M]: { players: { p1: { c: 'red' } } } });
+    for (const k of [J, H, M]) phone.raw.delete(k);
+    phone.kv.set(J, { c: rec(3) });
+    phone.kv.set(H, [day(3)]);
+    phone.kv.set(M, { players: { p2: { c: 'blue' } } });
+    await later(phone, pc);
+    for (const d of [pc, phone]) {
+      expect(idsOn(d)).toEqual(['a', 'b', 'c']);
+      expect(d.kv.get<unknown[]>(H, [])).toHaveLength(3);
+      expect(d.kv.get(M, null)).toEqual({ players: { p1: { c: 'red' }, p2: { c: 'blue' } } });
+    }
+  });
+
+  it('the browser kept an older journal: the expeditions of its last write come back', async () => {
+    const { pc, phone } = await pair({ [J]: { a: rec(1) } });
+    phone.kv.set(J, { a: rec(1), b: rec(2) });
+    await later(phone, pc);
+    phone.raw.set(J, { a: rec(1) });
+    await later(phone, pc);
+    expect([idsOn(pc), idsOn(phone)]).toEqual([['a', 'b'], ['a', 'b']]);
+  });
+
+  it('what the player deletes is deleted everywhere, with a copy to put back; what is logged later stays', async () => {
+    const { pc, phone } = await pair({ [J]: { a: rec(1), b: rec(2) }, [A]: archive(['x', 'y']) });
+    phone.tick(1000);
+    noteErased(new Store(phone.kv, NS.slice(0, -1)), 'exp.journal', phone.now());
+    phone.kv.set(J, {});
+    noteErased(new Store(phone.kv, NS.slice(0, -1)), 'orion.archive', phone.now(), ['y']);
+    phone.kv.set(A, archive(['x']));
+    pc.kv.set(J, { a: rec(1), b: rec(2), c: rec(pc.now() + 9) });
+    await later(phone, pc);
+    for (const d of [pc, phone]) {
+      expect(idsOn(d)).toEqual(['c']);
+      expect(Object.keys(d.kv.get(A, archive([])).entries)).toEqual(['x']);
+    }
+    expect(removedAt(phone.kv)).toBe(0);
+    expect(removedAt(pc.kv)).toBeGreaterThan(0);
+    expect(restoreRemoved(pc.kv)).toBe(2);
+    expect(removedAt(pc.kv)).toBe(0);
+    await later(pc, phone);
+    for (const d of [pc, phone]) {
+      expect(idsOn(d)).toEqual(['a', 'b', 'c']);
+      expect(Object.keys(d.kv.get(A, archive([])).entries).sort()).toEqual(['x', 'y']);
+    }
+  });
+
+  it('the same report read by two devices: the fuller one stays, whoever syncs first', async () => {
+    for (const fullOnPc of [true, false]) {
+      const { pc, phone } = await pair({ [J]: {} });
+      const full = rec(1, { ships: { 204: 5 } });
+      pc.kv.set(J, { a: fullOnPc ? full : rec(1) });
+      phone.kv.set(J, { a: fullOnPc ? rec(1) : full });
+      await later(pc, phone);
+      expect([pc.kv.get(J, {}), phone.kv.get(J, {})]).toEqual([{ a: full }, { a: full }]);
+    }
+  });
+
+  it('the same setting changed on two devices: the later choice stays, whoever syncs first', async () => {
+    for (const phoneFirst of [true, false]) {
+      const { pc, phone } = await pair({ [F]: { speed: 5 }, [`${NS}planetMenu.mode`]: 'auto' });
+      pc.kv.set(F, { speed: 7 });
+      pc.kv.set(`${NS}planetMenu.mode`, 'wide');
+      phone.tick(60_000);
+      phone.kv.set(F, { speed: 9 });
+      phone.kv.set(`${NS}planetMenu.mode`, 'narrow');
+      await later(...(phoneFirst ? [phone, pc] : [pc, phone]));
+      for (const d of [pc, phone]) {
+        expect(d.kv.get(F, null)).toEqual({ speed: 9 });
+        expect(d.kv.get(`${NS}planetMenu.mode`, null)).toBe('narrow');
+      }
+    }
   });
 });

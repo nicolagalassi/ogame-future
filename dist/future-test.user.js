@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.40.1
+// @version      1.40.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1091,8 +1091,8 @@
     const data = res.ok ? await res.json().catch(() => null) : null;
     const rows = rowsOf(data);
     const planets = res.ok ? parseOsyncPlanets(data, playerId) : [];
-    const first = rows[0];
-    const fields = first && typeof first === "object" ? Object.keys(first) : data && typeof data === "object" && !Array.isArray(data) ? Object.keys(data) : [];
+    const first2 = rows[0];
+    const fields = first2 && typeof first2 === "object" ? Object.keys(first2) : data && typeof data === "object" && !Array.isArray(data) ? Object.keys(data) : [];
     note({ at: now, status: res.status, rows: rows.length, planets: planets.length }, fields.slice(0, 20));
     return res.ok ? planets : null;
   }
@@ -1130,8 +1130,8 @@
     const d = data;
     const rows = Array.isArray(d) ? d : ["notes", "targets", "items", "data"].map((k) => d?.[k]).find(Array.isArray) ?? [];
     const targets = res.ok ? parseOsyncTargets(data) : [];
-    const first = rows[0];
-    const fields = first && typeof first === "object" ? Object.keys(first) : d && typeof d === "object" && !Array.isArray(d) ? Object.keys(d) : [];
+    const first2 = rows[0];
+    const fields = first2 && typeof first2 === "object" ? Object.keys(first2) : d && typeof d === "object" && !Array.isArray(d) ? Object.keys(d) : [];
     deps.store.set(OSYNC_TARGETS_LAST_KEY, { at: now, status: res.status, rows: rows.length, targets: targets.length, fields: fields.slice(0, 20) });
     if (!res.ok) return { ok: false, message: res.status === 401 ? "no-token" : `HTTP ${res.status}`, targets: [] };
     return { ok: true, message: "", targets };
@@ -1491,7 +1491,7 @@
   var PREFIX = "future:";
   var VERSION = 1;
   var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox"];
-  var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`)) || key2.startsWith("future:sync.inbox:") || key2.startsWith("future:sync.dirty:");
+  var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`)) || ["inbox", "dirty", "gone", "kept"].some((s) => key2.startsWith(`future:sync.${s}:`));
   var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}` || key2.endsWith(":exp.recent");
   function exportBackup(kv, now) {
     const data = {};
@@ -1502,7 +1502,7 @@
     if (!file || file.app !== "future" || file.version !== VERSION || !file.data || typeof file.data !== "object" || Array.isArray(file.data)) return null;
     return Object.fromEntries(Object.entries(file.data).filter(([k]) => k.startsWith(PREFIX) && !deviceOnly(k)));
   }
-  function importBackup(kv, text, merge = (_key, _mine, theirs) => theirs, only) {
+  function importBackup(kv, text, merge = (_key, _mine, theirs) => theirs, only2) {
     let file;
     try {
       file = JSON.parse(text);
@@ -1511,7 +1511,7 @@
     }
     const data = dataOf(file);
     if (!data) throw new Error("backup: not a Future backup");
-    const entries = Object.entries(data).filter(([key2]) => !only || only(key2));
+    const entries = Object.entries(data).filter(([key2]) => !only2 || only2(key2));
     for (const [key2, value] of entries) kv.set(key2, merge(key2, kv.get(key2, void 0), value));
     return entries.length;
   }
@@ -2326,22 +2326,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       else groups.push([s]);
     }
     return groups.map((g) => {
-      const first = g[0];
+      const first2 = g[0];
       const last2 = g[g.length - 1];
       const status = g.some((s) => s.report) ? "collected" : now - last2.at < INFERRED_GAP ? "running" : "expired";
       return {
-        id: g.find((s) => s.id)?.id || `inbox:${first.coords}:${first.at}`,
+        id: g.find((s) => s.id)?.id || `inbox:${first2.coords}:${first2.at}`,
         name: "",
-        coords: first.coords,
+        coords: first2.coords,
         level: 0,
         stars: 0,
         mode: "",
         kind: "",
-        spawnedAt: first.at,
+        spawnedAt: first2.at,
         wave: 0,
         waves: 0,
         located: true,
-        firstSeen: first.at,
+        firstSeen: first2.at,
         lastSeen: last2.at,
         status,
         endedAt: status === "running" ? 0 : last2.at,
@@ -2620,6 +2620,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
     return out;
   };
+  var figures = (v) => v && typeof v === "object" ? Object.values(v).reduce((n, x) => n + figures(x), 0) : v === void 0 ? 0 : 1;
   function mergeJournal(mine, theirs) {
     const next = { ...theirs, ...mine };
     const summaries = Object.keys(next).filter(summaryOf);
@@ -2635,6 +2636,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
     }
     for (const [id, e] of Object.entries(theirs)) {
+      const own2 = mine[id];
+      if (own2 && next[id] && isMap(e) && figures({ ...e, share: 0 }) > figures({ ...own2, share: 0 })) next[id] = own2.share ? { ...e, share: own2.share } : e;
       const kept = next[id];
       if (isMap(e) && isMap(e.share) && isTime(e.share.at) && kept && (!kept.share || e.share.at > kept.share.at)) next[id] = { ...kept, share: e.share };
     }
@@ -2717,6 +2720,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return merge && mine !== void 0 && mine !== null ? merge(mine, theirs) : theirs;
   }
 
+  // src/engines/erased.ts
+  var ERASED_KEY = "synced.erased";
+  var EMPTIED_KEY = "sync.emptied";
+  var ALL = "*";
+  var isMap2 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  function loadErased(value) {
+    const out = {};
+    if (!isMap2(value)) return out;
+    for (const [key2, ids] of Object.entries(value)) {
+      if (isMap2(ids)) out[key2] = Object.fromEntries(Object.entries(ids).filter((e) => typeof e[1] === "number"));
+    }
+    return out;
+  }
+  function joinErased(...lists) {
+    const out = {};
+    for (const list of lists) {
+      for (const [key2, ids] of Object.entries(list)) {
+        const into = out[key2] ?? (out[key2] = {});
+        for (const [id, at] of Object.entries(ids)) into[id] = Math.max(into[id] ?? 0, at);
+      }
+    }
+    return out;
+  }
+  function noteErased(store, key2, now, ids = [ALL]) {
+    store.set(ERASED_KEY, joinErased(loadErased(store.get(ERASED_KEY, null)), { [key2]: Object.fromEntries(ids.map((id) => [id, now])) }));
+    if (ids.includes(ALL)) store.set(EMPTIED_KEY, { ...store.get(EMPTIED_KEY, {}), [key2]: now });
+  }
+
   // src/engines/sync-plan.ts
   var DELETED = "-";
   var isPlain = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -2797,12 +2828,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const copy = list ? [] : {};
     const mix = [3735928559, 1103547991];
     mixText(mix, list ? "[" : "{");
-    let first = true;
+    let first2 = true;
     for (const k of Object.keys(value)) {
       const text = JSON.stringify(value[k]);
       if (text === void 0 && !list) continue;
-      mixText(mix, `${first ? "" : ","}${list ? "" : `${JSON.stringify(k)}:`}${text ?? "null"}`);
-      first = false;
+      mixText(mix, `${first2 ? "" : ","}${list ? "" : `${JSON.stringify(k)}:`}${text ?? "null"}`);
+      first2 = false;
       copy[k] = JSON.parse(text ?? "null");
       await pause();
     }
@@ -2830,27 +2861,66 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     h22 = Math.imul(h22 ^ h22 >>> 16, 2246822507) ^ Math.imul(h1 ^ h1 >>> 13, 3266489909);
     return (4294967296 * (2097151 & h22) + (h1 >>> 0)).toString(36);
   }
-  var isMap2 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  var isMap3 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   var isArchive2 = (name) => shortName(name) === ARCHIVE_KEY;
+  var isHistory = (name) => shortName(name) === HISTORY_KEY;
+  var isKept = (name) => isArchive2(name) || isHistory(name) || shortName(name) === JOURNAL_KEY;
+  var BATTLE = "b";
+  var REWARD = "r";
+  var FUEL = "f";
+  var fuelId = (f) => isMap3(f) ? `${FUEL}${String(f.at)}|${String(f.coords)}` : FUEL;
   function records(name, value) {
-    if (!isStatsKey(name) || !isMap2(value)) return null;
-    if (isArchive2(name)) return isMap2(value.entries) ? value.entries : null;
-    return value;
+    if (!isStatsKey(name)) return null;
+    if (isHistory(name)) return Array.isArray(value) ? Object.fromEntries(value.filter(isMap3).map((d) => [String(d.day), d])) : null;
+    if (!isMap3(value)) return null;
+    if (!isArchive2(name)) return value;
+    const out = isMap3(value.entries) ? { ...value.entries } : {};
+    if (isMap3(value.battles)) for (const [id, b] of Object.entries(value.battles)) out[BATTLE + id] = b;
+    if (isMap3(value.rewards)) for (const [id, r] of Object.entries(value.rewards)) out[REWARD + id] = r;
+    if (Array.isArray(value.fuel)) for (const f of value.fuel) out[fuelId(f)] = f;
+    return out;
   }
+  function only(name, value, keep) {
+    const pick = (map, prefix = "") => isMap3(map) ? Object.fromEntries(Object.entries(map).filter(([id]) => keep(prefix + id))) : {};
+    if (isHistory(name)) return Array.isArray(value) ? value.filter((d) => isMap3(d) && keep(String(d.day))) : value;
+    if (!isArchive2(name)) return pick(value);
+    const a = isMap3(value) ? value : {};
+    return { ...a, entries: pick(a.entries), battles: pick(a.battles, BATTLE), rewards: pick(a.rewards, REWARD), fuel: Array.isArray(a.fuel) ? a.fuel.filter((f) => keep(fuelId(f))) : [] };
+  }
+  var timeOf = (r) => {
+    if (!isMap3(r)) return 0;
+    for (const t of [r.at, r.lastSeen, r.firstSeen]) if (typeof t === "number" && t > 0) return t;
+    return 0;
+  };
+  function vanished(name, value, base3, erased, mark2) {
+    if (!base3 || base3.h === DELETED) return false;
+    const gone = value === null || value === void 0;
+    if (isKept(name)) {
+      if (!changedHere(value, base3)) return false;
+      const here = records(name, value) ?? {};
+      const known = erased[shortName(name)] ?? {};
+      return (base3.ids ?? []).some((id) => !Object.hasOwn(here, id) && known[id] === void 0);
+    }
+    if (gone) return mark2 !== 1;
+    if (mark2 === 2) return true;
+    return addOnly(name) && isMap3(value) && Object.keys(base3.f ?? {}).some((k) => !k.includes(PATH) && !Object.hasOwn(value, k));
+  }
+  var addOnly = (name) => name === ACCOUNTS_KEY || name === ACCOUNT_NAMES_KEY || shortName(name) === ERASED_KEY;
   function idsOf(name, value) {
     const r = records(name, value);
     return r ? Object.keys(r).sort() : void 0;
   }
-  var baseOf = (name, value, rev) => {
+  var baseOf = (name, value, rev, t) => {
+    const at = t === void 0 ? {} : { t };
     const ids = idsOf(name, value);
-    if (ids) return { h: hashOf(value), rev, ids };
-    if (isPlain(value)) return { h: hashOf(value), rev, f: fieldHashes(value) };
-    return { h: hashOf(value), rev };
+    if (ids) return { h: hashOf(value), rev, ids, ...at };
+    if (isPlain(value)) return { h: hashOf(value), rev, f: fieldHashes(value), ...at };
+    return { h: hashOf(value), rev, ...at };
   };
   var changedHere = (value, base3) => hashOf(value) !== (base3?.h ?? DELETED);
-  function plan(local, base3, accounts, only) {
+  function plan(local, base3, accounts, only2) {
     const out = [];
-    const names = new Set(only ? [...only] : [...local.keys(), ...Object.keys(base3)]);
+    const names = new Set(only2 ? [...only2] : [...local.keys(), ...Object.keys(base3)]);
     for (const name of [...names].sort()) {
       if (!isSynced(name, accounts)) continue;
       const value = local.has(name) ? local.get(name) : null;
@@ -2858,30 +2928,67 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
     return out;
   }
-  function settle2(name, mine, theirs, rev, base3, joining) {
-    const next = baseOf(name, theirs, rev);
+  function settle2(name, mine, theirs, rev, base3, joining, ctx = {}) {
+    const next = baseOf(name, theirs, rev, ctx.theirsAt);
+    if (isKept(name) && ctx.now !== void 0) next.at = ctx.now;
     const local = mine ?? null;
     const remote = theirs ?? null;
-    if (!changedHere(local, base3)) return { write: remote, base: next, pending: false };
+    if (isKept(name)) return settleRecords(name, local, remote, base3, next, ctx);
+    const removed = local !== null && remote === null ? { removed: local } : {};
+    if (!changedHere(local, base3) && !(addOnly(name) && remote !== local)) return { write: remote, base: next, pending: false, ...removed };
     if (hashOf(local) === hashOf(remote)) return { write: void 0, base: next, pending: false };
+    if (local === null && ctx.lost) return { write: remote, base: next, pending: false };
+    if (ctx.lost) base3 = void 0;
+    if (addOnly(name) && (isPlain(local) || local === null) && (isPlain(remote) || remote === null)) {
+      const out = joinFields(local ?? {}, remote ?? {}, void 0, joining);
+      if (base3?.f) {
+        for (const k of Object.keys(out)) if (local && remote && k in local && k in remote) out[k] = joinFields({ [k]: local[k] }, { [k]: remote[k] }, base3.f, joining)[k] ?? out[k];
+      }
+      return { write: out, base: next, pending: hashOf(out) !== next.h };
+    }
     if (isStatsKey(name)) {
       if (remote === null || local === null) return { write: local === null ? remote : void 0, base: next, pending: local !== null };
       const joined = mergeStored(name, local, remote);
-      const gone = new Set((base3?.ids ?? []).filter((id) => !(id in (records(name, local) ?? {})) || !(id in (records(name, remote) ?? {}))));
-      const recs = records(name, joined);
-      if (recs && gone.size) {
-        const kept = Object.fromEntries(Object.entries(recs).filter(([id]) => !gone.has(id)));
-        const out = isArchive2(name) ? { ...joined, entries: kept } : kept;
-        return { write: out, base: next, pending: hashOf(out) !== next.h };
-      }
-      return { write: joined, base: next, pending: hashOf(joined) !== next.h };
-    }
-    if (isPlain(local) && isPlain(remote)) {
-      const out = joinFields(local, remote, base3?.f, joining);
+      const [l, r] = [records(name, local) ?? {}, records(name, remote) ?? {}];
+      const gone = new Set((base3?.ids ?? []).filter((id) => !Object.hasOwn(l, id) || !Object.hasOwn(r, id)));
+      const out = gone.size && isMap3(joined) ? only(name, joined, (id) => !gone.has(id)) : joined;
       return { write: out, base: next, pending: hashOf(out) !== next.h };
     }
-    if (joining) return { write: remote, base: next, pending: false };
+    const theirsWins = joining || ctx.mineAt !== void 0 && ctx.theirsAt !== void 0 && ctx.theirsAt > ctx.mineAt;
+    if (isPlain(local) && isPlain(remote)) {
+      const out = joinFields(local, remote, base3?.f, theirsWins);
+      return { write: out, base: next, pending: hashOf(out) !== next.h };
+    }
+    if (theirsWins) return { write: remote, base: next, pending: false, ...removed };
     return { write: void 0, base: next, pending: true };
+  }
+  function settleRecords(name, local, remote, base3, next, ctx) {
+    if (hashOf(local) === hashOf(remote)) return { write: void 0, base: next, pending: false };
+    const mine = records(name, local) ?? {};
+    const theirs = records(name, remote) ?? {};
+    const known = ctx.erased?.[shortName(name)] ?? {};
+    const oldest = (ctx.now ?? 0) - KEEP_MS;
+    const journal = shortName(name) === JOURNAL_KEY;
+    const full = journal && Math.min(Object.keys(mine).length, Object.keys(theirs).length) >= MAX_ENTRIES;
+    const all2 = known[ALL] ?? -1;
+    const emptiedHere = (ctx.emptiedAt ?? -1) > (base3?.at ?? -1);
+    const deleted = (id, record3, here) => {
+      const at = timeOf(record3);
+      return known[id] !== void 0 || at <= all2 && (here || emptiedHere) || journal && (full || at < oldest);
+    };
+    const gone = /* @__PURE__ */ new Set();
+    for (const id of base3?.ids ?? []) {
+      const here = Object.hasOwn(mine, id);
+      if (here !== Object.hasOwn(theirs, id) && deleted(id, here ? mine[id] : theirs[id], here)) gone.add(id);
+    }
+    if (gone.size && next.ids) next.ids = next.ids.filter((id) => !gone.has(id));
+    const dropped = Object.keys(mine).some((id) => gone.has(id)) ? { removed: only(name, local, (id) => gone.has(id)) } : {};
+    if (!changedHere(local, base3) && !Object.keys(mine).some((id) => !Object.hasOwn(theirs, id) && !gone.has(id))) {
+      return { write: remote, base: next, pending: false, ...dropped };
+    }
+    const joined = local === null ? remote : remote === null ? local : mergeStored(name, local, remote);
+    const out = gone.size ? only(name, joined, (id) => !gone.has(id)) : joined;
+    return { write: hashOf(out) === hashOf(local) ? void 0 : out, base: next, pending: hashOf(out) !== next.h, ...dropped };
   }
   var DEPTH = 3;
   var PATH = "";
@@ -2932,34 +3039,62 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var markNames = (kv) => kv.keys().filter((k) => k.startsWith(MARK_PREFIX)).map((k) => k.slice(MARK_PREFIX.length));
   function clearMarks(kv) {
     for (const name of markNames(kv)) kv.delete(MARK_PREFIX + name);
+    for (const k of kv.keys()) if (k.startsWith(GONE_PREFIX)) kv.delete(k);
   }
   var WRITTEN = 1;
   var READ = 2;
+  var JOINING = 3;
   var markOf = (kv, name) => kv.get(MARK_PREFIX + name, 0);
-  var mark = (kv, name) => {
-    if (markOf(kv, name) !== WRITTEN) kv.set(MARK_PREFIX + name, WRITTEN);
+  var isWritten = (kv, name) => {
+    const m = markOf(kv, name);
+    return m === WRITTEN || m > READ;
+  };
+  var writtenAt = (kv, name) => {
+    const at = Math.abs(markOf(kv, name));
+    return at > JOINING ? at : void 0;
+  };
+  var markJoined = (kv, name, at) => {
+    mark(kv, name, at || void 0);
+    if (goneOf(kv, name) === WAS_MISSING) kv.delete(GONE_PREFIX + name);
+  };
+  var mark = (kv, name, at) => {
+    const next = isStatsKey(name) ? WRITTEN : at ?? writtenAt(kv, name) ?? WRITTEN;
+    if (markOf(kv, name) !== next) kv.set(MARK_PREFIX + name, next);
   };
   var markRead = (kv, name) => {
-    if (markOf(kv, name) === WRITTEN) kv.set(MARK_PREFIX + name, READ);
+    if (isWritten(kv, name)) kv.set(MARK_PREFIX + name, -(writtenAt(kv, name) ?? -READ));
   };
   var unmark = (kv, name) => {
-    if (markOf(kv, name) === READ) kv.delete(MARK_PREFIX + name);
+    if (isWritten(kv, name)) return;
+    if (markOf(kv, name) !== 0) kv.delete(MARK_PREFIX + name);
+    if (goneOf(kv, name)) kv.delete(GONE_PREFIX + name);
   };
-  function markWrites(kv) {
-    const written = (name) => {
-      if (out.tracking && isSynced(name)) mark(kv, name);
+  var clean = (kv, name) => {
+    kv.delete(MARK_PREFIX + name);
+    if (goneOf(kv, name)) kv.delete(GONE_PREFIX + name);
+  };
+  var GONE_PREFIX = "future:sync.gone:";
+  var DELETED_HERE = 1;
+  var WAS_MISSING = 2;
+  var goneOf = (kv, name) => kv.get(GONE_PREFIX + name, 0);
+  function markWrites(kv, now = Date.now) {
+    const written = (name, gone) => {
+      if (!out.tracking || !isSynced(name)) return;
+      mark(kv, name, now());
+      if (gone) kv.set(GONE_PREFIX + name, DELETED_HERE);
     };
     const out = {
       tracking: !!loadSyncState(kv),
       get: (k, f) => kv.get(k, f),
       set: (k, v) => {
+        if (out.tracking && isSynced(k) && !isStatsKey(k) && kv.get(k, null) === null && !goneOf(kv, k)) kv.set(GONE_PREFIX + k, WAS_MISSING);
         kv.set(k, v);
-        written(k);
+        written(k, v === null || v === void 0);
       },
       keys: () => kv.keys(),
       delete: (k) => {
         kv.delete(k);
-        written(k);
+        written(k, true);
       }
     };
     return out;
@@ -3078,8 +3213,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const mac = new Uint8Array(await crypto.subtle.sign("HMAC", keys.names, utf8.encode(name)));
     return toBase64(mac).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 32);
   }
-  async function seal(keys, name, value) {
-    const plain2 = await through(timed("crypto", () => utf8.encode(JSON.stringify({ n: name, v: value }))), new CompressionStream("deflate-raw"));
+  async function seal(keys, name, value, t) {
+    const plain2 = await through(timed("crypto", () => utf8.encode(JSON.stringify({ n: name, v: value, t }))), new CompressionStream("deflate-raw"));
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, keys.data, plain2));
     const out = new Uint8Array(iv.length + ct.length);
@@ -3094,7 +3229,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const plain2 = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.subarray(0, 12) }, keys.data, raw.subarray(12));
       const flat = await through(new Uint8Array(plain2), new DecompressionStream("deflate-raw"));
       const out = timed("crypto", () => JSON.parse(fromUtf8.decode(flat)));
-      return typeof out.n === "string" ? { n: out.n, v: out.v } : null;
+      return typeof out.n === "string" ? { n: out.n, v: out.v, ...typeof out.t === "number" ? { t: out.t } : {} } : null;
     } catch {
       return null;
     }
@@ -3184,7 +3319,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   async function syncRound(d, keys, s, reason, readOnly, deadline) {
     let accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
     const followed2 = new Set(s.accounts ?? []);
-    const since = chosen(accounts).some((a) => !followed2.has(a)) ? 0 : s.since;
+    let since = chosen(accounts).some((a) => !followed2.has(a)) ? 0 : s.since;
     const at = (d.now ?? Date.now)();
     const full = since === 0 || !s.full || s.fullFrom !== void 0 || at - s.full >= FULL_EVERY;
     const marked = readOnly ? [] : markNames(d.kv);
@@ -3193,7 +3328,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       markRead(d.kv, name);
       local.set(name, await own(d.kv.get(name, null)));
     };
+    const waits = new Set(inboxNames(d.kv));
     for (const name of marked) {
+      if (waits.has(name)) continue;
       if (isSynced(name, accounts)) await read(name);
       else d.kv.delete(MARK_PREFIX + name);
     }
@@ -3206,19 +3343,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       for (const name of all2) {
         if (name <= from) continue;
         if (d.background && done && performance.now() - t >= (d.slice ?? FULL_SLICE)) break;
-        if (!local.has(name)) await read(name);
+        if (!local.has(name) && !waits.has(name)) await read(name);
         done++;
         fullFrom = name;
       }
       if (fullFrom === all2.at(-1)) fullFrom = void 0;
     }
-    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts, local.keys());
+    const lost = /* @__PURE__ */ new Set();
+    for (const [name, value] of local) {
+      if (!changedHere(value, s.base[name]) || !vanished(name, value, s.base[name], erasedFor(d.kv, name), goneOf(d.kv, name))) continue;
+      lost.add(name);
+      const rev = s.base[name].rev;
+      since = Math.min(since, Math.max(0, rev - 1));
+      s = { ...s, base: { ...s.base, [name]: { ...s.base[name], rev: Math.max(0, rev - 1) } } };
+    }
+    const at0 = (name) => {
+      const t = writtenAt(d.kv, name);
+      return t === void 0 ? void 0 : Math.max(t, (s.base[name]?.t ?? 0) + 1);
+    };
+    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts, [...local.keys()].filter((n) => !lost.has(n)));
+    const times2 = new Map(pushes.map((p) => [p.name, at0(p.name)]));
     const names = /* @__PURE__ */ new Map();
     const items = [];
     for (const p of pushes) {
       const k = await hiddenName(keys, p.name);
       names.set(k, p.name);
-      items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value), ifRev: p.ifRev });
+      items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value, times2.get(p.name)), ifRev: p.ifRev });
     }
     const body = JSON.stringify({ since, items });
     const tNet = performance.now();
@@ -3243,18 +3393,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const base3 = { ...s.base };
     for (const [k, rev] of Object.entries(answer.accepted)) {
       const name = names.get(k);
-      if (name !== void 0) base3[name] = baseOf(name, local.get(name) ?? null, rev);
+      if (name === void 0) continue;
+      base3[name] = { ...baseOf(name, local.get(name) ?? null, rev, times2.get(name)), ...isKept(name) ? { at } : {} };
     }
     const refused = new Set([...names].filter(([k]) => !Object.hasOwn(answer.accepted, k)).map(([, name]) => name));
-    for (const name of marked) if (!refused.has(name)) unmark(d.kv, name);
+    for (const name of local.keys()) if (!refused.has(name) && !lost.has(name)) unmark(d.kv, name);
     const opened2 = [];
     for (const it of answer.items) {
       const o = it.v === null ? null : await unseal(keys, it.v);
       const name = o?.n ?? names.get(it.k) ?? (await knownNames(keys, base3)).get(it.k);
       if (name === void 0 || o && await hiddenName(keys, name) !== it.k) continue;
-      opened2.push({ it, name, value: o ? o.v : null });
+      opened2.push({ it, name, value: o ? o.v : null, t: o?.t });
     }
-    opened2.sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
+    opened2.sort((a, b) => first(b.name) - first(a.name));
+    const erasedIn = new Map(opened2.filter((o) => shortName(o.name) === ERASED_KEY).map((o) => [o.name, loadErased(o.value)]));
     const before = chosen(accounts);
     let pending3 = false;
     let again = false;
@@ -3264,31 +3416,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const incoming = opened2.find((o) => o.name === ACCOUNTS_KEY);
       const keep = { ...accounts };
       for (const [a, on] of Object.entries(loadAccounts(incoming?.value))) keep[a] = keep[a] || on;
-      const sized = opened2.map((o) => ({ ...o, size: o.it.v?.length ?? 0 })).sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY) || a.size - b.size);
-      for (const { it, name, value } of sized) {
+      const sized = opened2.map((o) => ({ ...o, size: o.it.v?.length ?? 0 })).sort((a, b) => first(b.name) - first(a.name) || a.size - b.size);
+      for (const { it, name, value, t } of sized) {
         if (!isSynced(name, keep)) continue;
         const waiting = readKept(d.kv.get(INBOX_PREFIX + name, null));
         if (waiting && waiting.rev >= it.rev || (base3[name]?.rev ?? 0) >= it.rev) continue;
         const theirs = await own(value);
-        const mine = await readMine(d.kv, name);
+        const { mine, wroteAt } = await readMine(d.kv, name);
         if (hashOf(mine) === hashOf(theirs)) {
-          base3[name] = baseOf(name, theirs, it.rev);
+          base3[name] = baseOf(name, theirs, it.rev, t);
           d.kv.delete(INBOX_PREFIX + name);
           continue;
         }
-        const r = timed("merge", () => settle2(name, mine, theirs, it.rev, base3[name], s.joining));
-        const ready = { rev: it.rev, base: r.base, pending: r.pending, ...r.write !== void 0 ? { v: r.write } : {} };
+        const ctx = context(d.kv, name, mine, base3[name], t, at, erasedIn, wroteAt);
+        const r = timed("merge", () => settle2(name, mine, theirs, it.rev, base3[name], s.joining, ctx));
+        if (r.removed !== void 0) keepCopy(d.kv, name, r.removed, at);
+        const ready = { rev: it.rev, base: r.base, pending: r.pending, ...ctx.mineAt === void 0 ? {} : { t: ctx.mineAt }, ...r.write !== void 0 ? { v: r.write } : {} };
         if (r.write !== theirs && (it.v?.length ?? 0) <= SMALL) {
           const text3 = JSON.stringify(theirs);
           if (text3.length <= SMALL) ready.theirs = theirs;
         }
         const text2 = timed("merge", () => JSON.stringify(ready));
         d.kv.set(INBOX_PREFIX + name, text2);
+        if (markOf(d.kv, name) === JOINING) d.kv.set(MARK_PREFIX + name, wroteAt === void 0 ? READ : -wroteAt);
         got++;
         await breathe();
       }
     } else {
-      const r = await joinReceived(d.kv, opened2.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev })), base3, s.joining, accounts);
+      const r = await joinReceived(d.kv, opened2.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev, t: o.t })), base3, s.joining, accounts, at);
       got = r.got;
       pending3 = r.pending;
       again = r.pending;
@@ -3298,29 +3453,74 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       chooseAccount(d.kv, d.open, true);
       accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
     }
+    let stuck = false;
     for (const [k, name] of names) {
       if (Object.hasOwn(answer.accepted, k)) continue;
       if (markOf(d.kv, name) === 0) d.kv.set(MARK_PREFIX + name, READ);
-      if (!answered.has(k)) pending3 = true;
+      if (!answered.has(k)) {
+        pending3 = true;
+        stuck = true;
+      }
     }
     const now = chosen(accounts);
     if (now.some((a) => !before.includes(a))) {
       again = true;
       pending3 = true;
     }
-    const state = { ...s, since: answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || fullFrom !== void 0 || d.background && s.joining, accounts: before, ...full && !readOnly ? { fullFrom, ...fullFrom === void 0 ? { full: at } : {} } : {} };
+    const state = { ...s, since: stuck ? 0 : answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || fullFrom !== void 0 || d.background && s.joining, accounts: before, ...full && !readOnly ? { fullFrom, ...fullFrom === void 0 ? { full: at } : {} } : {} };
     return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
   }
-  async function joinReceived(kv, items, base3, joining, accounts) {
+  var first = (name) => name === ACCOUNTS_KEY ? 2 : shortName(name) === ERASED_KEY ? 1 : 0;
+  function erasedFor(kv, name, received) {
+    const account = accountOf(name);
+    if (!account || !isStatsKey(name)) return {};
+    const key2 = `future:${account}:${ERASED_KEY}`;
+    const waiting = readKept(kv.get(INBOX_PREFIX + key2, null));
+    return joinErased(loadErased(kv.get(key2, null)), loadErased(waiting?.v), received?.get(key2) ?? {});
+  }
+  function context(kv, name, mine, base3, theirsAt, now, received, at = writtenAt(kv, name)) {
+    const erased = erasedFor(kv, name, received);
+    const account = accountOf(name);
+    return {
+      erased,
+      emptiedAt: account && isKept(name) ? kv.get(`future:${account}:${EMPTIED_KEY}`, {})[shortName(name)] : void 0,
+      now,
+      theirsAt,
+      mineAt: at === void 0 ? void 0 : Math.max(at, (base3?.t ?? 0) + 1),
+      lost: vanished(name, mine, base3, erased, goneOf(kv, name))
+    };
+  }
+  var COPY_PREFIX = "future:sync.kept:";
+  function keepCopy(kv, name, removed, at) {
+    const before = kv.get(COPY_PREFIX + name, null);
+    kv.set(COPY_PREFIX + name, { at, v: before && isStatsKey(name) ? mergeStored(name, before.v, removed) : removed });
+  }
+  var copies = (kv) => kv.keys().filter((k) => k.startsWith(COPY_PREFIX));
+  var removedAt = (kv) => Math.max(0, ...copies(kv).map((k) => kv.get(k, null)?.at ?? 0));
+  function restoreRemoved(kv) {
+    const kept = copies(kv);
+    for (const k of kept) {
+      const name = k.slice(COPY_PREFIX.length);
+      const old = kv.get(k, null);
+      const now = kv.get(name, null);
+      if (old && isStatsKey(name)) kv.set(name, mergeStored(name, now, old.v));
+      else if (old && now === null) kv.set(name, old.v);
+      kv.delete(k);
+    }
+    return kept.length;
+  }
+  async function joinReceived(kv, items, base3, joining, accounts, now) {
     let pending3 = false;
     let got = 0;
-    const ordered = [...items].sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
-    for (const { name, value, rev } of ordered) {
+    const ordered = [...items].sort((a, b) => first(b.name) - first(a.name));
+    for (const { name, value, rev, t } of ordered) {
       if (!isSynced(name, accounts)) continue;
       const theirs = await own(value);
-      let mine = await readMine(kv, name);
-      for (let i = 0; i < 3 && markOf(kv, name) === WRITTEN; i++) mine = await readMine(kv, name);
-      const settled2 = timed("merge", () => settle2(name, mine, theirs, rev, base3[name], joining));
+      let { mine, wroteAt } = await readMine(kv, name);
+      for (let i = 0; i < 3 && isWritten(kv, name) && markOf(kv, name) !== JOINING; i++) ({ mine, wroteAt } = await readMine(kv, name));
+      const ctx = context(kv, name, mine, base3[name], t, now, void 0, wroteAt);
+      const settled2 = timed("merge", () => settle2(name, mine, theirs, rev, base3[name], joining, ctx));
+      if (settled2.removed !== void 0) keepCopy(kv, name, settled2.removed, now);
       if (settled2.write !== void 0 && timed("hash", () => hashOf(settled2.write) !== hashOf(mine))) {
         if (settled2.write === null) kv.delete(name);
         else kv.set(name, settled2.write);
@@ -3328,15 +3528,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
       base3[name] = settled2.base;
       pending3 || (pending3 = settled2.pending);
-      if (settled2.pending) mark(kv, name);
-      else kv.delete(MARK_PREFIX + name);
+      if (settled2.pending) markJoined(kv, name, Math.max(ctx.mineAt ?? 0, t ?? 0));
+      else clean(kv, name);
       if (name === ACCOUNTS_KEY) accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
     }
     return { got, pending: pending3, accounts };
   }
   async function readMine(kv, name) {
-    markRead(kv, name);
-    return own(kv.get(name, null));
+    const wroteAt = writtenAt(kv, name);
+    if (isWritten(kv, name)) kv.set(MARK_PREFIX + name, JOINING);
+    return { mine: await own(kv.get(name, null)), wroteAt };
   }
   async function own(value) {
     let from = performance.now();
@@ -3361,7 +3562,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       for (const [name, it] of Object.entries(old)) kv.set(INBOX_PREFIX + name, it);
       kv.delete(OLD_INBOX);
     }
-    const names = inboxNames(kv).sort((a, b) => Number(b === ACCOUNTS_KEY) - Number(a === ACCOUNTS_KEY));
+    const names = inboxNames(kv).sort((a, b) => first(b) - first(a));
     if (!names.length) return null;
     const state = loadSyncState(kv);
     if (!state) {
@@ -3376,6 +3577,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     let done = 0;
     let since = state.since;
     let longest = 0;
+    const over = [];
     memoHashes(true);
     try {
       for (const name of names) {
@@ -3386,17 +3588,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         if (raw === null) continue;
         try {
           let it = readKept(raw);
+          if ((base3[name]?.rev ?? 0) >= it.rev) {
+            over.push(name);
+            continue;
+          }
           if (isReady(it)) {
             const taken = isSynced(name, accounts);
-            if (taken && it.v !== void 0 && markOf(kv, name) === WRITTEN) {
+            if (taken && it.v !== void 0 && isWritten(kv, name)) {
               const theirs = it.theirs !== void 0 ? it.theirs : JSON.stringify(it.v).length <= SMALL && !it.pending ? it.v : void 0;
               if (theirs === void 0) {
                 since = Math.min(since, it.rev - 1);
                 pending3 = true;
-                kv.delete(INBOX_PREFIX + name);
+                over.push(name);
                 continue;
               }
-              it = { v: theirs, rev: it.rev };
+              it = { v: theirs, rev: it.rev, ...it.base.t === void 0 ? {} : { t: it.base.t } };
             } else {
               if (taken) {
                 if (it.v === null) kv.delete(name);
@@ -3404,23 +3610,23 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
                 base3[name] = it.base;
                 pending3 || (pending3 = it.pending);
                 if (it.v !== void 0) got++;
-                if (it.pending) mark(kv, name);
-                else if (it.v !== void 0) kv.delete(MARK_PREFIX + name);
+                if (it.pending) markJoined(kv, name, Math.max(it.t ?? 0, it.base.t ?? 0));
+                else if (it.v !== void 0) clean(kv, name);
                 if (name === ACCOUNTS_KEY) accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
               }
-              kv.delete(INBOX_PREFIX + name);
+              over.push(name);
               longest = Math.max(longest, performance.now() - t1);
               continue;
             }
           }
-          kv.delete(INBOX_PREFIX + name);
-          const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev }], base3, state.joining, accounts);
+          over.push(name);
+          const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev, t: it.t }], base3, state.joining, accounts, Date.now());
           got += r.got;
           pending3 || (pending3 = r.pending);
           accounts = r.accounts;
         } catch (e) {
           recordError("sync.inbox", e);
-          kv.delete(INBOX_PREFIX + name);
+          over.push(name);
           since = 0;
         }
         longest = Math.max(longest, performance.now() - t1);
@@ -3431,6 +3637,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const left = names.length - done;
     const next = { ...state, since, base: baseFor(base3, accounts), joining: state.joining && (left > 0 || state.since === 0), pending: state.pending || pending3 || left > 0, boot: { ms: Math.round(performance.now() - t0), longest: Math.round(longest), n: done } };
     kv.set(SYNC_STATE_KEY, next);
+    for (const name of over) kv.delete(INBOX_PREFIX + name);
     return { state: next, got, left };
   }
   var releaseSyncLock = (kv) => kv.delete(LOCK_KEY);
@@ -3516,6 +3723,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS = [
+    {
+      version: "1.40.2",
+      date: "2026-12-24",
+      items: [
+        ["fix", {
+          it: "Sincronizza: se un dispositivo perde un dato, ora torna dagli altri invece di sparire ovunque. Le spedizioni registrate mentre arrivano dati non si perdono più.",
+          en: "Sync: if a device loses some data, it now comes back from the others instead of vanishing everywhere. Expeditions logged while data comes in are no longer lost.",
+          fr: "Synchro : si un appareil perd une donnée, elle revient des autres au lieu de disparaître partout. Les expéditions enregistrées pendant une réception ne se perdent plus.",
+          de: "Sync: Verliert ein Gerät Daten, kommen sie jetzt von den anderen zurück, statt überall zu verschwinden. Expeditionen, die beim Empfang erfasst werden, gehen nicht mehr verloren."
+        }],
+        ["better", {
+          it: "Quello che cancelli su un altro dispositivo si può rimettere da Impostazioni, Sincronizza. Aggiorna Future su tutti i dispositivi.",
+          en: "What you delete on another device can be put back from Settings, Sync. Update Future on all your devices.",
+          fr: "Ce que tu supprimes sur un autre appareil peut être remis depuis Réglages, Synchro. Mets Future à jour sur tous tes appareils.",
+          de: "Was du auf einem anderen Gerät löschst, lässt sich in den Einstellungen unter Sync zurückholen. Aktualisiere Future auf allen Geräten."
+        }]
+      ]
+    },
     {
       version: "1.40.1",
       date: "2026-12-24",
@@ -3634,16 +3859,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Round of all: it goes through every planet of each player, also those seen lately or in the same system as another target.",
         fr: "Tour de tous : il passe par toutes les planètes de chaque joueur, même vues récemment ou dans le même système qu'une autre cible.",
         de: "Runde durch alle: Sie geht durch alle Planeten jedes Spielers, auch kürzlich gesehene oder im selben System wie ein anderes Ziel."
-      }]]
-    },
-    {
-      version: "1.36.2",
-      date: "2026-12-23",
-      items: [["fix", {
-        it: "Bersagli: via le linee gialle tra i giocatori della lista. Chi ha un pianeta nel sistema aperto ha solo lo sfondo più chiaro.",
-        en: "Targets: no more yellow lines between the players of the list. Whoever has a planet in the open system just has a lighter row.",
-        fr: "Cibles : plus de lignes jaunes entre les joueurs de la liste. Celui qui a une planète dans le système ouvert a juste une ligne plus claire.",
-        de: "Ziele: keine gelben Linien mehr zwischen den Spielern der Liste. Wer einen Planeten im offenen System hat, hat nur eine hellere Zeile."
       }]]
     }
   ];
@@ -5832,6 +6047,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dsync.badCode": "Codice non valido: controlla di averlo copiato tutto.",
     "dsync.otherTab": "Un'altra scheda sta già sincronizzando.",
     "dsync.failed": "Non riuscita: {error}.",
+    "dsync.restore": "Dati cancellati da altri dispositivi",
+    "dsync.restoreHint": "Cancellati qui il {date} perché li hai cancellati altrove. Rimettendoli tornano su tutti.",
+    "dsync.restoreBtn": "Rimetti",
+    "dsync.restored": "Dati rimessi: ricarico la pagina…",
     "dsync.leave": "Scollega questo dispositivo",
     "dsync.leaveHint": "Qui i dati restano e smettono di sincronizzarsi. Per ricollegarlo serve il codice, che trovi sugli altri dispositivi.",
     "dsync.leaveBtn": "Scollega",
@@ -7440,6 +7659,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dsync.badCode": "That code is not valid: check you copied all of it.",
     "dsync.otherTab": "Another tab is already syncing.",
     "dsync.failed": "Failed: {error}.",
+    "dsync.restore": "Data deleted by other devices",
+    "dsync.restoreHint": "Deleted here on {date} because you deleted it elsewhere. Putting it back returns it everywhere.",
+    "dsync.restoreBtn": "Put back",
+    "dsync.restored": "Data put back: reloading the page…",
     "dsync.leave": "Disconnect this device",
     "dsync.leaveHint": "The data stays here and stops syncing. To reconnect you need the code, which you find on your other devices.",
     "dsync.leaveBtn": "Disconnect",
@@ -9048,6 +9271,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dsync.badCode": "Code non valide : vérifie que tu l'as copié en entier.",
     "dsync.otherTab": "Un autre onglet synchronise déjà.",
     "dsync.failed": "Échec : {error}.",
+    "dsync.restore": "Données supprimées par d’autres appareils",
+    "dsync.restoreHint": "Supprimées ici le {date} car tu les as supprimées ailleurs. Les remettre les rend à tous.",
+    "dsync.restoreBtn": "Remettre",
+    "dsync.restored": "Données remises : la page se recharge…",
     "dsync.leave": "Déconnecter cet appareil",
     "dsync.leaveHint": "Les données restent ici et ne se synchronisent plus. Pour le reconnecter, il faut le code, que tu trouves sur tes autres appareils.",
     "dsync.leaveBtn": "Déconnecter",
@@ -10656,6 +10883,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dsync.badCode": "Ungültiger Code: Prüfe, ob du ihn ganz kopiert hast.",
     "dsync.otherTab": "Ein anderer Tab synchronisiert bereits.",
     "dsync.failed": "Fehlgeschlagen: {error}.",
+    "dsync.restore": "Von anderen Geräten gelöschte Daten",
+    "dsync.restoreHint": "Hier am {date} gelöscht, weil du sie anderswo gelöscht hast. Zurückgeholt sind sie wieder überall.",
+    "dsync.restoreBtn": "Zurückholen",
+    "dsync.restored": "Daten zurückgeholt: Seite wird neu geladen…",
     "dsync.leave": "Dieses Gerät trennen",
     "dsync.leaveHint": "Die Daten bleiben hier und werden nicht mehr synchronisiert. Zum erneuten Verbinden brauchst du den Code, den du auf deinen anderen Geräten findest.",
     "dsync.leaveBtn": "Trennen",
@@ -12613,9 +12844,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       const k = el(doc, "span", "k");
       if (glyph2) k.append(glyph2);
       k.append(doc.createTextNode(label));
-      const first = el(doc, "td");
-      first.append(k);
-      tr.append(first, el(doc, "td", "", value), el(doc, "td", "r", rankText));
+      const first2 = el(doc, "td");
+      first2.append(k);
+      tr.append(first2, el(doc, "td", "", value), el(doc, "td", "r", rankText));
       table.append(tr);
       return tr;
     };
@@ -14037,8 +14268,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     sw.addEventListener("change", () => {
       if (!sw.checked) return save({ ...round, on: false });
       const begun = beginRound(round, tab2, listOf(o, tab2).map((p) => p.id), Date.now());
-      const first = roundOf(o, begun).plan.next;
-      save(first && first.system === shownSystem(doc) ? visit(begun, first) : begun);
+      const first2 = roundOf(o, begun).plan.next;
+      save(first2 && first2.system === shownSystem(doc) ? visit(begun, first2) : begun);
     });
     label.append(sw, el(doc, "span", "", t("round.title")));
     label.title = t("round.hint");
@@ -14315,7 +14546,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   function planetTable(o, id, card, lines, here, now) {
     const { doc, store, t, locale } = o;
     const spies = latestSpies(store.get(SPY_BOARD_KEY, {}), id, now);
-    const first = (card?.planets ?? []).reduce((lo, p) => p.id > 0 && (!lo || p.id < lo.id) ? p : lo, null);
+    const first2 = (card?.planets ?? []).reduce((lo, p) => p.id > 0 && (!lo || p.id < lo.id) ? p : lo, null);
     const wrap = el(doc, "div", "pl");
     const cols = el(doc, "div", "cols");
     cols.append(el(doc, "span", "", t("marks.col.coords")), el(doc, "span", "cell-r", t("marks.col.debris")), el(doc, "span", "cell-r", t("galaxy.score.fleet")), el(doc, "span", "cell-r", t("marks.col.planet")), el(doc, "span", "cell-r", t("marks.col.moon")), el(doc, "span", "cell-r", t("marks.col.seen")));
@@ -14323,7 +14554,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     let lastSystem = "";
     lines.forEach((p, i) => {
       const system = p.coords.split(":").slice(0, 2).join(":");
-      const isHome = first?.coords === p.coords;
+      const isHome = first2?.coords === p.coords;
       const row3 = el(doc, "div", `row${i > 0 && system !== lastSystem ? " gap" : ""}${system === here ? " active" : ""}${isHome ? " is-home" : ""}`);
       lastSystem = system;
       const where = el(doc, "span", "where");
@@ -14856,12 +15087,12 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     sendToPtre(o, s, marks, recent, cards);
   }
   function sendToPtre(o, s, marks, recent, cards) {
-    const first = s.rows[0]?.row;
+    const first2 = s.rows[0]?.row;
     const teamKey = teamKeyOf(o.store);
-    if (!o.ptre || !first || !teamKey || !ptreAutoOn(o.store)) return;
+    if (!o.ptre || !first2 || !teamKey || !ptreAutoOn(o.store)) return;
     const sig = s.rows.map((r) => `${r.position}.${r.playerId ?? ""}.${r.planetId ?? ""}.${r.moonId ?? ""}.${r.activity.planet ?? ""}.${r.activity.moon ?? ""}`).join("|");
-    if (ptreSent.get(first) === sig) return;
-    ptreSent.set(first, sig);
+    if (ptreSent.get(first2) === sig) return;
+    ptreSent.set(first2, sig);
     const homes = new Set(Object.values(cards).map((c) => (c.planets ?? []).reduce((lo, p2) => p2.id > 0 && (!lo || p2.id < lo.id) ? p2 : lo, null)?.coords));
     const rows = s.rows.map((r) => ({ ...r, debris: r.debris ? debrisTotal(r.debris) : 0 }));
     const p = galaxyPayloads({ galaxy: s.galaxy, system: s.system, rows }, o.store.get(GALAXY_IDS_KEY, {}), {
@@ -15934,6 +16165,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
           state.armed = null;
           const a = loadOrion(c.store);
           const { [r.id]: _gone, ...entries } = a.entries;
+          noteErased(c.store, ARCHIVE_KEY, Date.now(), [r.id]);
           c.store.set(ARCHIVE_KEY, { ...a, entries });
           c.redraw();
         });
@@ -16029,7 +16261,10 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
     });
     return `\uFEFF${[head2.join(";"), ...lines].join("\n")}`;
   }
-  var clearOrion = (store) => store.set(ARCHIVE_KEY, emptyArchive());
+  var clearOrion = (store) => {
+    noteErased(store, ARCHIVE_KEY, Date.now());
+    store.set(ARCHIVE_KEY, emptyArchive());
+  };
 
   // src/modules/movement/index.ts
   var MISSION_STYLE = `${Object.entries(GAME_MISSION_TONES).map(([m, c]) => `[data-mission-type="${m}"] { --fut-mt: ${c}; }`).join("\n")}
@@ -16462,14 +16697,14 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
       (e.back ? g.back : g.out).push(e);
       groups.set(key2, g);
     }
-    const add = (key2, mission, way, count3, first) => {
+    const add = (key2, mission, way, count3, first2) => {
       if (!count3 || !own2.has(key2)) return;
       const entries = at(key2).own;
       const same = entries.find((x) => x.mission === mission && x.way === way);
       if (same) {
         same.count += count3;
-        same.first = Math.min(same.first, first);
-      } else entries.push({ mission, way, count: count3, first });
+        same.first = Math.min(same.first, first2);
+      } else entries.push({ mission, way, count: count3, first: first2 });
     };
     for (const g of groups.values()) {
       const outIds = new Set(g.out.map((e) => e.id));
@@ -16502,8 +16737,8 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
       const r = out.get(g.to) ?? { going: 0, first: null, back: 0 };
       if (g.out.length) {
         r.going += g.out.length;
-        const first = Math.min(...g.out);
-        r.first = r.first === null ? first : Math.min(r.first, first);
+        const first2 = Math.min(...g.out);
+        r.first = r.first === null ? first2 : Math.min(r.first, first2);
       }
       r.back += Math.max(0, g.back - g.out.length);
       out.set(g.to, r);
@@ -17071,13 +17306,13 @@ ${face("Future Nunito", nunito_700_default)}`;
       const w = parseFloat(cs.width);
       return url && w > 0 ? { url, pos: cs.backgroundPosition, size: cs.backgroundSize, w } : null;
     };
-    const first = techs[0];
-    const probe = first ? read(first) : null;
-    const same = !!probe && JSON.stringify(known[first.dataset.technology]) === JSON.stringify(probe);
+    const first2 = techs[0];
+    const probe = first2 ? read(first2) : null;
+    const same = !!probe && JSON.stringify(known[first2.dataset.technology]) === JSON.stringify(probe);
     for (const tech of techs) {
       const id = tech.dataset.technology;
       if (same && known[id]) continue;
-      const icon2 = tech === first ? probe : read(tech);
+      const icon2 = tech === first2 ? probe : read(tech);
       if (icon2) out[id] = icon2;
     }
     return out;
@@ -17334,7 +17569,7 @@ ${face("Future Nunito", nunito_700_default)}`;
       const lfXp = int2(d.rawLifeformgainedexperience);
       const result = outcome(type, d, artefacts, lfXp);
       const items = json2(d.rawItemsgained, null);
-      const first = Array.isArray(items) ? items[0] : items && typeof items === "object" ? Object.values(items)[0] : null;
+      const first2 = Array.isArray(items) ? items[0] : items && typeof items === "object" ? Object.values(items)[0] : null;
       const sizeRaw = d.rawSize ?? d.rawArtifactssize ?? "";
       const sized = !["nothing", "trader", "blackhole", "lifeform", "unknown"].includes(result);
       return {
@@ -17349,7 +17584,7 @@ ${face("Future Nunito", nunito_700_default)}`;
         res: result === "ship" ? readRes({}) : readRes(json2(d.rawResourcesgained, {})),
         ships: readUnits(json2(d.rawTechnologiesgained, {})),
         lost: readUnits(json2(d.rawShipslost, {})),
-        item: first && typeof first === "object" ? String(first.name ?? "") || null : null,
+        item: first2 && typeof first2 === "object" ? String(first2.name ?? "") || null : null,
         lfXp,
         lifeform: int2(d.rawLifeform),
         artefacts,
@@ -19253,7 +19488,7 @@ ${key2}`;
       line.append(...list);
       return [line];
     };
-    const figures = (k, cls) => {
+    const figures2 = (k, cls) => {
       const e = node("div", `${cls} ${CLS[k]}`);
       e.append(node("b", "", fmt(stock2[k])), node("span", "fut-sum-day", signed(day[k])));
       return says(e, about(k));
@@ -19269,13 +19504,13 @@ ${key2}`;
         bar.append(part);
       }
       const line = node("div", "fut-sum-three");
-      line.append(...KEYS3.map((k) => figures(k, "fut-sum-res")));
+      line.append(...KEYS3.map((k) => figures2(k, "fut-sum-res")));
       box.append(head2(), bar, line, ...foot());
     } else if (o.view === "deeds") {
       const fill = accountFill(o.snapshot, o.now);
       const line = node("div", "fut-sum-tiles");
       for (const k of KEYS3) {
-        const deed = figures(k, "fut-sum-deed");
+        const deed = figures2(k, "fut-sum-deed");
         const full = fill[k];
         deed.style.setProperty("--fut-fill", `${Math.round((full ?? 1) * 100)}%`);
         if (full !== null) says(deed, `${about(k)} · ${t("totals.storage", { pct: Math.round(full * 100) })}`);
@@ -20408,11 +20643,11 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
   function readRepeatParams(url) {
     const p = new URL(url).searchParams;
     const mode = p.get("futmode");
-    const first = Number(p.get("futfirst"));
-    if (!mode || !Number.isFinite(first) || first <= 0) return null;
+    const first2 = Number(p.get("futfirst"));
+    if (!mode || !Number.isFinite(first2) || first2 <= 0) return null;
     const dest = Number(p.get("futdest"));
     const speed = Number(p.get("futspeed"));
-    const state = { mode, first, dest: Number.isFinite(dest) && dest > 0 ? dest : null };
+    const state = { mode, first: first2, dest: Number.isFinite(dest) && dest > 0 ? dest : null };
     if (Number.isInteger(speed) && speed >= 5 && speed <= 100 && speed % 5 === 0) state.speed = speed;
     return state;
   }
@@ -23613,8 +23848,19 @@ input.field { width: 190px; }
         const ph = state.phases;
         const phases = ph && !state.error ? t("dsync.phases", { read: dur(ph.read), write: dur(ph.write), hash: dur(ph.hash), crypto: dur(ph.crypto), merge: dur(ph.merge ?? 0), longest: dur(ph.longest), worst: ph.worst ? t(`dsync.ph.${ph.worst}`) : "" }) : "";
         const boot = state.boot && state.boot.n ? t("dsync.boot", { n: state.boot.n, ms: dur(state.boot.ms), longest: dur(state.boot.longest) }) : "";
-        const desc = (state.error === "timeout" ? t("dsync.timeout") : state.error ? t("dsync.lastError", { error: state.error }) : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took + phases : t("dsync.lastNever")) + boot;
+        const desc = (state.error === "timeout" ? t("dsync.timeout") : state.error ? t("dsync.lastError", { error: state.error.replace(/\.$/, "") }).replace(/\.$/, boot ? "" : ".") : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took + phases : t("dsync.lastNever")) + boot;
         rows.push(row3(t("dsync.last"), desc, last2));
+        const removed = sy.removed?.() ?? 0;
+        if (removed) {
+          const back = el4("span", "control");
+          button4(back, t("dsync.restoreBtn"), () => {
+            sy.restore?.();
+            syncStatus = t("dsync.restored");
+            setTimeout(() => location.reload(), RELOAD_AFTER);
+            draw();
+          });
+          rows.push(row3(t("dsync.restore"), t("dsync.restoreHint", { date: new Date(removed).toLocaleDateString(uiLang, { day: "2-digit", month: "2-digit" }) }), back));
+        }
         const leave = el4("span", "control");
         button4(leave, t("dsync.leaveBtn"), () => {
           void sy.leave(false).then(() => {
@@ -24499,12 +24745,12 @@ input.field { width: 190px; }
   var LATER_KEY = "tour.later";
   var LATER_MS = 6 * 36e5;
   var putOff = (d, id) => Date.now() - (d.store.get(LATER_KEY, {})[id] ?? 0) < LATER_MS;
-  function startGuide(d, id, only) {
+  function startGuide(d, id, only2) {
     closeInvite(d.doc);
     const all2 = guideSteps(id, d.t);
-    const steps = only ? only.flatMap((n) => all2[n] ? [all2[n]] : []) : all2;
+    const steps = only2 ? only2.flatMap((n) => all2[n] ? [all2[n]] : []) : all2;
     startTour(d.doc, steps, labels(d.t), () => {
-      if (only) return;
+      if (only2) return;
       markSeen(d, id);
       offerGuides(d, []);
     });
@@ -25252,13 +25498,13 @@ input.field { width: 190px; }
     const line = el3(doc, "div", "fut-colonies");
     const ico = el3(doc, "span", "fut-cell-i");
     ico.innerHTML = iconSvg("planet", 12);
-    const [figures, used, most] = /(\d+)\s*\/\s*(\d+)/.exec(colonies) ?? [];
-    if (!figures) {
+    const [figures2, used, most] = /(\d+)\s*\/\s*(\d+)/.exec(colonies) ?? [];
+    if (!figures2) {
       line.append(ico, el3(doc, "span", "fut-cell-k", colonies));
       return line;
     }
     line.title = o.t("bar.coloniesHint");
-    line.append(ico, el3(doc, "span", "fut-cell-k", colonies.replace(figures, "").trim()), el3(doc, "b", "", `${used}/${most}`));
+    line.append(ico, el3(doc, "span", "fut-cell-k", colonies.replace(figures2, "").trim()), el3(doc, "b", "", `${used}/${most}`));
     const free = Number(most) - Number(used);
     if (free > 0) line.append(el3(doc, "span", "fut-colonies-free", o.t("bar.coloniesFree", { n: free })));
     return line;
@@ -28956,7 +29202,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       return body ? estimateResources(body, o.now) : null;
     };
     const seenAt2 = (id) => o.current && o.current.id === id ? o.now : byId.get(id)?.resourcesAt ?? 0;
-    const timeOf = (ms) => new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+    const timeOf2 = (ms) => new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     const icons = techIcons(doc, o.store);
     let confirmClear = false;
     let focusPending = o.focus !== void 0;
@@ -29120,7 +29366,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const sentMark = (p) => {
       const mark2 = h3("span", "sent");
       mark2.append(icon(doc, "fleet", 12));
-      mark2.title = `${p.arriveAt > o.now ? t("plan.sentArriving", { time: timeOf(p.arriveAt) }) : t("plan.sentArrived")}: ${fmt(p.metal)} · ${fmt(p.crystal)} · ${fmt(p.deuterium)}`;
+      mark2.title = `${p.arriveAt > o.now ? t("plan.sentArriving", { time: timeOf2(p.arriveAt) }) : t("plan.sentArrived")}: ${fmt(p.metal)} · ${fmt(p.crystal)} · ${fmt(p.deuterium)}`;
       return mark2;
     };
     const copyTargets = (bodyId) => {
@@ -29132,10 +29378,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       for (const [id, v] of Object.entries(o.seenLevels?.[String(bodyId)] ?? {})) out[id] = Math.max(out[id] ?? 0, v);
       return out;
     };
-    const copyTo = (plan2, from, to, only) => {
+    const copyTo = (plan2, from, to, only2) => {
       const a = byId.get(from)?.species ?? 0;
       const b = byId.get(to)?.species ?? 0;
-      return copyPlan(plan2, from, to, { levels: levelsOf2(to), sameSpecies: !!a && a === b, only });
+      return copyPlan(plan2, from, to, { levels: levelsOf2(to), sameSpecies: !!a && a === b, only: only2 });
     };
     const copyRow = (bodyId, plan2, chosen2, targets, save) => {
       const row3 = h3("div", "copyrow");
@@ -29535,9 +29781,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       card.append(head2);
       const SIZES2 = [2, 1, 0];
       const sum = (n) => n[0] + n[1] + n[2];
-      const rarityHead = (first) => {
+      const rarityHead = (first2) => {
         const tr = h4("tr");
-        tr.append(h4("th", "", first));
+        tr.append(h4("th", "", first2));
         for (const i of SIZES2) tr.append(h4("th", `rar-${i}`, t(`msg.size.${i}`)));
         tr.append(h4("th", "", t("exp.kind.total")));
         return tr;
@@ -30092,9 +30338,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const hr = h4("tr");
       for (const label of [t("exp.day"), ...cols.map((c) => c.label), t("msg.res.metal"), t("msg.res.crystal"), t("msg.res.deuterium"), t("exp.totalMsu")]) hr.append(h4("th", "", label));
       table.append(hr);
-      const line = (first, row3, cls = "") => {
+      const line = (first2, row3, cls = "") => {
         const tr = h4("tr", cls);
-        tr.append(h4("td", "", first));
+        tr.append(h4("td", "", first2));
         for (const c of cols) {
           const n = row3[c.key];
           tr.append(h4("td", c.key === "artefacts" ? "art" : n < 0 ? "neg" : "", c.key === "artefacts" ? n ? n.toLocaleString(locale) : "—" : n ? sign(n) : "—"));
@@ -30267,6 +30513,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           return;
         }
         confirmClear = false;
+        noteErased(store, JOURNAL_KEY, Date.now());
         store.set(JOURNAL_KEY, {});
         draw();
       });
@@ -30700,7 +30947,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   // src/data/orion.ts
   var isOrionPage = (doc) => /component=orion\b/.test(doc.location?.search ?? "") || !!doc.querySelector("#orioncomponent");
   var parseNumber = (text) => parseInt(String(text ?? "").replace(/[^\d]/g, ""), 10) || 0;
-  var clean = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
+  var clean2 = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
   var coordsText = (text) => /\d+:\d+:\d+/.exec(String(text ?? ""))?.[0] ?? "";
   function durationHours(text) {
     const part = (re) => parseInt(re.exec(String(text ?? ""))?.[1] ?? "0", 10);
@@ -30773,12 +31020,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       if (line.classList.contains("rewardLineEmpty")) continue;
       const icon2 = line.querySelector("resource-icon");
       const type = icon2 ? ["metal", "crystal", "deuterium"].find((k) => icon2.classList.contains(k)) : void 0;
-      const amount = clean(line.querySelector(".rewardAmount")?.textContent);
-      const name = clean(line.querySelector(".rewardName")?.textContent);
+      const amount = clean2(line.querySelector(".rewardAmount")?.textContent);
+      const name = clean2(line.querySelector(".rewardName")?.textContent);
       if (type) r[type] += parseNumber(amount);
       else if (isLithium(line)) r.lithium += parseNumber(amount);
       else {
-        const text = clean(`${name} ${amount}`) || clean(line.textContent);
+        const text = clean2(`${name} ${amount}`) || clean2(line.textContent);
         if (text) r.other.push(text);
         const kind = kindOf(line, name, words);
         if (kind) {
@@ -30792,12 +31039,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
   }
   function isCombat(type, win2) {
     const words = [win2?.scannerLoca?.LOCA_ALL_COMBAT, "Battaglia", "Combat", "Kampf", "Combate", "Walka"].filter(Boolean).map((w) => w.toLowerCase());
-    const t = clean(type).toLowerCase();
+    const t = clean2(type).toLowerCase();
     return !!t && words.some((w) => t.split(/\s*\/\s*/).includes(w));
   }
   function modeOf(card) {
     for (const el4 of Array.from(card.querySelectorAll("span, div"))) {
-      const t = clean(el4.textContent);
+      const t = clean2(el4.textContent);
       if ((t === "PvP" || t === "PvE") && !el4.children.length) return t;
     }
     return "";
@@ -30809,7 +31056,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const costCell = cells.find((c) => c.querySelector("lithium-icon"));
     return {
       coords: coordsText(row3?.querySelector("a")?.textContent),
-      name: clean(card.querySelector(".scannerResultName")?.textContent),
+      name: clean2(card.querySelector(".scannerResultName")?.textContent),
       cost: parseNumber(costCell?.getAttribute("data-tooltip-title") || costCell?.getAttribute("title")),
       rewards: readRewards(card, ".scannerResultRewardsList .rewardLine", words),
       hours: durationHours(cells[2]?.textContent),
@@ -30817,18 +31064,18 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       level: parseNumber(cells[0]?.textContent),
       stars: card.querySelectorAll('img[src*="star"]').length,
       mode: modeOf(card),
-      type: clean(cells[5]?.textContent)
+      type: clean2(cells[5]?.textContent)
     };
   }
   var MISSION_CARD = ".anomalyMission";
   function readMissionCard(card, words) {
     const labels2 = card.querySelectorAll(".missionRouteLabels .routeLabelCell");
     const coords = coordsText(labels2[labels2.length === 1 ? 0 : 1]?.querySelector(".nodeCoords")?.textContent) || coordsText(card.querySelector(".missionDetailsTable .cell:nth-child(3) span:last-child")?.textContent);
-    const [incoming, total2] = (/(\d+)\s*\/\s*(\d+)/.exec(clean(card.querySelector(".nodeWave")?.textContent)) ?? []).slice(1).map(Number);
-    const tags = Array.from(card.querySelectorAll(".missionDetailsSubtitle .titleTypeIcon")).map((x) => clean(x.textContent));
+    const [incoming, total2] = (/(\d+)\s*\/\s*(\d+)/.exec(clean2(card.querySelector(".nodeWave")?.textContent)) ?? []).slice(1).map(Number);
+    const tags = Array.from(card.querySelectorAll(".missionDetailsSubtitle .titleTypeIcon")).map((x) => clean2(x.textContent));
     return {
       id: card.getAttribute("data-space-object-id") ?? "",
-      name: clean(card.querySelector(".missionNameText")?.textContent) || clean(card.querySelector(".missionNameCompact")?.textContent) || coords,
+      name: clean2(card.querySelector(".missionNameText")?.textContent) || clean2(card.querySelector(".missionNameCompact")?.textContent) || coords,
       coords,
       // Under way the cost is on the collect button; a completed mission writes it under its rewards
       // (.missionCompletedCost, "Costi in Litio: 37.166.059", s284-it 2026-12-09) and its button has none.
@@ -31305,8 +31552,8 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         }
         row3.append(n, bar, rw, pay, go);
         const amount = (c) => (c.textContent ?? "").replace(c.querySelector("small")?.textContent ?? "", "");
-        const figures = own2 ? [`${t(`orion.sort.${by}`)}: ${main2.textContent}`, `${t("orion.sort.lithium")}: ${perLithium}`] : [];
-        row3.title = [...figures, ...[...rw.children].map((c) => `${c.title}: ${amount(c)}`), t("orion.boardGo")].join("\n");
+        const figures2 = own2 ? [`${t(`orion.sort.${by}`)}: ${main2.textContent}`, `${t("orion.sort.lithium")}: ${perLithium}`] : [];
+        row3.title = [...figures2, ...[...rw.children].map((c) => `${c.title}: ${amount(c)}`), t("orion.boardGo")].join("\n");
         row3.addEventListener("click", (e) => {
           e.preventDefault();
           const still = doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -32104,6 +32351,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           }
         },
         reset: (kind) => {
+          if (kind === "stats") for (const key2 of RESET_STATS) noteErased(store, key2, Date.now());
           for (const key2 of resetKeys(gm.keys(), namespace, kind)) gm.delete(key2);
           return t(`settings.resetDone.${kind}`);
         },
@@ -32117,7 +32365,9 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           forget: (id) => forgetAccount(gm, id),
           join: (code) => joinSync({ guard, kv: gm, open: openAccount }, code),
           now: () => runSync({ guard, kv: gm, open: openAccount }, "user-sync"),
-          leave: (wipe) => leaveSync({ guard, kv: gm }, wipe)
+          leave: (wipe) => leaveSync({ guard, kv: gm }, wipe),
+          removed: () => removedAt(gm),
+          restore: () => restoreRemoved(gm)
         },
         ostats: {
           available: guard.canReachOstatsSync,
@@ -32571,9 +32821,9 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       const asked2 = guideFromUrl(location.href);
       const invites = () => offerGuides(guide, ["board", "fleet", "galaxy", "messages", "tech"]);
       if (asked2) {
-        const clean2 = new URL(location.href);
-        clean2.searchParams.delete(GUIDE_PARAM);
-        history.replaceState(history.state, "", clean2.toString());
+        const clean3 = new URL(location.href);
+        clean3.searchParams.delete(GUIDE_PARAM);
+        history.replaceState(history.state, "", clean3.toString());
         startWhenReady(guide, asked2);
       } else if (welcomeDue(guide.store)) {
         showWelcome({ ...guide, version: opened2.version, onGuide: () => startWhenReady(guide, "board"), onClose: invites });

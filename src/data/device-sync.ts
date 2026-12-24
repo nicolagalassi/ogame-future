@@ -17,7 +17,9 @@
 import { DEVICE_SYNC_BASE, type CallReason, type NetworkGuard } from '../core/guard';
 import type { KeyValueStore } from '../core/storage';
 import { recordError } from '../core/errors';
-import { accountOf, ACCOUNT_NAMES_KEY, ACCOUNTS_KEY, baseFor, baseOf, hashOf, isSynced, loadAccounts, memoHashes, ownCopy, plan, settle, type Accounts, type Base, type BaseEntry } from '../engines/sync-plan';
+import { accountOf, ACCOUNT_NAMES_KEY, ACCOUNTS_KEY, baseFor, baseOf, changedHere, hashOf, isKept, isSynced, loadAccounts, memoHashes, ownCopy, plan, settle, shortName, vanished, type Accounts, type Base, type BaseEntry, type Context } from '../engines/sync-plan';
+import { EMPTIED_KEY, ERASED_KEY, joinErased, loadErased, type Erased } from '../engines/erased';
+import { isStatsKey, mergeStored } from '../engines/merge';
 
 /** The sync's own state on this device (never synced, never in a backup: it holds the code). */
 export const SYNC_STATE_KEY = 'future:sync.state';
@@ -34,6 +36,8 @@ const OLD_INBOX = 'future:sync.inbox';
 interface Kept {
   v: unknown;
   rev: number;
+  /** When it was written, if known. */
+  t?: number;
 }
 /**
  * Joined already, in the background: on the page load it is only written. Kept as text, which every userscript
@@ -45,6 +49,8 @@ interface Ready {
   v?: unknown;
   /** The other device's value when it is not `v` and is small: joined again if the key was written meanwhile. */
   theirs?: unknown;
+  /** When this device's part of the joined value was written, for the mark it gets. */
+  t?: number;
   base: BaseEntry;
   /** This device has something the server lacks. */
   pending: boolean;
@@ -76,41 +82,79 @@ const track = (kv: KeyValueStore, on: boolean) => {
 const markNames = (kv: KeyValueStore): string[] => kv.keys().filter((k) => k.startsWith(MARK_PREFIX)).map((k) => k.slice(MARK_PREFIX.length));
 function clearMarks(kv: KeyValueStore): void {
   for (const name of markNames(kv)) kv.delete(MARK_PREFIX + name);
+  for (const k of kv.keys()) if (k.startsWith(GONE_PREFIX)) kv.delete(k);
 }
 /**
  * A mark: WRITTEN since a sync read the key, or READ by one whose answer has not come. It goes only when the
- * server has the value, so a page left mid-sync loses nothing.
+ * server has the value, so a page left mid-sync loses nothing. It says when, too: the time of the write (ms),
+ * negative once read; plain WRITTEN and READ (until 1.40.1, and for the statistics) have no time.
  */
 const WRITTEN = 1;
 const READ = 2;
+/** Written, and being joined with a value received: still written if the page is left before the join is kept. */
+const JOINING = 3;
 const markOf = (kv: KeyValueStore, name: string) => kv.get<number>(MARK_PREFIX + name, 0);
-const mark = (kv: KeyValueStore, name: string) => {
-  if (markOf(kv, name) !== WRITTEN) kv.set(MARK_PREFIX + name, WRITTEN);
+const isWritten = (kv: KeyValueStore, name: string) => {
+  const m = markOf(kv, name);
+  return m === WRITTEN || m > READ;
+};
+/** When the key was last written here, as far as its mark says. */
+const writtenAt = (kv: KeyValueStore, name: string): number | undefined => {
+  const at = Math.abs(markOf(kv, name));
+  return at > JOINING ? at : undefined;
+};
+/** Joined with the others' value and still to send: nothing lost is left to ask for. */
+const markJoined = (kv: KeyValueStore, name: string, at: number) => {
+  mark(kv, name, at || undefined);
+  if (goneOf(kv, name) === WAS_MISSING) kv.delete(GONE_PREFIX + name);
+};
+const mark = (kv: KeyValueStore, name: string, at?: number) => {
+  // The statistics join record by record: no time to keep, one write of the mark for many of theirs.
+  const next = isStatsKey(name) ? WRITTEN : (at ?? writtenAt(kv, name) ?? WRITTEN);
+  if (markOf(kv, name) !== next) kv.set(MARK_PREFIX + name, next);
 };
 /** Before the key is read: a write after it shows. */
 const markRead = (kv: KeyValueStore, name: string) => {
-  if (markOf(kv, name) === WRITTEN) kv.set(MARK_PREFIX + name, READ);
+  if (isWritten(kv, name)) kv.set(MARK_PREFIX + name, -(writtenAt(kv, name) ?? -READ));
 };
 /** The server has the value read: the mark goes, unless the key was written again. */
 const unmark = (kv: KeyValueStore, name: string) => {
-  if (markOf(kv, name) === READ) kv.delete(MARK_PREFIX + name);
+  if (isWritten(kv, name)) return;
+  if (markOf(kv, name) !== 0) kv.delete(MARK_PREFIX + name);
+  if (goneOf(kv, name)) kv.delete(GONE_PREFIX + name);
 };
+/** The key now holds what the sync wrote: nothing of it to send. */
+const clean = (kv: KeyValueStore, name: string) => {
+  kv.delete(MARK_PREFIX + name);
+  if (goneOf(kv, name)) kv.delete(GONE_PREFIX + name);
+};
+/**
+ * Keys Future itself deleted here (DELETED_HERE): one missing without this was lost by the browser, and is asked
+ * for again. WAS_MISSING: a setting written when there was none; what the others had in it was lost, not taken out.
+ */
+const GONE_PREFIX = 'future:sync.gone:';
+const DELETED_HERE = 1;
+const WAS_MISSING = 2;
+const goneOf = (kv: KeyValueStore, name: string) => kv.get<number>(GONE_PREFIX + name, 0);
 /** The store every module writes through, while sync is on: each key that travels is marked as it is written. */
-export function markWrites(kv: KeyValueStore): KeyValueStore {
-  const written = (name: string) => {
-    if (out.tracking && isSynced(name)) mark(kv, name);
+export function markWrites(kv: KeyValueStore, now: () => number = Date.now): KeyValueStore {
+  const written = (name: string, gone: boolean) => {
+    if (!out.tracking || !isSynced(name)) return;
+    mark(kv, name, now());
+    if (gone) kv.set(GONE_PREFIX + name, DELETED_HERE);
   };
   const out: Marking = {
     tracking: !!loadSyncState(kv),
     get: <T>(k: string, f: T) => kv.get<T>(k, f),
     set: (k, v) => {
+      if (out.tracking && isSynced(k) && !isStatsKey(k) && kv.get<unknown>(k, null) === null && !goneOf(kv, k)) kv.set(GONE_PREFIX + k, WAS_MISSING);
       kv.set(k, v);
-      written(k);
+      written(k, v === null || v === undefined);
     },
     keys: () => kv.keys(),
     delete: (k) => {
       kv.delete(k);
-      written(k);
+      written(k, true);
     },
   };
   return out;
@@ -326,8 +370,8 @@ export async function hiddenName(keys: VaultKeys, name: string): Promise<string>
 }
 
 /** A stored key and its value, compressed and encrypted: what the server keeps. */
-export async function seal(keys: VaultKeys, name: string, value: unknown): Promise<string> {
-  const plain = await through(timed('crypto', () => utf8.encode(JSON.stringify({ n: name, v: value }))), new CompressionStream('deflate-raw'));
+export async function seal(keys: VaultKeys, name: string, value: unknown, t?: number): Promise<string> {
+  const plain = await through(timed('crypto', () => utf8.encode(JSON.stringify({ n: name, v: value, t }))), new CompressionStream('deflate-raw'));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, keys.data, plain as BufferSource));
   const out = new Uint8Array(iv.length + ct.length);
@@ -337,14 +381,14 @@ export async function seal(keys: VaultKeys, name: string, value: unknown): Promi
 }
 
 /** What `seal` made, back; null when it is not ours to read (another code, damaged). */
-export async function unseal(keys: VaultKeys, blob: string): Promise<{ n: string; v: unknown } | null> {
+export async function unseal(keys: VaultKeys, blob: string): Promise<{ n: string; v: unknown; t?: number } | null> {
   try {
     if (!blob.startsWith('a')) return null;
     const raw = fromBase64(blob.slice(1));
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) as BufferSource }, keys.data, raw.subarray(12) as BufferSource);
     const flat = await through(new Uint8Array(plain), new DecompressionStream('deflate-raw'));
-    const out = timed('crypto', () => JSON.parse(fromUtf8.decode(flat))) as { n?: unknown; v?: unknown };
-    return typeof out.n === 'string' ? { n: out.n, v: out.v } : null;
+    const out = timed('crypto', () => JSON.parse(fromUtf8.decode(flat))) as { n?: unknown; v?: unknown; t?: unknown };
+    return typeof out.n === 'string' ? { n: out.n, v: out.v, ...(typeof out.t === 'number' ? { t: out.t } : {}) } : null;
   } catch {
     return null;
   }
@@ -503,7 +547,7 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
   let accounts = loadAccounts(d.kv.get<unknown>(ACCOUNTS_KEY, null));
   const followed = new Set(s.accounts ?? []);
   // An account chosen since the last sync: its keys were never read, so everything is read again from the start.
-  const since = chosen(accounts).some((a) => !followed.has(a)) ? 0 : s.since;
+  let since = chosen(accounts).some((a) => !followed.has(a)) ? 0 : s.since;
   // The keys written since the last sync, or all of them. Nothing goes up on a join's first round.
   const at = (d.now ?? Date.now)();
   const full = since === 0 || !s.full || s.fullFrom !== undefined || at - s.full >= FULL_EVERY;
@@ -513,7 +557,11 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     markRead(d.kv, name);
     local.set(name, await own(d.kv.get<unknown>(name, null)));
   };
+  // A key with a value waiting to be joined is not read: its mark would say "read", and what was written here since
+  // that value was prepared would be written over on the next page. Once joined, it goes.
+  const waits = new Set(inboxNames(d.kv));
   for (const name of marked) {
+    if (waits.has(name)) continue;
     if (isSynced(name, accounts)) await read(name);
     else d.kv.delete(MARK_PREFIX + name);
   }
@@ -527,19 +575,34 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     for (const name of all) {
       if (name <= from) continue;
       if (d.background && done && performance.now() - t >= (d.slice ?? FULL_SLICE)) break;
-      if (!local.has(name)) await read(name);
+      if (!local.has(name) && !waits.has(name)) await read(name);
       done++;
       fullFrom = name;
     }
     if (fullFrom === all.at(-1)) fullFrom = undefined;
   }
-  const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts, local.keys());
+  // Missing here though nothing deleted it: never sent as a deletion, the server's copy is asked for again.
+  const lost = new Set<string>();
+  for (const [name, value] of local) {
+    if (!changedHere(value, s.base[name]) || !vanished(name, value, s.base[name], erasedFor(d.kv, name), goneOf(d.kv, name))) continue;
+    lost.add(name);
+    const rev = s.base[name]!.rev;
+    since = Math.min(since, Math.max(0, rev - 1));
+    s = { ...s, base: { ...s.base, [name]: { ...s.base[name]!, rev: Math.max(0, rev - 1) } } };
+  }
+  /** When this device's value was written: always after the value it was made from, whatever its clock says. */
+  const at0 = (name: string) => {
+    const t = writtenAt(d.kv, name);
+    return t === undefined ? undefined : Math.max(t, (s.base[name]?.t ?? 0) + 1);
+  };
+  const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts, [...local.keys()].filter((n) => !lost.has(n)));
+  const times = new Map(pushes.map((p) => [p.name, at0(p.name)]));
   const names = new Map<string, string>();
   const items = [];
   for (const p of pushes) {
     const k = await hiddenName(keys, p.name);
     names.set(k, p.name);
-    items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value), ifRev: p.ifRev });
+    items.push({ k, v: p.value === null ? null : await seal(keys, p.name, p.value, times.get(p.name)), ifRev: p.ifRev });
   }
   const body = JSON.stringify({ since, items });
   const tNet = performance.now();
@@ -565,21 +628,23 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
   const base: Base = { ...s.base };
   for (const [k, rev] of Object.entries(answer.accepted)) {
     const name = names.get(k);
-    if (name !== undefined) base[name] = baseOf(name, local.get(name) ?? null, rev);
+    if (name === undefined) continue;
+    base[name] = { ...baseOf(name, local.get(name) ?? null, rev, times.get(name)), ...(isKept(name) ? { at } : {}) };
   }
   // Read and either taken by the server or the same as it has: done. One not taken keeps its mark.
   const refused = new Set([...names].filter(([k]) => !Object.hasOwn(answer.accepted, k)).map(([, name]) => name));
-  for (const name of marked) if (!refused.has(name)) unmark(d.kv, name);
+  for (const name of local.keys()) if (!refused.has(name) && !lost.has(name)) unmark(d.kv, name);
   // Opened first, the choice of accounts first of all: it decides which of the other keys this device takes.
-  const opened: { it: Pulled; name: string; value: unknown }[] = [];
+  const opened: { it: Pulled; name: string; value: unknown; t?: number }[] = [];
   for (const it of answer.items) {
     const o = it.v === null ? null : await unseal(keys, it.v);
     // A deletion carries no name: it is known only for a key this device has sent or seen.
     const name = o?.n ?? names.get(it.k) ?? (await knownNames(keys, base)).get(it.k);
     if (name === undefined || (o && (await hiddenName(keys, name)) !== it.k)) continue;
-    opened.push({ it, name, value: o ? o.v : null });
+    opened.push({ it, name, value: o ? o.v : null, t: o?.t });
   }
-  opened.sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
+  opened.sort((a, b) => first(b.name) - first(a.name));
+  const erasedIn = new Map(opened.filter((o) => shortName(o.name) === ERASED_KEY).map((o) => [o.name, loadErased(o.value)]));
   const before = chosen(accounts);
   let pending = false;
   let again = false;
@@ -591,33 +656,37 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     const keep: Accounts = { ...accounts };
     for (const [a, on] of Object.entries(loadAccounts(incoming?.value))) keep[a] = keep[a] || on;
     // The small ones first: a page left early has most of them ready.
-    const sized = opened.map((o) => ({ ...o, size: o.it.v?.length ?? 0 })).sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY) || a.size - b.size);
-    for (const { it, name, value } of sized) {
+    const sized = opened.map((o) => ({ ...o, size: o.it.v?.length ?? 0 })).sort((a, b) => first(b.name) - first(a.name) || a.size - b.size);
+    for (const { it, name, value, t } of sized) {
       if (!isSynced(name, keep)) continue;
       // Prepared, or already written, by a page left before its sync was over.
       const waiting = readKept(d.kv.get<unknown>(INBOX_PREFIX + name, null));
       if ((waiting && waiting.rev >= it.rev) || (base[name]?.rev ?? 0) >= it.rev) continue;
       const theirs = await own(value);
-      const mine = await readMine(d.kv, name);
+      const { mine, wroteAt } = await readMine(d.kv, name);
       // Already the same here (an account read again from the start): only its revision is taken.
       if (hashOf(mine) === hashOf(theirs)) {
-        base[name] = baseOf(name, theirs, it.rev);
+        base[name] = baseOf(name, theirs, it.rev, t);
         d.kv.delete(INBOX_PREFIX + name);
         continue;
       }
-      const r = timed('merge', () => settle(name, mine, theirs, it.rev, base[name], s.joining));
-      const ready: Ready = { rev: it.rev, base: r.base, pending: r.pending, ...(r.write !== undefined ? { v: r.write } : {}) };
+      const ctx = context(d.kv, name, mine, base[name], t, at, erasedIn, wroteAt);
+      const r = timed('merge', () => settle(name, mine, theirs, it.rev, base[name], s.joining, ctx));
+      if (r.removed !== undefined) keepCopy(d.kv, name, r.removed, at);
+      const ready: Ready = { rev: it.rev, base: r.base, pending: r.pending, ...(ctx.mineAt === undefined ? {} : { t: ctx.mineAt }), ...(r.write !== undefined ? { v: r.write } : {}) };
       if (r.write !== theirs && (it.v?.length ?? 0) <= SMALL) {
         const text = JSON.stringify(theirs);
         if (text.length <= SMALL) ready.theirs = theirs;
       }
       const text = timed('merge', () => JSON.stringify(ready));
       d.kv.set(INBOX_PREFIX + name, text);
+      // Only now is what was read safe in the joined value: a page left before this joins it again.
+      if (markOf(d.kv, name) === JOINING) d.kv.set(MARK_PREFIX + name, wroteAt === undefined ? READ : -wroteAt);
       got++;
       await breathe();
     }
   } else {
-    const r = await joinReceived(d.kv, opened.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev })), base, s.joining, accounts);
+    const r = await joinReceived(d.kv, opened.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev, t: o.t })), base, s.joining, accounts, at);
     got = r.got;
     pending = r.pending;
     again = r.pending;
@@ -628,12 +697,17 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     chooseAccount(d.kv, d.open, true);
     accounts = loadAccounts(d.kv.get<unknown>(ACCOUNTS_KEY, null));
   }
-  // A write refused without its newer value coming back: tried again on the next sync.
+  // A write refused without its newer value coming back: this device believes it has seen a value it has not
+  // (a page left while it was joined). Everything is read again on the next sync, or it would be refused for ever.
+  let stuck = false;
   for (const [k, name] of names) {
     if (Object.hasOwn(answer.accepted, k)) continue;
     // Not taken: read and sent again on the next sync (its mark stays, or one is made for a key of the full read).
     if (markOf(d.kv, name) === 0) d.kv.set(MARK_PREFIX + name, READ);
-    if (!answered.has(k)) pending = true;
+    if (!answered.has(k)) {
+      pending = true;
+      stuck = true;
+    }
   }
   // Another device chose an account more: its keys are read from the start, at once.
   const now = chosen(accounts);
@@ -643,25 +717,75 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
   }
   // In the background a join not finished stays one until what it received is joined (applyInbox).
   // With nothing kept aside it is over: the next sync sends this device's data.
-  const state: SyncState = { ...s, since: answer.rev, base: baseFor(base, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending || fullFrom !== undefined || (d.background && s.joining), accounts: before, ...(full && !readOnly ? { fullFrom, ...(fullFrom === undefined ? { full: at } : {}) } : {}) };
+  const state: SyncState = { ...s, since: stuck ? 0 : answer.rev, base: baseFor(base, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending || fullFrom !== undefined || (d.background && s.joining), accounts: before, ...(full && !readOnly ? { fullFrom, ...(fullFrom === undefined ? { full: at } : {}) } : {}) };
   return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
+}
+
+/** The order values are taken in: the choice of accounts, what the player deleted, then the rest. */
+const first = (name: string) => (name === ACCOUNTS_KEY ? 2 : shortName(name) === ERASED_KEY ? 1 : 0);
+
+/** What the player deleted of the account `name` belongs to: known here, waiting to be joined, or just received. */
+function erasedFor(kv: KeyValueStore, name: string, received?: Map<string, Erased>): Erased {
+  const account = accountOf(name);
+  if (!account || !isStatsKey(name)) return {};
+  const key = `future:${account}:${ERASED_KEY}`;
+  const waiting = readKept(kv.get<unknown>(INBOX_PREFIX + key, null));
+  return joinErased(loadErased(kv.get<unknown>(key, null)), loadErased(waiting?.v), received?.get(key) ?? {});
+}
+
+function context(kv: KeyValueStore, name: string, mine: unknown, base: BaseEntry | undefined, theirsAt: number | undefined, now: number, received?: Map<string, Erased>, at = writtenAt(kv, name)): Context {
+  const erased = erasedFor(kv, name, received);
+  const account = accountOf(name);
+  return {
+    erased,
+    emptiedAt: account && isKept(name) ? kv.get<Record<string, number>>(`future:${account}:${EMPTIED_KEY}`, {})[shortName(name)] : undefined,
+    now,
+    theirsAt,
+    mineAt: at === undefined ? undefined : Math.max(at, (base?.t ?? 0) + 1),
+    lost: vanished(name, mine, base, erased, goneOf(kv, name)),
+  };
+}
+
+/** What a sync takes away here because it was deleted on another device: kept, to be put back from Settings › Sync. */
+const COPY_PREFIX = 'future:sync.kept:';
+function keepCopy(kv: KeyValueStore, name: string, removed: unknown, at: number): void {
+  const before = kv.get<{ v: unknown } | null>(COPY_PREFIX + name, null);
+  kv.set(COPY_PREFIX + name, { at, v: before && isStatsKey(name) ? mergeStored(name, before.v, removed) : removed });
+}
+const copies = (kv: KeyValueStore) => kv.keys().filter((k) => k.startsWith(COPY_PREFIX));
+/** When a sync last took something away here (ms), 0 when nothing is kept. */
+export const removedAt = (kv: KeyValueStore): number => Math.max(0, ...copies(kv).map((k) => kv.get<{ at: number } | null>(k, null)?.at ?? 0));
+/** Everything kept put back: statistics join those of now, a setting returns unless it was set again. How many keys. */
+export function restoreRemoved(kv: KeyValueStore): number {
+  const kept = copies(kv);
+  for (const k of kept) {
+    const name = k.slice(COPY_PREFIX.length);
+    const old = kv.get<{ v: unknown } | null>(k, null);
+    const now = kv.get<unknown>(name, null);
+    if (old && isStatsKey(name)) kv.set(name, mergeStored(name, now, old.v));
+    else if (old && now === null) kv.set(name, old.v);
+    kv.delete(k);
+  }
+  return kept.length;
 }
 
 /**
  * Values of the other devices joined with this device's, the choice of accounts first (it decides which of the
  * others this device takes). Writes the keys and the base; how many keys changed.
  */
-async function joinReceived(kv: KeyValueStore, items: { name: string; value: unknown; rev: number }[], base: Base, joining: boolean, accounts: Accounts) {
+async function joinReceived(kv: KeyValueStore, items: { name: string; value: unknown; rev: number; t?: number }[], base: Base, joining: boolean, accounts: Accounts, now: number) {
   let pending = false;
   let got = 0;
-  const ordered = [...items].sort((a, b) => Number(b.name === ACCOUNTS_KEY) - Number(a.name === ACCOUNTS_KEY));
-  for (const { name, value, rev } of ordered) {
+  const ordered = [...items].sort((a, b) => first(b.name) - first(a.name));
+  for (const { name, value, rev, t } of ordered) {
     if (!isSynced(name, accounts)) continue;
     const theirs = await own(value);
     // Read again if the page wrote it while it was copied, so no write is lost under the joined value.
-    let mine = await readMine(kv, name);
-    for (let i = 0; i < 3 && markOf(kv, name) === WRITTEN; i++) mine = await readMine(kv, name);
-    const settled = timed('merge', () => settle(name, mine, theirs, rev, base[name], joining));
+    let { mine, wroteAt } = await readMine(kv, name);
+    for (let i = 0; i < 3 && isWritten(kv, name) && markOf(kv, name) !== JOINING; i++) ({ mine, wroteAt } = await readMine(kv, name));
+    const ctx = context(kv, name, mine, base[name], t, now, undefined, wroteAt);
+    const settled = timed('merge', () => settle(name, mine, theirs, rev, base[name], joining, ctx));
+    if (settled.removed !== undefined) keepCopy(kv, name, settled.removed, now);
     // The same value read again (an account read from the start) is neither written nor counted as news.
     if (settled.write !== undefined && timed('hash', () => hashOf(settled.write) !== hashOf(mine))) {
       if (settled.write === null) kv.delete(name);
@@ -671,17 +795,18 @@ async function joinReceived(kv: KeyValueStore, items: { name: string; value: unk
     base[name] = settled.base;
     pending ||= settled.pending;
     // What is written here is what the server has: nothing to send, nothing to read again.
-    if (settled.pending) mark(kv, name);
-    else kv.delete(MARK_PREFIX + name);
+    if (settled.pending) markJoined(kv, name, Math.max(ctx.mineAt ?? 0, t ?? 0));
+    else clean(kv, name);
     if (name === ACCOUNTS_KEY) accounts = loadAccounts(kv.get<unknown>(ACCOUNTS_KEY, null));
   }
   return { got, pending, accounts };
 }
 
-/** This device's value of a key, as the sync's own copy; a write from here on shows in its mark. */
-async function readMine(kv: KeyValueStore, name: string): Promise<unknown> {
-  markRead(kv, name);
-  return own(kv.get<unknown>(name, null));
+/** This device's value of a key to join, as the sync's own copy, and when it was written; a write from here on shows in its mark. */
+async function readMine(kv: KeyValueStore, name: string): Promise<{ mine: unknown; wroteAt: number | undefined }> {
+  const wroteAt = writtenAt(kv, name);
+  if (isWritten(kv, name)) kv.set(MARK_PREFIX + name, JOINING);
+  return { mine: await own(kv.get<unknown>(name, null)), wroteAt };
 }
 /** A copy to work on, its time counted with the hashes (pauses are not work). */
 async function own<T>(value: T): Promise<T> {
@@ -716,7 +841,7 @@ export async function applyInbox(kv: KeyValueStore, budget = Infinity): Promise<
     for (const [name, it] of Object.entries(old)) kv.set(INBOX_PREFIX + name, it);
     kv.delete(OLD_INBOX);
   }
-  const names = inboxNames(kv).sort((a, b) => Number(b === ACCOUNTS_KEY) - Number(a === ACCOUNTS_KEY));
+  const names = inboxNames(kv).sort((a, b) => first(b) - first(a));
   if (!names.length) return null;
   const state = loadSyncState(kv);
   if (!state) {
@@ -731,6 +856,8 @@ export async function applyInbox(kv: KeyValueStore, budget = Infinity): Promise<
   let done = 0;
   let since = state.since;
   let longest = 0;
+  // Taken out of the inbox only once the state says they are joined: a page left in between joins them again.
+  const over: string[] = [];
   memoHashes(true);
   try {
     for (const name of names) {
@@ -741,19 +868,23 @@ export async function applyInbox(kv: KeyValueStore, budget = Infinity): Promise<
       if (raw === null) continue;
       try {
         let it = readKept(raw)!;
+        if ((base[name]?.rev ?? 0) >= it.rev) {
+          over.push(name);
+          continue;
+        }
         if (isReady(it)) {
           // Not chosen any more: not this device's to take.
           const taken = isSynced(name, accounts);
-          if (taken && it.v !== undefined && markOf(kv, name) === WRITTEN) {
+          if (taken && it.v !== undefined && isWritten(kv, name)) {
             // Written here after the sync prepared it: joined again, now if it is small, else on this page's sync.
             const theirs = it.theirs !== undefined ? it.theirs : JSON.stringify(it.v).length <= SMALL && !it.pending ? it.v : undefined;
             if (theirs === undefined) {
               since = Math.min(since, it.rev - 1);
               pending = true;
-              kv.delete(INBOX_PREFIX + name);
+              over.push(name);
               continue;
             }
-            it = { v: theirs, rev: it.rev };
+            it = { v: theirs, rev: it.rev, ...(it.base.t === undefined ? {} : { t: it.base.t }) };
           } else {
             if (taken) {
               if (it.v === null) kv.delete(name);
@@ -761,25 +892,25 @@ export async function applyInbox(kv: KeyValueStore, budget = Infinity): Promise<
               base[name] = it.base;
               pending ||= it.pending;
               if (it.v !== undefined) got++;
-              if (it.pending) mark(kv, name);
-              else if (it.v !== undefined) kv.delete(MARK_PREFIX + name);
+              if (it.pending) markJoined(kv, name, Math.max(it.t ?? 0, it.base.t ?? 0));
+              else if (it.v !== undefined) clean(kv, name);
               if (name === ACCOUNTS_KEY) accounts = loadAccounts(kv.get<unknown>(ACCOUNTS_KEY, null));
             }
-            kv.delete(INBOX_PREFIX + name);
+            over.push(name);
             longest = Math.max(longest, performance.now() - t1);
             continue;
           }
         }
-        kv.delete(INBOX_PREFIX + name);
+        over.push(name);
         // A join whose click did not finish: the settings already shared still win.
-        const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev }], base, state.joining, accounts);
+        const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev, t: (it as Kept).t }], base, state.joining, accounts, Date.now());
         got += r.got;
         pending ||= r.pending;
         accounts = r.accounts;
       } catch (e) {
         // Never in the way of the page: the value is dropped, and the vault read again from the start.
         recordError('sync.inbox', e);
-        kv.delete(INBOX_PREFIX + name);
+        over.push(name);
         since = 0;
       }
       longest = Math.max(longest, performance.now() - t1);
@@ -790,6 +921,7 @@ export async function applyInbox(kv: KeyValueStore, budget = Infinity): Promise<
   const left = names.length - done;
   const next: SyncState = { ...state, since, base: baseFor(base, accounts), joining: state.joining && (left > 0 || state.since === 0), pending: state.pending || pending || left > 0, boot: { ms: Math.round(performance.now() - t0), longest: Math.round(longest), n: done } };
   kv.set(SYNC_STATE_KEY, next);
+  for (const name of over) kv.delete(INBOX_PREFIX + name);
   return { state: next, got, left };
 }
 

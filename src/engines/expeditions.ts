@@ -9,8 +9,8 @@ import { rawCost } from './tech';
 export const JOURNAL_KEY = 'exp.journal';
 const DAY = 86_400_000;
 /** Older entries leave the journal: about a year and a half of play. */
-const KEEP_MS = 550 * DAY;
-const MAX_ENTRIES = 25_000;
+export const KEEP_MS = 550 * DAY;
+export const MAX_ENTRIES = 25_000;
 
 export type JournalEntry = Omit<ExpeditionMessage, 'id' | 'kind'> & {
   /** 'raid': the player's own attacks (combat reports, attacker side) and the debris they harvested, also

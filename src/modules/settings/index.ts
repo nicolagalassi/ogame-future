@@ -124,6 +124,9 @@ export interface SettingsOptions {
     join: (code: string) => Promise<SyncResult>;
     now: () => Promise<SyncResult>;
     leave: (wipe: boolean) => Promise<boolean>;
+    /** When a sync last deleted something here because another device did (0: nothing kept), and putting it back. */
+    removed?: () => number;
+    restore?: () => number;
   };
   /** The look of all of Future (src/themes): the one in use and what to do on a pick; without it the tab is not shown. */
   theme?: { current: ThemeId; onPick: (id: ThemeId) => void };
@@ -764,8 +767,20 @@ export function openSettings(o: SettingsOptions): void {
       const ph = state.phases;
       const phases = ph && !state.error ? t('dsync.phases', { read: dur(ph.read), write: dur(ph.write), hash: dur(ph.hash), crypto: dur(ph.crypto), merge: dur(ph.merge ?? 0), longest: dur(ph.longest), worst: ph.worst ? t(`dsync.ph.${ph.worst}`) : '' }) : '';
       const boot = state.boot && state.boot.n ? t('dsync.boot', { n: state.boot.n, ms: dur(state.boot.ms), longest: dur(state.boot.longest) }) : '';
-      const desc = (state.error === 'timeout' ? t('dsync.timeout') : state.error ? t('dsync.lastError', { error: state.error }) : when ? t('dsync.lastAt', { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took + phases : t('dsync.lastNever')) + boot;
+      const desc = (state.error === 'timeout' ? t('dsync.timeout') : state.error ? t('dsync.lastError', { error: state.error.replace(/\.$/, '') }).replace(/\.$/, boot ? '' : '.') : when ? t('dsync.lastAt', { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took + phases : t('dsync.lastNever')) + boot;
       rows.push(row(t('dsync.last'), desc, last));
+      const removed = sy.removed?.() ?? 0;
+      if (removed) {
+        const back = el('span', 'control');
+        button(back, t('dsync.restoreBtn'), () => {
+          sy.restore?.();
+          syncStatus = t('dsync.restored');
+          // Drawn from the next page, as after a sync that brought data.
+          setTimeout(() => location.reload(), RELOAD_AFTER);
+          draw();
+        });
+        rows.push(row(t('dsync.restore'), t('dsync.restoreHint', { date: new Date(removed).toLocaleDateString(uiLang, { day: '2-digit', month: '2-digit' }) }), back));
+      }
       const leave = el('span', 'control');
       button(leave, t('dsync.leaveBtn'), () => {
         void sy.leave(false).then(() => { syncStatus = t('dsync.left'); }).finally(draw);

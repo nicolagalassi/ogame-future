@@ -12,7 +12,7 @@ import { GMStore, Store, serverNamespace, type KeyValueStore } from './core/stor
 import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
 import { watchTapTips } from './core/tap-tip';
-import { applyInbox, BOOT_BUDGET, chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, markWrites, releaseSyncLock, rememberAccountName, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
+import { applyInbox, BOOT_BUDGET, chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, markWrites, releaseSyncLock, rememberAccountName, removedAt, restoreRemoved, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
 import { mountNewsTab } from './modules/news';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
@@ -26,7 +26,8 @@ import { VISITED_KEY, markVisited, type Visits } from './data/visits';
 import { FLIGHTS_KEY, flyingTotal, watchFlights, type Flights } from './data/flights';
 import { SCORE_KEY, watchScore, type Score } from './data/score';
 import { HISTORY_KEY, recordDay, type History } from './engines/history';
-import { resetKeys } from './engines/reset';
+import { RESET_STATS, resetKeys } from './engines/reset';
+import { noteErased } from './engines/erased';
 import { ptreSaveSpyReport } from './data/ptre';
 import { loadServerDataOnPageLoad, SERVER_DATA_KEY, type ServerData } from './data/server-data';
 import { highlightPosition, isGalaxyPage, rememberShown, TARGETS_KEY, watchGalaxy } from './modules/galaxy';
@@ -378,6 +379,7 @@ async function bootstrap(): Promise<void> {
         },
       },
       reset: (kind) => {
+        if (kind === 'stats') for (const key of RESET_STATS) noteErased(store, key, Date.now());
         for (const key of resetKeys(gm.keys(), namespace, kind)) gm.delete(key);
         return t(`settings.resetDone.${kind}`);
       },
@@ -392,6 +394,8 @@ async function bootstrap(): Promise<void> {
         join: (code) => joinSync({ guard, kv: gm, open: openAccount }, code),
         now: () => runSync({ guard, kv: gm, open: openAccount }, 'user-sync'),
         leave: (wipe) => leaveSync({ guard, kv: gm }, wipe),
+        removed: () => removedAt(gm),
+        restore: () => restoreRemoved(gm),
       },
       ostats: {
         available: guard.canReachOstatsSync,

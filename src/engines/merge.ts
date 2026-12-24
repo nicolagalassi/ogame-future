@@ -35,6 +35,9 @@ const ownByDay = (j: Journal): Map<number, string[]> => {
   return out;
 };
 
+/** How many figures a report holds, those inside its groups included. */
+const figures = (v: unknown): number => (v && typeof v === 'object' ? Object.values(v).reduce<number>((n, x) => n + figures(x), 0) : v === undefined ? 0 : 1);
+
 /**
  * Every report of either copy once, by its message id (issue 351: two expeditions can be alike in every
  * figure, so the content does not tell one report from another). An OGLight
@@ -57,8 +60,11 @@ export function mergeJournal(mine: Journal, theirs: Journal): Journal {
       if (reports && !sides.some(({ side, has }) => side[id] && reports.every(has))) delete next[id];
     }
   }
-  // A raid's share set on both devices: the later setting.
   for (const [id, e] of Object.entries(theirs)) {
+    // Read by both devices, one of them less of it (an older Future): the fuller report stays.
+    const own = mine[id];
+    if (own && next[id] && isMap(e) && figures({ ...e, share: 0 }) > figures({ ...own, share: 0 })) next[id] = own.share ? { ...e, share: own.share } : e;
+    // A raid's share set on both devices: the later setting.
     const kept = next[id];
     if (isMap(e) && isMap(e.share) && isTime(e.share.at) && kept && (!kept.share || e.share.at > kept.share.at)) next[id] = { ...kept, share: e.share };
   }
