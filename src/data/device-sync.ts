@@ -73,7 +73,7 @@ function clearInbox(kv: KeyValueStore): void {
  */
 export const MARK_PREFIX = 'future:sync.dirty:';
 const FULL_EVERY = 24 * 3_600_000;
-/** The full read in the background: this much (ms) on each page, at least one key, until it has gone round. */
+/** The daily full read: this much (ms) on each sync, at least one key, until it has gone round. */
 const FULL_SLICE = 150;
 /** markWrites' store: `tracking` while sync is on (turned on by a sync, off by leaving it). */
 type Marking = KeyValueStore & { tracking?: boolean };
@@ -271,7 +271,7 @@ export interface SyncDeps {
    * Future's keys is written, so nothing the player sees changes under them.
    */
   background?: boolean;
-  /** The time (ms) a background sync gives the daily full read on one page, instead of FULL_SLICE (tests). */
+  /** The time (ms) a sync gives the daily full read, instead of FULL_SLICE (tests). */
   slice?: number;
   now?: () => number;
 }
@@ -598,7 +598,8 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     if (isSynced(name, accounts)) (await tell(name)) || (await read(name));
     else d.kv.delete(MARK_PREFIX + name);
   }
-  // In the background a slice of them, from where the last page stopped: a page left early never starts it over.
+  // The daily look is a slice of them, from where the last sync stopped: a page left early never starts it over, and a
+  // click does not wait for it. All at once only the first time and from the start.
   let fullFrom: string | undefined;
   if (full && !readOnly) {
     const all = [...new Set([...d.kv.keys(), ...Object.keys(s.base)])].filter((n) => isSynced(n, accounts)).sort();
@@ -607,7 +608,7 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     let done = 0;
     for (const name of all) {
       if (name <= from) continue;
-      if (d.background && done && performance.now() - t >= (d.slice ?? FULL_SLICE)) break;
+      if ((d.background || (since > 0 && s.full)) && done && performance.now() - t >= (d.slice ?? FULL_SLICE)) break;
       if (waits.has(name)) isKept(name) && whole.add(name);
       else if (!local.has(name)) await read(name);
       done++;
