@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.43.3
+// @version      1.43.4
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3860,6 +3860,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.43.4",
+      date: "2026-12-24",
+      items: [
+        ["fix", {
+          it: "Dashboard: niente più testi tagliati, numeri scritti tutti allo stesso modo e grafici leggibili anche sul telefono.",
+          en: "Dashboard: no more cut texts, numbers all written the same way, and charts you can read on a phone too.",
+          fr: "Tableau de bord : plus de textes coupés, des nombres tous écrits de la même façon et des graphiques lisibles aussi sur téléphone.",
+          de: "Dashboard: keine abgeschnittenen Texte mehr, einheitlich geschriebene Zahlen und Diagramme, die auch am Handy lesbar sind."
+        }]
+      ]
+    },
+    {
       version: "1.43.3",
       date: "2026-12-24",
       items: [
@@ -3982,24 +3994,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "A device with an older version gets the news once a day: update Future everywhere.",
           fr: "Un appareil avec une version plus ancienne reçoit les nouveautés une fois par jour : mets Future à jour partout.",
           de: "Ein Gerät mit einer älteren Version erhält Neues einmal am Tag: Aktualisiere Future überall."
-        }]
-      ]
-    },
-    {
-      version: "1.40.2",
-      date: "2026-12-24",
-      items: [
-        ["fix", {
-          it: "Sincronizza: se un dispositivo perde un dato, ora torna dagli altri invece di sparire ovunque. Le spedizioni registrate mentre arrivano dati non si perdono più.",
-          en: "Sync: if a device loses some data, it now comes back from the others instead of vanishing everywhere. Expeditions logged while data comes in are no longer lost.",
-          fr: "Synchro : si un appareil perd une donnée, elle revient des autres au lieu de disparaître partout. Les expéditions enregistrées pendant une réception ne se perdent plus.",
-          de: "Sync: Verliert ein Gerät Daten, kommen sie jetzt von den anderen zurück, statt überall zu verschwinden. Expeditionen, die beim Empfang erfasst werden, gehen nicht mehr verloren."
-        }],
-        ["better", {
-          it: "Quello che cancelli su un altro dispositivo si può rimettere da Impostazioni, Sincronizza. Aggiorna Future su tutti i dispositivi.",
-          en: "What you delete on another device can be put back from Settings, Sync. Update Future on all your devices.",
-          fr: "Ce que tu supprimes sur un autre appareil peut être remis depuis Réglages, Synchro. Mets Future à jour sur tous tes appareils.",
-          de: "Was du auf einem anderen Gerät löschst, lässt sich in den Einstellungen unter Sync zurückholen. Aktualisiere Future auf allen Geräten."
         }]
       ]
     }
@@ -4717,10 +4711,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dash.colWhere": ["Where", "Dove", "Où", "Wo"],
     "dash.colPayback": ["Payback", "Rientro", "Retour", "Amortisation"],
     "dash.scrapIntro": [
-      "Pick where from (a planet, a moon or the whole fleet together), the planet whose storage takes it, the rate and how many units: the total says what comes back and whether the storage holds it..",
-      "Scegli da dove (un pianeta, una luna o tutta la flotta unita), il pianeta che fa da deposito, la resa e quante unità: il totale dice quanto torna e se ci sta nel deposito..",
-      "Choisissez d’où (une planète, une lune ou toute la flotte réunie), la planète dont l’entrepôt reçoit le retour, le taux et combien d’unités : le total indique ce qui revient et si l’entrepôt le contient..",
-      "Wähle von wo (ein Planet, ein Mond oder die ganze Flotte zusammen), den Planeten, dessen Speicher es aufnimmt, die Quote und wie viele Einheiten: die Summe zeigt, was zurückkommt und ob der Speicher es fasst.."
+      "Pick where from (a planet, a moon or the whole fleet together), the planet whose storage takes it, the rate and how many units: the total says what comes back and whether the storage holds it.",
+      "Scegli da dove (un pianeta, una luna o tutta la flotta unita), il pianeta che fa da deposito, la resa e quante unità: il totale dice quanto torna e se ci sta nel deposito.",
+      "Choisissez d’où (une planète, une lune ou toute la flotte réunie), la planète dont l’entrepôt reçoit le retour, le taux et combien d’unités : le total indique ce qui revient et si l’entrepôt le contient.",
+      "Wähle von wo (ein Planet, ein Mond oder die ganze Flotte zusammen), den Planeten, dessen Speicher es aufnimmt, die Quote und wie viele Einheiten: die Summe zeigt, was zurückkommt und ob der Speicher es fasst."
     ],
     "dash.scrapFrom": ["From", "Da dove", "D’où", "Von wo"],
     "dash.scrapUnited": ["Whole fleet", "Tutta la flotta", "Toute la flotte", "Ganze Flotte"],
@@ -5348,7 +5342,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "L'historique se remplit tout seul : un point par jour chaque fois que vous ouvrez la Vue d'ensemble. Revenez demain pour voir les premières variations.",
       "Der Verlauf füllt sich von selbst: ein Punkt pro Tag, wann immer du die Übersicht öffnest. Komm morgen wieder, um die ersten Änderungen zu sehen."
     ],
-    "dash.historySpan": ["Last {n} d", "Ultimi {n} g", "{n} derniers j", "Letzte {n} T"],
+    "dash.historySpan": ["Last {n} days", "Ultimi {n} giorni", "{n} derniers jours", "Letzte {n} Tage"],
+    "dash.historySpan.one": ["Last day", "Ultimo giorno", "Dernier jour", "Letzter Tag"],
     "dash.historyPerDay": ["{v}/d", "{v}/g", "{v}/j", "{v}/T"],
     "dash.historyUp": ["↑{n} places", "↑{n} posizioni", 0, "↑{n} Plätze"],
     "dash.historyDown": ["↓{n} places", "↓{n} posizioni", 0, "↓{n} Plätze"],
@@ -22414,21 +22409,21 @@ input.field { width: 190px; }
       });
       doc.querySelectorAll(".fut-move[data-end] .t").forEach((left) => {
         const chip2 = left.closest(".fut-move");
-        left.textContent = (chip2.dataset.short ? remainingShort : remaining)(Number(chip2.dataset.end), Date.now());
+        left.textContent = (chip2.dataset.short ? remainingShort : remaining)(Number(chip2.dataset.end), Date.now(), chip2.dataset.day);
       });
     }, 6e4);
   }
-  function remaining(end, now) {
+  function remaining(end, now, day = "d") {
     const min = Math.max(0, Math.round((end - now) / 6e4));
     if (min < 60) return `${min}m`;
     const hours = Math.floor(min / 60);
-    return hours < 48 ? `${hours}h ${String(min % 60).padStart(2, "0")}m` : `${Math.floor(hours / 24)}d ${hours % 24}h`;
+    return hours < 48 ? `${hours}h ${String(min % 60).padStart(2, "0")}m` : `${Math.floor(hours / 24)}${day} ${hours % 24}h`;
   }
-  function remainingShort(end, now) {
+  function remainingShort(end, now, day = "d") {
     const min = Math.max(0, Math.round((end - now) / 6e4));
     if (min < 60) return `${min}m`;
     const hours = Math.floor(min / 60);
-    return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+    return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}${day}`;
   }
   function moveChip(doc, planetId, o, compact) {
     const move = planetId ? o.moves?.[String(planetId)] : void 0;
@@ -22441,7 +22436,8 @@ input.field { width: 190px; }
     const chip2 = el3(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
     chip2.dataset.end = String(end);
     if (compact) chip2.dataset.short = "1";
-    chip2.append(icon(doc, "swap", 11), el3(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now)));
+    chip2.dataset.day = o.t("dash.dayShort");
+    chip2.append(icon(doc, "swap", 11), el3(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now, o.t("dash.dayShort"))));
     const when = new Date(end).toLocaleString(o.locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
     const lines = [o.t("move.chip", { to: move.to, time: when })];
     if (clash) lines.push(o.t("move.clash"));
@@ -22512,7 +22508,7 @@ input.field { width: 190px; }
     if (!items.length && !building2) return null;
     const box = el3(doc, "span", "fut-queue");
     if (items.length) {
-      box.title = items.map((i) => `${t(queueKindKey(i))}: ${queueLabel(i, locale)} · ${remaining(i.end, now)}`).join("\n");
+      box.title = items.map((i) => `${t(queueKindKey(i))}: ${queueLabel(i, locale)} · ${remaining(i.end, now, t("dash.dayShort"))}`).join("\n");
       for (const kind of new Set(items.map((i) => i.kind))) box.append(el3(doc, "span", `fut-q fut-q-${kind}`));
     } else {
       box.title = building2?.getAttribute("title") || t("planetMenu.building");
@@ -22870,7 +22866,7 @@ input.field { width: 190px; }
     if (ev?.spy != null) lines.push({ text: o.t("threat.spy", { time: clock(ev.spy, o.locale) }), tone: "warn" });
     for (const f of ev?.own ?? []) lines.push({ text: o.t(`flights.${f.way}`, { mission: o.t(`mission.${f.mission}`), n: f.count, time: clock(f.first, o.locale) }) });
     const id = moon ? entry.moonId : entry.planetId;
-    for (const i of id ? activeItems(o.queues?.bodies[String(id)], now) : []) lines.push({ text: `${o.t(queueKindKey(i))}: ${queueLabel(i, o.locale)} · ${remaining(i.end, now)}` });
+    for (const i of id ? activeItems(o.queues?.bodies[String(id)], now) : []) lines.push({ text: `${o.t(queueKindKey(i))}: ${queueLabel(i, o.locale)} · ${remaining(i.end, now, o.t("dash.dayShort"))}` });
     const gate = entry.moonId ? o.gates?.[String(entry.moonId)] : void 0;
     if (gate && gate > now) lines.push({ text: `${o.t("planetMenu.gateWait", { time: new Date(gate).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) })} · ${gateClock(gate, now)}` });
     const move = !moon && entry.planetId ? o.moves?.[String(entry.planetId)] : void 0;
@@ -23541,7 +23537,7 @@ input.field { width: 190px; }
 .alert.quiet { box-shadow: none; }
 .alert.quiet strong { color: var(--label); font-size: 13px; }
 .alert-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1px; color: var(--label); font-size: 12px; }
-.alert-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alert-list li { overflow-wrap: anywhere; }
 .alert-list b { color: var(--text-2); font-weight: 600; }
 .alert-list .more { color: var(--muted); }
 .alert .move-head { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
@@ -23604,7 +23600,7 @@ td.queue { white-space: nowrap; }
 span.pic { display: inline-block !important; }
 .tech-label { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tech-label span:not(.pic) { overflow: hidden; text-overflow: ellipsis; }
-.matrix .col-name { display: block; font-size: 10px; font-weight: 600; color: var(--muted); text-decoration: none; overflow-wrap: normal; hyphens: auto; }
+.matrix .col-name { display: block; font-size: 11px; font-weight: 600; color: var(--muted); text-decoration: none; overflow-wrap: normal; hyphens: auto; }
 @media (hover: hover) and (pointer: fine) { .matrix a.col-name:hover { color: var(--text); } }
 .matrix th.col.on .col-name { color: var(--accent); }
 .matrix th.col.on { box-shadow: inset 0 -2px 0 var(--accent); }
@@ -23617,7 +23613,7 @@ td.top { color: var(--accent); }
 td.off { opacity: 0.55; }
 td.guess { font-style: italic; opacity: 0.7; }
 
-.matrix.lf { --name-w: 220px; --sp-w: 76px; table-layout: fixed; min-width: calc(var(--name-w) + var(--sp-w) + var(--cols, 1) * 34px); }
+.matrix.lf { --name-w: 240px; --sp-w: 76px; table-layout: fixed; min-width: calc(var(--name-w) + var(--sp-w) + var(--cols, 1) * 34px); }
 .matrix.lf col.name-col { width: var(--name-w); }
 .matrix.lf col.sp-col { width: var(--sp-w); }
 .matrix.lf th.sp, .matrix.lf td.sp { position: sticky; left: var(--name-w); z-index: 1; background: var(--raised); box-shadow: inset -1px 0 0 var(--line); text-align: left; }
@@ -23636,6 +23632,7 @@ ${SPECIES_COLORS.map((c, i) => `.sp-${i + 1} { --sp: ${c}; }`).join(" ")}
   .matrix.lf td.sp { padding: 0 3px; }
   .matrix.lf .sp-chip { display: block; width: 4px; height: 18px; padding: 0; font-size: 0; background: var(--sp); box-shadow: none; }
   .matrix.lf .tech-label { gap: 6px; }
+  .matrix.lf .tech-label span:not(.pic) { white-space: normal; line-height: 1.1; overflow-wrap: anywhere; }
 }
 
 .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 2px; }
@@ -23716,6 +23713,8 @@ h3:has(> .head-toggle)::before { white-space: pre; }
   .inv-row > .inv-n { grid-area: n; align-self: start; padding-top: 5px; }
   .inv-row > .inv-what { grid-area: what; }
   .inv-row > .roi { grid-area: roi; }
+  .inv-row:not(.inv-head) > .roi { font-size: 18px; }
+  .inv-name strong { overflow-wrap: anywhere; }
   .inv-row > .inv-where { grid-area: where; }
   .inv-row > .inv-cost { grid-area: cost; display: flex; flex-wrap: wrap; gap: 4px 16px; }
   .inv-res { justify-content: flex-start; }
@@ -23761,8 +23760,8 @@ h3:has(> .head-toggle)::before { white-space: pre; }
 .scrap-cols > .table-wrap:only-child table.scrap { width: auto; }
 .scrap-bar .bpick-btn b.none { font-weight: 600; color: var(--text); margin-right: auto; }
 table.scrap { width: 100%; font-size: 14px; }
-table.scrap th { padding: 4px 8px 6px; font-size: 13px; }
-table.scrap td { padding: 3px 8px; }
+table.scrap th { padding: 4px 5px 6px; font-size: 13px; }
+table.scrap td { padding: 3px 5px; }
 table.scrap td.num { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px var(--display); font-variant-numeric: tabular-nums; }
 table.scrap .field.qty { width: 92px; height: 30px; font-size: 14px; }
 table.scrap .unit-label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -23789,7 +23788,7 @@ table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); back
   .scrap-cols > .table-wrap table.scrap, .scrap-cols > .table-wrap:only-child table.scrap { width: 100%; table-layout: fixed; }
   table.scrap th:nth-child(2) { width: 64px; }
   table.scrap th:nth-child(3) { width: 78px; }
-  table.scrap .unit-label span { min-width: 0; white-space: normal; line-height: 1.2; text-align: left; }
+  table.scrap .unit-label span { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; text-align: left; }
 }
 .msu { color: var(--accent); margin-left: 4px; }
 @container (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -23804,6 +23803,7 @@ table.scrap .unit-label[aria-pressed="true"] { border-color: var(--accent); back
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart .grid { stroke: var(--line-soft); stroke-width: 1; }
 .chart .axis { fill: var(--muted); font: 11px var(--mono); }
+@container (max-width: 560px) { .chart .axis { font-size: 20px; } }
 .chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .cross { stroke: var(--faint); stroke-width: 1; }
 .chart .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
@@ -23819,7 +23819,7 @@ td.pos { color: var(--ok); }
 .qbody.moon .name a { font-weight: 400; color: var(--text-2); }
 .qline { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "what left bell" "tape end bell"; column-gap: 8px; row-gap: 3px; align-items: center; padding: 5px 0; }
 .qline + .qline { border-top: 1px solid var(--line-soft); }
-.qwhat { grid-area: what; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); font-size: 12px; }
+.qwhat { grid-area: what; min-width: 0; overflow-wrap: anywhere; color: var(--text-2); font-size: 12px; }
 .qwhat b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--display); margin-right: 2px; }
 .qleft { grid-area: left; text-align: right; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qend { grid-area: end; text-align: right; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -23881,7 +23881,7 @@ td.pos { color: var(--ok); }
     const p = 10 ** Math.floor(Math.log10(v));
     return [1, 2, 5, 10].map((k) => k * p).find((x) => x >= v) ?? 10 * p;
   };
-  var count2 = (n) => n < 1e6 ? n.toLocaleString(numLocale) : formatUnits(n, numLocale);
+  var count2 = (n) => n < 1e6 ? groupInt(n, numLocale) : formatUnits(n, numLocale);
   function unitsValue2(b, ids) {
     let total2 = 0;
     let count3 = 0;
@@ -24041,6 +24041,10 @@ td.pos { color: var(--ok); }
     const cell = h2("td", `num mono${v === 0 ? " zero" : v === max && max > 0 ? " top" : ""}`, v === 0 ? "·" : fmt ? fmt(v) : String(v));
     return cell;
   }
+  function bestLevel(values) {
+    const top = Math.max(0, ...values);
+    return top && values.filter((v) => v === top).length * 2 <= values.length ? top : -1;
+  }
   function bodyMatrix(ctx, bodies, ids, opts = {}) {
     const { doc, t } = ctx.o;
     const wrap = h2("div", "table-wrap");
@@ -24057,11 +24061,7 @@ td.pos { color: var(--ok); }
     const thead = h2("thead");
     thead.append(hr);
     table.append(thead);
-    const max = new Map(ids.map((id) => {
-      const values = bodies.map((b) => level(b, id));
-      const top = Math.max(0, ...values);
-      return [id, values.every((v) => v === top) ? -1 : top];
-    }));
+    const max = new Map(ids.map((id) => [id, bestLevel(bodies.map((b) => level(b, id)))]));
     const tbody = h2("tbody");
     for (const b of bodies) {
       const tr = h2("tr", b.type);
@@ -24102,8 +24102,8 @@ td.pos { color: var(--ok); }
       if (title) f.title = title;
       facts.append(f);
     };
-    if (o.score) fact(o.score.points.toLocaleString(o.locale), t("dash.factPoints"));
-    if (o.score?.rank != null) fact(`${o.score.rank}°`, t("dash.factRank", { of: o.score.of ?? "?" }));
+    if (o.score) fact(groupInt(o.score.points, o.locale), t("dash.factPoints"));
+    if (o.score?.rank != null) fact(`${groupInt(o.score.rank, o.locale)}°`, t("dash.factRank", { of: o.score.of == null ? "?" : groupInt(o.score.of, o.locale) }));
     fact(fmt(msu3(sum.stock)), t("dash.factStock"), `${fmt(sum.stock.metal)} · ${fmt(sum.stock.crystal)} · ${fmt(sum.stock.deuterium)}`);
     const fleet = fleetValueOf(ctx.bodies);
     let def = { value: 0, count: 0 };
@@ -24119,7 +24119,8 @@ td.pos { color: var(--ok); }
     prod.append(h2("h3", "", t("dash.production")));
     const next = groupSteps(order)[0];
     const nextGain = next ? next.steps.reduce((g, st) => ({ metal: g.metal + st.gain.metal, crystal: g.crystal + st.gain.crystal, deuterium: g.deuterium + st.gain.deuterium }), { metal: 0, crystal: 0, deuterium: 0 }) : null;
-    const scaleTop = niceCeil(Math.max(1, sum.perHour.metal, sum.perHour.crystal, sum.perHour.deuterium) * 24 * 1.15);
+    const RES33 = ["metal", "crystal", "deuterium"];
+    const scaleTop = niceCeil(Math.max(1, ...RES33.flatMap((k) => [sum.perHour[k] * 24 * 1.15, (sum.perHour[k] + (nextGain?.[k] ?? 0)) * 24])));
     const CELLS = 20;
     const cellOf = (perDay) => Math.min(CELLS - 1, Math.max(0, Math.ceil(perDay / scaleTop * CELLS) - 1));
     const bar = (label, perHour, gainHour, cls) => {
@@ -24168,7 +24169,7 @@ td.pos { color: var(--ok); }
       const list = h2("ul", "alert-list");
       const way = h2("li");
       way.append(h2("b", "", `[${m.from}]`), document.createTextNode(` → [${m.to}]`));
-      const when = h2("li", "", t("dash.moveWhen", { time: formatEnd(m.end, o.now, o.locale), left: remaining(m.end, o.now) }));
+      const when = h2("li", "", t("dash.moveWhen", { time: formatEnd(m.end, o.now, o.locale), left: remaining(m.end, o.now, t("dash.dayShort")) }));
       when.title = new Date(m.end).toLocaleString(o.locale);
       list.append(way, when);
       if (m.warn) {
@@ -24226,7 +24227,7 @@ td.pos { color: var(--ok); }
           label.append(h2("b", `q-${item.kind}`, kind));
           if (what) label.append(document.createTextNode(` ${what}`));
           label.title = what ? `${kind}: ${what}` : kind;
-          const left = h2("span", "qleft", remaining(item.end, o.now));
+          const left = h2("span", "qleft", remaining(item.end, o.now, t("dash.dayShort")));
           const end = h2("span", "qend", formatEnd(item.end, o.now, o.locale));
           end.title = new Date(item.end).toLocaleString(o.locale);
           const over = hoursLeft(item) > span;
@@ -24346,10 +24347,10 @@ td.pos { color: var(--ok); }
     for (const span of [1, 7, 30]) {
       const c = changeOver(days2, span);
       const box = h2("div", "kpi");
-      box.append(h2("span", "label", t("dash.historySpan", { n: span })));
-      box.append(h2("span", `value ${c && c.points < 0 ? "neg" : ""}`, c ? signed(c.points, (n) => n.toLocaleString(locale)) : "—"));
+      box.append(h2("span", "label", t(span === 1 ? "dash.historySpan.one" : "dash.historySpan", { n: span })));
+      box.append(h2("span", `value ${c && c.points < 0 ? "neg" : ""}`, c ? signed(c.points, (n) => groupInt(n, locale)) : "—"));
       const rank = c?.rank ? t(c.rank > 0 ? "dash.historyUp" : "dash.historyDown", { n: Math.abs(c.rank) }) : "";
-      box.append(h2("span", "note", c ? [t("dash.historyPerDay", { v: fmt(c.perDay) }), rank, c.days !== span ? t("dash.historyReal", { n: c.days }) : ""].filter(Boolean).join(" · ") : t("dash.historyFew")));
+      box.append(h2("span", "note", c ? [t("dash.historyPerDay", { v: signed(c.perDay, fmt) }), rank, c.days !== span ? t("dash.historyReal", { n: c.days }) : ""].filter(Boolean).join(" · ") : t("dash.historyFew")));
       kpis.append(box);
     }
     parent.append(kpis);
@@ -24375,9 +24376,9 @@ td.pos { color: var(--ok); }
       const rankMove = prev && d.rank !== null && prev.rank !== null ? prev.rank - d.rank : 0;
       tr.append(
         h2("td", "", new Date(d.at).toLocaleDateString(locale)),
-        h2("td", "mono", d.points.toLocaleString(locale)),
-        h2("td", `mono ${delta < 0 ? "neg" : delta > 0 ? "pos" : ""}`, prev ? signed(delta, (n) => n.toLocaleString(locale)) : ""),
-        h2("td", "mono", d.rank === null ? "—" : `${d.rank.toLocaleString(locale)}${rankMove ? ` (${rankMove > 0 ? "↑" : "↓"}${Math.abs(rankMove)})` : ""}`),
+        h2("td", "mono", groupInt(d.points, locale)),
+        h2("td", `mono ${delta < 0 ? "neg" : delta > 0 ? "pos" : ""}`, prev ? signed(delta, (n) => groupInt(n, locale)) : ""),
+        h2("td", "mono", d.rank === null ? "—" : `${groupInt(d.rank, locale)}${rankMove ? ` (${rankMove > 0 ? "↑" : "↓"}${Math.abs(rankMove)})` : ""}`),
         h2("td", "mono", d.prodDay ? `+${fmt(d.prodDay)}` : "—"),
         h2("td", "mono", d.fleet ? fmt(d.fleet) : "—")
       );
@@ -24779,7 +24780,7 @@ td.pos { color: var(--ok); }
     ], lfScope, (k) => {
       lfScope = k;
     });
-    s.append(h2("p", "hint", t("dash.lfHint")));
+    if (lfScope === "research" && [...active.values()].some((a) => a.r.some((x) => x.guessed))) s.append(h2("p", "hint", t("dash.lfHint")));
     const table = (pick) => {
       const ids = [...new Set(planets.flatMap((p) => pick(p).filter((a) => a.level > 0).map((a) => a.id)))].sort(
         (a, b) => a % 100 - b % 100 || a - b
@@ -24825,7 +24826,7 @@ td.pos { color: var(--ok); }
         tr.append(cell, spCell);
         const on2 = planets.map((p) => pick(p).find((a) => a.id === id));
         const values = on2.flatMap((a) => a ? [a.level] : []);
-        const max = values.length > 1 && values.some((v) => v !== Math.max(...values)) ? Math.max(...values) : -1;
+        const max = bestLevel(values);
         on2.forEach((a) => {
           const cell2 = levelCell(a?.level ?? 0, max);
           if (a?.guessed) {

@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.43.4',
+    date: '2026-12-24',
+    items: [
+      ['fix', {
+        it: 'Dashboard: niente più testi tagliati, numeri scritti tutti allo stesso modo e grafici leggibili anche sul telefono.',
+        en: 'Dashboard: no more cut texts, numbers all written the same way, and charts you can read on a phone too.',
+        fr: 'Tableau de bord : plus de textes coupés, des nombres tous écrits de la même façon et des graphiques lisibles aussi sur téléphone.',
+        de: 'Dashboard: keine abgeschnittenen Texte mehr, einheitlich geschriebene Zahlen und Diagramme, die auch am Handy lesbar sind.',
+      }],
+    ],
+  },
+  {
     version: '1.43.3',
     date: '2026-12-24',
     items: [
@@ -138,24 +150,6 @@ export const NEWS: NewsEntry[] = [
         en: 'A device with an older version gets the news once a day: update Future everywhere.',
         fr: 'Un appareil avec une version plus ancienne reçoit les nouveautés une fois par jour : mets Future à jour partout.',
         de: 'Ein Gerät mit einer älteren Version erhält Neues einmal am Tag: Aktualisiere Future überall.',
-      }],
-    ],
-  },
-  {
-    version: '1.40.2',
-    date: '2026-12-24',
-    items: [
-      ['fix', {
-        it: 'Sincronizza: se un dispositivo perde un dato, ora torna dagli altri invece di sparire ovunque. Le spedizioni registrate mentre arrivano dati non si perdono più.',
-        en: 'Sync: if a device loses some data, it now comes back from the others instead of vanishing everywhere. Expeditions logged while data comes in are no longer lost.',
-        fr: 'Synchro : si un appareil perd une donnée, elle revient des autres au lieu de disparaître partout. Les expéditions enregistrées pendant une réception ne se perdent plus.',
-        de: 'Sync: Verliert ein Gerät Daten, kommen sie jetzt von den anderen zurück, statt überall zu verschwinden. Expeditionen, die beim Empfang erfasst werden, gehen nicht mehr verloren.',
-      }],
-      ['better', {
-        it: 'Quello che cancelli su un altro dispositivo si può rimettere da Impostazioni, Sincronizza. Aggiorna Future su tutti i dispositivi.',
-        en: 'What you delete on another device can be put back from Settings, Sync. Update Future on all your devices.',
-        fr: 'Ce que tu supprimes sur un autre appareil peut être remis depuis Réglages, Synchro. Mets Future à jour sur tous tes appareils.',
-        de: 'Was du auf einem anderen Gerät löschst, lässt sich in den Einstellungen unter Sync zurückholen. Aktualisiere Future auf allen Geräten.',
       }],
     ],
   },
