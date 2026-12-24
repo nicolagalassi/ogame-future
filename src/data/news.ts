@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.37.0',
+    date: '2026-12-24',
+    items: [
+      ['new', {
+        it: 'Riepilogo delle risorse ridisegnato e più basso: barra, tessere, nastro o la tabella di prima, anche sopra i pianeti. Si sceglie in Impostazioni, Menu pianeti.',
+        en: 'The resource summary is redrawn and shorter: bar, tiles, ribbon or the old table, also above the planets. Choose it in Settings, Planet menu.',
+        fr: 'Le résumé des ressources est redessiné et moins haut : barre, tuiles, ruban ou l\'ancien tableau, aussi au-dessus des planètes. À choisir dans Réglages, Menu des planètes.',
+        de: 'Die Rohstoffübersicht ist neu gezeichnet und niedriger: Balken, Kacheln, Band oder die alte Tabelle, auch über den Planeten. Wählbar in Einstellungen, Planetenmenü.',
+      }],
+      ['new', {
+        it: 'Menu dei pianeti più grande per chi vede poco: due grandezze in più, alto contrasto e la colonna del piano che si può nascondere.',
+        en: 'A larger planet menu for whoever finds it small: two more sizes, high contrast, and a plan column you can hide.',
+        fr: 'Menu des planètes plus grand pour mieux voir : deux tailles de plus, contraste élevé et colonne du plan masquable.',
+        de: 'Größeres Planetenmenü für bessere Lesbarkeit: zwei weitere Größen, hoher Kontrast und eine ausblendbare Plan-Spalte.',
+      }],
+    ],
+  },
+  {
     version: '1.36.5',
     date: '2026-12-24',
     items: [['fix', {
@@ -113,16 +131,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Orion, missions under way: rarity and tag carry the same words on every card, and the pencil is back beside the name.',
       fr: 'Orion, missions en cours : la rareté et l\'étiquette ont les mêmes mots sur toutes les cartes, et le crayon revient à côté du nom.',
       de: 'Orion, laufende Missionen: Seltenheit und Schild tragen auf allen Karten dieselben Wörter, und der Stift steht wieder neben dem Namen.',
-    }]],
-  },
-  {
-    version: '1.35.14',
-    date: '2026-12-23',
-    items: [['fix', {
-      it: 'Orion: il valore di una missione (MSU, MSU/h e se puoi lanciarla) sta sempre nello stesso punto, in cifre grandi, e le ricompense si vedono tutte anche quando sono tante.',
-      en: 'Orion: what a mission is worth (MSU, MSU/h and whether you can launch it) is always in the same place, in large figures, and all the rewards show even when there are many.',
-      fr: 'Orion : la valeur d\'une mission (MSU, MSU/h et si vous pouvez la lancer) est toujours au même endroit, en grands chiffres, et toutes les récompenses se voient même quand il y en a beaucoup.',
-      de: 'Orion: Der Wert einer Mission (MSU, MSU/h und ob du sie starten kannst) steht immer an derselben Stelle, in großen Ziffern, und alle Belohnungen sind zu sehen, auch wenn es viele sind.',
     }]],
   },
 ];

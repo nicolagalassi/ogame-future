@@ -16,7 +16,8 @@ import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
 import { SPY_SEND_KEY, SPY_SHARED_KEY, type SendTo } from '../messages/spy-table';
 import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_LAST_KEY, OSYNC_ORIGIN, OSYNC_TARGETS_LAST_KEY, type OsyncLast, type OsyncTargetsLast } from '../../data/ostats-sync';
 import { highlights, HL_COLORS, HL_MAX, HL_METRICS, SPY_HIGHLIGHT_KEY, type HlMetric, type Tier } from '../messages/spy-highlight';
-import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, type MenuSettings } from '../planet-menu/prefs';
+import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, MENU_SIZES, SUMMARY_VIEWS, type MenuSettings, type MenuSize } from '../planet-menu/prefs';
+import { TOTALS_CSS } from '../planet-menu/style';
 import { DOCK_JOURNAL_KEY, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
 import { SOURCES, type Source } from '../../engines/expeditions';
 import { CARGO_SHIPS, EXPEDITION_FILLERS, EXPEDITION_MAX_KEY, EXPEDITION_SHIPS, expeditionShare, type ExpeditionMaxSeen, LOAD_ORDERS, nearestSpeed, parseAmount, SETTINGS_KEY as FLEET_SETTINGS_KEY, settingsFrom, speedSteps, validOrder, type FleetSettings } from '../../engines/fleet';
@@ -290,6 +291,8 @@ input.field { width: 190px; }
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: calc(9px * var(--fut-t-round, 1)); }
 .keygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
 .keygrid + .row { margin-top: 12px; }
+.sum-preview { box-sizing: border-box; display: flex; justify-content: center; padding: 6px 12px 12px; background: var(--raised); }
+.sum-preview .fut-totals { width: 225px; margin: 0; }
 .keyrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px 6px 10px;
   border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); }
 .keyrow .g, .keyrow .g span { display: inline-flex; color: var(--accent); }
@@ -1096,7 +1099,22 @@ export function openSettings(o: SettingsOptions): void {
         partsBox.append(b);
       }
       const flagRow = (f: (typeof MENU_FLAGS)[number]) => row(t(f.label), t(`${f.label}Hint`), yesNo(isOn(menu, f.flag), (v) => setMenu({ [f.flag]: v })));
+      /** The summary as it is on the page now, copied: what the choice above looks like, also where the window hides the menu. */
+      const summaryPreview = (): HTMLElement[] => {
+        const live = doc.querySelector('.fut-totals');
+        if (!live || !isOn(menu, 'showTotals')) return [];
+        const box = el('div', 'sum-preview');
+        box.inert = true;
+        box.setAttribute('aria-hidden', 'true');
+        const style = el('style');
+        style.textContent = TOTALS_CSS;
+        box.append(style, live.cloneNode(true));
+        return [box];
+      };
       body.append(
+        group(t('settings.readingGroup'), icon(doc, 'eye', 16)),
+        row(t('settings.size'), t('settings.sizeHint'), choice((Object.keys(MENU_SIZES) as MenuSize[]).map((v) => [v, t(`settings.size.${v}`)]), menu.size ?? 'normal', (v) => setMenu({ size: v }))),
+        ...MENU_FLAGS.filter((f) => f.group === 'reading').map(flagRow),
         group(t('settings.cardGroup'), icon(doc, 'planet', 16)),
         row(t('settings.card'), t('settings.cardHint'), choice(CARD_MODES.map((m) => [m, t(`settings.card.${m}`)]), mode, (v) => setMenu({ card: v }))),
         row(t('settings.cardParts'), t('settings.cardPartsHint'), partsBox),
@@ -1104,6 +1122,8 @@ export function openSettings(o: SettingsOptions): void {
         ...MENU_FLAGS.filter((f) => f.group === 'rows').map(flagRow),
         group(t('settings.totalsGroup'), icon(doc, 'chart', 16)),
         ...MENU_FLAGS.filter((f) => f.group === 'totals').map(flagRow),
+        row(t('settings.summary'), t('settings.summaryHint'), choice(SUMMARY_VIEWS.map((v) => [v, t(`settings.summary.${v}`)]), menu.summary ?? 'bar', (v) => setMenu({ summary: v }), !isOn(menu, 'showTotals'))),
+        ...summaryPreview(),
         row(t('settings.totalView'), t('settings.totalViewHint'), choice([['msu', 'MSU 3:2:1'], ['sum', '1:1:1']], menu.totalView ?? 'msu', (v) => setMenu({ totalView: v as MenuSettings['totalView'] }), !isOn(menu, 'showTotals'))),
       );
       // The journal card under the game menu: how it reads and what it counts.

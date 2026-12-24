@@ -6,7 +6,7 @@ import { translator, type Lang } from '../src/core/i18n';
 import type { OwnBody } from '../src/data/account-info';
 import { readPlanetList } from '../src/data/planet-list';
 import { renderPlanetMenu } from '../src/modules/planet-menu';
-import { MENU_FLAGS, type MenuSettings } from '../src/modules/planet-menu/prefs';
+import { MENU_FLAGS, type MenuFlag, type MenuSettings } from '../src/modules/planet-menu/prefs';
 
 export interface Scene {
   lang: Lang;
@@ -100,7 +100,8 @@ export function draw(s: Scene): void {
 }
 
 /** What each switch adds to the page: there when it is on, gone when it is off, whatever the others say. */
-const PARTS: Record<string, string> = {
+const PARTS: Record<MenuFlag, string> = {
+  showPlan: '.fut-plancol', totalsTop: '.fut-totals-top + #planetList', contrast: '.fut-contrast',
   showStorage: '.fut-has-fill', showAge: '.fut-age', showQueues: '.fut-queue', showFlights: '.fut-flights', showMoves: '.fut-moveline',
   showGate: '.fut-gate, [data-fut-gate]', showFleet: '.fut-fleet, .fut-fleet-peek', showTotals: '.fut-totals',
 };
@@ -113,10 +114,11 @@ export function switches(lang: Lang): { seen: number; faults: string[] } {
     for (const totalView of ['msu', 'sum'] as const) {
       const settings = { totalView } as MenuSettings;
       MENU_FLAGS.forEach((f, i) => (settings[f.flag] = !!(bits & (1 << i))));
-      draw({ lang, n: 8, moons: 'half', figures: 'usual', settings });
+      draw({ lang, n: 2, moons: 'half', figures: 'usual', settings });
       seen++;
       for (const f of MENU_FLAGS) {
-        if (!!document.querySelector(PARTS[f.flag]!) !== !!settings[f.flag]) faults.push(`${bits} ${totalView}: ${f.flag} ${settings[f.flag] ? 'missing' : 'still there'}`);
+        const want = !!settings[f.flag] && (f.flag !== 'totalsTop' || settings.showTotals);
+        if (!!document.querySelector(PARTS[f.flag]) !== want) faults.push(`${bits} ${totalView}: ${f.flag} ${settings[f.flag] ? 'missing' : 'still there'}`);
       }
     }
   }

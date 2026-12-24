@@ -4,6 +4,7 @@
  * The game positions everything absolutely with its own rules, so ours use two ids
  * plus !important on layout properties to win reliably.
  */
+import { SUMMARY_CSS } from './summary';
 import { RES_COLORS, STATE_COLORS, themed, tint, WINDOW_TOKENS } from '../../core/sheet';
 /** Width of the side-by-side menu (tolerated OGLight uses 208px; ours is a bit wider for larger text). */
 export const MENU_WIDTH = 225;
@@ -14,19 +15,55 @@ const L = '#planetbarcomponent #planetList.fut-menu';
 /** Moon tile: 16px picture with the data age under it, then the three figures ("12,3G" fits). */
 const MOON_W = 54;
 
+/** The summary's own sheet: the settings window draws it too, as a preview. */
+export const TOTALS_CSS = `
+/* Totals: a table, resource by resource: in stock now, made in a day. Numbers in one bright colour, right-aligned. */
+.fut-totals {
+  box-sizing: border-box; margin-top: 4px; padding: 0 0 4px; border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed('panel-fill')}; overflow: hidden;
+  font: 12px/1.3 var(--body); font-variant-numeric: tabular-nums;
+}
+${SUMMARY_CSS}
+.fut-totals.fut-totals-top { margin: 0 0 4px; }
+/* The account's purse, as on the player's board: column heads on the board-blue band, one field per line,
+   figures in the board's condensed face, resources as tokens, the total on the band. */
+.fut-totals .fut-trow { display: grid; grid-template-columns: minmax(0, 1fr) 58px 62px; align-items: center; gap: 6px; min-height: 22px; padding: 2px 8px; }
+.fut-totals .fut-trow + .fut-trow { margin-top: 2px; }
+.fut-totals .fut-tname { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.fut-totals .fut-trow.fut-m .fut-tname, .fut-totals .fut-trow.fut-c .fut-tname, .fut-totals .fut-trow.fut-d .fut-tname { color: var(--res); }
+.fut-totals .fut-tico { flex: none; display: inline-flex; width: 13px; justify-content: center; }
+.fut-totals .fut-tlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+.fut-totals .fut-tnum { text-align: right; white-space: nowrap; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); }
+.fut-totals .fut-tnum:last-child { color: var(--label); font: 400 var(--fut-t-display-stretch, condensed) 13px var(--display); }
+.fut-totals .fut-fleetrow .fut-tname { color: var(--old); }
+/* One size on the row (11px), inherited: set on name and label too it shrank three times over (9px). */
+.fut-totals .fut-flyrow { font-size: 11px; }
+.fut-totals .fut-flyrow, .fut-totals .fut-flyrow .fut-tname, .fut-totals .fut-flyrow .fut-tlabel { color: var(--muted); }
+.fut-totals .fut-flyrow .fut-tnum { color: var(--text-2); font-size: 13px; }
+/* The total: printed on the band, like the board's score line. */
+.fut-totals .fut-msu { margin: 4px 0 2px; padding-top: 4px; padding-bottom: 4px; background: var(--band-2); }
+.fut-totals .fut-msu .fut-tname, .fut-totals .fut-msu .fut-tlabel { color: var(--text); font-weight: 600; }
+.fut-totals .fut-msu .fut-tico { color: var(--on-band); }
+.fut-totals .fut-msu .fut-tnum { font-size: 15px; }
+.fut-totals .fut-msu .fut-tnum:last-child { color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); }
+
+`;
+
 export const PLANET_MENU_CSS = `
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
 #planetbarcomponent, .fut-totals, .fut-plan-tip, .fut-pcard { ${WINDOW_TOKENS} }
 #planetbarcomponent.fut-wide #rechts,
 #planetbarcomponent.fut-wide #cutty,
-#planetbarcomponent.fut-wide #myPlanets { width: ${MENU_WIDTH}px !important; }
+#planetbarcomponent.fut-wide #myPlanets { width: calc(${MENU_WIDTH}px * var(--fut-zoom, 1)) !important; }
+/* The player's size for the menu (settings): everything in it, and its cards, larger by the same measure. */
+#planetbarcomponent #planetList.fut-menu, #planetbarcomponent .fut-toolbar, #planetbarcomponent .fut-totals, .fut-plan-tip, .fut-pcard { zoom: var(--fut-zoom, 1); }
 
-/* GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §1.7 / §3.
+/* GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §1.7 / §3 (the larger sizes too).
    The wider menu would sit under the skyscraper banner, so the banner is shifted right
    by exactly the extra width, on every window, as tolerated OGLight does (150px on every
    screen, docs/OGLIGHT-RULES.md rule 16). The banner is never hidden, resized, faded or
-   covered; on a narrow window it may start past the edge, reached by scrolling. */
-body.fut-banner-shift #bannerskyscrapercomponent { margin-left: ${MENU_WIDTH - NATIVE_WIDTH + 8}px !important; }
+   covered; on a narrow window it may start past the edge, reached by scrolling. A menu the player made larger
+   moves it by that much more. */
+body.fut-banner-shift #bannerskyscrapercomponent { margin-left: calc(${MENU_WIDTH}px * var(--fut-zoom, 1) - ${NATIVE_WIDTH - 8}px) !important; }
 
 /* Phones lay the page out at 980px and the banner reaches past it; the game paints its background on
    body only, so Chrome on Android leaves that overflow white. A dark root, as OGLight does (html,body). */
@@ -85,9 +122,9 @@ ${L} .fut-cell.fut-has-fill {
   background: linear-gradient(90deg, color-mix(in srgb, currentColor 15%, transparent) var(--fut-fill),
     ${tint('glare', 4)} var(--fut-fill)) !important;
 }
-${L} .fut-m, .fut-totals .fut-m .fut-tname { color: ${RES_COLORS.metal}; }
-${L} .fut-c, .fut-totals .fut-c .fut-tname { color: ${RES_COLORS.crystal}; }
-${L} .fut-d, .fut-totals .fut-d .fut-tname { color: ${RES_COLORS.deuterium}; }
+${L} .fut-m { color: ${RES_COLORS.metal}; }
+${L} .fut-c { color: ${RES_COLORS.crystal}; }
+${L} .fut-d { color: ${RES_COLORS.deuterium}; }
 ${L} .fut-full { color: var(--warn) !important; font-weight: 700; }
 ${L} .fut-missing { color: var(--muted); }
 /* Fleet: what the ships are worth (planet, then moon), a third line under name and coordinates. */
@@ -182,12 +219,6 @@ ${L} .fut-line3 [hidden] { display: none !important; }
 ${L} .fut-has-flights .fut-name .planet-name { font-size: 13px !important; line-height: 13px !important; }
 ${L} .fut-has-flights .fut-name .planet-koords { line-height: 12px !important; }
 ${L} .fut-fleet-m svg { flex: none; opacity: 0.8; }
-.fut-totals .fut-fleetrow .fut-tname { color: var(--old); }
-/* One size on the row (11px), inherited: set on name and label too it shrank three times over (9px). */
-.fut-totals .fut-flyrow { font-size: 11px; }
-.fut-totals .fut-flyrow, .fut-totals .fut-flyrow .fut-tname, .fut-totals .fut-flyrow .fut-tlabel { color: var(--muted); }
-.fut-totals .fut-flyrow .fut-tnum { color: var(--text-2); font-size: 13px; }
-
 /* Moon: its own tile on the right of the same row. */
 ${L} a.moonlink {
   position: relative !important; display: flex !important; align-items: center; justify-content: flex-end;
@@ -320,26 +351,23 @@ ${L} .smallplanet a.alert {
 @keyframes fut-spin { to { transform: rotate(360deg); } }
 
 
-/* Totals: a table, resource by resource: in stock now, made in a day. Numbers in one bright colour, right-aligned. */
-.fut-totals {
-  box-sizing: border-box; margin-top: 4px; padding: 0 0 4px; border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed('panel-fill')}; overflow: hidden;
-  font: 12px/1.3 var(--body); font-variant-numeric: tabular-nums;
-}
-/* The account's purse, as on the player's board: column heads on the board-blue band, one field per line,
-   figures in the board's condensed face, resources as tokens, the total on the band. */
-.fut-totals .fut-trow { display: grid; grid-template-columns: minmax(0, 1fr) 58px 62px; align-items: center; gap: 6px; min-height: 22px; padding: 2px 8px; }
-.fut-totals .fut-trow + .fut-trow { margin-top: 2px; }
-.fut-totals .fut-tname { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; overflow: hidden; }
-.fut-totals .fut-tico { flex: none; display: inline-flex; width: 13px; justify-content: center; }
-.fut-totals .fut-tlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
-.fut-totals .fut-tnum { text-align: right; white-space: nowrap; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); }
-.fut-totals .fut-tnum:last-child { color: var(--label); font: 400 var(--fut-t-display-stretch, condensed) 13px var(--display); }
-/* The total: printed on the band, like the board's score line. */
-.fut-totals .fut-msu { margin: 4px 0 2px; padding-top: 4px; padding-bottom: 4px; background: var(--band-2); }
-.fut-totals .fut-msu .fut-tname, .fut-totals .fut-msu .fut-tlabel { color: var(--text); font-weight: 600; }
-.fut-totals .fut-msu .fut-tico { color: var(--on-band); }
-.fut-totals .fut-msu .fut-tnum { font-size: 15px; }
-.fut-totals .fut-msu .fut-tnum:last-child { color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); }
+${TOTALS_CSS}
+/* High contrast (settings): white, bolder figures with a breath of their resource's colour, black rows, no soft greys;
+   the storage fill becomes a line under the figure instead of a tint behind it. */
+#planetbarcomponent.fut-contrast, #planetbarcomponent.fut-contrast .fut-totals { --text: ${themed('glare')}; --text-2: ${themed('glare')}; --label: ${themed('text')}; --muted: ${themed('on-band')}; --on-band: ${themed('glare')}; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .smallplanet.fut-row { background: ${themed('shade')} !important; border-color: ${themed('quiet')}; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu a.moonlink, #planetbarcomponent.fut-contrast #planetList.fut-menu .fut-nomoon, #planetbarcomponent.fut-contrast #planetList.fut-menu .fut-plancol { background: ${themed('page-fill')}; border-left-color: ${themed('quiet')}; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu a.moonlink:not(.active):not(.fut-attack):not(.fut-spy):not(:hover) { background: ${themed('page-fill')} !important; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-res { font-weight: 700; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-m { color: ${themed('glare')}; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-c { color: color-mix(in srgb, ${RES_COLORS.crystal} 45%, ${themed('glare')}); }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-d { color: color-mix(in srgb, ${RES_COLORS.deuterium} 45%, ${themed('glare')}); }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-full { color: ${themed('amber')} !important; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-cell.fut-has-fill { background: linear-gradient(90deg, currentColor var(--fut-fill), ${themed('faint')} var(--fut-fill)) 0 100% / 100% 1px no-repeat !important; }
+#planetbarcomponent.fut-contrast #planetList.fut-menu .fut-age, #planetbarcomponent.fut-contrast #planetList.fut-menu .fut-queue { background: ${themed('shade')}; }
+#planetbarcomponent.fut-contrast .fut-totals, #planetbarcomponent.fut-contrast .fut-totals .fut-sum-deed, #planetbarcomponent.fut-contrast .fut-sum-deeds > .fut-sum-foot { background: ${themed('shade')}; }
+#planetbarcomponent.fut-contrast .fut-totals.fut-sum-deeds { background: none; }
+#planetbarcomponent.fut-contrast .fut-totals .fut-sum-three b { color: ${themed('glare')}; }
 
 /* The plan's hover card, in the game's tooltip style (dark blue gradient, thin frame, centred title). */
 .fut-plan-tip { position: fixed; z-index: 100000; min-width: 170px; max-width: 260px; padding: 10px 12px; box-sizing: border-box;
@@ -370,7 +398,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
    with 2px seams of --raised, figures in the board face; only the card itself lifts (popover shadow).
    Opens left of the row, never over the moon or the banner. */
 .fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
-  max-height: calc(100vh - 8px); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px ${tint('shade', 60)};
+  max-height: calc((100vh - 8px) / var(--fut-zoom, 1)); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px ${tint('shade', 60)};
   color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
   animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
 @keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }
