@@ -46,8 +46,8 @@ export const SCENES = [
       4: { at: '.fut-tool-sync' },
       // Beside the gear: above it, its number would touch Sync's.
       5: { at: '.fut-tool-settings', mark: 'right' },
-      6: { at: '#fut-dock section.card@0', tips: [['settings.dockView', 'settings.dockViewHint', 'settings.section.menu']] },
-      7: { at: '#fut-dock section.card@1' },
+      6: { at: '[data-fut-dock="journal"]', tips: [['settings.dockView', 'settings.dockViewHint', 'settings.section.menu']] },
+      7: { at: '[data-fut-dock="targets"]' },
       8: { at: '#fut-touchbar', optional: true, tips: [['settings.touch', 'settings.touchHint', 'settings.section.keys']] },
     },
   },
@@ -74,7 +74,7 @@ export const SCENES = [
     url: '/game/index.php?page=ingame&component=overview',
     // The dock's second card (Targets) opens the side bar; Future remembers it open, so it is closed after the shot.
     before: CLOSE_SIDE,
-    open: ['#fut-dock section.card + section.card button.head', 'win:fut-side .chip@1'],
+    open: ['[data-fut-dock="targets"] button.head', 'win:fut-side .chip@1'],
     // The round on, as in the film beside it.
     prep: "(() => { const r = document.getElementById('fut-side').shadowRoot.querySelector('.round .sw'); if (!r.checked) r.click(); return new Promise((r) => setTimeout(r, 500)); })()",
     blur: ['win:fut-side .pname', 'win:fut-side .where2'],
@@ -279,7 +279,7 @@ export const SCENES = [
     id: 'journal',
     guide: 'journal',
     url: '/game/index.php?page=ingame&component=overview',
-    open: ['#fut-dock section.card button.head'],
+    open: ['[data-fut-dock="journal"] button.head'],
     clip: { at: 'win:fut-journal .panel' },
     points: {
       1: { at: 'win:fut-journal .tabs@1' },
@@ -307,7 +307,7 @@ export const SCENES = [
     tour: false,
     title: 'orion.title',
     url: '/game/index.php?page=ingame&component=overview',
-    open: ['#fut-dock section.card button.head', 'win:fut-journal .tabs .tab@2'],
+    open: ['[data-fut-dock="journal"] button.head', 'win:fut-journal .tabs .tab@2'],
     clip: { at: 'win:fut-journal .panel' },
     extra: [
       { at: 'win:fut-journal .titles', title: 'orion.title', text: ['orion.byTypeHint'] },
@@ -343,7 +343,7 @@ export const SCENES = [
     url: '/game/index.php?page=ingame&component=overview',
     // A flagged player's sheet, from the targets side bar: name, ranks and coordinates blurred.
     before: CLOSE_SIDE,
-    open: ['#fut-dock section.card + section.card button.head', 'win:fut-side .pname'],
+    open: ['[data-fut-dock="targets"] button.head', 'win:fut-side .pname'],
     blur: ['win:fut-side .head .name', 'win:fut-side .head .mono', 'win:fut-side .fold i', 'win:fut-side .score i', 'win:fut-side .coords', 'win:fut-side .where2'],
     // Without the empty room a tall window leaves under the planets.
     prep: "document.getElementById('fut-side').shadowRoot.querySelector('.scroll').style.flex = '0 0 auto'",
@@ -428,7 +428,7 @@ export const HOME = [
     url: '/game/index.php?page=ingame&component=galaxy',
     ready: '.fut-g-name',
     before: CLOSE_SIDE,
-    open: ['#fut-dock section.card + section.card button.head', 'win:fut-side .pname'],
+    open: ['[data-fut-dock="targets"] button.head', 'win:fut-side .pname'],
     prep: "document.querySelectorAll('#galaxyContent .ctContentRow').forEach((r) => r.classList.add('fut-shot-other'))",
     blur: ['#galaxyContent .fut-shot-other :is(.cellPlanetName, .cellPlayerName, .cellAlliance)', 'win:fut-side .head .name', 'win:fut-side .head .mono', 'win:fut-side .fold i', 'win:fut-side .coords', '#galaxy_input', '#system_input'],
     clip: { union: ['win:fut-side .side', '#galaxyContent'], h: 860 },

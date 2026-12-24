@@ -11,7 +11,7 @@ const side = "document.getElementById('fut-side').shadowRoot";
 /** The targets bar on its list, the round off and set to skip who is away: where the film begins (and ends). */
 const TARGETS_LIST = `(async () => {
   const w = (ms) => new Promise((r) => setTimeout(r, ms));
-  if (!document.getElementById('fut-side')) { document.querySelectorAll('#fut-dock section.card button.head')[1].click(); await w(1500); }
+  if (!document.getElementById('fut-side')) { document.querySelector('[data-fut-dock="targets"] button.head').click(); await w(1500); }
   const q = (s) => ${side}.querySelector(s);
   if (q('.sum')) { q('.head > button.ib').click(); await w(500); }
   ${side}.querySelectorAll('.chip')[1].click(); await w(300);

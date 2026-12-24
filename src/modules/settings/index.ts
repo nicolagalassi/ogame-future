@@ -18,7 +18,7 @@ import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_LAST_KEY, OSYNC_ORIGIN, OSYNC_TAR
 import { highlights, HL_COLORS, HL_MAX, HL_METRICS, SPY_HIGHLIGHT_KEY, type HlMetric, type Tier } from '../messages/spy-highlight';
 import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, MENU_SIZES, SUMMARY_VIEWS, type MenuSettings, type MenuSize } from '../planet-menu/prefs';
 import { TOTALS_CSS } from '../planet-menu/style';
-import { DOCK_JOURNAL_KEY, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
+import { DOCK_JOURNAL_KEY, DOCK_JOURNAL_ON_KEY, DOCK_TARGETS, DOCK_TARGETS_KEY, dockTargets, DOCK_RES, DOCK_VIEWS, dockJournal, type DockJournal } from '../dock';
 import { SOURCES, type Source } from '../../engines/expeditions';
 import { CARGO_SHIPS, EXPEDITION_FILLERS, EXPEDITION_MAX_KEY, EXPEDITION_SHIPS, expeditionShare, type ExpeditionMaxSeen, LOAD_ORDERS, nearestSpeed, parseAmount, SETTINGS_KEY as FLEET_SETTINGS_KEY, settingsFrom, speedSteps, validOrder, type FleetSettings } from '../../engines/fleet';
 import { formatUnits } from '../../core/format';
@@ -1132,6 +1132,11 @@ export function openSettings(o: SettingsOptions): void {
         store.set(DOCK_JOURNAL_KEY, { ...dock, ...next });
         o.onDockChange?.();
       };
+      const journalOn = store.get<boolean>(DOCK_JOURNAL_ON_KEY, true);
+      const setPlace = (key: string, v: unknown) => {
+        store.set(key, v);
+        o.onDockChange?.();
+      };
       // Several sources at once; the last one left stays on.
       const sources = el('span', 'control chips');
       sources.setAttribute('role', 'group');
@@ -1139,6 +1144,7 @@ export function openSettings(o: SettingsOptions): void {
         const on = dock.sources.includes(k);
         const b = el('button', 'seg', t(({ expedition: 'exp.kind.expedition', raid: 'exp.kind.raid', orion: 'exp.totalOrion' } as Record<Source, string>)[k]));
         b.type = 'button';
+        b.disabled = !journalOn;
         b.setAttribute('aria-pressed', String(on));
         if (on) b.prepend(icon(doc, 'check', 12));
         b.addEventListener('click', () => {
@@ -1151,9 +1157,11 @@ export function openSettings(o: SettingsOptions): void {
       }
       body.append(
         group(t('settings.dockGroup'), icon(doc, 'chart', 16)),
-        row(t('settings.dockView'), t('settings.dockViewHint'), choice(DOCK_VIEWS.map((v) => [v, t(`settings.dockView.${v}`)]), dock.view, (v) => setDock({ view: v }))),
+        row(t('settings.dockTargets'), t('settings.dockTargetsHint'), choice(DOCK_TARGETS.map((v) => [v, t(`settings.dockTargets.${v}`)]), dockTargets(store.get(DOCK_TARGETS_KEY, 'top')), (v) => setPlace(DOCK_TARGETS_KEY, v))),
+        row(t('settings.dockJournal'), t('settings.dockJournalHint'), yesNo(journalOn, (v) => setPlace(DOCK_JOURNAL_ON_KEY, v))),
+        row(t('settings.dockView'), t('settings.dockViewHint'), choice(DOCK_VIEWS.map((v) => [v, t(`settings.dockView.${v}`)]), dock.view, (v) => setDock({ view: v }), !journalOn)),
         row(t('settings.dockSources'), t('settings.dockSourcesHint'), sources),
-        row(t('settings.dockRes'), t('settings.dockResHint'), choice(DOCK_RES.map((v) => [v, t(`settings.dockRes.${v}`)]), dock.res, (v) => setDock({ res: v }))),
+        row(t('settings.dockRes'), t('settings.dockResHint'), choice(DOCK_RES.map((v) => [v, t(`settings.dockRes.${v}`)]), dock.res, (v) => setDock({ res: v }), !journalOn)),
       );
       // Reminders: the bells set by hand also as the computer's notification (opt-in, see modules/reminders).
       const N = (doc.defaultView as (Window & { Notification?: typeof Notification }) | null)?.Notification;

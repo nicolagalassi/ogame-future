@@ -703,7 +703,7 @@ if (cmd === 'run') {
         await shoot(p);
       }
       // Future's windows, each of its tabs (they live in shadow roots under <body>).
-      const windows = { settings: '.fut-tool-settings', dashboard: '.fut-toolbar .fut-cell:nth-of-type(1)', planner: '.fut-toolbar .fut-cell:nth-of-type(2)', journal: '#fut-dock .card:nth-of-type(1) .head', targets: '#fut-dock .card:nth-of-type(2) .head' };
+      const windows = { settings: '.fut-tool-settings', dashboard: '.fut-toolbar .fut-cell:nth-of-type(1)', planner: '.fut-toolbar .fut-cell:nth-of-type(2)', journal: '[data-fut-dock="journal"] .head', targets: '[data-fut-dock="targets"] .head' };
       await b.open('overview');
       const roots = "[...document.querySelectorAll('body > *')].flatMap((e) => (e.shadowRoot ? [e.shadowRoot] : /^fut-/.test(e.id) ? [e] : []))";
       const tabs = `${roots}.flatMap((r) => [...r.querySelectorAll('.tabs button, [role=tab], .item[data-section]')])`;

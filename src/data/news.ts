@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.39.0',
+    date: '2026-12-24',
+    items: [
+      ['better', {
+        it: 'I Bersagli stanno sopra i pianeti, sempre in vista. In Impostazioni, Menu pianeti puoi rimetterli sotto il menu o spegnerli.',
+        en: 'Targets now sit above the planets, always in sight. In Settings, Planet menu you can move them back under the menu or switch them off.',
+        fr: 'Les Cibles sont au-dessus des planètes, toujours visibles. Dans Réglages, Menu des planètes, tu peux les remettre sous le menu ou les masquer.',
+        de: 'Die Ziele stehen über den Planeten, immer im Blick. In Einstellungen, Planetenmenü kannst du sie wieder unter das Menü setzen oder ausblenden.',
+      }],
+      ['better', {
+        it: 'Il Diario sotto il menu è più basso, anche con raid e Orion, e si può spegnere.',
+        en: 'The Journal under the menu is shorter, raids and Orion included, and can be switched off.',
+        fr: 'Le Journal sous le menu est moins haut, même avec les raids et Orion, et peut être masqué.',
+        de: 'Das Tagebuch unter dem Menü ist niedriger, auch mit Raids und Orion, und lässt sich ausblenden.',
+      }],
+    ],
+  },
+  {
     version: '1.38.0',
     date: '2026-12-24',
     items: [
@@ -120,21 +138,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Targets rebuilt for attackers: fleet, spy reports and planets first, points one click away. Debris lights up only when it has changed. On a phone the list sits under the galaxy, at a readable size.',
       fr: 'Cibles refaites pour les attaquants : flotte, espionnages et planètes d\'abord, les points en un clic. Les débris ne s\'allument que s\'ils ont changé. Sur téléphone, la liste est sous la galaxie, à une taille lisible.',
       de: 'Ziele neu für Angreifer: zuerst Flotte, Spionage und Planeten, Punkte mit einem Klick. Trümmer leuchten nur, wenn sie sich geändert haben. Am Handy steht die Liste lesbar unter der Galaxie.',
-    }]],
-  },
-  {
-    version: '1.35.17',
-    date: '2026-12-23',
-    items: [['fix', {
-      it: 'Bersagli: scorrendo i sistemi velocemente i pianeti restano al loro posto. Quelli dubbi salvati prima tornano nella lista con un «?», da ricontrollare con M.',
-      en: 'Targets: moving through systems fast, planets stay where they belong. Doubtful ones saved before are back in the list with a "?", to be checked again with M.',
-      fr: 'Cibles : en parcourant vite les systèmes, les planètes restent à leur place. Les douteuses enregistrées avant reviennent dans la liste avec un « ? », à revérifier avec M.',
-      de: 'Ziele: Beim schnellen Blättern bleiben die Planeten an ihrem Platz. Zweifelhafte von früher stehen wieder mit „?“ in der Liste und können mit M erneut geprüft werden.',
-    }], ['fix', {
-      it: 'Bersagli: vacanza, inattività e ban visti in galassia compaiono subito nella lista e nella scheda del giocatore.',
-      en: 'Targets: vacation, inactivity and bans seen in the galaxy show at once in the list and on the player\'s sheet.',
-      fr: 'Cibles : vacances, inactivité et bannissement vus dans la galaxie apparaissent aussitôt dans la liste et sur la fiche du joueur.',
-      de: 'Ziele: Urlaub, Inaktivität und Sperren aus der Galaxie erscheinen sofort in der Liste und auf der Spielerkarte.',
     }]],
   },
 ];

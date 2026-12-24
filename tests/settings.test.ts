@@ -357,6 +357,13 @@ describe('expedition share calculator', () => {
     w.seg('Nascoste', 'Risorse').click();
     expect(store.get('dock.journal', null)).toEqual({ view: 'sources', sources: ['raid', 'orion'], res: 'off' });
     expect(onDockChange).toHaveBeenCalledTimes(5);
+    // Where the targets go, and the journal on or off: with it off its own choices rest.
+    w.seg('Sotto il menu', 'Bersagli').click();
+    expect(store.get('dock.targets', '')).toBe('menu');
+    w.root.querySelector<HTMLButtonElement>('.switch[aria-label="Diario"]')!.click();
+    expect(store.get('dock.journalOn', true)).toBe(false);
+    expect(w.seg('Per fonte', 'Vista').disabled).toBe(true);
+    expect(onDockChange).toHaveBeenCalledTimes(7);
     closeSettings(document);
   });
 
@@ -386,9 +393,9 @@ describe('expedition share calculator', () => {
     w.root.querySelector<HTMLButtonElement>('.page .switch')!.click();
     expect(store.get(SPY_SHARED_KEY, true)).toBe(false);
     // A group's title brings all its rows.
-    search.value = 'diario sotto';
+    search.value = 'bersagli e diario';
     search.dispatchEvent(new Event('input'));
-    expect(Array.from(w.root.querySelectorAll('.page .row .name'), (n) => n.textContent)).toEqual(['Vista', 'Fonti', 'Risorse']);
+    expect(Array.from(w.root.querySelectorAll('.page .row .name'), (n) => n.textContent)).toEqual(['Bersagli', 'Diario', 'Vista', 'Fonti', 'Risorse']);
     search.value = 'zzz nothing';
     search.dispatchEvent(new Event('input'));
     expect(w.root.querySelector('.empty')!.textContent).toBe('Nessuna impostazione con queste parole.');

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.38.0
+// @version      1.39.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3518,6 +3518,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.39.0",
+      date: "2026-12-24",
+      items: [
+        ["better", {
+          it: "I Bersagli stanno sopra i pianeti, sempre in vista. In Impostazioni, Menu pianeti puoi rimetterli sotto il menu o spegnerli.",
+          en: "Targets now sit above the planets, always in sight. In Settings, Planet menu you can move them back under the menu or switch them off.",
+          fr: "Les Cibles sont au-dessus des planètes, toujours visibles. Dans Réglages, Menu des planètes, tu peux les remettre sous le menu ou les masquer.",
+          de: "Die Ziele stehen über den Planeten, immer im Blick. In Einstellungen, Planetenmenü kannst du sie wieder unter das Menü setzen oder ausblenden."
+        }],
+        ["better", {
+          it: "Il Diario sotto il menu è più basso, anche con raid e Orion, e si può spegnere.",
+          en: "The Journal under the menu is shorter, raids and Orion included, and can be switched off.",
+          fr: "Le Journal sous le menu est moins haut, même avec les raids et Orion, et peut être masqué.",
+          de: "Das Tagebuch unter dem Menü ist niedriger, auch mit Raids und Orion, und lässt sich ausblenden."
+        }]
+      ]
+    },
+    {
       version: "1.38.0",
       date: "2026-12-24",
       items: [
@@ -3622,21 +3640,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Targets rebuilt for attackers: fleet, spy reports and planets first, points one click away. Debris lights up only when it has changed. On a phone the list sits under the galaxy, at a readable size.",
         fr: "Cibles refaites pour les attaquants : flotte, espionnages et planètes d'abord, les points en un clic. Les débris ne s'allument que s'ils ont changé. Sur téléphone, la liste est sous la galaxie, à une taille lisible.",
         de: "Ziele neu für Angreifer: zuerst Flotte, Spionage und Planeten, Punkte mit einem Klick. Trümmer leuchten nur, wenn sie sich geändert haben. Am Handy steht die Liste lesbar unter der Galaxie."
-      }]]
-    },
-    {
-      version: "1.35.17",
-      date: "2026-12-23",
-      items: [["fix", {
-        it: "Bersagli: scorrendo i sistemi velocemente i pianeti restano al loro posto. Quelli dubbi salvati prima tornano nella lista con un «?», da ricontrollare con M.",
-        en: 'Targets: moving through systems fast, planets stay where they belong. Doubtful ones saved before are back in the list with a "?", to be checked again with M.',
-        fr: "Cibles : en parcourant vite les systèmes, les planètes restent à leur place. Les douteuses enregistrées avant reviennent dans la liste avec un « ? », à revérifier avec M.",
-        de: "Ziele: Beim schnellen Blättern bleiben die Planeten an ihrem Platz. Zweifelhafte von früher stehen wieder mit „?“ in der Liste und können mit M erneut geprüft werden."
-      }], ["fix", {
-        it: "Bersagli: vacanza, inattività e ban visti in galassia compaiono subito nella lista e nella scheda del giocatore.",
-        en: "Targets: vacation, inactivity and bans seen in the galaxy show at once in the list and on the player's sheet.",
-        fr: "Cibles : vacances, inactivité et bannissement vus dans la galaxie apparaissent aussitôt dans la liste et sur la fiche du joueur.",
-        de: "Ziele: Urlaub, Inaktivität und Sperren aus der Galaxie erscheinen sofort in der Liste und auf der Spielerkarte."
       }]]
     }
   ];
@@ -3907,7 +3910,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       onEnd?.(done);
     };
     ending = () => finish2(false);
-    const button3 = (cls, text, onClick) => {
+    const button4 = (cls, text, onClick) => {
       const b = el(doc, "button", cls, text);
       b.type = "button";
       b.addEventListener("click", onClick);
@@ -3933,7 +3936,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         live.forEach((_, k) => track2.append(el(doc, "i", k < i ? "done" : k === i ? "on" : "")));
         top.append(track2, el(doc, "span", "count", labels2.count(i + 1, live.length)));
       }
-      const x = button3("x", "", () => finish2(false));
+      const x = button4("x", "", () => finish2(false));
       x.setAttribute("aria-label", labels2.close);
       x.title = labels2.close;
       x.append(icon(doc, "close", 16));
@@ -3942,8 +3945,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       title.id = "fut-tour-title";
       if (live.length === 1) top.prepend(title);
       const acts = el(doc, "div", "acts");
-      if (i > 0) acts.append(button3("b ghost", labels2.back, () => show3(i - 1)));
-      const next = button3("b primary", last2 ? labels2.done : labels2.next, () => last2 ? finish2(true) : show3(i + 1));
+      if (i > 0) acts.append(button4("b ghost", labels2.back, () => show3(i - 1)));
+      const next = button4("b primary", last2 ? labels2.done : labels2.next, () => last2 ? finish2(true) : show3(i + 1));
       acts.append(next);
       card.replaceChildren(el(doc, "i", "arrow"), top, ...live.length === 1 ? [] : [title], ...step.text.split("\n").map((p) => el(doc, "p", "", p)), acts);
       place3();
@@ -4052,7 +4055,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
       closeWelcome(doc);
       then();
     };
-    const head = el4("div", "head");
+    const head2 = el4("div", "head");
     const img = el4("img", "logo");
     img.src = `data:image/png;base64,${logo_mark_default}`;
     img.alt = "";
@@ -4060,7 +4063,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     const h5 = el4("h3", "", t("welcome.title"));
     h5.id = "fut-welcome-title";
     titles.append(h5, el4("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
-    head.append(img, titles);
+    head2.append(img, titles);
     const list = el4("ul");
     for (const [key2, glyph2] of FEATURES) {
       const [name = "", text = ""] = t(`welcome.f.${key2}`).split("|");
@@ -4083,7 +4086,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     guide.type = "button";
     guide.addEventListener("click", () => answer(d.onGuide));
     acts.append(close, donate, guide);
-    card.append(head, el4("p", "intro", t("welcome.intro")), list, el4("p", "support", t("welcome.support")), acts);
+    card.append(head2, el4("p", "intro", t("welcome.intro")), list, el4("p", "support", t("welcome.support")), acts);
     center.append(card);
     root.append(style, center);
     doc.body.append(host);
@@ -4169,12 +4172,12 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     for (const entry of NEWS) {
       const unread = !seen2 || newerVersion(entry.version, seen2);
       const msg = el(doc, "div", unread ? "msg unread" : "msg");
-      const head = el(doc, "div", "msgHead");
+      const head2 = el(doc, "div", "msgHead");
       const title = el(doc, "div", "msgTitle", t("news.version", { version: entry.version }));
       if (unread) title.title = t("news.unseen");
-      head.append(title);
-      if (entry.version === d.version) head.append(el(doc, "span", "now", t("news.current")));
-      head.append(el(doc, "div", "msgDate", (/* @__PURE__ */ new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
+      head2.append(title);
+      if (entry.version === d.version) head2.append(el(doc, "span", "now", t("news.current")));
+      head2.append(el(doc, "div", "msgDate", (/* @__PURE__ */ new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
       const list = el(doc, "ul");
       for (const [kind, text] of entry.items) {
         const li = el(doc, "li", kind);
@@ -4183,7 +4186,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
         li.append(stamp, el(doc, "b", "", t(`news.kind.${kind}`)), ` ${text[locale]}`);
         list.append(li);
       }
-      msg.append(head, list);
+      msg.append(head2, list);
       box.append(msg);
     }
     return box;
@@ -5069,14 +5072,21 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.flightsHint": "Le tue flotte in partenza, in arrivo o di ritorno, sotto il pianeta.",
     "settings.moves": "Trasferimenti",
     "settings.movesHint": "Tempo e destinazione del pianeta che si sta trasferendo.",
-    "settings.dockGroup": "Diario sotto il menu",
+    "settings.dockGroup": "Bersagli e Diario",
+    "settings.dockTargets": "Bersagli",
+    "settings.dockTargetsHint": "Il conto delle tue liste, con un tasto per ognuna. Se li spegni, le liste restano salvate.",
+    "settings.dockTargets.top": "Sopra i pianeti",
+    "settings.dockTargets.menu": "Sotto il menu",
+    "settings.dockTargets.off": "Spenti",
+    "settings.dockJournal": "Diario",
+    "settings.dockJournalHint": "Il guadagno di oggi, sotto il menu del gioco.",
     "settings.dockView": "Vista",
     "settings.dockViewHint": "Cosa mostra il riquadro Diario sotto il menu del gioco.",
     "settings.dockView.standard": "Oggi e ieri",
     "settings.dockView.today": "Solo oggi",
     "settings.dockView.sources": "Per fonte",
     "settings.dockSources": "Fonti",
-    "settings.dockSourcesHint": "Cosa entra nel guadagno netto; «Per fonte» ne mostra una per riga.",
+    "settings.dockSourcesHint": "Cosa entra nel guadagno netto: spedizioni, raid e Orion. «Per fonte» li mostra uno accanto all’altro.",
     "settings.dockRes": "Risorse",
     "settings.dockResHint": "Metallo, cristallo e deuterio di oggi.",
     "settings.dockRes.chips": "Compatte",
@@ -6672,14 +6682,21 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.flightsHint": "Your fleets leaving, arriving or coming back, under the planet.",
     "settings.moves": "Relocations",
     "settings.movesHint": "Time left and destination of a relocating planet.",
-    "settings.dockGroup": "Journal under the menu",
+    "settings.dockGroup": "Targets and Journal",
+    "settings.dockTargets": "Targets",
+    "settings.dockTargetsHint": "How many players each of your lists holds, with a key for each. When off, the lists stay saved.",
+    "settings.dockTargets.top": "Above the planets",
+    "settings.dockTargets.menu": "Under the menu",
+    "settings.dockTargets.off": "Off",
+    "settings.dockJournal": "Journal",
+    "settings.dockJournalHint": "Today’s gain, under the game menu.",
     "settings.dockView": "View",
     "settings.dockViewHint": "What the Journal card under the game menu shows.",
     "settings.dockView.standard": "Today and yesterday",
     "settings.dockView.today": "Today only",
     "settings.dockView.sources": "By source",
     "settings.dockSources": "Sources",
-    "settings.dockSourcesHint": "What counts in the net gain; «By source» shows one per line.",
+    "settings.dockSourcesHint": "What counts in the net gain: expeditions, raids and Orion. «By source» shows them side by side.",
     "settings.dockRes": "Resources",
     "settings.dockResHint": "Today's metal, crystal and deuterium.",
     "settings.dockRes.chips": "Compact",
@@ -8275,14 +8292,21 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.flightsHint": "Vos flottes en départ, en arrivée ou en retour, sous la planète.",
     "settings.moves": "Déplacements",
     "settings.movesHint": "Temps restant et destination de la planète qui se déplace.",
-    "settings.dockGroup": "Journal sous le menu",
+    "settings.dockGroup": "Cibles et Journal",
+    "settings.dockTargets": "Cibles",
+    "settings.dockTargetsHint": "Le nombre de joueurs de tes listes, avec une touche pour chacune. Masquées, les listes restent enregistrées.",
+    "settings.dockTargets.top": "Au-dessus des planètes",
+    "settings.dockTargets.menu": "Sous le menu",
+    "settings.dockTargets.off": "Masquées",
+    "settings.dockJournal": "Journal",
+    "settings.dockJournalHint": "Le gain du jour, sous le menu du jeu.",
     "settings.dockView": "Vue",
     "settings.dockViewHint": "Ce que montre la carte Journal sous le menu du jeu.",
     "settings.dockView.standard": "Aujourd'hui et hier",
     "settings.dockView.today": "Aujourd'hui seul",
     "settings.dockView.sources": "Par source",
     "settings.dockSources": "Sources",
-    "settings.dockSourcesHint": "Ce qui entre dans le gain net ; « Par source » en montre une par ligne.",
+    "settings.dockSourcesHint": "Ce qui compte dans le gain net : expéditions, raids et Orion. « Par source » les montre côte à côte.",
     "settings.dockRes": "Ressources",
     "settings.dockResHint": "Métal, cristal et deutérium du jour.",
     "settings.dockRes.chips": "Compactes",
@@ -9878,14 +9902,21 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.flightsHint": "Deine abfliegenden, ankommenden oder zurückkehrenden Flotten, unter dem Planeten.",
     "settings.moves": "Umsiedlungen",
     "settings.movesHint": "Restzeit und Ziel des umziehenden Planeten.",
-    "settings.dockGroup": "Tagebuch unter dem Menü",
+    "settings.dockGroup": "Ziele und Tagebuch",
+    "settings.dockTargets": "Ziele",
+    "settings.dockTargetsHint": "Wie viele Spieler deine Listen haben, mit einer Taste je Liste. Ausgeblendet bleiben die Listen gespeichert.",
+    "settings.dockTargets.top": "Über den Planeten",
+    "settings.dockTargets.menu": "Unter dem Menü",
+    "settings.dockTargets.off": "Aus",
+    "settings.dockJournal": "Tagebuch",
+    "settings.dockJournalHint": "Der heutige Gewinn, unter dem Spielmenü.",
     "settings.dockView": "Ansicht",
     "settings.dockViewHint": "Was die Tagebuch-Karte unter dem Spielmenü zeigt.",
     "settings.dockView.standard": "Heute und gestern",
     "settings.dockView.today": "Nur heute",
     "settings.dockView.sources": "Nach Quelle",
     "settings.dockSources": "Quellen",
-    "settings.dockSourcesHint": "Was in den Nettogewinn eingeht; „Nach Quelle“ zeigt eine pro Zeile.",
+    "settings.dockSourcesHint": "Was im Nettogewinn zählt: Expeditionen, Raids und Orion. «Nach Quelle» zeigt sie nebeneinander.",
     "settings.dockRes": "Rohstoffe",
     "settings.dockResHint": "Metall, Kristall und Deuterium von heute.",
     "settings.dockRes.chips": "Kompakt",
@@ -11505,6 +11536,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "planetMenu.totalsTop",
     "planetMenu.contrast",
     "planetMenu.plan",
+    "dock.targets",
+    "dock.journalOn",
     "keys.map",
     "keys.touch",
     "msg.expStyle",
@@ -12530,9 +12563,9 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     const card = el(doc, "div");
     card.id = CARD_ID;
     card.setAttribute("role", "tooltip");
-    const head = el(doc, "h4");
-    head.append(el(doc, "span", "name", name));
-    card.append(head);
+    const head2 = el(doc, "h4");
+    head2.append(el(doc, "span", "name", name));
+    card.append(head2);
     const note = el(doc, "p", "", t("galaxy.loading"));
     card.append(note);
     const acts = actions?.() ?? [];
@@ -12577,7 +12610,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     }
     const pts = latestScores(data, o.store.get(RANKS_KEY, {})[String(id)]).scores;
     const rank = pts.total?.rank;
-    if (rank) head.append(el(doc, "span", "rank", `#${rank.toLocaleString(locale)}`));
+    if (rank) head2.append(el(doc, "span", "rank", `#${rank.toLocaleString(locale)}`));
     const table = el(doc, "table");
     const line = (cls, glyph2, label, value, rankText) => {
       const tr = el(doc, "tr", cls);
@@ -13909,18 +13942,18 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     style.textContent = CSS5;
     const side = el(doc, "aside", "side");
     side.setAttribute("aria-label", t("marks.title"));
-    const head = el(doc, "header", "head");
+    const head2 = el(doc, "header", "head");
     const title = el(doc, "div", "title");
     if (view2.player !== null) {
       const back = iconButton(doc, "back", t("marks.back"));
       back.addEventListener("click", () => go({ player: null }));
-      head.append(back);
-    } else head.append(el(doc, "span", "ib"));
-    head.append(title);
+      head2.append(back);
+    } else head2.append(el(doc, "span", "ib"));
+    head2.append(title);
     const x = iconButton(doc, "close", t("dash.close"));
     x.addEventListener("click", () => closeSide(doc, store));
-    head.append(x);
-    side.append(head);
+    head2.append(x);
+    side.append(head2);
     const round = readRound(store);
     if (view2.player !== null && round.on) side.append(roundBar(o, round.tab, round));
     const scroll = el(doc, "div", "scroll");
@@ -14491,16 +14524,16 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const apiCount = (data.planets ?? []).length;
       const synced = pull?.status === 200 && apiCount > 0 && pull.planets >= apiCount;
       const box = el(doc, synced ? "details" : "div", "pl gone");
-      const head = el(doc, synced ? "summary" : "div", "cols", t("marks.gone", { n: gone.length }));
-      head.title = t("marks.goneHint");
+      const head2 = el(doc, synced ? "summary" : "div", "cols", t("marks.gone", { n: gone.length }));
+      head2.title = t("marks.goneHint");
       if (synced) {
-        head.append(el(doc, "span", "synced", ` · ${t("osync.goneAll", { n: pull.planets })}`));
-        head.title = t("osync.goneAllHint");
+        head2.append(el(doc, "span", "synced", ` · ${t("osync.goneAll", { n: pull.planets })}`));
+        head2.title = t("osync.goneAllHint");
         const details = box;
         details.open = goneOpen.has(id);
         details.addEventListener("toggle", () => details.open ? goneOpen.add(id) : goneOpen.delete(id));
       }
-      box.append(head);
+      box.append(head2);
       for (const g of gone) {
         const row3 = el(doc, "div", `row${g.coords.startsWith(`${here}:`) ? " active" : ""}`);
         const pn = el(doc, "span", "pn", g.name);
@@ -14989,6 +15022,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       res: DOCK_RES.includes(raw?.res) ? raw.res : "chips"
     };
   }
+  var DOCK_TARGETS = ["top", "menu", "off"];
+  var DOCK_TARGETS_KEY = "dock.targets";
+  var DOCK_JOURNAL_ON_KEY = "dock.journalOn";
+  var dockTargets = (raw) => DOCK_TARGETS.includes(raw) ? raw : "top";
   var STYLE_ID = "fut-dock-style";
   var CSS6 = `
 #${DOCK_ID} { ${WINDOW_TOKENS} }
@@ -15014,68 +15051,94 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 #${DOCK_ID} .flag { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
 #${DOCK_ID} .flag:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { #${DOCK_ID} .flag:active { transform: none; } }
-#${DOCK_ID} .jday { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 6px 8px; border: 0; background: none; }
-#${DOCK_ID} .jday + .jday { padding-top: 0; }
+#${DOCK_ID} .jday { position: relative; display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px 6px; border: 0; background: none; }
 #${DOCK_ID} .jday .row { display: flex; align-items: baseline; gap: 6px; }
 #${DOCK_ID} .jday .k { flex: 1; min-width: 0; color: var(--label); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#${DOCK_ID} .jday .v { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); color: var(--text-2); white-space: nowrap; }
+#${DOCK_ID} .v { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); color: var(--text-2); white-space: nowrap; }
 #${DOCK_ID} .jday.today > .row .v { font-size: 18px; line-height: 20px; color: var(--text); }
-#${DOCK_ID} .jday .v.neg { color: var(--bad); } #${DOCK_ID} .jday .v.none { color: var(--quiet); font-weight: 400; }
-#${DOCK_ID} .src { display: flex; flex-direction: column; gap: 1px; }
-#${DOCK_ID} .src .row .v { font-size: 13px; }
-#${DOCK_ID} .res { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
-#${DOCK_ID} .res span { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 3px 2px 4px; background: var(--surface); box-shadow: inset 0 2px 0 var(--rc); white-space: nowrap; overflow: hidden; }
-#${DOCK_ID} .res b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 11px var(--display); color: var(--rc); }
-#${DOCK_ID} .res i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--text); }
-#${DOCK_ID} .res i.neg { color: var(--bad); }
+#${DOCK_ID} .head .v { flex: none; font-size: 16px; color: var(--text); }
+#${DOCK_ID} .v.neg, #${DOCK_ID} .head .v.neg { color: var(--bad); } #${DOCK_ID} .v.none, #${DOCK_ID} .head .v.none { color: var(--quiet); font-weight: 400; }
+#${DOCK_ID} .src .row .v { font-size: 12px; line-height: 15px; }
+#${DOCK_ID} .res:not(.rows), #${DOCK_ID} .src { display: flex; flex-direction: row; justify-content: space-between; gap: 2px; }
+#${DOCK_ID} .res:not(.rows) span { display: inline-flex; white-space: nowrap; }
+#${DOCK_ID} .res:not(.rows) i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/15px var(--display); color: var(--rc); }
+#${DOCK_ID} .res:not(.rows) b, #${DOCK_ID} .src .k, #${DOCK_ID} .today > .row .k { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#${DOCK_ID} .src .row { position: relative; align-items: center; gap: 1px; }
+#${DOCK_ID} .src .row svg { flex: none; color: var(--on-band); }
+#${DOCK_ID} .days { position: relative; }
+#${DOCK_ID} .days .yesterday { position: absolute; top: 5px; right: 0; width: auto; padding: 0 8px; }
+#${DOCK_ID} .days .yesterday .row { gap: 3px; line-height: 20px; }
+#${DOCK_ID} .days .yesterday .k { flex: none; }
+#${DOCK_ID} .days .yesterday .v { font-weight: 400; font-size: 12px; color: var(--label); }
 #${DOCK_ID} .res.rows { display: flex; flex-direction: column; gap: 2px; }
-#${DOCK_ID} .res.rows span { flex-direction: row; align-items: baseline; gap: 6px; padding: 3px 6px 3px 8px; box-shadow: inset 2px 0 0 var(--rc); }
+#${DOCK_ID} .res.rows span { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 2px 6px 2px 8px; background: var(--surface); box-shadow: inset 2px 0 0 var(--rc); white-space: nowrap; overflow: hidden; }
 #${DOCK_ID} .res.rows b { flex: 1; min-width: 0; font: 11px var(--body); color: var(--label); overflow: hidden; text-overflow: ellipsis; }
-#${DOCK_ID} .res.rows i { font-size: 14px; }
-#${DOCK_ID} .flags { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 6px; }
-#${DOCK_ID} .flag { display: flex; align-items: center; justify-content: center; gap: 4px; height: 26px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); }
-#${DOCK_ID} .flag i { font: normal var(--fut-t-display-stretch, condensed) 13px var(--display); color: var(--text); }
+#${DOCK_ID} .res.rows i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/16px var(--display); color: var(--text); }
+#${DOCK_ID} .res:not(.rows) i.neg, #${DOCK_ID} .res.rows i.neg { color: var(--bad); }
+#${DOCK_ID} .flags { display: flex; gap: 1px; padding: 3px 4px 4px; }
+#${DOCK_ID} .flag { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 1px; min-width: 0; height: 31px; padding: 3px 0 2px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; }
+#${DOCK_ID} .flag i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/14px var(--display); color: var(--text); }
 #${DOCK_ID} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; line-height: 1.4; }
+#planetbarcomponent .fut-tgline { grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: stretch; height: 30px; padding: 0 4px 0 0; border-top: 2px solid var(--bg); }
+#planetbarcomponent .fut-tgline button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 3px; margin: 0; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+#planetbarcomponent .fut-tgline .fut-tgopen { flex: none; gap: 6px; padding: 0 6px 0 8px; font: 11px/14px var(--body); color: var(--on-band); }
+#planetbarcomponent .fut-tgline .flag { flex: 1; min-width: 0; border-radius: calc(4px * var(--fut-t-round, 1)); }
+#planetbarcomponent .fut-tgline .flag i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/14px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+#planetbarcomponent .fut-tgline svg { flex: none; }
+#planetbarcomponent .fut-tgline button:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+#planetbarcomponent .fut-tgline button:active { background: var(--band-2); }
+@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-tgline button:hover { background: var(--band-2); } }
 `;
   var drawn = /* @__PURE__ */ new WeakMap();
   function renderDock(o) {
     const { doc, t } = o;
-    const looks = JSON.stringify([o.locale, o.journal, Object.values(o.marks.players).map((p) => p.flag)]);
+    const journalOn = o.journalOn ?? true;
+    const bar = doc.querySelector(".fut-toolbar");
+    const where = o.targets === "off" || o.targets === "menu" ? o.targets : bar ? "top" : "menu";
+    const looks = JSON.stringify([o.locale, o.journal, Object.values(o.marks.players).map((p) => p.flag), where, journalOn]);
     const old = doc.getElementById(DOCK_ID);
-    if (old && drawn.get(doc) === looks) return;
+    const oldLine = doc.querySelector(".fut-tgline");
+    if (drawn.get(doc) === looks && !!old === (journalOn || where === "menu") && !!oldLine === (where === "top")) return;
     drawn.set(doc, looks);
     old?.remove();
-    const menu = doc.getElementById("links");
-    const home = menu ?? doc.getElementById("myPlanets");
-    if (!home) return;
+    oldLine?.remove();
     if (!doc.getElementById(STYLE_ID)) {
       const style = el(doc, "style");
       style.id = STYLE_ID;
       style.textContent = CSS6;
       doc.head.append(style);
     }
+    if (where === "top") bar.append(targetsLine(o));
+    const cards = [...where === "menu" ? [targetsCard(o)] : [], ...journalOn ? [journalCard(o)] : []];
+    const home = doc.getElementById("links") ?? doc.getElementById("myPlanets");
+    if (!home || !cards.length) return;
     const dock = el(doc, "div");
     dock.id = DOCK_ID;
-    const fmt = (n) => formatUnits(n, o.locale);
-    const button3 = (cls, title, onClick) => {
-      const b = el(doc, "button", cls);
-      b.type = "button";
-      b.title = title;
-      b.addEventListener("click", (e) => {
-        e.preventDefault();
-        onClick();
-      });
-      return b;
-    };
-    const head = (glyph2, name, title, onClick, count3 = "") => {
-      const b = button3("head", title, onClick);
-      b.append(icon(doc, glyph2, 14), el(doc, "b", "", name));
-      if (count3) b.append(el(doc, "span", "n", count3));
-      return b;
-    };
+    dock.append(...cards);
+    home.append(dock);
+  }
+  function button(doc, cls, title, onClick) {
+    const b = el(doc, "button", cls);
+    b.type = "button";
+    b.title = title;
+    b.addEventListener("click", (e) => {
+      e.preventDefault();
+      onClick();
+    });
+    return b;
+  }
+  function head(doc, glyph2, name, title, onClick, count3) {
+    const b = button(doc, "head", title, onClick);
+    b.append(icon(doc, glyph2, 14), el(doc, "b", "", name));
+    if (count3) b.append(el(doc, "span", "n", count3));
+    return b;
+  }
+  function journalCard(o) {
+    const { doc, t } = o;
     const { today, yesterday, prefs } = o.journal;
-    const journal = el(doc, "section", "card");
-    journal.append(head("chart", t("dock.journal"), t("exp.title"), o.onOpenJournal, today.count ? String(today.count) : ""));
+    const fmt = (n) => formatUnits(n, o.locale);
+    const card = el(doc, "section", "card");
+    card.dataset.futDock = "journal";
     const signed = (n) => `${n >= 0 ? "+" : "−"}${fmt(Math.abs(n))}`;
     const seen2 = (d, k) => k === "expedition" ? d.count > 0 || d.expedition.msu !== 0 : d[k].msu !== 0;
     const line = (label, value, any) => {
@@ -15083,19 +15146,26 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       row3.append(el(doc, "span", "k", label), el(doc, "span", `v${any ? value < 0 ? " neg" : "" : " none"}`, any ? signed(value) : "—"));
       return row3;
     };
+    const SOURCE_LABEL = { expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" };
+    const split = (d) => prefs.sources.length > 1 ? `
+${prefs.sources.map((k) => `${t(SOURCE_LABEL[k])}: ${seen2(d, k) ? signed(d[k].msu) : "—"}`).join("\n")}` : "";
     const day = (cls, label, d) => {
       const sum = addSources(d, prefs.sources);
-      const b = button3(`jday ${cls}`, t("dock.journalHint", { n: d.count }), o.onOpenJournal);
+      const b = button(doc, `jday ${cls}`, `${t("dock.journalHint", { n: d.count })}${split(d)}`, o.onOpenJournal);
       b.append(line(label, sum.msu, prefs.sources.some((k) => seen2(d, k))));
       return { b, sum };
     };
-    const SOURCE_LABEL = { expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" };
+    const days2 = el(doc, "div", "days");
     const todayDay = day("today", t("dock.today"), today);
-    if (prefs.view === "sources" && prefs.sources.length > 1) {
-      const src = el(doc, "span", "src");
-      for (const k of prefs.sources) src.append(line(t(SOURCE_LABEL[k]), today[k].msu, seen2(today, k)));
-      todayDay.b.append(src);
+    const alone = prefs.view !== "standard";
+    const gain = todayDay.b.querySelector(".v");
+    const top = head(doc, "chart", t("dock.journal"), alone ? `${t("exp.title")}
+${todayDay.b.title}` : t("exp.title"), o.onOpenJournal, !alone && today.count ? String(today.count) : "");
+    if (alone) {
+      todayDay.b.replaceChildren();
+      top.append(gain);
     }
+    card.append(top);
     if (prefs.res !== "off" && prefs.sources.some((k) => seen2(today, k))) {
       const res = el(doc, "span", prefs.res === "rows" ? "res rows" : "res");
       for (const k of ["metal", "crystal", "deuterium"]) {
@@ -15108,26 +15178,60 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       }
       todayDay.b.append(res);
     }
-    journal.append(todayDay.b);
-    if (prefs.view === "standard") journal.append(day("yesterday", t("exp.period.yesterday"), yesterday).b);
-    const players = Object.values(o.marks.players);
-    const targets = el(doc, "section", "card");
-    targets.append(head("target", t("bar.targets"), t("bar.targetsHint"), () => o.onOpenTargets(), String(players.length || "")));
-    if (!players.length) targets.append(el(doc, "p", "hint", t("dock.targetsEmpty")));
-    const flags = el(doc, "div", "flags");
-    for (const f of FLAGS) {
-      const n = players.filter((p) => p.flag === f).length;
-      if (!n) continue;
-      const b = button3("flag", `${t(`mark.flag.${f}`)}: ${n}`, () => o.onOpenTargets({ flagTab: f }));
-      b.style.color = FLAG_COLORS[f];
-      b.setAttribute("aria-label", `${t(`mark.flag.${f}`)}: ${n}`);
-      b.append(markIcon(doc, f, 13), el(doc, "i", "", String(n)));
-      flags.append(b);
+    if (prefs.view === "sources" && prefs.sources.length > 1) {
+      const src = el(doc, "span", "src");
+      for (const k of prefs.sources) {
+        const row3 = line(t(SOURCE_LABEL[k]), today[k].msu, seen2(today, k));
+        row3.title = `${t(SOURCE_LABEL[k])}: ${seen2(today, k) ? signed(today[k].msu) : "—"}`;
+        if (k === "expedition") row3.insertAdjacentHTML("afterbegin", iconSvg("expedition", 11));
+        else row3.prepend(icon(doc, k === "raid" ? "sword" : "orbit", 11));
+        src.append(row3);
+      }
+      todayDay.b.append(src);
     }
-    if (flags.childElementCount) targets.append(flags);
-    dock.append(journal, targets);
-    if (menu) menu.append(dock);
-    else home.append(dock);
+    if (todayDay.b.childElementCount) days2.append(todayDay.b);
+    if (!alone) days2.append(day("yesterday", t("exp.period.yesterday"), yesterday).b);
+    if (days2.childElementCount) card.append(days2);
+    return card;
+  }
+  function flagKeys(o) {
+    const { doc, t } = o;
+    const players = Object.values(o.marks.players);
+    return FLAGS.flatMap((f) => {
+      const n = players.filter((p) => p.flag === f).length;
+      if (!n) return [];
+      const b = button(doc, "flag", `${t(`mark.flag.${f}`)}: ${n}`, () => o.onOpenTargets({ flagTab: f }));
+      b.style.color = FLAG_COLORS[f];
+      b.setAttribute("aria-label", b.title);
+      b.append(markIcon(doc, f, 13), el(doc, "i", "", String(n)));
+      return [b];
+    });
+  }
+  function targetsCard(o) {
+    const { doc, t } = o;
+    const card = el(doc, "section", "card");
+    card.dataset.futDock = "targets";
+    const keys = flagKeys(o);
+    card.append(head(doc, "target", t("bar.targets"), t("bar.targetsHint"), () => o.onOpenTargets(), String(Object.keys(o.marks.players).length || "")));
+    if (keys.length) {
+      const flags = el(doc, "div", "flags");
+      flags.append(...keys);
+      card.append(flags);
+    } else card.append(el(doc, "p", "hint", t("dock.targetsEmpty")));
+    return card;
+  }
+  function targetsLine(o) {
+    const { doc, t } = o;
+    const line = el(doc, "div", "fut-tgline");
+    line.dataset.futDock = "targets";
+    const keys = flagKeys(o);
+    const n = Object.keys(o.marks.players).length;
+    const open2 = button(doc, "head fut-tgopen", `${t("bar.targets")}${n ? `: ${n}` : ""} · ${t(n ? "bar.targetsHint" : "dock.targetsEmpty")}`, () => o.onOpenTargets());
+    open2.setAttribute("aria-label", `${t("bar.targets")}${n ? `: ${n}` : ""}`);
+    open2.append(icon(doc, "target", 14));
+    if (keys.length < 4) open2.append(el(doc, "span", "", t("bar.targets")));
+    line.append(open2, ...keys);
+    return line;
   }
 
   // src/data/tech-names.ts
@@ -15574,15 +15678,15 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const upH = maxUp + maxDown ? Math.max(30, Math.round(H * maxUp / (maxUp + maxDown))) : H;
     const downH = Math.max(0, H - upH);
     const card = h("div", "card");
-    const head = h("div", "card-head");
-    head.append(h("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
+    const head2 = h("div", "card-head");
+    head2.append(h("h3", "", t(single ? "exp.byHour" : "exp.byDay")));
     if (state.focus !== null) {
       const all3 = h("button", "act ghost", t("exp.focusAll"));
       all3.addEventListener("click", () => {
         state.focus = null;
         c.redraw();
       });
-      head.append(all3);
+      head2.append(all3);
     }
     const legend = h("div", "olegend");
     const key2 = (color, text) => {
@@ -15594,7 +15698,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     };
     key2(CHART_COLORS.up, t("orion.legendUp"));
     key2(CHART_COLORS.down, t("orion.legendDown"));
-    card.append(head, legend);
+    card.append(head2, legend);
     const chart = h("div", `och${cols.length > 14 ? " dense" : ""}`);
     chart.style.setProperty("--n", String(cols.length));
     chart.style.setProperty("--up", `${upH}px`);
@@ -15638,11 +15742,11 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       types.sort((a, b) => rate(b.x) - rate(a.x));
       const top2 = rate(types[0].x) || 1;
       const card2 = h("div", "card");
-      const head2 = h("div", "card-head");
+      const head3 = h("div", "card-head");
       const title = h("h3", "", t("orion.byType"));
       title.title = t("orion.byTypeHint");
-      head2.append(title);
-      card2.append(head2);
+      head3.append(title);
+      card2.append(head3);
       const list = h("div", "otypes");
       for (const r of types) {
         const n = balance(r.x);
@@ -15899,7 +16003,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function orionCsv(events, shipOf) {
     const days2 = [...new Set(events.map((e) => dayStart(e.at)))].sort((a, b) => a - b);
-    const head = ["day", "collections", "waves", "lithium_paid", "lithium_back", "metal", "crystal", "deuterium", "rewards_msu", "ships_reward", "ships_reward_msu", "fuel_deut", "battles", "ships_lost", "ships_lost_msu", "net_msu"];
+    const head2 = ["day", "collections", "waves", "lithium_paid", "lithium_back", "metal", "crystal", "deuterium", "rewards_msu", "ships_reward", "ships_reward_msu", "fuel_deut", "battles", "ships_lost", "ships_lost_msu", "net_msu"];
     const iso = (d) => {
       const x = new Date(d);
       return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
@@ -15908,7 +16012,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const x = orionTotals(events.filter((e) => dayStart(e.at) === d), shipOf);
       return [iso(d), x.collections, x.waves, x.paid, x.back, x.res.metal, x.res.crystal, x.res.deuterium, Math.round(x.gain), x.gotN, Math.round(x.gotMsu), x.fuel, x.battles, x.lostN, Math.round(x.lostMsu), Math.round(balance(x))].join(";");
     });
-    return `\uFEFF${[head.join(";"), ...lines].join("\n")}`;
+    return `\uFEFF${[head2.join(";"), ...lines].join("\n")}`;
   }
   var clearOrion = (store) => store.set(ARCHIVE_KEY, emptyArchive());
 
@@ -16512,26 +16616,26 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     };
     const name = (b) => `${b.name}${b.moon ? ` (${o.moonWord})` : ""} [${b.coords}]`;
     const wrap = h5("div", "bpick");
-    const button3 = h5("button", "bpick-btn");
-    button3.type = "button";
-    button3.setAttribute("aria-haspopup", "listbox");
-    button3.setAttribute("aria-expanded", "false");
+    const button4 = h5("button", "bpick-btn");
+    button4.type = "button";
+    button4.setAttribute("aria-haspopup", "listbox");
+    button4.setAttribute("aria-expanded", "false");
     const menu = h5("div", o.align === "left" ? "bmenu left" : "bmenu");
     menu.setAttribute("role", "listbox");
     menu.hidden = true;
     let current3 = o.current;
     const drawButton = () => {
       const b = o.bodies.find((x) => x.id === current3);
-      button3.replaceChildren();
-      button3.setAttribute("aria-label", b ? name(b) : o.label);
-      if (b?.moon) button3.append(icon(doc, "moon", 13));
-      if (b) button3.append(h5("b", "", b.name), h5("small", "mono", b.coords));
-      else button3.append(h5("b", "none", o.none ?? o.label));
-      button3.append(icon(doc, "chevron", 14));
+      button4.replaceChildren();
+      button4.setAttribute("aria-label", b ? name(b) : o.label);
+      if (b?.moon) button4.append(icon(doc, "moon", 13));
+      if (b) button4.append(h5("b", "", b.name), h5("small", "mono", b.coords));
+      else button4.append(h5("b", "none", o.none ?? o.label));
+      button4.append(icon(doc, "chevron", 14));
     };
     const set2 = (open2) => {
       menu.hidden = !open2;
-      button3.setAttribute("aria-expanded", String(open2));
+      button4.setAttribute("aria-expanded", String(open2));
       if (open2) menu.scrollIntoView?.({ block: "nearest" });
     };
     const choose = (id) => {
@@ -16539,7 +16643,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       drawButton();
       drawMenu();
       set2(false);
-      button3.focus();
+      button4.focus();
       o.onPick(id);
     };
     const cell = (b) => {
@@ -16572,7 +16676,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     };
     drawButton();
     drawMenu();
-    button3.addEventListener("click", () => set2(menu.hidden));
+    button4.addEventListener("click", () => set2(menu.hidden));
     wrap.addEventListener("focusout", (e) => {
       if (!wrap.contains(e.relatedTarget)) set2(false);
     });
@@ -16580,9 +16684,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       if (e.key !== "Escape" || menu.hidden) return;
       e.stopPropagation();
       set2(false);
-      button3.focus();
+      button4.focus();
     });
-    wrap.append(button3, menu);
+    wrap.append(button4, menu);
     return wrap;
   }
 
@@ -18009,7 +18113,7 @@ td.spark-cell { width: 90px; }
     const clock2 = (at) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     const panel2 = el4("div", "fut-sp");
     panel2.id = SPY_PANEL_ID;
-    const head = el4("div", "fut-sp-head");
+    const head2 = el4("div", "fut-sp-head");
     const toggle = el4("button", "fut-sp-title");
     toggle.type = "button";
     toggle.dataset.focus = "title";
@@ -18017,7 +18121,7 @@ td.spark-cell { width: 90px; }
     const lootOf = (list2) => list2.reduce((s, r) => s + (r.latest ? r.lootRes : 0), 0);
     toggle.append(icon(doc, "chevron", 12, "fut-sp-chev"), el4("b", "", t("spy.title")), el4("span", "", t("spy.sub", { n: rows.length, loot: fmt(lootOf(rows)) })));
     toggle.addEventListener("click", () => redraw({ open: !view2.open }));
-    head.append(toggle);
+    head2.append(toggle);
     if (view2.open) {
       const help = el4("span", "fut-sp-help");
       help.tabIndex = 0;
@@ -18025,7 +18129,7 @@ td.spark-cell { width: 90px; }
       help.setAttribute("role", "img");
       help.setAttribute("aria-label", t("spy.hint"));
       help.append(icon(doc, "help", 14));
-      head.append(help);
+      head2.append(help);
       const chip2 = (id, text, pressed, next) => {
         const b = el4("button", "fut-sp-chip", text);
         b.type = "button";
@@ -18034,12 +18138,12 @@ td.spark-cell { width: 90px; }
         b.addEventListener("click", () => redraw(next));
         return b;
       };
-      head.append(
+      head2.append(
         chip2("def", t("spy.hideDefended"), view2.hideDefended, { hideDefended: !view2.hideDefended }),
         chip2("ina", t("spy.inactiveOnly"), view2.inactiveOnly, { inactiveOnly: !view2.inactiveOnly })
       );
     }
-    panel2.append(head);
+    panel2.append(head2);
     if (!view2.open) return panel2;
     if (!rows.length) {
       panel2.append(el4("p", "fut-sp-note", t(all2.length ? "spy.noneFiltered" : "spy.none")));
@@ -18337,17 +18441,17 @@ td.spark-cell { width: 90px; }
     bar.style.animationDuration = `${FRESH_MS}ms`;
     bar.addEventListener("animationend", () => panel2.remove());
     timer2.append(bar);
-    const head = el4("div", "fut-fresh-head");
-    head.append(el4("b", "", t("fresh.title")), el4("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
-    for (const i of [0, 1, 2]) if (s.sizes[i]) head.append(el4("span", `fut-rar-chip fut-rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i]}`));
+    const head2 = el4("div", "fut-fresh-head");
+    head2.append(el4("b", "", t("fresh.title")), el4("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
+    for (const i of [0, 1, 2]) if (s.sizes[i]) head2.append(el4("span", `fut-rar-chip fut-rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i]}`));
     const close = el4("button", "fut-fresh-close");
     close.type = "button";
     close.title = t("fresh.close");
     close.setAttribute("aria-label", t("fresh.close"));
     close.append(icon(doc, "close", 12));
     close.addEventListener("click", () => panel2.remove());
-    head.append(close);
-    panel2.append(timer2, head);
+    head2.append(close);
+    panel2.append(timer2, head2);
     const body = el4("div", "fut-fresh-body");
     const value = el4("div", `fut-fresh-val${s.netMsu < 0 ? " fut-neg" : ""}`);
     if (s.netMsu) value.append(el4("b", "", `${s.netMsu < 0 ? "−" : "+"}${fmt(Math.abs(s.netMsu))}`), el4("small", "", "MSU"));
@@ -18764,14 +18868,14 @@ ${key2}`;
   function place(msg, box) {
     const header = msg.querySelector(":scope > .msgFilteredHeaderRow");
     if (header) return void header.after(box);
-    const head = msg.querySelector(":scope .msgHead");
-    if (head && !head.closest(".messageContentWrapper")) return void head.after(box);
+    const head2 = msg.querySelector(":scope .msgHead");
+    if (head2 && !head2.closest(".messageContentWrapper")) return void head2.after(box);
     const actions = msg.querySelector(".msg_actions, message-footer");
     if (actions?.parentElement) actions.before(box);
     else (msg.querySelector(".msgContent") ?? msg).after(box);
   }
-  function apiKeyOf(button3) {
-    const tip = `${button3.getAttribute("data-tooltip-title") ?? ""} ${button3.getAttribute("title") ?? ""}`;
+  function apiKeyOf(button4) {
+    const tip = `${button4.getAttribute("data-tooltip-title") ?? ""} ${button4.getAttribute("title") ?? ""}`;
     return /value=['"]([^'"]+)['"]/.exec(tip)?.[1] ?? /\b([a-z]{2}-[a-z]{2}-\d+-[0-9a-f]{20,})\b/i.exec(tip)?.[1] ?? null;
   }
   function copyApiOnClick(doc, t) {
@@ -19108,7 +19212,7 @@ ${key2}`;
       return e;
     };
     const about = (k) => `${name(k)}: ${fmt(stock2[k])} · ${t("totals.perDay", { v: signed(day[k]) })}`;
-    const head = () => {
+    const head2 = () => {
       const line = node("div", "fut-sum-head");
       const sum = node("span", "fut-sum-total");
       sum.append(node("b", "", fmt(add(stock2))), node("span", "fut-sum-unit", totalName));
@@ -19152,7 +19256,7 @@ ${key2}`;
       }
       const line = node("div", "fut-sum-three");
       line.append(...KEYS3.map((k) => figures(k, "fut-sum-res")));
-      box.append(head(), bar, line, ...foot());
+      box.append(head2(), bar, line, ...foot());
     } else if (o.view === "deeds") {
       const fill = accountFill(o.snapshot, o.now);
       const line = node("div", "fut-sum-tiles");
@@ -19163,7 +19267,7 @@ ${key2}`;
         if (full !== null) says(deed, `${about(k)} · ${t("totals.storage", { pct: Math.round(full * 100) })}`);
         line.append(deed);
       }
-      box.append(line, head(), ...foot());
+      box.append(line, head2(), ...foot());
     } else {
       const line = node("div", "fut-sum-head");
       const sum = node("span", "fut-sum-total");
@@ -20820,7 +20924,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
   function loadSettings(store) {
     return settingsFrom(store.get(SETTINGS_KEY, {}));
   }
-  function button(doc, text, onClick, cls = "", title = "") {
+  function button2(doc, text, onClick, cls = "", title = "") {
     const b = el(doc, "button", `fut-fbtn ${cls}`.trim(), text);
     b.type = "button";
     if (title) b.title = title;
@@ -20991,7 +21095,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const box = el(doc, "details", "fut-freserve");
     box.dataset.section = section3;
     box.open = !sectionEmpty(profileFor(loadProfiles(o.store), o.bodyId), section3);
-    const head = el(doc, "summary", "fut-frulehead");
+    const head2 = el(doc, "summary", "fut-frulehead");
     const mark2 = el(doc, "span", "fut-fruleico");
     mark2.innerHTML = iconSvg(section3, 18);
     const inner = el(doc, "div", "fut-frulebody");
@@ -21010,7 +21114,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       box.open = true;
       const p = picker(() => {
         close();
-        head.querySelector(".fut-fbadge")?.replaceWith(ruleBadge(o, section3));
+        head2.querySelector(".fut-fbadge")?.replaceWith(ruleBadge(o, section3));
         copy.focus();
       });
       inner.append(p);
@@ -21018,9 +21122,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       p.scrollIntoView?.({ block: "nearest" });
       if (e.detail === 0) p.querySelector("button")?.focus();
     });
-    head.append(iconEl(doc), mark2, el(doc, "h5", "", title), ruleBadge(o, section3), copy);
+    head2.append(iconEl(doc), mark2, el(doc, "h5", "", title), ruleBadge(o, section3), copy);
     inner.append(el(doc, "p", "fut-fnote", hint), ...fields);
-    box.append(head, inner);
+    box.append(head2, inner);
     return box;
   }
   function iconEl(doc) {
@@ -21216,10 +21320,10 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       count3();
     };
     const quick = el(doc, "div", "fut-fcopyquick");
-    if (planets.childElementCount) quick.append(button(doc, t("fleet.pickPlanets"), () => pick((r) => !r.moon)));
-    if (moons.childElementCount) quick.append(button(doc, t("fleet.pickMoons"), () => pick((r) => r.moon)));
-    if (!empty) quick.append(button(doc, t("fleet.copy.onlyEmpty"), () => pick((r) => r.empty)));
-    quick.append(button(doc, t("fleet.pickNone"), () => pick(() => false)));
+    if (planets.childElementCount) quick.append(button2(doc, t("fleet.pickPlanets"), () => pick((r) => !r.moon)));
+    if (moons.childElementCount) quick.append(button2(doc, t("fleet.pickMoons"), () => pick((r) => r.moon)));
+    if (!empty) quick.append(button2(doc, t("fleet.copy.onlyEmpty"), () => pick((r) => r.empty)));
+    quick.append(button2(doc, t("fleet.pickNone"), () => pick(() => false)));
     const scroll = el(doc, "div", "fut-fcopyscroll");
     if (planets.childElementCount) scroll.append(el(doc, "h6", "", t("dash.planets")), planets);
     if (moons.childElementCount) scroll.append(el(doc, "h6", "", t("dash.moons")), moons);
@@ -21288,14 +21392,14 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const table = el(doc, "div", "fut-fuses");
     table.setAttribute("role", "table");
     table.setAttribute("aria-label", t("fleet.reserveUseTitle"));
-    const head = el(doc, "div", "fut-fuse head");
-    head.setAttribute("role", "row");
+    const head2 = el(doc, "div", "fut-fuse head");
+    head2.setAttribute("role", "row");
     for (const text of ["", ruleName(t, "ships"), ruleName(t, "resources")]) {
       const c = el(doc, "span", "", text);
       c.setAttribute("role", "columnheader");
-      head.append(c);
+      head2.append(c);
     }
-    table.append(head);
+    table.append(head2);
     let group = "";
     for (const [use, cells] of Object.entries(RESERVE_USES)) {
       if (cells.group !== group) {
@@ -21397,13 +21501,13 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       const cellsOf = (o, p, id) => kind === "fleetsave" ? saveCells(o, p, id) : sections.map((sec) => [ruleName(t, sec), sectionEmpty(p, sec) ? null : ruleText(o, p, id, sec, true)]);
       const table = el(doc, "div", `fut-fbodies ${kind === "fleetsave" ? "saves" : scope === "moon" ? "moons" : "planets"}`);
       table.setAttribute("role", "list");
-      const head = el(doc, "div", "fut-fbrow head");
-      head.setAttribute("aria-hidden", "true");
-      table.append(head);
+      const head2 = el(doc, "div", "fut-fbrow head");
+      head2.setAttribute("aria-hidden", "true");
+      table.append(head2);
       for (const id of shown3) {
         const o = opts(id);
         const cells = cellsOf(o, profileFor(profiles, id), id);
-        if (head.childElementCount === 0) head.append(el(doc, "span", "", ""), ...cells.map(([l]) => el(doc, "span", "", l)));
+        if (head2.childElementCount === 0) head2.append(el(doc, "span", "", ""), ...cells.map(([l]) => el(doc, "span", "", l)));
         const row3 = el(doc, "button", "fut-fbrow");
         row3.type = "button";
         row3.setAttribute("role", "listitem");
@@ -21810,7 +21914,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const { doc } = o;
     const cell = (id, moon, b) => {
       if (id === null) return el(doc, "span");
-      const item = button(doc, moon ? "" : b.name, () => {
+      const item = button2(doc, moon ? "" : b.name, () => {
         menu.remove();
         onPick(id);
       }, `${moon ? "moon" : "planet"}${id === current3 ? " on" : ""}`);
@@ -21835,7 +21939,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     menu.setAttribute("role", "menu");
     menu.append(el(doc, "p", "fut-fmhead", t("fleet.btn.collect")));
     const main2 = (mode, ico, label, fav, key2) => {
-      const b = button(doc, "", () => {
+      const b = button2(doc, "", () => {
         menu.remove();
         run(mode, fav);
       }, "fut-fmain");
@@ -23174,13 +23278,13 @@ input.field { width: 190px; }
         for (const [k, v] of Object.entries(themeSample(id))) b.style.setProperty(`--p-${k}`, v);
         const sample = el4("span", "tp");
         sample.setAttribute("aria-hidden", "true");
-        const head2 = el4("span", "tp-head", t(`theme.${id}`));
+        const head3 = el4("span", "tp-head", t(`theme.${id}`));
         const tabs = el4("span", "tp-tabs");
         tabs.append(el4("i", "on"), el4("i"));
         const zone = el4("span", "tp-zone");
         zone.append(el4("b", "", "12.345"), el4("span", "tp-act", "OK"));
         const band = el4("span", "tp-band");
-        band.append(head2, tabs);
+        band.append(head3, tabs);
         sample.append(band, zone);
         b.append(sample, el4("span", "tn", t(`theme.${id}`)), el4("span", "td", t(`theme.${id}.desc`)));
         b.addEventListener("click", () => {
@@ -23345,24 +23449,24 @@ input.field { width: 190px; }
     let listening = null;
     const resetRows = (reset) => ["stats", "settings"].map((kind) => {
       const box = el4("span", "control");
-      const button3 = (label, onClick, cls = "") => {
+      const button4 = (label, onClick, cls = "") => {
         const b = el4("button", `seg ${cls}`.trim(), label);
         b.type = "button";
         b.addEventListener("click", onClick);
         box.append(b);
       };
       if (resetAsk === kind) {
-        button3(t("settings.resetYes"), () => {
+        button4(t("settings.resetYes"), () => {
           resetAsk = null;
           status = reset(kind);
           draw();
         }, "confirm");
-        button3(t("settings.resetNo"), () => {
+        button4(t("settings.resetNo"), () => {
           resetAsk = null;
           draw();
         });
       } else {
-        button3(t("settings.resetDo"), () => {
+        button4(t("settings.resetDo"), () => {
           resetAsk = kind;
           status = "";
           draw();
@@ -23416,7 +23520,7 @@ input.field { width: 190px; }
           draw();
         });
       };
-      const button3 = (box, label, onClick, cls = "") => {
+      const button4 = (box, label, onClick, cls = "") => {
         const b = el4("button", `seg ${cls}`.trim(), label);
         b.type = "button";
         b.disabled = syncBusy;
@@ -23452,16 +23556,16 @@ input.field { width: 190px; }
         input.setAttribute("aria-label", t("dsync.join"));
         input.addEventListener("keydown", (e) => e.stopPropagation());
         join.append(input);
-        button3(join, t("dsync.joinBtn"), () => run(() => sy.join(input.value)));
+        button4(join, t("dsync.joinBtn"), () => run(() => sy.join(input.value)));
         rows.push(row3(t("dsync.join"), t("dsync.joinHint"), join));
         accountRows();
         const make = el4("span", "control");
-        button3(make, t("dsync.createBtn"), () => run(() => sy.start([...picks])));
+        button4(make, t("dsync.createBtn"), () => run(() => sy.start([...picks])));
         rows.push(row3(t("dsync.create"), t("dsync.createHint"), make));
       } else {
         const code = el4("span", "control");
         code.append(el4("span", "fut-ptre-key fut-sync-shown", state.code));
-        button3(code, t("dsync.copy"), () => {
+        button4(code, t("dsync.copy"), () => {
           const copy = navigator.clipboard?.writeText(state.code) ?? Promise.reject(new Error("no clipboard"));
           void copy.then(() => {
             syncStatus = t("dsync.copied");
@@ -23470,13 +23574,13 @@ input.field { width: 190px; }
           }).finally(draw);
         });
         if (typeof navigator.share === "function") {
-          button3(code, t("dsync.share"), () => {
+          button4(code, t("dsync.share"), () => {
             void navigator.share({ title: "Future", text: t("dsync.shareText", { code: state.code }) }).catch(() => void 0);
           });
         }
         rows.push(row3(t("dsync.code"), t("dsync.codeHint"), code));
         const last2 = el4("span", "control");
-        button3(last2, t("dsync.nowBtn"), () => run(sy.now));
+        button4(last2, t("dsync.nowBtn"), () => run(sy.now));
         const when = state.ok ? new Date(state.ok).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
         const secs = (ms) => (ms / 1e3).toLocaleString(uiLang, { maximumFractionDigits: 1 });
         const size = (n) => n >= 1e6 ? `${(n / 1e6).toLocaleString(uiLang, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`;
@@ -23488,7 +23592,7 @@ input.field { width: 190px; }
         const desc = (state.error === "timeout" ? t("dsync.timeout") : state.error ? t("dsync.lastError", { error: state.error }) : when ? t("dsync.lastAt", { time: when, sent: state.sent ?? 0, got: state.got ?? 0 }) + took + phases : t("dsync.lastNever")) + boot;
         rows.push(row3(t("dsync.last"), desc, last2));
         const leave = el4("span", "control");
-        button3(leave, t("dsync.leaveBtn"), () => {
+        button4(leave, t("dsync.leaveBtn"), () => {
           void sy.leave(false).then(() => {
             syncStatus = t("dsync.left");
           }).finally(draw);
@@ -23496,19 +23600,19 @@ input.field { width: 190px; }
         rows.push(row3(t("dsync.leave"), t("dsync.leaveHint"), leave));
         const wipe = el4("span", "control");
         if (wipeAsk) {
-          button3(wipe, t("dsync.wipeConfirm"), () => {
+          button4(wipe, t("dsync.wipeConfirm"), () => {
             wipeAsk = false;
             run(async () => {
               const done = await sy.leave(true);
               return done ? { ok: true, sent: 0, got: 0, error: "wiped" } : { ok: false, sent: 0, got: 0, error: "wipe" };
             });
           }, "confirm");
-          button3(wipe, t("settings.resetNo"), () => {
+          button4(wipe, t("settings.resetNo"), () => {
             wipeAsk = false;
             draw();
           });
         } else {
-          button3(wipe, t("dsync.wipeBtn"), () => {
+          button4(wipe, t("dsync.wipeBtn"), () => {
             wipeAsk = true;
             syncStatus = "";
             draw();
@@ -23842,12 +23946,18 @@ input.field { width: 190px; }
           store.set(DOCK_JOURNAL_KEY, { ...dock, ...next });
           o.onDockChange?.();
         };
+        const journalOn = store.get(DOCK_JOURNAL_ON_KEY, true);
+        const setPlace = (key2, v) => {
+          store.set(key2, v);
+          o.onDockChange?.();
+        };
         const sources = el4("span", "control chips");
         sources.setAttribute("role", "group");
         for (const k of SOURCES) {
           const on = dock.sources.includes(k);
           const b = el4("button", "seg", t({ expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" }[k]));
           b.type = "button";
+          b.disabled = !journalOn;
           b.setAttribute("aria-pressed", String(on));
           if (on) b.prepend(icon(doc, "check", 12));
           b.addEventListener("click", () => {
@@ -23859,9 +23969,11 @@ input.field { width: 190px; }
         }
         body.append(
           group(t("settings.dockGroup"), icon(doc, "chart", 16)),
-          row3(t("settings.dockView"), t("settings.dockViewHint"), choice(DOCK_VIEWS.map((v) => [v, t(`settings.dockView.${v}`)]), dock.view, (v) => setDock({ view: v }))),
+          row3(t("settings.dockTargets"), t("settings.dockTargetsHint"), choice(DOCK_TARGETS.map((v) => [v, t(`settings.dockTargets.${v}`)]), dockTargets(store.get(DOCK_TARGETS_KEY, "top")), (v) => setPlace(DOCK_TARGETS_KEY, v))),
+          row3(t("settings.dockJournal"), t("settings.dockJournalHint"), yesNo(journalOn, (v) => setPlace(DOCK_JOURNAL_ON_KEY, v))),
+          row3(t("settings.dockView"), t("settings.dockViewHint"), choice(DOCK_VIEWS.map((v) => [v, t(`settings.dockView.${v}`)]), dock.view, (v) => setDock({ view: v }), !journalOn)),
           row3(t("settings.dockSources"), t("settings.dockSourcesHint"), sources),
-          row3(t("settings.dockRes"), t("settings.dockResHint"), choice(DOCK_RES.map((v) => [v, t(`settings.dockRes.${v}`)]), dock.res, (v) => setDock({ res: v })))
+          row3(t("settings.dockRes"), t("settings.dockResHint"), choice(DOCK_RES.map((v) => [v, t(`settings.dockRes.${v}`)]), dock.res, (v) => setDock({ res: v }), !journalOn))
         );
         const N = doc.defaultView?.Notification;
         const desktopOn = store.get(REMIND_DESKTOP_KEY, false) && N?.permission === "granted";
@@ -24113,7 +24225,7 @@ input.field { width: 190px; }
         if (o.notes?.length) body.append(el4("div", "notes", o.notes.join(" · ")));
       }
     };
-    const head = el4("div", "head");
+    const head2 = el4("div", "head");
     const titles = el4("div", "titles");
     titles.append(el4("h2", "", t("toolbar.settings")));
     const close = el4("button", "close");
@@ -24132,15 +24244,15 @@ input.field { width: 190px; }
       page.scrollTop = 0;
       draw();
     });
-    head.append(titles, search);
-    if (o.onHelp) head.append(helpButton(doc, t("tour.help"), o.onHelp));
-    head.append(close);
+    head2.append(titles, search);
+    if (o.onHelp) head2.append(helpButton(doc, t("tour.help"), o.onHelp));
+    head2.append(close);
     const shell = el4("div", "shell");
     const nav = el4("nav", "nav");
     nav.setAttribute("aria-label", t("toolbar.settings"));
     const page = el4("div", "page");
     shell.append(nav, page);
-    panel2.replaceChildren(head, shell);
+    panel2.replaceChildren(head2, shell);
     let atPage = !!o.section;
     const go = (s) => {
       section3 = s;
@@ -24268,8 +24380,8 @@ input.field { width: 190px; }
       (doc) => doc.querySelector("#planetList .fut-current") ?? doc.querySelector("#planetList .smallplanet"),
       q(".fut-tool-sync"),
       q(".fut-tool-settings"),
-      nth("#fut-dock section.card", 0),
-      nth("#fut-dock section.card", 1),
+      q('[data-fut-dock="journal"]'),
+      q('[data-fut-dock="targets"]'),
       q("#fut-touchbar"),
       null
     ],
@@ -24608,13 +24720,13 @@ input.field { width: 190px; }
     const links = d.game?.links ?? [];
     const page = (p) => links.find((l) => l.page === p);
     const has = (p) => x.parts.includes(p);
-    const head = el2(doc, "div", "fut-pc-head");
+    const head2 = el2(doc, "div", "fut-pc-head");
     if (d.pic) {
       const pic = d.pic.cloneNode(false);
       pic.removeAttribute("id");
       pic.className = "fut-pc-pic";
       pic.alt = "";
-      head.append(pic);
+      head2.append(pic);
     }
     const who = el2(doc, "div", "fut-pc-who");
     who.append(el2(doc, "b", "", d.name), el2(doc, "span", "fut-pc-co", `[${d.coords}]`));
@@ -24625,8 +24737,8 @@ input.field { width: 190px; }
         who.append(lf ? gameLink(doc, lf, "fut-pc-fact fut-pc-lf", fact) : el2(doc, "span", "fut-pc-fact fut-pc-lf", fact));
       }
     }
-    head.append(who);
-    card.append(head);
+    head2.append(who);
+    card.append(head2);
     if (has("activity") && d.activity.length) {
       const list = el2(doc, "ul", "fut-pc-act");
       for (const line of d.activity) list.append(el2(doc, "li", line.tone ? `fut-pc-${line.tone}` : "", line.text));
@@ -24780,16 +24892,16 @@ input.field { width: 190px; }
     return node;
   }
   function iconButton2(doc, icon2, title, onClick) {
-    const button3 = el3(doc, "button", `fut-tool fut-tool-${icon2}`);
-    button3.type = "button";
-    button3.title = title;
-    button3.setAttribute("aria-label", title);
-    button3.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor" stroke="currentColor">${ICONS2[icon2]}</svg>`;
-    button3.addEventListener("click", (event) => {
+    const button4 = el3(doc, "button", `fut-tool fut-tool-${icon2}`);
+    button4.type = "button";
+    button4.title = title;
+    button4.setAttribute("aria-label", title);
+    button4.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor" stroke="currentColor">${ICONS2[icon2]}</svg>`;
+    button4.addEventListener("click", (event) => {
       event.preventDefault();
       onClick();
     });
-    return button3;
+    return button4;
   }
   function resourceColumn(doc, body, now, locale, withStorage) {
     const box = el3(doc, "span", "fut-res");
@@ -25037,8 +25149,8 @@ input.field { width: 190px; }
     const tip = el3(doc, "div", `fut-plan-tip fut-plan-${mark2.state}`);
     tip.id = TIP_ID;
     tip.setAttribute("role", "tooltip");
-    const head = el3(doc, "div", "fut-pt-head");
-    head.append(el3(doc, "b", "", where.name), el3(doc, "span", "", `[${where.coords}]${where.moon ? ` · ${o.t("planetMenu.moon")}` : ""}`));
+    const head2 = el3(doc, "div", "fut-pt-head");
+    head2.append(el3(doc, "b", "", where.name), el3(doc, "span", "", `[${where.coords}]${where.moon ? ` · ${o.t("planetMenu.moon")}` : ""}`));
     const title = el3(doc, "div", "fut-pt-title");
     title.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor">${PLAN_ICON}</svg>`;
     title.append(doc.createTextNode(o.t("plan.title")));
@@ -25070,7 +25182,7 @@ input.field { width: 190px; }
       const line = el3(doc, "div", "fut-pt-say fut-pt-sent", sentText);
       status.append(line, resRow(mark2.pending));
     }
-    tip.append(head, title, list, status);
+    tip.append(head2, title, list, status);
     doc.body.append(tip);
     placeTip(doc, tip, anchor);
   }
@@ -25212,11 +25324,11 @@ input.field { width: 190px; }
     const tip = el3(doc, "div", "fut-plan-tip fut-info-tip");
     tip.id = TIP_ID;
     tip.setAttribute("role", "tooltip");
-    const head = el3(doc, "div", "fut-pt-head");
-    head.append(el3(doc, "b", "", title));
+    const head2 = el3(doc, "div", "fut-pt-head");
+    head2.append(el3(doc, "b", "", title));
     const list = el3(doc, "ul", "fut-pt-items");
     for (const line of lines) list.append(el3(doc, "li", "", line));
-    tip.append(head, list);
+    tip.append(head2, list);
     doc.body.append(tip);
     placeTip(doc, tip, anchor);
     const close = (e) => {
@@ -26497,9 +26609,9 @@ td.pos { color: var(--ok); }
   }
   function section2(parent, title, hint) {
     const s = h2("div", "card");
-    const head = h2("h3", "", title);
-    if (hint) head.title = hint;
-    s.append(head);
+    const head2 = h2("h3", "", title);
+    if (hint) head2.title = hint;
+    s.append(head2);
     parent.append(s);
     return s;
   }
@@ -26636,9 +26748,9 @@ td.pos { color: var(--ok); }
     checks.append(h2("h3", "", t("dash.checks")));
     for (const m of o.moves ?? []) {
       const item = h2("div", `alert move${m.warn ? " warn" : ""}`);
-      const head = h2("div", "move-head");
-      head.append(h2("strong", "", t("dash.move", { name: m.name })));
-      if (m.reminder && o.moveBell) head.append(o.moveBell(m.reminder));
+      const head2 = h2("div", "move-head");
+      head2.append(h2("strong", "", t("dash.move", { name: m.name })));
+      if (m.reminder && o.moveBell) head2.append(o.moveBell(m.reminder));
       const list = h2("ul", "alert-list");
       const way = h2("li");
       way.append(h2("b", "", `[${m.from}]`), document.createTextNode(` → [${m.to}]`));
@@ -26650,7 +26762,7 @@ td.pos { color: var(--ok); }
         w.title = m.warn;
         list.append(w);
       }
-      item.append(head, list);
+      item.append(head2, list);
       checks.append(item);
     }
     if (!alerts.length && !o.moves?.length) checks.append(h2("p", "ok", t("dash.allGood")));
@@ -26836,10 +26948,10 @@ td.pos { color: var(--ok); }
     const s = section2(parent, t("dash.historyDays"));
     const wrap = h2("div", "table-wrap");
     const table = h2("table", "history");
-    const head = h2("tr");
-    for (const k of ["dash.historyDay", "dash.points", "dash.historyDelta", "dash.historyRank", "dash.historyProd", "dash.fleetValue"]) head.append(h2("th", "", t(k)));
+    const head2 = h2("tr");
+    for (const k of ["dash.historyDay", "dash.points", "dash.historyDelta", "dash.historyRank", "dash.historyProd", "dash.fleetValue"]) head2.append(h2("th", "", t(k)));
     const thead = h2("thead");
-    thead.append(head);
+    thead.append(head2);
     table.append(thead);
     const tbody = h2("tbody");
     [...days2].reverse().slice(0, 60).forEach((d, i, list) => {
@@ -27098,7 +27210,7 @@ td.pos { color: var(--ok); }
     const { o } = ctx;
     const { t, doc } = o;
     const s = h2("div", "card");
-    const head = h2("h3", "");
+    const head2 = h2("h3", "");
     const go = h2("button", "head-toggle");
     go.type = "button";
     go.title = t("dash.movesOpen");
@@ -27107,8 +27219,8 @@ td.pos { color: var(--ok); }
       tab = "investments";
       ctx.redraw();
     });
-    head.append(go);
-    s.append(head);
+    head2.append(go);
+    s.append(head2);
     const groups = groupSteps(order).slice(0, MOVES_SHOWN);
     if (!groups.length) s.append(h2("p", "hint", t("dash.movesNone")));
     groups.forEach((g, i) => s.append(groupLine(ctx, g, i)));
@@ -27119,8 +27231,8 @@ td.pos { color: var(--ok); }
     const { t } = o;
     const s = h2("div", "card");
     parent.append(s);
-    const head = h2("div", "table-head");
-    head.append(h2("h3", "", t("dash.moves")));
+    const head2 = h2("div", "table-head");
+    head2.append(h2("h3", "", t("dash.moves")));
     const optsBtn = h2("button", "chip opts-btn");
     optsBtn.type = "button";
     optsBtn.setAttribute("aria-expanded", String(investOpts));
@@ -27129,8 +27241,8 @@ td.pos { color: var(--ok); }
       investOpts = !investOpts;
       ctx.redraw();
     });
-    head.append(optsBtn);
-    s.append(head);
+    head2.append(optsBtn);
+    s.append(head2);
     const rates = loadRates(o);
     const excluded = loadExclude(o);
     const fmtRate = (v) => v.toLocaleString(o.locale, { maximumFractionDigits: 2 });
@@ -27319,8 +27431,8 @@ td.pos { color: var(--ok); }
   function scopedCard(parent, ctx, title, options, current3, onPick) {
     const s = h2("div", "card");
     parent.append(s);
-    const head = h2("div", "table-head");
-    head.append(h2("h3", "", title));
+    const head2 = h2("div", "table-head");
+    head2.append(h2("h3", "", title));
     const seg = h2("div", "seg");
     seg.setAttribute("role", "group");
     seg.setAttribute("aria-label", title);
@@ -27340,8 +27452,8 @@ td.pos { color: var(--ok); }
       });
       seg.append(b);
     }
-    head.append(seg);
-    s.append(head);
+    head2.append(seg);
+    s.append(head2);
     return s;
   }
   function unitsTab(parent, ctx, ids, ships) {
@@ -27349,8 +27461,8 @@ td.pos { color: var(--ok); }
     const title = t(ships ? "dash.tab.ships" : "dash.tab.defence");
     const s = h2("div", "card");
     parent.append(s);
-    const head = h2("div", "table-head");
-    head.append(h2("h3", "", title));
+    const head2 = h2("div", "table-head");
+    head2.append(h2("h3", "", title));
     const of = (type) => ctx.bodies.filter((b) => b.type === type && ids.some((id) => level(b, id) > 0));
     const value = (list) => list.reduce((sum, b) => sum + unitsValue2(b, ids).value, 0);
     const seg = h2("div", "seg");
@@ -27369,8 +27481,8 @@ td.pos { color: var(--ok); }
       });
       seg.append(b);
     }
-    head.append(seg);
-    s.append(head);
+    head2.append(seg);
+    s.append(head2);
     const bodies = of(unitScope);
     const shown3 = ids.filter((id) => bodies.some((b) => level(b, id) > 0));
     if (!shown3.length) {
@@ -27820,8 +27932,8 @@ td.pos { color: var(--ok); }
     const all2 = {};
     let kept = 0;
     gate.querySelectorAll(".ship_input_row").forEach((row3) => {
-      const head = row3.previousElementSibling;
-      if (head?.classList.contains("tdInactive")) return;
+      const head2 = row3.previousElementSibling;
+      if (head2?.classList.contains("tdInactive")) return;
       const input = row3.querySelector('input[id^="ship_"]');
       if (!input) return;
       const id = input.id.replace("ship_", "");
@@ -27832,8 +27944,8 @@ td.pos { color: var(--ok); }
       kept += keep;
       input.setAttribute("rel", String(amount));
       if (Number(input.value) > amount) input.value = String(amount);
-      head?.querySelector(".quantity")?.setAttribute("onclick", `toggleMaxShips('#jumpgateForm', ${id}, ${amount})`);
-      head?.querySelector("a")?.setAttribute("onclick", `toggleMaxShips('#jumpgateForm', ${id}, ${amount})`);
+      head2?.querySelector(".quantity")?.setAttribute("onclick", `toggleMaxShips('#jumpgateForm', ${id}, ${amount})`);
+      head2?.querySelector("a")?.setAttribute("onclick", `toggleMaxShips('#jumpgateForm', ${id}, ${amount})`);
       let note = row3.querySelector(".fut-jgkeep");
       if (!note) {
         note = doc.createElement("div");
@@ -28216,7 +28328,7 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
     const running2 = listLevel !== void 0 && built !== void 0 && listLevel > built;
     return { level: running2 ? Math.max(match.level, listLevel + 1) : match.level, discount: match.discount, shown: match.level };
   }
-  function button2(doc, cls, html, title, onClick) {
+  function button3(doc, cls, html, title, onClick) {
     const b = el(doc, "button", cls);
     b.type = "button";
     b.innerHTML = html;
@@ -28333,10 +28445,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const now = Date.now();
     const end = now + totalMs;
     const b = el(o.doc, "div", "fut-tp-when");
-    const head = el(o.doc, "span", "fut-tp-when-t");
-    head.innerHTML = ICON.time;
-    head.append(el(o.doc, "span", "", one));
-    b.append(head);
+    const head2 = el(o.doc, "span", "fut-tp-when-t");
+    head2.innerHTML = ICON.time;
+    head2.append(el(o.doc, "span", "", one));
+    b.append(head2);
     if (sum) b.append(el(o.doc, "span", "fut-tp-when-sum", `Σ ${sum}`));
     b.append(el(o.doc, "span", "fut-tp-when-end", `→ ${formatEnd(end, now, o.locale)}`));
     b.title = `${title}
@@ -28481,27 +28593,27 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const ms = (l) => details.durationMs ? scaleDuration(details.id, start2.shown, details.durationMs, l) : 0;
         let sumMs = 0;
         for (let l = start2.level; l <= to; l++) sumMs += ms(l);
-        const prev = button2(doc, "fut-tp-btn fut-tp-step", ICON.minus, t("tech.prev"), () => {
+        const prev = button3(doc, "fut-tp-btn fut-tp-step", ICON.minus, t("tech.prev"), () => {
           to = Math.max(start2.level, to - 1);
           draw();
         });
         prev.disabled = to <= start2.level;
         prev.setAttribute("aria-label", t("tech.prev"));
-        const range = button2(doc, "fut-tp-btn fut-tp-range", "", to > start2.level ? t("tech.reset") : "", () => {
+        const range = button3(doc, "fut-tp-btn fut-tp-range", "", to > start2.level ? t("tech.reset") : "", () => {
           to = start2.level;
           draw();
         });
         range.append(el(doc, "b", "", String(start2.level - 1)), el(doc, "span", "fut-tp-arrow", "→"), el(doc, "b", "fut-tp-to", String(to)));
         range.disabled = to <= start2.level;
         range.setAttribute("aria-label", `${start2.level - 1} → ${to}${to > start2.level ? ` · ${t("tech.reset")}` : ""}`);
-        const next = button2(doc, "fut-tp-btn fut-tp-step", ICON.plus, t("tech.next"), () => {
+        const next = button3(doc, "fut-tp-btn fut-tp-step", ICON.plus, t("tech.next"), () => {
           to += 1;
           draw();
         });
         next.setAttribute("aria-label", t("tech.next"));
         const stepper = el(doc, "span", "fut-tp-stepper");
         stepper.append(prev, range, next);
-        const add = button2(doc, planned ? "fut-tp-btn fut-tp-plan on" : "fut-tp-btn fut-tp-plan", planned ? ICON.check : ICON.plus, "", () => {
+        const add = button3(doc, planned ? "fut-tp-btn fut-tp-plan on" : "fut-tp-btn fut-tp-plan", planned ? ICON.check : ICON.plus, "", () => {
           let current3 = loadPlan(o.store);
           if (planned) {
             for (let l = to; l >= start2.level; l--) {
@@ -28584,7 +28696,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const total2 = scaleCost(one, n);
         const have = o.have();
         const gap = missing(total2, have ?? { metal: 0, crystal: 0, deuterium: 0 });
-        const add = button2(doc, added ? "fut-tp-btn fut-tp-plan on" : "fut-tp-btn fut-tp-plan", added ? ICON.check : ICON.plus, t("tech.addUnits", { n: n.toLocaleString(locale) }), () => {
+        const add = button3(doc, added ? "fut-tp-btn fut-tp-plan on" : "fut-tp-btn fut-tp-plan", added ? ICON.check : ICON.plus, t("tech.addUnits", { n: n.toLocaleString(locale) }), () => {
           const item = { id: details.id, amount: n, name: details.name, cost: total2, added: Date.now() };
           o.store.set(PLAN_KEY, addToPlan(loadPlan(o.store), o.bodyId, [item]));
           o.onPlanChange?.();
@@ -28855,10 +28967,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const account = accountResources(o.snapshot?.bodies ?? [], stock2, inFlight);
       const { total: total2, missing: missing2 } = accountGap(withQueued(plan2, queued2), account);
       const groups = groupByTech(plan2, haveOf);
-      const head = h3("div", "head");
+      const head2 = h3("div", "head");
       const titles = h3("div", "titles");
       titles.append(h3("h2", "", t("plan.title")), h3("span", "sub", t("plan.sub")));
-      head.append(titles);
+      head2.append(titles);
       if (groups.length) {
         const clear = h3("button", `act ghost${confirmClear ? " danger" : ""}`, confirmClear ? t("plan.clearConfirm") : t("plan.clearAll"));
         clear.type = "button";
@@ -28870,17 +28982,17 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           confirmClear = false;
           save({});
         });
-        head.append(clear);
+        head2.append(clear);
       }
       const close = h3("button", "close");
       close.type = "button";
       close.append(icon(doc, "close", 16));
       close.title = t("fleet.close");
       close.addEventListener("click", () => closePlanner(doc));
-      if (o.onHelp) head.append(helpButton(doc, t("tour.help"), o.onHelp));
-      head.append(close);
+      if (o.onHelp) head2.append(helpButton(doc, t("tour.help"), o.onHelp));
+      head2.append(close);
       if (!groups.length) {
-        panel2.replaceChildren(head, h3("p", "empty", t("plan.empty")));
+        panel2.replaceChildren(head2, h3("p", "empty", t("plan.empty")));
         return;
       }
       const kpis = h3("div", "kpis");
@@ -28942,7 +29054,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           for (const id of here) list.append(bodyTile(id, plan2, haveOf, pendingOf, save, sec.numbers, queued2));
         }
       }
-      panel2.replaceChildren(head, kpis, seg, list);
+      panel2.replaceChildren(head2, kpis, seg, list);
       if (focusPending) {
         focusPending = false;
         const tile2 = list.querySelector(`.group.body[data-body="${o.focus}"]`);
@@ -29363,8 +29475,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const deepView = (entries) => {
       const b = breakdown(entries);
       const card = h4("div", "card deep");
-      const head = h4("div", "card-head deep-head");
-      head.append(h4("h3", "", `${t("exp.deep")} · ${t(`exp.period.${period}`)}`));
+      const head2 = h4("div", "card-head deep-head");
+      head2.append(h4("h3", "", `${t("exp.deep")} · ${t(`exp.period.${period}`)}`));
       const back = h4("button", "act ghost deep-back", t("exp.deepBack"));
       back.type = "button";
       back.addEventListener("click", () => {
@@ -29372,8 +29484,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         draw();
         root.querySelector(".deep-open")?.focus();
       });
-      head.append(back);
-      card.append(head);
+      head2.append(back);
+      card.append(head2);
       const SIZES2 = [2, 1, 0];
       const sum = (n) => n[0] + n[1] + n[2];
       const rarityHead = (first) => {
@@ -29811,10 +29923,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const span = picked2 ? entries.filter((e) => e.at >= picked2.start && e.at < picked2.start + (single ? 36e5 : 864e5)) : entries;
       const suffix = picked2 ? ` · ${label(picked2.start, false)}` : "";
       const two = h4("div", "two");
-      const targetsCard = h4("div", "card");
-      targetsCard.append(h4("h3", "", `${t("exp.raidTargets")}${suffix}`));
+      const targetsCard2 = h4("div", "card");
+      targetsCard2.append(h4("h3", "", `${t("exp.raidTargets")}${suffix}`));
       const targets = raidTargets(span).slice(0, 10);
-      if (!targets.length) targetsCard.append(h4("p", "empty", t("exp.noneHere")));
+      if (!targets.length) targetsCard2.append(h4("p", "empty", t("exp.noneHere")));
       const list = h4("div", "outs raids");
       const best = Math.max(1, ...targets.map((x) => x.msu));
       for (const x of targets) {
@@ -29828,12 +29940,12 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         track2.append(fill);
         list.append(link, track2, h4("span", "o-n", `×${x.count.toLocaleString(locale)}`), h4("span", "o-p", `${fmt(x.msu)} MSU`));
       }
-      if (targets.length) targetsCard.append(list);
+      if (targets.length) targetsCard2.append(list);
       const lostCard = h4("div", "card");
       lostCard.append(h4("h3", "", `${t("exp.raidLost")}${suffix}`));
       const lost = Object.entries(raidStats(span).lost);
       lostCard.append(lost.length ? shipGrid(lost, true) : h4("p", "empty", t("exp.noneHere")));
-      two.append(targetsCard, lostCard);
+      two.append(targetsCard2, lostCard);
       out.push(two);
       if (!single) {
         const card = h4("div", "card");
@@ -29960,16 +30072,16 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const entries = inPeriod.filter((e) => e.kind === kind);
       const s = periodStats(entries);
       const isDisc = kind === "discovery";
-      const head = h4("div", "head");
+      const head2 = h4("div", "head");
       const titles = h4("div", "titles");
       titles.append(h4("h2", "", t(kind === "orion" ? "orion.title" : "exp.title")));
       const close = h4("button", "close");
       close.append(icon(doc, "close", 16));
       close.title = t("fleet.close");
       close.addEventListener("click", () => closeJournal(doc));
-      head.append(titles);
-      if (o.onHelp) head.append(helpButton(doc, t("tour.help"), o.onHelp));
-      head.append(close);
+      head2.append(titles);
+      if (o.onHelp) head2.append(helpButton(doc, t("tour.help"), o.onHelp));
+      head2.append(close);
       const tabs = h4("div", "tabs");
       for (const p of PERIODS) {
         const b = h4("button", "tab", t(`exp.period.${p}`));
@@ -29999,7 +30111,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         });
         kinds.append(b);
       }
-      const parts = [head, kinds, tabs];
+      const parts = [head2, kinds, tabs];
       if (kind === "orion") {
         parts.push(...orionView({ doc, store, t, locale, now: o.now, period, state: orion, redraw: draw, shipGrid }));
       } else if (kind === "total") {
@@ -30265,14 +30377,14 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     }
     const snap = total2 ? ptreSeen.get(store) ?? null : null;
     const since = snap ? new Date(snap.at).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
-    const head = doc.querySelector("#ranks thead .score, #ranks tr:first-child > .score");
-    head?.querySelector(".fut-hs-age")?.remove();
-    if (head && snap) {
+    const head2 = doc.querySelector("#ranks thead .score, #ranks tr:first-child > .score");
+    head2?.querySelector(".fut-hs-age")?.remove();
+    if (head2 && snap) {
       const age = doc.createElement("span");
       age.className = "fut-hs-age";
       age.textContent = `(Δ ${Math.max(0, Math.floor((now - snap.at) / 36e5))}h)`;
       age.title = t("hs.ptreAge", { time: since });
-      head.append(age);
+      head2.append(age);
     }
     const marks = readMarks(store);
     for (const r of hs.rows) {
@@ -31052,9 +31164,9 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
           addPending(d.id, { at: Date.now(), via: "dialog", cost: d.cost, rewards: d.rewards, before: m2?.rewards ?? null, cardCost: m2?.cost ?? 0, cardValue: m2 ? cardValue(m2.rewards) : 0, wave: d.waves.length ? Math.max(...d.waves) : m2?.incoming ?? 0, waves: d.waves.length });
           return;
         }
-        const button3 = target?.closest?.(".collectRewards");
-        const card = button3?.closest(MISSION_CARD);
-        if (!button3 || !card || isDisabled(button3)) return;
+        const button4 = target?.closest?.(".collectRewards");
+        const card = button4?.closest(MISSION_CARD);
+        if (!button4 || !card || isDisabled(button4)) return;
         const m = readMissionCard(card);
         if (!m.id) return;
         const at = Date.now();
@@ -31393,9 +31505,9 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
         }
         if (pills.childNodes.length) (card.querySelector(".scannerResultRewardsList, .possibleRewardsList") ?? card.querySelector(kind.after) ?? card).append(pills);
         if (worth.childNodes.length) {
-          const button3 = card.querySelector(".scannerResultButtonContainer");
+          const button4 = card.querySelector(".scannerResultButtonContainer");
           const text = card.querySelector(".scannerResultBriefing, .briefingCell");
-          if (button3) button3.before(worth);
+          if (button4) button4.before(worth);
           else (text ?? card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(worth);
         }
         boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
@@ -31506,12 +31618,12 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       doc.documentElement.toggleAttribute("data-fut-or-hidden", folded);
       const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
       const free = scans?.free ?? freeLithium(l, sorted, Date.now());
-      const head = el(doc, "div", "fut-or-head");
-      head.append(lithiumIcon());
+      const head2 = el(doc, "div", "fut-or-head");
+      head2.append(lithiumIcon());
       const freeK = el(doc, "span", `fut-or-free${free < 0 ? " neg" : ""}`);
       freeK.append(el(doc, "b", "", fmt(free)), el(doc, "span", "", t("orion.kFree")));
       freeK.title = `${t("orion.kFree")}: ${t("orion.kFreeSub")}`;
-      head.append(freeK);
+      head2.append(freeK);
       if (Number.isFinite(l.cap) && l.cap > 0) {
         const bar = el(doc, "span", "fut-or-tank");
         const seg = (cls, v) => {
@@ -31525,8 +31637,8 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
         bar.setAttribute("role", "img");
         bar.setAttribute("aria-label", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`);
         bar.title = [`${t("orion.kFree")}: ${fmt(free)}`, sorted.length ? `${t("orion.kHeld")}: ${fmt(toPay)}` : "", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`].filter(Boolean).join("\n");
-        head.append(bar);
-      } else head.append(el(doc, "span", "fut-or-grow"));
+        head2.append(bar);
+      } else head2.append(el(doc, "span", "fut-or-grow"));
       const tools = el(doc, "span", "fut-or-tools");
       const boardOn = !!scanner && !folded && store.get(BOARD_KEY, false);
       if (scanner && !folded) {
@@ -31556,8 +31668,8 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
         doc.querySelector(".fut-or-fold")?.focus();
       });
       tools.append(sortControl(!!scanner), fold2);
-      head.append(tools);
-      box.append(head);
+      head2.append(tools);
+      box.append(head2);
       const panel2 = doc.querySelector("#scannerPanelGroup");
       if (scans && scans.count === 0 && sorted.length && panel2) {
         const warn = el(doc, "div", "fut-or-warn");
@@ -32094,7 +32206,6 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     };
     let drawDock = null;
     const draw = () => {
-      drawDock?.();
       const entries = readPlanetList(document);
       renderPlanetMenu({
         doc: document,
@@ -32146,6 +32257,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           }
         }
       });
+      drawDock?.();
     };
     const currentId = currentBodyId(document);
     holdTouchBar(true);
@@ -32230,6 +32342,8 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         locale,
         journal: { today: stats("today"), yesterday: stats("yesterday"), prefs },
         marks: loadMarks(store.get(MARKS_KEY, null)),
+        targets: dockTargets(store.get(DOCK_TARGETS_KEY, "top")),
+        journalOn: store.get(DOCK_JOURNAL_ON_KEY, true),
         onOpenJournal: () => openJour(),
         onOpenTargets: (view2) => view2 ? openSide(side, view2) : toggleSide(side)
       });
