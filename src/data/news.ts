@@ -16,6 +16,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.36.3',
+    date: '2026-12-24',
+    items: [['fix', {
+      it: 'Giro di tutti: passa da tutti i pianeti di ogni giocatore, anche quelli già visti da poco o nello stesso sistema di un altro bersaglio.',
+      en: 'Round of all: it goes through every planet of each player, also those seen lately or in the same system as another target.',
+      fr: 'Tour de tous : il passe par toutes les planètes de chaque joueur, même vues récemment ou dans le même système qu\'une autre cible.',
+      de: 'Runde durch alle: Sie geht durch alle Planeten jedes Spielers, auch kürzlich gesehene oder im selben System wie ein anderes Ziel.',
+    }]],
+  },
+  {
     version: '1.36.2',
     date: '2026-12-23',
     items: [['fix', {
@@ -113,16 +123,6 @@ export const NEWS: NewsEntry[] = [
       en: 'Sync: the game no longer hangs after login, data from your other devices shows from the next page, and a sync you leave halfway picks up where it was.',
       fr: 'Synchronisation : le jeu ne se fige plus à la connexion, les données de vos autres appareils apparaissent dès la page suivante et une synchronisation interrompue reprend où elle en était.',
       de: 'Synchronisierung: Das Spiel hängt nach dem Login nicht mehr, Daten deiner anderen Geräte erscheinen ab der nächsten Seite, und ein unterbrochener Abgleich macht dort weiter, wo er war.',
-    }]],
-  },
-  {
-    version: '1.35.11',
-    date: '2026-12-22',
-    items: [['better', {
-      it: 'Il benvenuto dice quando i dati escono dal browser: solo se attivi la sincronizzazione o un servizio di squadra.',
-      en: 'The welcome says when data leaves the browser: only if you turn on sync or a team service.',
-      fr: 'L\'accueil dit quand les données quittent le navigateur : seulement si vous activez la synchronisation ou un service d\'équipe.',
-      de: 'Die Begrüßung sagt, wann Daten den Browser verlassen: nur wenn du die Synchronisierung oder einen Team-Dienst einschaltest.',
     }]],
   },
 ];

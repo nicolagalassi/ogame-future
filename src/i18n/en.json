@@ -555,8 +555,6 @@
   "round.options": "What to skip",
   "round.skipAway": "Skip players on vacation or banned",
   "round.away": "skipped, on vacation or banned: {n}",
-  "round.fresh": "Skip systems seen less than … ago",
-  "round.fresh0": "skip none",
   "round.unread": "Players whose planet list Future has not read yet: {n}. Open their sheet to have them all in the round.",
   "marks.sort": "Sort",
   "marks.sort.fleet": "Fleet",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beginRound, loadRound, planRound, visit, type Round } from '../src/engines/round';
+import { arrive, beginRound, loadRound, planRound, stopAt, visit, type Round } from '../src/engines/round';
 import { planetsByPlayer, planetsOf, recordSystem, type PlanetLine, type Positions } from '../src/engines/positions';
 import { latestSpies, type SpyEntry } from '../src/engines/raids';
 
@@ -18,32 +18,45 @@ const walk = (r: Round, away: (id: number) => boolean = nobody) => {
     const { next } = planRound(r, [1, 2, 3], planets, away);
     if (!next) return out;
     out.push(`${next.player} ${next.system}`);
-    r = visit(r, next.system);
+    r = visit(r, next);
   }
   throw new Error('never ends');
 };
 
 describe('the round of the whole list', () => {
-  it('goes player by player in the list order, each system once', () => {
-    expect(walk(start())).toEqual(['1 4:10', '1 5:1', '2 1:20', '2 2:30', '3 1:5']);
+  it('goes player by player in the list order, every system of each, also one another player had', () => {
+    expect(walk(start())).toEqual(['1 4:10', '1 5:1', '2 1:20', '2 4:10', '2 2:30', '3 1:5']);
   });
-  it('leaves out who is away and what was read shortly before it began, unless told otherwise', () => {
+  it('leaves out who is away unless told otherwise, never what was read lately (#461)', () => {
     expect(walk(start(), (id) => id === 1)).toEqual(['2 1:20', '2 4:10', '2 2:30', '3 1:5']);
-    // Also when its system is on screen as the round begins: a skipped player is never part of it.
-    expect(planRound(visit(start(), '5:1'), [1], planets, () => true)).toEqual({ stops: [], done: 0, next: null, away: 1 });
+    expect(planRound(start(), [1], planets, () => true)).toEqual({ stops: [], done: 0, next: null, away: 1 });
     expect(walk(start({ skipAway: false }), (id) => id === 1)[0]).toBe('1 4:10');
-    expect(walk(start({ fresh: 15 }))).not.toContain('2 2:30');
+    // 2:30 was read just before the start, and a time to leave out may still be stored from 1.36.2.
+    expect(walk({ ...start(), ...loadRound({ ...start(), fresh: 15 } as Partial<Round>) })).toContain('2 2:30');
   });
-  it('counts the systems seen, also out of turn, and does not go back', () => {
-    const r = visit(visit(start(), '1:20'), '9:9');
-    expect(planRound(r, [1, 2, 3], planets, nobody)).toMatchObject({ done: 1, next: { system: '4:10' } });
-    expect(visit(r, '1:20')).toBe(r);
+  it('counts a stop only when the system it asked for is drawn: one opened by hand keeps its turn', () => {
+    const plan = (r: Round) => planRound(r, [1, 2, 3], planets, nobody);
+    expect(arrive(start(), '1:20')).toEqual(start());
+    const going = { ...start(), going: '1 4:10' };
+    expect(arrive(going, '1:20')).toBe(going);
+    expect(arrive(going, null)).toBe(going);
+    const there = arrive(going, '4:10');
+    expect(plan(there)).toMatchObject({ done: 1, next: { player: 1, system: '5:1' } });
+    // Drawn again: the other player's stop in the same system is not used up.
+    expect(arrive(there, '4:10')).toBe(there);
+  });
+  it('a shared system on screen belongs to the player whose turn it is', () => {
+    const { stops } = planRound(start(), [1, 2, 3], planets, nobody);
+    const second = stops.find((s) => s.player === 2 && s.system === '4:10')!;
+    expect(stopAt(start(), stops, '4:10')?.player).toBe(1);
+    expect(stopAt(visit(visit(start(), stops[0]!), second), stops, '4:10')?.player).toBe(2);
+    expect(stopAt(start(), stops, '9:9')).toBeUndefined();
   });
   it('sorting the list under way changes nothing; a new player goes last, a removed one is out', () => {
     expect(planRound(start(), [3, 2, 1], planets, nobody).next).toMatchObject({ player: 1 });
     expect(planRound(start({ order: [1, 2] }), [3, 2], planets, nobody).stops.map((s) => s.player)).toEqual([2, 2, 2, 3]);
   });
-  it('200 random lists: every reachable system once, players never mixed', () => {
+  it('200 random lists: every system of every player once, players never mixed', () => {
     let seed = 7;
     const rnd = (n: number) => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed % n; };
     for (let i = 0; i < 200; i++) {
@@ -53,12 +66,12 @@ describe('the round of the whole list', () => {
       const seen: string[] = [];
       const who: number[] = [];
       for (let p = planRound(r, ids, (id) => world.get(id)!, nobody); p.next; p = planRound(r, ids, (id) => world.get(id)!, nobody)) {
-        seen.push(p.next.system);
+        seen.push(`${p.next.player} ${p.next.system}`);
         who.push(p.next.player);
-        r = visit(r, p.next.system);
+        r = visit(r, p.next);
       }
       expect(new Set(seen).size).toBe(seen.length);
-      expect([...seen].sort()).toEqual([...new Set([...world.values()].flat().map((l) => l.coords.replace(/:\d+$/, '')))].sort());
+      expect([...seen].sort()).toEqual([...new Set([...world].flatMap(([id, ls]) => ls.map((l) => `${id} ${l.coords.replace(/:\d+$/, '')}`)))].sort());
       expect(who).toEqual([...who].sort((a, b) => a - b));
     }
   });

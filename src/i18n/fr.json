@@ -555,8 +555,6 @@
   "round.options": "Que sauter",
   "round.skipAway": "Sauter les joueurs en vacances ou bannis",
   "round.away": "sautés, en vacances ou bannis : {n}",
-  "round.fresh": "Sauter les systèmes vus il y a moins de",
-  "round.fresh0": "ne pas sauter",
   "round.unread": "Joueurs dont Future n'a pas encore la liste des planètes : {n}. Ouvre leur fiche pour les avoir toutes dans le tour.",
   "marks.sort": "Trier",
   "marks.sort.fleet": "Flotte",

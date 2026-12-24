@@ -555,8 +555,6 @@
   "round.options": "Was auslassen",
   "round.skipAway": "Urlauber und Gesperrte auslassen",
   "round.away": "ausgelassen, Urlaub oder gesperrt: {n}",
-  "round.fresh": "Systeme auslassen, gesehen vor weniger als",
-  "round.fresh0": "keine auslassen",
   "round.unread": "Spieler, deren Planetenliste Future noch nicht kennt: {n}. Öffne ihre Karte, damit alle in der Runde sind.",
   "marks.sort": "Sortieren",
   "marks.sort.fleet": "Flotte",

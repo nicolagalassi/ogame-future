@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.36.2
+// @version      1.36.3
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3518,6 +3518,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS = [
     {
+      version: "1.36.3",
+      date: "2026-12-24",
+      items: [["fix", {
+        it: "Giro di tutti: passa da tutti i pianeti di ogni giocatore, anche quelli già visti da poco o nello stesso sistema di un altro bersaglio.",
+        en: "Round of all: it goes through every planet of each player, also those seen lately or in the same system as another target.",
+        fr: "Tour de tous : il passe par toutes les planètes de chaque joueur, même vues récemment ou dans le même système qu'une autre cible.",
+        de: "Runde durch alle: Sie geht durch alle Planeten jedes Spielers, auch kürzlich gesehene oder im selben System wie ein anderes Ziel."
+      }]]
+    },
+    {
       version: "1.36.2",
       date: "2026-12-23",
       items: [["fix", {
@@ -3615,16 +3625,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         en: "Sync: the game no longer hangs after login, data from your other devices shows from the next page, and a sync you leave halfway picks up where it was.",
         fr: "Synchronisation : le jeu ne se fige plus à la connexion, les données de vos autres appareils apparaissent dès la page suivante et une synchronisation interrompue reprend où elle en était.",
         de: "Synchronisierung: Das Spiel hängt nach dem Login nicht mehr, Daten deiner anderen Geräte erscheinen ab der nächsten Seite, und ein unterbrochener Abgleich macht dort weiter, wo er war."
-      }]]
-    },
-    {
-      version: "1.35.11",
-      date: "2026-12-22",
-      items: [["better", {
-        it: "Il benvenuto dice quando i dati escono dal browser: solo se attivi la sincronizzazione o un servizio di squadra.",
-        en: "The welcome says when data leaves the browser: only if you turn on sync or a team service.",
-        fr: "L'accueil dit quand les données quittent le navigateur : seulement si vous activez la synchronisation ou un service d'équipe.",
-        de: "Die Begrüßung sagt, wann Daten den Browser verlassen: nur wenn du die Synchronisierung oder einen Team-Dienst einschaltest."
       }]]
     }
   ];
@@ -4830,8 +4830,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "round.options": "Cosa saltare",
     "round.skipAway": "Salta chi è in vacanza o bannato",
     "round.away": "saltati perché in vacanza o bannati: {n}",
-    "round.fresh": "Salta i sistemi visti da meno di",
-    "round.fresh0": "non saltare",
     "round.unread": "Giocatori di cui Future non ha ancora l'elenco dei pianeti: {n}. Apri la loro scheda per averli tutti nel giro.",
     "marks.sort": "Ordina",
     "marks.sort.fleet": "Flotta",
@@ -6412,8 +6410,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "round.options": "What to skip",
     "round.skipAway": "Skip players on vacation or banned",
     "round.away": "skipped, on vacation or banned: {n}",
-    "round.fresh": "Skip systems seen less than … ago",
-    "round.fresh0": "skip none",
     "round.unread": "Players whose planet list Future has not read yet: {n}. Open their sheet to have them all in the round.",
     "marks.sort": "Sort",
     "marks.sort.fleet": "Fleet",
@@ -7994,8 +7990,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "round.options": "Que sauter",
     "round.skipAway": "Sauter les joueurs en vacances ou bannis",
     "round.away": "sautés, en vacances ou bannis : {n}",
-    "round.fresh": "Sauter les systèmes vus il y a moins de",
-    "round.fresh0": "ne pas sauter",
     "round.unread": "Joueurs dont Future n'a pas encore la liste des planètes : {n}. Ouvre leur fiche pour les avoir toutes dans le tour.",
     "marks.sort": "Trier",
     "marks.sort.fleet": "Flotte",
@@ -9576,8 +9570,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "round.options": "Was auslassen",
     "round.skipAway": "Urlauber und Gesperrte auslassen",
     "round.away": "ausgelassen, Urlaub oder gesperrt: {n}",
-    "round.fresh": "Systeme auslassen, gesehen vor weniger als",
-    "round.fresh0": "keine auslassen",
     "round.unread": "Spieler, deren Planetenliste Future noch nicht kennt: {n}. Öffne ihre Karte, damit alle in der Runde sind.",
     "marks.sort": "Sortieren",
     "marks.sort.fleet": "Flotte",
@@ -13202,24 +13194,29 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 
   // src/engines/round.ts
   var ROUND_KEY = "marks.round";
-  var FRESH_CHOICES = [0, 15, 60, 360, 1440];
   var loadRound = (stored) => ({
     on: stored?.on ?? false,
     tab: stored?.tab ?? "",
     order: stored?.order ?? [],
     done: stored?.done ?? [],
+    going: stored?.going ?? null,
     start: stored?.start ?? 0,
-    skipAway: stored?.skipAway ?? true,
-    fresh: stored?.fresh ?? 0
+    skipAway: stored?.skipAway ?? true
   });
-  var beginRound = (r, tab2, order, now) => ({ ...r, on: true, tab: tab2, order, done: [], start: now });
-  var visit = (r, system) => !system || r.done.includes(system) ? r : { ...r, done: [...r.done, system] };
+  var beginRound = (r, tab2, order, now) => ({ ...r, on: true, tab: tab2, order, done: [], going: null, start: now });
+  var keyOf = (s) => `${s.player} ${s.system}`;
+  var goTo = (r, stop) => ({ ...r, going: keyOf(stop) });
+  var visit = (r, stop) => ({ ...r, done: [...r.done, keyOf(stop)], going: null });
+  var arrive = (r, system) => r.going && system && r.going.endsWith(` ${system}`) ? { ...r, done: [...r.done, r.going], going: null } : r;
+  var stopAt = (r, stops, system) => {
+    const here = stops.filter((s) => s.system === system);
+    return here.reduce((a, b) => a && r.done.indexOf(keyOf(a)) >= r.done.indexOf(keyOf(b)) ? a : b, void 0);
+  };
   var systemOf = (coords) => coords.slice(0, coords.lastIndexOf(":"));
   function planRound(r, players, planets, away) {
     const listed = new Set(players);
     const order = [...r.order.filter((id) => listed.has(id)), ...players.filter((id) => !r.order.includes(id))];
     const done = new Set(r.done);
-    const taken = /* @__PURE__ */ new Set();
     const stops = [];
     let left = 0;
     for (const player of order) {
@@ -13227,18 +13224,15 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
         left++;
         continue;
       }
+      const taken = /* @__PURE__ */ new Set();
       for (const p of planets(player)) {
         const system = systemOf(p.coords);
         if (taken.has(system)) continue;
-        if (!done.has(system)) {
-          const before = p.seen ? r.start - p.seen.at : -1;
-          if (before >= 0 && before < r.fresh * 6e4) continue;
-        }
         taken.add(system);
         stops.push({ player, system, coords: p.coords });
       }
     }
-    return { stops, done: stops.filter((s) => done.has(s.system)).length, next: stops.find((s) => !done.has(s.system)) ?? null, away: left };
+    return { stops, done: stops.filter((s) => done.has(keyOf(s))).length, next: stops.find((s) => !done.has(keyOf(s))) ?? null, away: left };
   }
 
   // src/engines/raids.ts
@@ -13627,7 +13621,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .round .opts { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
 .round .opts label { justify-content: space-between; color: var(--text-2); }
 .round .opts input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
-.round .opts select { flex: none; height: 26px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text); font: inherit; }
 .round .opts p { margin: 0; color: var(--label); font-size: 11px; line-height: 1.4; }
 @media (pointer: coarse) { .round .go { height: 34px; } .sort button { padding: 8px 0; } .round .where2 .ib { width: 34px; height: 30px; } }
 @media (prefers-reduced-motion: reduce) { .round .sw, .round .sw::after, .round .go { transition: none; } }
@@ -13804,7 +13797,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     loadingSince = 0;
     if (last) {
       const round = readRound(last.store);
-      const seen2 = round.on ? visit(round, shownSystem(last.doc)) : round;
+      const seen2 = round.on ? arrive(round, shownSystem(last.doc)) : round;
       if (seen2 !== round) last.store.set(ROUND_KEY, seen2);
     }
     refreshSide();
@@ -13814,20 +13807,23 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const root = doc.getElementById(SIDE_ID)?.shadowRoot;
     const round = last ? readRound(last.store) : null;
     if (root && last && round?.on) {
-      let now2 = visit(round, shownSystem(doc));
+      const here = shownSystem(doc);
+      let now2 = arrive(round, here);
       let { next } = roundOf(last, now2).plan;
       if (!next) {
-        now2 = visit(beginRound(now2, now2.tab, listOf(last, now2.tab).map((p) => p.id), now), shownSystem(doc));
+        now2 = beginRound(now2, now2.tab, listOf(last, now2.tab).map((p) => p.id), now);
         next = roundOf(last, now2).plan.next;
       }
-      if (now2 !== round) last.store.set(ROUND_KEY, now2);
+      const onScreen = next?.system === here;
+      if (next) now2 = onScreen ? visit(now2, next) : goTo(now2, next);
+      last.store.set(ROUND_KEY, now2);
       if (!next) return false;
       const view2 = readView(last);
       if (view2.player !== null && view2.player !== next.player) {
         last.store.set(VIEW_KEY, { ...view2, player: null, flagTab: now2.tab });
         refreshSide();
-      }
-      if (showInGalaxy(doc, next.coords)) loadingSince = now;
+      } else if (onScreen) refreshSide();
+      if (!onScreen && showInGalaxy(doc, next.coords)) loadingSince = now;
       return true;
     }
     const all2 = [...root?.querySelectorAll(".pl:not(.gone) [data-coords]") ?? []].map((e) => e.dataset.coords);
@@ -13961,7 +13957,12 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     sw.type = "checkbox";
     sw.setAttribute("role", "switch");
     sw.checked = on;
-    sw.addEventListener("change", () => save(sw.checked ? visit(beginRound(round, tab2, listOf(o, tab2).map((p) => p.id), Date.now()), shownSystem(doc)) : { ...round, on: false }));
+    sw.addEventListener("change", () => {
+      if (!sw.checked) return save({ ...round, on: false });
+      const begun = beginRound(round, tab2, listOf(o, tab2).map((p) => p.id), Date.now());
+      const first = roundOf(o, begun).plan.next;
+      save(first && first.system === shownSystem(doc) ? visit(begun, first) : begun);
+    });
     label.append(sw, el(doc, "span", "", t("round.title")));
     label.title = t("round.hint");
     line.append(label);
@@ -13986,7 +13987,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const where = el(doc, "div", "where2");
     const text = el(doc, "span");
     const here = shownSystem(doc);
-    const now = plan2.stops.find((s) => s.system === here);
+    const now = stopAt(round, plan2.stops, here);
     const stop = (key2, s) => text.append(doc.createTextNode(`${text.childNodes.length ? " · " : ""}${t(key2)} `), el(doc, "b", "", nameOf(s.player)), doc.createTextNode(` ${s.system}`));
     if (now) stop("round.now", now);
     if (plan2.next && plan2.next.player === now?.player) text.append(doc.createTextNode(` · ${t("round.then")} `), el(doc, "b", "", plan2.next.system));
@@ -14009,18 +14010,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     check.checked = round.skipAway;
     check.addEventListener("change", () => save({ ...round, skipAway: check.checked }));
     away.append(el(doc, "span", "", t("round.skipAway")), check);
-    const fresh = el(doc, "label");
-    const select = el(doc, "select");
-    for (const min of FRESH_CHOICES) {
-      const c = el(doc, "option", "", min === 0 ? t("round.fresh0") : min < 60 ? `${min} ${t("marks.unit.m")}` : `${min / 60} ${t("marks.unit.h")}`);
-      c.value = String(min);
-      c.selected = round.fresh === min;
-      select.append(c);
-    }
-    for (const ev of ["keydown", "keyup", "keypress"]) select.addEventListener(ev, (e) => e.stopPropagation());
-    select.addEventListener("change", () => save({ ...round, fresh: Number(select.value) }));
-    fresh.append(el(doc, "span", "", t("round.fresh")), select);
-    opts.append(away, fresh);
+    opts.append(away);
     if (plan2.away) opts.append(el(doc, "p", "", t("round.away", { n: plan2.away })));
     const unread = list.filter((p) => !p.read).length;
     if (unread) opts.append(el(doc, "p", "", t("round.unread", { n: unread })));
@@ -14090,7 +14080,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     }
     const round = readRound(o.store);
     side.append(roundBar(o, view2.flagTab, round, list));
-    const at = round.on && round.tab === view2.flagTab ? roundOf(o, round, list).plan.stops.find((s) => s.system === here)?.player : void 0;
+    const at = round.on && round.tab === view2.flagTab ? stopAt(round, roundOf(o, round, list).plan.stops, here)?.player : void 0;
     if (view2.flagTab !== "recent") {
       const bar = el(doc, "div", "sort");
       bar.setAttribute("role", "group");
@@ -31650,7 +31640,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     };
     const firstSteps = () => {
       const onFleet = isFleetDispatch(document);
-      const goTo = (id) => {
+      const goTo2 = (id) => {
         const url = guideUrl(location.href, id);
         if (url) location.assign(url);
       };
@@ -31660,10 +31650,10 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         {
           key: "mainShip",
           done: store.get(SETTINGS_KEY, {}).mainShip !== void 0,
-          show: () => onFleet ? (closeSettings(document), startGuide(guide, "fleet", [3])) : goTo("fleet")
+          show: () => onFleet ? (closeSettings(document), startGuide(guide, "fleet", [3])) : goTo2("fleet")
         },
-        { key: "plan", done: planCount(store.get(PLAN_KEY, {})) > 0, show: () => goTo("tech") },
-        { key: "journal", done: Object.keys(store.get(JOURNAL_KEY, {})).length > 0, show: () => goTo("messages") }
+        { key: "plan", done: planCount(store.get(PLAN_KEY, {})) > 0, show: () => goTo2("tech") },
+        { key: "journal", done: Object.keys(store.get(JOURNAL_KEY, {})).length > 0, show: () => goTo2("messages") }
       ];
     };
     const runGuide = (id) => {
