@@ -139,7 +139,7 @@ ${TONED.split(', ').map((x) => `${x} .ico`).join(', ')} { color: var(--tone); }
 .fut-fbar > .fut-fread { flex: none; }
 .fut-fread span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; overflow-wrap: anywhere; }
 .fut-fread .tip { color: var(--mute); }
-.fut-fread .tip:not(:empty) { position: absolute; inset: 0; z-index: 3; display: block; align-content: center; background: var(--raised); pointer-events: none; }
+.fut-fread .tip:not(:empty) { position: absolute; inset: 0 0 auto; min-height: 100%; display: block; align-content: center; background: var(--raised); pointer-events: none; }
 /* Speed changed during a round: "also for the next ones?", with its two answers. */
 .fut-fask { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 10px; border: 1px solid #6B5A1E; border-radius: calc(8px * var(--fut-t-round, 1)); background: ${tint('amber', 8)}; }
 .fut-fask[hidden] { display: none; }
@@ -148,6 +148,8 @@ ${TONED.split(', ').map((x) => `${x} .ico`).join(', ')} { color: var(--tone); }
 .fut-fask-b.yes { border-color: var(--warn); color: var(--warn); font-weight: 700; }
 .fut-fask-b:hover { color: ${themed('glare')}; border-color: var(--accent); }
 .fut-fask-b:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+/* While a hint is read, the round's switches step aside (faded, not hidden: the keyboard's place is kept). */
+.fut-frow:has(> .fut-fread > .tip:not(:empty)) > .fut-fround { opacity: 0; }
 .fut-fread .tip b { color: var(--hi); }
 .fut-fread .tip:empty { display: none; }
 .fut-finfo { color: var(--mute); }

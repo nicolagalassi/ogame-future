@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.43.1',
+    date: '2026-12-24',
+    items: [
+      ['fix', {
+        it: 'Pagina flotta: le spiegazioni dei tasti non finiscono più dietro «Ripeti» e «Salta corpo».',
+        en: 'Fleet page: the explanations of the buttons no longer end up behind «Repeat» and «Skip body».',
+        fr: 'Page flotte : les explications des boutons ne passent plus derrière « Répéter » et « Sauter ce corps ».',
+        de: 'Flottenseite: Die Erklärungen der Knöpfe verschwinden nicht mehr hinter «Wiederholen» und «Auslassen».',
+      }],
+    ],
+  },
+  {
     version: '1.43.0',
     date: '2026-12-24',
     items: [
@@ -150,24 +162,6 @@ export const NEWS: NewsEntry[] = [
         en: 'In Settings, Planet menu you pick what it shows from previews: where it came from, which resources, or compared with yesterday.',
         fr: 'Dans Réglages, Menu des planètes, tu choisis ce qu’il montre avec des aperçus : d’où il vient, quelles ressources ou par rapport à hier.',
         de: 'In Einstellungen, Planetenmenü wählst du per Vorschau, was es zeigt: woher er kommt, welche Rohstoffe oder im Vergleich zu gestern.',
-      }],
-    ],
-  },
-  {
-    version: '1.39.0',
-    date: '2026-12-24',
-    items: [
-      ['better', {
-        it: 'I Bersagli stanno sopra i pianeti, sempre in vista. In Impostazioni, Menu pianeti puoi rimetterli sotto il menu o spegnerli.',
-        en: 'Targets now sit above the planets, always in sight. In Settings, Planet menu you can move them back under the menu or switch them off.',
-        fr: 'Les Cibles sont au-dessus des planètes, toujours visibles. Dans Réglages, Menu des planètes, tu peux les remettre sous le menu ou les masquer.',
-        de: 'Die Ziele stehen über den Planeten, immer im Blick. In Einstellungen, Planetenmenü kannst du sie wieder unter das Menü setzen oder ausblenden.',
-      }],
-      ['better', {
-        it: 'Il Diario sotto il menu è più basso, anche con raid e Orion, e si può spegnere.',
-        en: 'The Journal under the menu is shorter, raids and Orion included, and can be switched off.',
-        fr: 'Le Journal sous le menu est moins haut, même avec les raids et Orion, et peut être masqué.',
-        de: 'Das Tagebuch unter dem Menü ist niedriger, auch mit Raids und Orion, und lässt sich ausblenden.',
       }],
     ],
   },
