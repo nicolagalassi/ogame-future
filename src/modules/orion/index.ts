@@ -23,12 +23,13 @@ import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dis
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readCollectRow, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
 import {
-  ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, trustedMults, TRUST_CLAIMS, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, claimedValues, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, realValue, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
-  type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
+  ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, prizesOf, trustedMults, TRUST_CLAIMS, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, claimedValues, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, realValue, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type Prize, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
 import { gradeModel, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_KEY, pipsOf, RARITY_SOURCE, RARITY_TIERS, rarityModel, type Grade, type GradeModel, type Offers, type RarityModel } from '../../data/orion-rarity';
 import { matcher } from '../messages/orion-view';
+import { shipIcon, shipName } from '../../data/ship-icons';
 import { el as h } from '../../core/dom';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -88,6 +89,31 @@ const CSS = `
 .fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 400 10px/12px Verdana, Arial, sans-serif; }
 .fut-or-tag .fut-or-val small { color: var(--mute); }
 .fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; color: var(--t); }
+/* What a mission gives, on its folded card: in the room the game leaves empty beside its button, so no card grows.
+   The reward worth most as a picture with its figure, the next ones beside it, «+n» for the others. */
+.fut-or-prize { display: flex; align-items: center; gap: 9px; height: 40px; max-width: 179px; margin-left: 10px; }
+.anomalyMission.expanded .fut-or-prize { display: none; }
+.fut-or-prize .pic { --k: var(--mute); position: relative; flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--k) 18%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); color: var(--k); }
+.fut-or-prize .pic img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.fut-or-prize .pic > svg { width: 64%; height: 64%; }
+.fut-or-prize .pic.k-metal { --k: ${RES_COLORS.metal}; } .fut-or-prize .pic.k-crystal { --k: ${RES_COLORS.crystal}; } .fut-or-prize .pic.k-deuterium { --k: ${RES_COLORS.deuterium}; }
+.fut-or-prize .pic.k-artifacts { --k: var(--warn); } .fut-or-prize .pic.k-experience { --k: ${RARITY_COLORS[0]}; } .fut-or-prize .pic.k-ships, .fut-or-prize .pic.k-ship { --k: var(--hi); }
+.fut-or-prize .pic.big { width: 38px; height: 38px; border-radius: calc(9px * var(--fut-t-round, 1)); }
+.fut-or-prize .mark { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); color: var(--txt); }
+.fut-or-prize.ready .pic { box-shadow: 0 0 0 1.5px var(--ok); }
+.fut-or-prize.ready .mark { background: var(--ok); color: var(--bg); }
+.fut-or-prize .txt { display: grid; gap: 2px; min-width: 0; }
+.fut-or-prize b { font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--txt); white-space: nowrap; }
+.fut-or-prize .top { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.fut-or-prize .top b { font-size: 19px; line-height: 19px; color: var(--hi); }
+.fut-or-prize .top b.long { font-size: 16px; }
+.fut-or-prize .top small { font-size: 12px; line-height: 14px; color: var(--mute); }
+.fut-or-prize.ready .top small { color: var(--ok); }
+.fut-or-prize .more { display: flex; align-items: center; gap: 3px; }
+.fut-or-prize .more b + .pic, .fut-or-prize .more b + .n { margin-left: 2px; }
+.fut-or-prize .more .n { padding: 0 5px; border-radius: 9px; background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); }
+@media (hover: hover) and (pointer: fine) { .fut-or-prize .pic.big { transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1); } .fut-or-prize:hover .pic.big { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .fut-or-prize .pic.big { transition: none; } .fut-or-prize:hover .pic.big { transform: none; } }
 /* An estimate wears «≈» and says so; a real value has neither (the state: «vera», «2/3 vere», «stima»). */
 .fut-or-tag .fut-or-val .fut-or-about { margin-right: -5px; font: 400 15px/1 Verdana, Arial, sans-serif; color: var(--mute); }
 .fut-or-tag .fut-or-val small .fut-or-state.real { color: var(--ok); }
@@ -603,6 +629,63 @@ export function watchOrion(o: OrionOptions): void {
   const extraOf = (mults: Mults, name: string, mode: string, cost: number, waves: number, r: Rewards) =>
     r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
   type ShipOf = ReturnType<typeof matcher>;
+  const prizeName = (p: Prize) => (p.kind === 'ship' ? shipName(p.id!, store.get<ShipsInfo>(SHIPS_INFO_KEY, {}), t)
+    : p.kind === 'other' ? p.name! : p.kind === 'lithium' ? t('orion.lithiumBack') : t(p.kind === 'metal' || p.kind === 'crystal' || p.kind === 'deuterium' ? `msg.res.${p.kind}` : `orion.kind.${p.kind}`));
+  const prizePic = (p: Prize, big: boolean) => {
+    const x = h(doc, 'span', `pic k-${p.kind}${big ? ' big' : ''}`);
+    const size = big ? 24 : 12;
+    if (p.kind === 'ship') {
+      const img = shipIcon(doc, p.id!, prizeName(p), 'ship');
+      // The whole box has one tooltip, the list: not each picture's own.
+      img.removeAttribute('title');
+      // Nor its name, which a picture that does not load would write over the figures.
+      img.setAttribute('alt', '');
+      x.append(img);
+    } else if (p.kind === 'lithium') x.append(lithiumIcon());
+    else if (p.kind === 'other') x.append(icon(doc, 'crate', size));
+    else if (p.kind === 'metal' || p.kind === 'crystal' || p.kind === 'deuterium') x.append(svg(resIconSvg(p.kind, size)));
+    else x.append(icon(doc, KIND_ICON[p.kind], size));
+    return x;
+  };
+  /** Room for the smaller rewards (px), and about what each takes: counted, not measured, so drawing a list of cards never makes the page lay itself out again. */
+  const PRIZE_ROOM = 132;
+  const prizeWidth = (text: string) => 18 + 3 + 5 + [...text].reduce((w, c) => w + (/[.,]/.test(c) ? 3 : 6), 0);
+  /** What a mission gives, for its folded card: what is ready to collect, else what it may give. */
+  const prizeBox = (list: Prize[], ready: boolean) => {
+    const amount = (p: Prize) => (p.span.max ? spanText(p.span) : '');
+    const x = h(doc, 'span', `fut-or-x fut-or-prize${ready ? ' ready' : ''}`);
+    const word = t(ready ? 'orion.prizeReady' : 'orion.prizeMaybe');
+    const main = prizePic(list[0]!, true);
+    const mark = h(doc, 'span', 'mark');
+    mark.append(icon(doc, ready ? 'check' : 'clock', 11));
+    main.append(mark);
+    const txt = h(doc, 'span', 'txt');
+    const top = h(doc, 'span', 'top');
+    if (amount(list[0]!)) top.append(h(doc, 'b', amount(list[0]!).length > 8 ? 'long' : '', amount(list[0]!)));
+    top.append(h(doc, 'small', '', word));
+    txt.append(top);
+    const others = list.slice(1);
+    if (others.length) {
+      const more = h(doc, 'span', 'more');
+      let room = PRIZE_ROOM;
+      let shown = 0;
+      for (const p of others) {
+        const need = prizeWidth(amount(p));
+        // «+n» keeps its own place while something is still left out.
+        if (need > room - (shown + 1 < others.length ? 24 : 0)) break;
+        room -= need;
+        shown++;
+        more.append(prizePic(p, false), h(doc, 'b', '', amount(p)));
+      }
+      if (shown < others.length) more.append(h(doc, 'span', 'n', `+${others.length - shown}`));
+      txt.append(more);
+    }
+    x.append(main, txt);
+    x.title = [`${t(ready ? 'orion.prizeReadyHint' : 'orion.prizeMaybeHint')}:`, ...list.map((p) => `${prizeName(p)}${amount(p) ? ` ${amount(p)}` : ''}`)].join('\n');
+    x.setAttribute('role', 'img');
+    x.setAttribute('aria-label', x.title.replace(/\n/g, ', ').replace(':,', ':'));
+    return x;
+  };
   /** Ships among these rewards Future does not know: their value would be missing, so no figure is given as real. */
   const strangers = (box: ParentNode, selector: string, shipOf: ShipOf) =>
     Array.from(box.querySelectorAll(selector)).some((x) => x.querySelector('technology-icon') && !shipOf(`${x.querySelector('.rewardName')?.textContent ?? ''} ${x.querySelector('.rewardAmount')?.textContent ?? ''}`.replace(/\s+/g, ' ').trim()));
@@ -923,6 +1006,13 @@ export function watchOrion(o: OrionOptions): void {
             now.append(x);
             nowCell.append(now);
           }
+        }
+        // What it gives, on the folded card: beside the game's button, only where the game leaves that side empty.
+        const side = card.querySelector('.missionActionBar .actionLeft');
+        if (side && shipOf && !side.childElementCount) {
+          const waiting = prizesOf(m.rewards, shipOf);
+          const prizes = waiting.length ? waiting : prizesOf(m.possible, shipOf, Math.max(0, p.msu - msu(m.possible)));
+          if (prizes.length) side.append(prizeBox(prizes, !!waiting.length));
         }
         // A delivery: only cargo ships, at least the capacity of each incoming NPC fleet.
         if (!combat) {

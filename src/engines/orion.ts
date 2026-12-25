@@ -977,6 +977,46 @@ export function realValue(parts: { msu: number; cost: number }[], wholeCost: num
   return { msu: value, cost, whole: all ? value : (value * wholeCost) / cost, waves, total, all };
 }
 
+/** One reward of a mission, as its folded card shows it. */
+export interface Prize {
+  kind: 'metal' | 'crystal' | 'deuterium' | 'lithium' | RewardKind | 'ship' | 'other';
+  span: Span;
+  /** A ship's id; a reward Future has no figure for, as the game names it. */
+  id?: number;
+  name?: string;
+  /** In MSU; 0 for what has no MSU value (artifacts, experience, items). */
+  msu: number;
+}
+
+/**
+ * The rewards one by one, the one worth most first; those without an MSU value after, in the game's order.
+ * `rest`: what the mission's estimate leaves for its random ships, which the page only counts.
+ */
+export function prizesOf(r: Rewards, shipOf: (text: string) => { id: number; n: number } | null, rest = 0): Prize[] {
+  const one = (n: number): Span => ({ min: n, max: n });
+  const out: Prize[] = [];
+  for (const kind of ['metal', 'crystal', 'deuterium'] as const) if (r[kind]) out.push({ kind, span: one(r[kind]), msu: msu({ metal: 0, crystal: 0, deuterium: 0, [kind]: r[kind] }) });
+  const kinds = REWARD_KINDS.filter((k) => r[k]?.max);
+  for (const kind of kinds) out.push({ kind, span: r[kind]!, msu: kind === 'ships' ? rest : 0 });
+  if (r.lithium) out.push({ kind: 'lithium', span: one(r.lithium), msu: 0 });
+  for (const text of r.rest ?? (kinds.length ? [] : r.other)) {
+    const s = shipOf(text);
+    if (s) {
+      const same = out.find((p) => p.id === s.id);
+      const value = unitsMsu({ [s.id]: s.n });
+      if (same) {
+        same.span = one(same.span.max + s.n);
+        same.msu += value;
+      } else out.push({ kind: 'ship', id: s.id, span: one(s.n), msu: value });
+    } else {
+      const m = /^(.*?)\s*([\d.,\s]+)$/.exec(text);
+      const n = Number(m?.[2]!.replace(/\D/g, '')) || 0;
+      out.push({ kind: 'other', name: n ? m![1]! : text, span: one(n), msu: 0 });
+    }
+  }
+  return out.map((p, i) => ({ p, i })).sort((a, b) => b.p.msu - a.p.msu || a.i - b.i).map((x) => x.p);
+}
+
 /** What each anomaly already paid, by its id: the claims whose reward report was read, ships at their build cost. */
 export function claimedValues(archive: Archive, now: number): Record<string, { msu: number; cost: number }> {
   const out: Record<string, { msu: number; cost: number }> = {};

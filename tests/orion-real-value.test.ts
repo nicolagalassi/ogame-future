@@ -13,10 +13,10 @@ const READY = ship('transportersmall', 'Cargo leggero', '19.116') + ship('transp
 const RANDOM = '<span class="rewardLine"><technology-icon class="randomShips"></technology-icon><span class="rewardName">Navi casuali</span><span class="rewardAmount">900 - 9.000</span></span>';
 const RES = (n: string) => `<span class="rewardLine"><resource-icon class="metal"></resource-icon><span class="rewardAmount">${n}</span></span>`;
 const NONE = '<span class="rewardLine rewardLineEmpty">Nessuna ricompensa</span>';
-const card = (o: { ready?: string; cost?: string; whole?: string; possible?: string; wave?: string } = {}) => `<span id="lithiumAmount">128.966.196</span><div class="orionTabContentWrapper anomalyMissions"><div class="anomalyMission pvp" data-space-object-id="33649913">
+const card = (o: { ready?: string; cost?: string; whole?: string; possible?: string; wave?: string; left?: string } = {}) => `<span id="lithiumAmount">128.966.196</span><div class="orionTabContentWrapper anomalyMissions"><div class="anomalyMission pvp" data-space-object-id="33649913">
   <div class="missionDetailsTitle"><span class="missionNameText">${NAME}</span><div class="missionDetailsSubtitle"><span class="missionLevel">Livello 826</span><span class="titleTypeIcon">PvP</span><span class="titleTypeIcon">Consegna</span></div></div>
   <div class="missionRouteLabels"><div class="routeLabelCell"><span class="nodeCoords">3:271:2</span></div></div><span class="nodeWave">Ondata: ${o.wave ?? '3 / 3'}</span>
-  <div class="missionActionBar">${o.cost === '' ? '' : `<button class="collectRewards"><span class="btnSub">Costi in Litio: ${o.cost ?? '11.484.374'}</span></button>`}</div>
+  <div class="missionActionBar"><div class="actionLeft">${o.left ?? ''}</div>${o.cost === '' ? '' : `<button class="collectRewards"><span class="btnSub">Costi in Litio: ${o.cost ?? '11.484.374'}</span></button>`}</div>
   <div class="missionDetailsTable"><div class="missionDetailsRow"><span class="cell"><span class="rewardCostsValue" data-tooltip-title="${o.whole ?? '17.226.561'}">x<lithium-icon></lithium-icon></span></span></div>
   <div class="missionDetailsRow"><span class="cell possibleRewardsCell"><span class="possibleRewardsList">${o.possible ?? RANDOM}</span></span></div></div>
   <div class="missionDetailsTable"><div class="missionDetailsRow"><span class="cell rewardsCell">${o.ready ?? READY}</span></div></div></div></div>`;
@@ -135,5 +135,50 @@ describe('Orion: the collect window, wave by wave', () => {
     expect(shown(box)).toEqual(['×20']);
     box.remove();
     expect(shown(await open(row(READY + ship('newship', 'Nave mai vista', '5'))))).toEqual(['×?']);
+  });
+});
+
+describe('Orion: what a mission gives, on its folded card', () => {
+  const box = () => document.querySelector('.actionLeft .fut-or-prize')!;
+  const read = () => [box().querySelector('.top b')?.textContent, box().querySelector('.top small')!.textContent, [...box().querySelectorAll('.more b')].map((b) => b.textContent), box().querySelector('.n')?.textContent];
+
+  it('ready: the ships really there, the one worth most first, not the most numerous', () => {
+    document.body.innerHTML = card();
+    start();
+    // Small cargos 95,6M MSU, large ones 74,0M, probes 68,2M.
+    expect(read()).toEqual(['19,1k', 'pronto', ['4,9k', '45,5k'], undefined]);
+    expect(box().classList.contains('ready')).toBe(true);
+    expect(box().getAttribute('title')).toBe('Pronto da ritirare:\nCargo Leggero 19,1k\nCargo Pesante 4,9k\nSonda spia 45,5k');
+    // No name inside a picture: one that does not load would write it over the figures. The box says them all.
+    expect([...box().querySelectorAll<HTMLImageElement>('.pic img')].map((i) => i.alt)).toEqual(['', '', '']);
+    expect(box().getAttribute('aria-label')).toBe('Pronto da ritirare: Cargo Leggero 19,1k, Cargo Pesante 4,9k, Sonda spia 45,5k');
+  });
+
+  it('nothing ready: what it may give, said as such', () => {
+    document.body.innerHTML = card({ ready: NONE, cost: '' });
+    start();
+    expect(read()).toEqual(['900–9,0k', 'possibile', [], undefined]);
+  });
+
+  it('more than fits: «+n», and every one of them in the list', () => {
+    const many = RES('1.377.492.705') + ['crystal', 'deuterium'].map((k) => `<span class="rewardLine"><resource-icon class="${k}"></resource-icon><span class="rewardAmount">1.170.997.080</span></span>`).join('') + RANDOM + '<span class="rewardLine"><lithium-icon></lithium-icon><span class="rewardAmount">16.409.187</span></span><span class="rewardLine"><shopitem-icon></shopitem-icon><span class="rewardName">Oggetto misterioso</span><span class="rewardAmount">1</span></span>';
+    document.body.innerHTML = card({ ready: NONE, cost: '', possible: many });
+    start();
+    const shown = 1 + box().querySelectorAll('.more b').length;
+    expect(box().querySelector('.n')!.textContent).toBe(`+${6 - shown}`);
+    expect(box().getAttribute('title')!.split('\n')).toHaveLength(7);
+    expect(box().getAttribute('title')).toContain('Oggetto misterioso 1');
+  });
+
+  it('leaves the place to the game when it puts something there, and draws itself once', async () => {
+    document.body.innerHTML = card({ left: '<button>gioco</button>' });
+    start();
+    expect(box()).toBeNull();
+    document.body.innerHTML = card();
+    await frame();
+    document.querySelector('.rewardsCell')!.innerHTML = READY.replace('19.116', '20.000');
+    await frame();
+    expect(document.querySelectorAll('.fut-or-prize')).toHaveLength(1);
+    expect(read()[0]).toBe('20,0k');
   });
 });

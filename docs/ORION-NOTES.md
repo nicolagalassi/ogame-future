@@ -77,7 +77,7 @@ Altre 5 anomalie (PvE e PvP, livelli 296–379) danno lo stesso `m` con la formu
   2026-12-25), con navi diverse, valgono 118.909.000 e 118.910.000 MSU per 5.742.187 di litio l'una (×20,71). Un caso solo,
   ma è quello che dice la formula sopra. Aspettare la fine non cambia la resa, quindi Future non dà consigli.
 - La resa di un **tipo** invece si muove nel tempo: k imparato per l'Incontro alieno medio, ×23,3 il 1° dicembre e ×25,1 il 6.
-  Sui backup di Nicola la stima dal tipo sbaglia fino al 57% sui riscatti vecchi e 0-1% sui 7 con il rapporto (1-6 dicembre).
+  Sui backup di Nicola la stima dal tipo sbaglia fino al 57% sui riscatti vecchi e 0-1% sui 6 con il rapporto (1-6 dicembre).
 - Quindi, appena un'ondata è pronta o riscattata, la missione vale la **sua** resa vera, portata alle ondate che mancano
   (`realValue`); la stima dal tipo resta solo finché non si sa nulla, o se tra le navi ce n'è una sconosciuta.
 
@@ -143,6 +143,14 @@ del litio per livello, Catalytic Converter −0,05% sul costo di conversione per
   ondata, a distanza 10 circa 50 minuti (velocità 1×). Alcuni tipi sono rallentati apposta.
 - In media le missioni di livello alto hanno 3,7 ondate, cioè 7–8 ore; ogni ondata ha 10 minuti in più per
   reagire.
+
+## Cosa dà una missione, a scheda chiusa (1.48.0)
+
+Riquadro in `.missionActionBar .actionLeft`, che il gioco lascia vuoto (189 × 40 px): la scheda non cresce. Bozza C,
+scelta da Nicola il 2026-12-25. In grande il premio con più MSU, accanto gli altri, «+N» per quelli che non ci stanno,
+tutti nell'elenco del suggerimento (mouse o tocco). «pronto»: quello che si può ritirare adesso; «possibile»: le
+ricompense possibili della missione. Manufatti, esperienza, litio e oggetti non hanno un valore in MSU: vengono dopo.
+A dettagli aperti sparisce; se il gioco mette qualcosa in quel posto, Future non disegna. Codice: `prizesOf`, `prizeBox`.
 
 ## Come sceglie Future
 
