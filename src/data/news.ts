@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.48.0',
+    date: '2026-12-25',
+    items: [
+      ['new', {
+        it: 'Orion, missioni: la scheda chiusa mostra cosa dà la missione e se è già pronto da ritirare. L’elenco completo si apre passando il mouse o toccando.',
+        en: 'Orion, missions: the folded card shows what the mission gives and whether it is ready to collect. Hover or tap for the full list.',
+        fr: 'Orion, missions : la carte repliée montre ce que donne la mission et si c’est prêt à récupérer. Survolez ou touchez pour la liste complète.',
+        de: 'Orion, Missionen: Die eingeklappte Karte zeigt, was die Mission bringt und ob es schon bereitliegt. Die ganze Liste erscheint beim Darüberfahren oder Antippen.',
+      }],
+    ],
+  },
+  {
     version: '1.47.0',
     date: '2026-12-25',
     items: [
@@ -144,18 +156,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Dashboard: no more cut texts, numbers all written the same way, and charts you can read on a phone too.',
         fr: 'Tableau de bord : plus de textes coupés, des nombres tous écrits de la même façon et des graphiques lisibles aussi sur téléphone.',
         de: 'Dashboard: keine abgeschnittenen Texte mehr, einheitlich geschriebene Zahlen und Diagramme, die auch am Handy lesbar sind.',
-      }],
-    ],
-  },
-  {
-    version: '1.43.3',
-    date: '2026-12-24',
-    items: [
-      ['fix', {
-        it: 'Diario, scheda Orion: scorrendo, il riepilogo a sinistra non finisce più sopra la tabella delle anomalie.',
-        en: 'Journal, Orion tab: when you scroll, the summary on the left no longer ends up over the table of anomalies.',
-        fr: 'Journal, onglet Orion : en faisant défiler, le résumé à gauche ne passe plus par-dessus le tableau des anomalies.',
-        de: 'Tagebuch, Reiter Orion: Beim Scrollen liegt die Übersicht links nicht mehr über der Tabelle der Anomalien.',
       }],
     ],
   },

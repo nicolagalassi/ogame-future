@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.47.0
+// @version      1.48.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2762,6 +2762,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const waves = all2 ? total2 : Math.min(Math.max(total2 - 1, 0), Math.max(1, Math.round(cost / wholeCost * total2)));
     return { msu: value, cost, whole: all2 ? value : value * wholeCost / cost, waves, total: total2, all: all2 };
   }
+  function prizesOf(r, shipOf, rest = 0) {
+    const one = (n) => ({ min: n, max: n });
+    const out = [];
+    for (const kind of ["metal", "crystal", "deuterium"]) if (r[kind]) out.push({ kind, span: one(r[kind]), msu: msu({ metal: 0, crystal: 0, deuterium: 0, [kind]: r[kind] }) });
+    const kinds = REWARD_KINDS.filter((k) => r[k]?.max);
+    for (const kind of kinds) out.push({ kind, span: r[kind], msu: kind === "ships" ? rest : 0 });
+    if (r.lithium) out.push({ kind: "lithium", span: one(r.lithium), msu: 0 });
+    for (const text of r.rest ?? (kinds.length ? [] : r.other)) {
+      const s = shipOf(text);
+      if (s) {
+        const same = out.find((p) => p.id === s.id);
+        const value = unitsMsu({ [s.id]: s.n });
+        if (same) {
+          same.span = one(same.span.max + s.n);
+          same.msu += value;
+        } else out.push({ kind: "ship", id: s.id, span: one(s.n), msu: value });
+      } else {
+        const m = /^(.*?)\s*([\d.,\s]+)$/.exec(text);
+        const n = Number(m?.[2].replace(/\D/g, "")) || 0;
+        out.push({ kind: "other", name: n ? m[1] : text, span: one(n), msu: 0 });
+      }
+    }
+    return out.map((p, i) => ({ p, i })).sort((a, b) => b.p.msu - a.p.msu || a.i - b.i).map((x) => x.p);
+  }
   function claimedValues(archive, now) {
     var _a;
     const out = {};
@@ -4064,6 +4088,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.48.0",
+      date: "2026-12-25",
+      items: [
+        ["new", {
+          it: "Orion, missioni: la scheda chiusa mostra cosa dà la missione e se è già pronto da ritirare. L’elenco completo si apre passando il mouse o toccando.",
+          en: "Orion, missions: the folded card shows what the mission gives and whether it is ready to collect. Hover or tap for the full list.",
+          fr: "Orion, missions : la carte repliée montre ce que donne la mission et si c’est prêt à récupérer. Survolez ou touchez pour la liste complète.",
+          de: "Orion, Missionen: Die eingeklappte Karte zeigt, was die Mission bringt und ob es schon bereitliegt. Die ganze Liste erscheint beim Darüberfahren oder Antippen."
+        }]
+      ]
+    },
+    {
       version: "1.47.0",
       date: "2026-12-25",
       items: [
@@ -4192,18 +4228,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Dashboard: no more cut texts, numbers all written the same way, and charts you can read on a phone too.",
           fr: "Tableau de bord : plus de textes coupés, des nombres tous écrits de la même façon et des graphiques lisibles aussi sur téléphone.",
           de: "Dashboard: keine abgeschnittenen Texte mehr, einheitlich geschriebene Zahlen und Diagramme, die auch am Handy lesbar sind."
-        }]
-      ]
-    },
-    {
-      version: "1.43.3",
-      date: "2026-12-24",
-      items: [
-        ["fix", {
-          it: "Diario, scheda Orion: scorrendo, il riepilogo a sinistra non finisce più sopra la tabella delle anomalie.",
-          en: "Journal, Orion tab: when you scroll, the summary on the left no longer ends up over the table of anomalies.",
-          fr: "Journal, onglet Orion : en faisant défiler, le résumé à gauche ne passe plus par-dessus le tableau des anomalies.",
-          de: "Tagebuch, Reiter Orion: Beim Scrollen liegt die Übersicht links nicht mehr über der Tabelle der Anomalien."
         }]
       ]
     }
@@ -7919,6 +7943,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Jetzt bereit, Schiffe zum Baupreis: {now} MSU für {cost} Lithium. Die restlichen Wellen werden mit demselben Verhältnis von MSU zu Lithium geschätzt."
     ],
     "orion.nowMsu": ["{v} MSU", 0, 0, 0],
+    "orion.prizeReady": ["ready", "pronto", "prêt", "bereit"],
+    "orion.prizeMaybe": ["possible", "possibile", 0, "möglich"],
+    "orion.prizeReadyHint": ["Ready to collect", "Pronto da ritirare", "Prêt à récupérer", "Bereit zum Einsammeln"],
+    "orion.prizeMaybeHint": ["Possible rewards", "Ricompense possibili", "Récompenses possibles", "Mögliche Belohnungen"],
     "orion.stateEst": ["estimate", "stima", "estimée", "Schätzung"],
     "orion.stateReal": ["real", "vera", "réelle", "echt"],
     "orion.statePart": ["{n}/{of} real", "{n}/{of} vere", "{n}/{of} réelles", "{n}/{of} echt"],
@@ -28505,6 +28533,29 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
 .fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 400 10px/12px Verdana, Arial, sans-serif; }
 .fut-or-tag .fut-or-val small { color: var(--mute); }
 .fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; color: var(--t); }
+.fut-or-prize { display: flex; align-items: center; gap: 9px; height: 40px; max-width: 179px; margin-left: 10px; }
+.anomalyMission.expanded .fut-or-prize { display: none; }
+.fut-or-prize .pic { --k: var(--mute); position: relative; flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--k) 18%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); color: var(--k); }
+.fut-or-prize .pic img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.fut-or-prize .pic > svg { width: 64%; height: 64%; }
+.fut-or-prize .pic.k-metal { --k: ${RES_COLORS.metal}; } .fut-or-prize .pic.k-crystal { --k: ${RES_COLORS.crystal}; } .fut-or-prize .pic.k-deuterium { --k: ${RES_COLORS.deuterium}; }
+.fut-or-prize .pic.k-artifacts { --k: var(--warn); } .fut-or-prize .pic.k-experience { --k: ${RARITY_COLORS[0]}; } .fut-or-prize .pic.k-ships, .fut-or-prize .pic.k-ship { --k: var(--hi); }
+.fut-or-prize .pic.big { width: 38px; height: 38px; border-radius: calc(9px * var(--fut-t-round, 1)); }
+.fut-or-prize .mark { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); color: var(--txt); }
+.fut-or-prize.ready .pic { box-shadow: 0 0 0 1.5px var(--ok); }
+.fut-or-prize.ready .mark { background: var(--ok); color: var(--bg); }
+.fut-or-prize .txt { display: grid; gap: 2px; min-width: 0; }
+.fut-or-prize b { font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--txt); white-space: nowrap; }
+.fut-or-prize .top { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.fut-or-prize .top b { font-size: 19px; line-height: 19px; color: var(--hi); }
+.fut-or-prize .top b.long { font-size: 16px; }
+.fut-or-prize .top small { font-size: 12px; line-height: 14px; color: var(--mute); }
+.fut-or-prize.ready .top small { color: var(--ok); }
+.fut-or-prize .more { display: flex; align-items: center; gap: 3px; }
+.fut-or-prize .more b + .pic, .fut-or-prize .more b + .n { margin-left: 2px; }
+.fut-or-prize .more .n { padding: 0 5px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); }
+@media (hover: hover) and (pointer: fine) { .fut-or-prize .pic.big { transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1); } .fut-or-prize:hover .pic.big { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .fut-or-prize .pic.big { transition: none; } .fut-or-prize:hover .pic.big { transform: none; } }
 .fut-or-tag .fut-or-val .fut-or-about { margin-right: -5px; font: 400 15px/1 Verdana, Arial, sans-serif; color: var(--mute); }
 .fut-or-tag .fut-or-val small .fut-or-state.real { color: var(--ok); }
 .collectWaveRow.fut-or-cwrow { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
@@ -28920,6 +28971,57 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       return wrap;
     };
     const extraOf = (mults, name, mode, cost, waves, r) => r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
+    const prizeName = (p) => p.kind === "ship" ? shipName(p.id, store.get(SHIPS_INFO_KEY, {}), t) : p.kind === "other" ? p.name : p.kind === "lithium" ? t("orion.lithiumBack") : t(p.kind === "metal" || p.kind === "crystal" || p.kind === "deuterium" ? `msg.res.${p.kind}` : `orion.kind.${p.kind}`);
+    const prizePic = (p, big) => {
+      const x = el(doc, "span", `pic k-${p.kind}${big ? " big" : ""}`);
+      const size = big ? 24 : 12;
+      if (p.kind === "ship") {
+        const img = shipIcon(doc, p.id, prizeName(p), "ship");
+        img.removeAttribute("title");
+        img.setAttribute("alt", "");
+        x.append(img);
+      } else if (p.kind === "lithium") x.append(lithiumIcon());
+      else if (p.kind === "other") x.append(icon(doc, "crate", size));
+      else if (p.kind === "metal" || p.kind === "crystal" || p.kind === "deuterium") x.append(svg3(resIconSvg(p.kind, size)));
+      else x.append(icon(doc, KIND_ICON[p.kind], size));
+      return x;
+    };
+    const PRIZE_ROOM = 132;
+    const prizeWidth = (text) => 18 + 3 + 5 + [...text].reduce((w, c) => w + (/[.,]/.test(c) ? 3 : 6), 0);
+    const prizeBox = (list, ready) => {
+      const amount = (p) => p.span.max ? spanText(p.span) : "";
+      const x = el(doc, "span", `fut-or-x fut-or-prize${ready ? " ready" : ""}`);
+      const word = t(ready ? "orion.prizeReady" : "orion.prizeMaybe");
+      const main2 = prizePic(list[0], true);
+      const mark2 = el(doc, "span", "mark");
+      mark2.append(icon(doc, ready ? "check" : "clock", 11));
+      main2.append(mark2);
+      const txt = el(doc, "span", "txt");
+      const top = el(doc, "span", "top");
+      if (amount(list[0])) top.append(el(doc, "b", amount(list[0]).length > 8 ? "long" : "", amount(list[0])));
+      top.append(el(doc, "small", "", word));
+      txt.append(top);
+      const others = list.slice(1);
+      if (others.length) {
+        const more = el(doc, "span", "more");
+        let room = PRIZE_ROOM;
+        let shown3 = 0;
+        for (const p of others) {
+          const need = prizeWidth(amount(p));
+          if (need > room - (shown3 + 1 < others.length ? 24 : 0)) break;
+          room -= need;
+          shown3++;
+          more.append(prizePic(p, false), el(doc, "b", "", amount(p)));
+        }
+        if (shown3 < others.length) more.append(el(doc, "span", "n", `+${others.length - shown3}`));
+        txt.append(more);
+      }
+      x.append(main2, txt);
+      x.title = [`${t(ready ? "orion.prizeReadyHint" : "orion.prizeMaybeHint")}:`, ...list.map((p) => `${prizeName(p)}${amount(p) ? ` ${amount(p)}` : ""}`)].join("\n");
+      x.setAttribute("role", "img");
+      x.setAttribute("aria-label", x.title.replace(/\n/g, ", ").replace(":,", ":"));
+      return x;
+    };
     const strangers = (box, selector, shipOf) => Array.from(box.querySelectorAll(selector)).some((x) => x.querySelector("technology-icon") && !shipOf(`${x.querySelector(".rewardName")?.textContent ?? ""} ${x.querySelector(".rewardAmount")?.textContent ?? ""}`.replace(/\s+/g, " ").trim()));
     const realOf = (card, m, shipOf, claimed) => {
       const ready = m.cost && !strangers(card, ".rewardsCell .rewardLine", shipOf) ? fromWaves(m.rewards, m.cost, m.cost, shipOf) : null;
@@ -29181,6 +29283,12 @@ ${c.x.title}`;
               now.append(x);
               nowCell.append(now);
             }
+          }
+          const side = card.querySelector(".missionActionBar .actionLeft");
+          if (side && shipOf && !side.childElementCount) {
+            const waiting = prizesOf(m.rewards, shipOf);
+            const prizes = waiting.length ? waiting : prizesOf(m.possible, shipOf, Math.max(0, p.msu - msu(m.possible)));
+            if (prizes.length) side.append(prizeBox(prizes, !!waiting.length));
           }
           if (!combat) {
             const waves2 = readMissionWaves(card).map((w, i) => ({ n: m.incoming + i, cap: w ? fleetCapacity(w.ships) : 0 })).filter((w) => w.cap > 0);
