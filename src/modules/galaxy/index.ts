@@ -20,6 +20,7 @@ import { PLAYER_SCORES_KEY, type PlayerScores } from '../../data/player-api';
 import { GALAXY_CSS } from './style';
 import { attachPlayerCard } from '../player-card';
 import { ptreAutoOn, ptreSendGalaxy, teamKeyOf, type PtreDeps } from '../../data/ptre';
+import { osyncGalaxyOn, osyncSendGalaxy, type OsyncDeps } from '../../data/ostats-sync';
 import { GALAXY_IDS_KEY, galaxyPayloads, type GalaxyIds } from '../../engines/ptre-galaxy';
 import { BIG_DEBRIS, BIG_DEBRIS_KEY } from '../marks/side';
 import { el } from '../../core/dom';
@@ -40,6 +41,8 @@ export interface GalaxyOptions {
   onPlayer?: (id: number, name: string) => void;
   /** The team's PTRE: each system the game draws goes to it, only with «Send while playing» on. */
   ptre?: PtreDeps;
+  /** The player's teams on OStats Sync: each system the game draws goes to them, once connected (data/ostats-sync). */
+  ostats?: OsyncDeps;
 }
 
 /**
@@ -49,6 +52,8 @@ export interface GalaxyOptions {
  * inputs alone never trigger a call, so a system's planets never leave under another system's coordinates.
  */
 const ptreSent = new WeakMap<Element, string>();
+/** The same for OStats Sync, which also takes statuses, alliances and debris. */
+const ostatsSent = new WeakMap<Element, string>();
 
 /** Position to mark in the next system drawn ("g:s:p"): the one the side bar or the URL asked for. */
 let highlight = '';
@@ -184,6 +189,22 @@ function remember(o: GalaxyOptions, at: number): void {
   const next = recordSystem(o.store.get<Positions>(POSITIONS_KEY, {}), s.galaxy, s.system, rows, keep, at);
   if (next) o.store.set(POSITIONS_KEY, next);
   sendToPtre(o, s, marks, recent, cards);
+  sendToOstats(o, s, at);
+}
+
+/**
+ * The system the game just drew, to the player's teams on OStats Sync. COMPLIANCE (AGENTS.md §1.3, §1.9): once per
+ * table the game draws, never the player's own planets, only once the player accepted it (osyncGalaxyOn); no timer and
+ * no call to the game.
+ * GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §3 (galaxy sent on its own to an outside service).
+ */
+function sendToOstats(o: GalaxyOptions, s: GalaxySystem, at: number): void {
+  const first = s.rows[0]?.row;
+  if (!o.ostats || !first || !osyncGalaxyOn(o.store)) return;
+  const sig = JSON.stringify([s.galaxy, s.system, s.rows.map((r) => [r.position, r.playerId, r.planetId, r.moonId, r.activity, r.statuses, r.alliance, r.debris])]);
+  if (ostatsSent.get(first) === sig) return;
+  ostatsSent.set(first, sig);
+  void osyncSendGalaxy(o.ostats, s, o.ownPlanetIds, at).catch(() => undefined);
 }
 
 /**

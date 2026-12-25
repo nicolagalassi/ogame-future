@@ -14,7 +14,7 @@ import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
 import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
 import { SPY_SEND_KEY, SPY_SHARED_KEY, type SendTo } from '../messages/spy-table';
-import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_LAST_KEY, OSYNC_ORIGIN, OSYNC_TARGETS_LAST_KEY, type OsyncLast, type OsyncTargetsLast } from '../../data/ostats-sync';
+import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_GALAXY_LAST, OSYNC_GALAXY_OK, type OsyncGalaxyLast, OSYNC_LAST_KEY, OSYNC_ORIGIN, OSYNC_TARGETS_LAST_KEY, type OsyncLast, type OsyncTargetsLast } from '../../data/ostats-sync';
 import { highlights, HL_COLORS, HL_MAX, HL_METRICS, SPY_HIGHLIGHT_KEY, type HlMetric, type Tier } from '../messages/spy-highlight';
 import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, MENU_SIZES, SUMMARY_VIEWS, type MenuSettings, type MenuSize } from '../planet-menu/prefs';
 import { TOTALS_CSS } from '../planet-menu/style';
@@ -858,6 +858,19 @@ export function openSettings(o: SettingsOptions): void {
       });
       box.append(el('span', 'fut-ptre-key', t('osync.on')), drop);
       rows.push(row(t('osync.account'), t('osync.onHint'), box));
+      // Connected before the galaxy went too, under a text that said it did not: one click says yes, then this goes.
+      if (!store.get<boolean>(OSYNC_GALAXY_OK, false)) {
+        const yes = el('button', 'seg', t('osync.galaxyYes'));
+        yes.type = 'button';
+        yes.addEventListener('click', () => {
+          store.set(OSYNC_GALAXY_OK, true);
+          osyncStatus = t('osync.galaxyDone');
+          draw();
+        });
+        const yesBox = el('span', 'control');
+        yesBox.append(yes);
+        rows.push(row(t('osync.galaxy'), t('osync.galaxyHint'), yesBox));
+      }
       // PTRE and OStats are alternatives for the spy table's send button: with both set, the player picks.
       rows.push(row(t('osync.sendTo'), t('osync.sendToHint'), choice<SendTo>([['ptre', 'PTRE'], ['ostats', 'OStats']], store.get<string>(SPY_SEND_KEY, 'ptre') === 'ostats' ? 'ostats' : 'ptre', (v) => {
         store.set(SPY_SEND_KEY, v);
@@ -901,6 +914,15 @@ export function openSettings(o: SettingsOptions): void {
     // The last answer about a player's planets, whatever it said: an empty answer and a format Future does not
     // read look alike in the sheet, here the rows and the field names tell them apart.
     if (connected) {
+      if (store.get<boolean>(OSYNC_GALAXY_OK, false)) {
+        const last = store.get<OsyncGalaxyLast | null>(OSYNC_GALAXY_LAST, null);
+        const line = el('div', 'notes fut-ptre-errors');
+        const when = last && new Date(last.at).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        line.append(el('b', '', t('osync.galaxyLast')), el('p', '', !last ? t('osync.galaxyNone')
+          : last.status >= 200 && last.status < 300 ? t('osync.galaxyLine', { when: when!, system: last.system, n: last.systems, ms: last.took })
+            : t('osync.galaxyFailed', { when: when!, system: last.system, message: [last.status ? `HTTP ${last.status}` : '', last.message].filter(Boolean).join(' · ') || '?' })));
+        rows.push(line);
+      }
       const diag = fold(t('osync.diag'));
       const lastPull = store.get<OsyncLast | null>(OSYNC_LAST_KEY, null);
       const box = el('div', 'notes fut-ptre-errors');

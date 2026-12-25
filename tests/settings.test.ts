@@ -148,6 +148,12 @@ describe('settings window', () => {
     expect(w.root.textContent).toContain('giocatore 8: HTTP 200, 3 righe, 0 pianeti letti.');
     expect(w.root.textContent).toContain('Campi: coords, seen');
     w.seg('PTRE', 'Pulsante di invio nella tabella spiate').click();
+    // Connected before the galaxy went to OStats: one click accepts it, then the row is gone and the last upload shows.
+    expect(w.root.textContent).not.toContain('Ultimo invio della galassia');
+    w.seg('Conferma', 'Galassia ai tuoi team').click();
+    expect(store.get('ostatsSync.galaxyOk', false)).toBe(true);
+    expect(w.root.textContent).not.toContain('Galassia ai tuoi team');
+    expect(w.root.textContent).toContain('Ancora nessuno: apri un sistema in galassia.');
     // Connected: PTRE or OStats for the send button (PTRE by default), and Disconnect.
     expect(w.seg('PTRE', 'Pulsante di invio nella tabella spiate').getAttribute('aria-pressed')).toBe('true');
     w.seg('OStats', 'Pulsante di invio nella tabella spiate').click();

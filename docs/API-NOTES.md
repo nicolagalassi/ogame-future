@@ -180,6 +180,10 @@ Alternativa a PTRE. Contratto condiviso con OGameOne, OGLight, Infinity e AGR:
   dei campi) e mostrata in Impostazioni › OStats, così un formato non letto si distingue da una lista vuota.
 - **Spiata:** `POST ingest/spy-report` `{ universe_code, events: [RawSpyReportEventDto] }`, con `shared: true`
   perché è inviata a mano. Le navi e le difese per id arrivano da `data-raw-fleet` e `data-raw-defense`.
+- **Galassia:** `POST ingest/galaxy-scan` `{ universe_code, events }`, al massimo 500 eventi, a ogni sistema disegnato
+  (`user-browse`). `debris` è `{ total }`; `player_status` sono le classi del gioco (`status_abbr_…`) in ordine
+  alfabetico separate da spazio; una posizione vuota è `player_id: 0`; 60 minuti = nessuna attività. 429 = troppe
+  richieste per sessione (limite non pubblicato): i sistemi partono con il prossimo aperto.
 - **Attività e detriti dei pianeti:** `activity_min` e `moon_activity_min` sono minuti (0 = attivo ora; assente
   o null = non noto). Future li mostra come il gioco: `*` sotto i 15, i minuti fino a 59, niente da 60, `?` se
   non noto. `debris` può essere un numero o una mappa `{ total }`. Se la lettura di OStats è più recente di quella
@@ -201,7 +205,7 @@ Alternativa a PTRE. Contratto condiviso con OGameOne, OGLight, Infinity e AGR:
   - `minute` è il minuto del giorno nel fuso chiesto: senza `timezone` è UTC.
   - `weekday` va da 0 = lunedì a 6 = domenica, come in `weekly`.
   - `activityMinutes` è quello che carica OStatsSync dalla galassia: 0 = attivo, 15–59 = minuti fa, 60 = visto inattivo.
-  - Si riempie solo con l'attività che i team caricano con OStatsSync. Future non ne carica.
+  - Si riempie con l'attività che i team caricano dalla galassia, anche con Future dalla 1.45.0.
   - Future chiede solo al clic su «Orari» nella scheda (`user-sync`). Tiene gli id dei team per un'ora
     (`ostatsSync.teams`; una lista vuota non si tiene) e somma le ore di tutti i team, al massimo tre.
   - OStatsSync carica ogni osservazione in tutti i team di chi la carica (niente `team_id`). Per questo

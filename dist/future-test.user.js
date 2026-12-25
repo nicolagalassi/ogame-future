@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.44.2
+// @version      1.45.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -801,11 +801,12 @@
     "DELETE auth/userscript/self": "disconnecting this device, on the player's click",
     "GET ingest/player-planets": "a player's planets known to the player's teams, when the player opens that player's sheet",
     "POST ingest/spy-report": "one spy report the player chose to send to their teams (the spy table's send button)",
+    "POST ingest/galaxy-scan": "the systems the player opens in the galaxy, to their teams, once each time the game draws one",
     "GET ingest/target-notes": "the target board of the player's teams with its notes, read on the player's click in the side bar's OStats list",
     "GET ingest/team-streams": "which of the player's teams follow this universe (their ids), before a player's hours are read on the player's click",
     [OSYNC_MATRIX_CALL]: "a player's hours of activity as the player's teams saw them, on the player's click in that player's sheet (with the browser's time zone)"
   };
-  var OSTATS_SYNC_BROWSE = /* @__PURE__ */ new Set(["GET ingest/player-planets"]);
+  var OSTATS_SYNC_BROWSE = /* @__PURE__ */ new Set(["GET ingest/player-planets", "POST ingest/galaxy-scan"]);
   var DEVICE_SYNC_BASE = "https://future-sync.ovalue.net/v1/";
   var DEVICE_SYNC_CALLS = { sync: /^POST vault\/[0-9a-f]{32}\/sync$/, wipe: /^DELETE vault\/[0-9a-f]{32}$/ };
   function redactUrl(url) {
@@ -937,6 +938,7 @@
       if (reason === "user-browse" && !OSTATS_SYNC_BROWSE.has(call)) {
         return "Call refused: 'user-browse' reaches only the OStats Sync calls made while playing (OSTATS_SYNC_BROWSE).";
       }
+      if (reason !== "user-browse" && call === "POST ingest/galaxy-scan") return "Call refused: the galaxy goes to OStats only from a system the player opened.";
       if (!this.crossSite) return "Call refused: OStats Sync needs the userscript manager's cross-site request (not in the extension).";
       return null;
     }
@@ -970,6 +972,96 @@
       return new URL(url, this.gameOrigin).origin === new URL(this.gameOrigin).origin;
     }
   };
+
+  // src/data/galaxy.ts
+  var KNOWN = ["vacation", "banned", "longinactive", "inactive", "noob", "strong", "honorableTarget", "outlaw", "admin", "active"];
+  var int = (text) => {
+    const digits = (text ?? "").replace(/[^\d]/g, "");
+    return digits ? Number(digits) : null;
+  };
+  function readDebris(container) {
+    const items = [...container?.querySelectorAll(".debris-content") ?? []];
+    if (!items.length) return null;
+    const [metal, crystal, deuterium] = items.map((li) => int(li.textContent) ?? 0);
+    const d = { metal: metal ?? 0, crystal: crystal ?? 0, deuterium: deuterium ?? 0 };
+    return d.metal + d.crystal + d.deuterium > 0 ? d : null;
+  }
+  function statusesOf(cell) {
+    const found = /* @__PURE__ */ new Set();
+    for (const node of cell?.querySelectorAll('[class*="status_abbr_"]') ?? []) {
+      for (const cls of node.classList) {
+        const s = cls.replace("status_abbr_", "");
+        if (cls.startsWith("status_abbr_") && KNOWN.includes(s)) found.add(s);
+      }
+    }
+    if (found.size > 1) found.delete("active");
+    return KNOWN.filter((s) => found.has(s));
+  }
+  function readActivity(cell) {
+    const a = cell?.querySelector(".activity");
+    if (!a) return null;
+    if (a.classList.contains("minute15")) return "*";
+    const min = int(a.textContent);
+    return min !== null && min > 0 ? min : null;
+  }
+  function rowSystem(row3, position) {
+    const own2 = (g, s, p) => g && s && Number(p) === position ? `${Number(g)}:${Number(s)}` : null;
+    const tip = /\[(\d+):(\d+):(\d+)\]/.exec(row3.querySelector(".galaxyTooltip h1")?.textContent ?? "");
+    const byTip = tip && own2(tip[1], tip[2], tip[3]);
+    if (byTip) return byTip;
+    for (const e of row3.querySelectorAll('[onclick*="system"], [onclick*="sendShips("], a[href*="system="]')) {
+      const text = e.getAttribute("onclick") ?? "";
+      const ship = /sendShips\(\s*\d+,\s*(\d+),\s*(\d+),\s*(\d+)/.exec(text);
+      const field = (k) => new RegExp(`['"]?${k}['"]?\\s*:\\s*['"]?(\\d+)`).exec(text)?.[1];
+      const query = new URLSearchParams((e.getAttribute("href") ?? "").split("?")[1] ?? "");
+      const found = (ship && own2(ship[1], ship[2], ship[3])) ?? own2(field("galaxy"), field("system"), field("position")) ?? own2(query.get("galaxy") ?? "", query.get("system") ?? "", query.get("position") ?? "");
+      if (found) return found;
+    }
+    return null;
+  }
+  function tableSystem(doc) {
+    let system = null;
+    for (const row3 of doc.querySelectorAll("#galaxyContent .galaxyRow.ctContentRow")) {
+      const position = int(row3.querySelector(".cellPosition")?.textContent);
+      const one = position ? rowSystem(row3, position) : null;
+      if (one && system && one !== system) return null;
+      system ?? (system = one);
+    }
+    return system;
+  }
+  function readGalaxy(doc) {
+    const content = doc.getElementById("galaxyContent");
+    if (!content) return null;
+    const table = tableSystem(doc)?.split(":").map(Number);
+    const galaxy = table?.[0] ?? int(doc.getElementById("galaxy_input")?.value);
+    const system = table?.[1] ?? int(doc.getElementById("system_input")?.value);
+    if (!galaxy || !system) return null;
+    const rows = [];
+    for (const row3 of content.querySelectorAll(".galaxyRow.ctContentRow")) {
+      const position = int(row3.querySelector(".cellPosition")?.textContent);
+      if (!position) continue;
+      const nameCell = row3.querySelector(".cellPlayerName");
+      const playerSpan = nameCell?.querySelector(".playerName");
+      const rel = playerSpan?.getAttribute("rel") ?? "";
+      const playerName = playerSpan ? [...playerSpan.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim() : "";
+      rows.push({
+        position,
+        row: row3,
+        planetId: int(row3.querySelector("[data-planet-id]")?.getAttribute("data-planet-id")),
+        planetName: row3.querySelector(".cellPlanetName")?.textContent?.trim() ?? "",
+        moonId: int(row3.querySelector("[data-moon-id]")?.getAttribute("data-moon-id")),
+        playerId: rel.startsWith("player") ? int(rel) : null,
+        playerName,
+        statuses: statusesOf(nameCell ?? null),
+        rank: int(nameCell?.querySelector(".rank a")?.textContent),
+        alliance: [...row3.querySelector(".cellAlliance > span")?.childNodes ?? []].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(),
+        debris: readDebris(row3.querySelector(".cellDebris")),
+        activity: { planet: readActivity(row3.querySelector(".cellPlanet")), moon: readActivity(row3.querySelector(".cellMoon")) }
+      });
+    }
+    return { proven: !!table, galaxy, system, rows, deepDebris: readDebris(doc.getElementById("expeditionDebrisSlotDebrisContainer")) };
+  }
+  var debrisTotal = (d) => d.metal + d.crystal + d.deuterium;
 
   // src/data/ostats-sync.ts
   var OSYNC_TOKEN_KEY = "ostatsSync.token";
@@ -1008,6 +1100,7 @@
       const token = data?.token ?? data?.access_token;
       if (!res.ok || typeof token !== "string" || !token) return { ok: false, message: messageOf(data?.message) || `HTTP ${res.status}` };
       deps.store.set(OSYNC_TOKEN_KEY, token);
+      deps.store.set(OSYNC_GALAXY_OK, true);
       await deps.guard.request(`${OSTATS_SYNC_BASE}me/game-identity`, "user-sync", {
         method: "POST",
         headers: authed(token, JSON_TYPE),
@@ -1023,6 +1116,8 @@
     deps.store.delete(OSYNC_TOKEN_KEY);
     deps.store.delete(OSYNC_PLANETS_AT_KEY);
     deps.store.delete(OSYNC_TEAMS_KEY);
+    deps.store.delete(OSYNC_GALAXY_OK);
+    deps.store.delete(OSYNC_GALAXY_LAST);
     if (token) await deps.guard.request(`${OSTATS_SYNC_BASE}auth/userscript/self`, "user-sync", { method: "DELETE", headers: authed(token) }).catch(() => null);
   }
   function activityOf(min) {
@@ -1270,6 +1365,85 @@
       return { ok: true, message: "" };
     } catch (err) {
       return { ok: false, message: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  var OSYNC_GALAXY_OK = "ostatsSync.galaxyOk";
+  var osyncGalaxyOn = (store) => osyncConnected(store) && store.get(OSYNC_GALAXY_OK, false);
+  var OSYNC_GALAXY_LAST = "ostatsSync.galaxyLast";
+  var SYSTEMS_PER_CALL = 33;
+  var SYSTEMS_WAITING = 99;
+  var minutesOf = (a) => a === "*" ? 0 : a ?? 60;
+  function galaxyEvents(universe, s, own2, at) {
+    const out = [];
+    for (const r of s.rows) {
+      if (r.position < 1 || r.position > 15 || r.statuses.includes("admin")) continue;
+      const base3 = { universe_code: universe, timestamp_iso: new Date(at).toISOString(), coordinates: `${s.galaxy}:${s.system}:${r.position}` };
+      if (!r.planetId && !r.playerId) {
+        out.push({ ...base3, player_id: 0 });
+        continue;
+      }
+      if (!r.planetId || !r.playerId || own2.has(r.planetId)) continue;
+      out.push({
+        ...base3,
+        player_id: r.playerId,
+        player_name: r.playerName,
+        ...r.alliance ? { alliance_tag: r.alliance } : {},
+        ...r.planetName ? { planet_name: r.planetName } : {},
+        has_moon: !!r.moonId,
+        ...r.debris ? { debris: { total: debrisTotal(r.debris) } } : {},
+        player_status: r.statuses.map((x) => `status_abbr_${x}`).sort().join(" "),
+        player_status_known: true,
+        activity_min: minutesOf(r.activity.planet),
+        ...r.moonId ? { moon_activity_min: minutesOf(r.activity.moon) } : {}
+      });
+    }
+    return out;
+  }
+  var queues = /* @__PURE__ */ new WeakMap();
+  async function osyncSendGalaxy(deps, s, own2, at) {
+    const { store, guard } = deps;
+    const universe = osyncUniverse(deps.host);
+    if (!universe || !guard.canReachOstatsSync || !osyncGalaxyOn(store)) return;
+    const events = galaxyEvents(universe, s, own2, at);
+    if (!events.length) return;
+    const q2 = queues.get(store) ?? { busy: false, waiting: /* @__PURE__ */ new Map() };
+    queues.set(store, q2);
+    const system = `${s.galaxy}:${s.system}`;
+    q2.waiting.delete(system);
+    q2.waiting.set(system, events);
+    while (q2.waiting.size > SYSTEMS_WAITING) q2.waiting.delete(q2.waiting.keys().next().value);
+    if (q2.busy) return;
+    q2.busy = true;
+    try {
+      while (q2.waiting.size && osyncGalaxyOn(store)) {
+        const batch = [...q2.waiting].slice(-SYSTEMS_PER_CALL);
+        for (const [k] of batch) q2.waiting.delete(k);
+        const from = performance.now();
+        let status = 0;
+        let message = "";
+        try {
+          const res = await guard.request(`${OSTATS_SYNC_BASE}ingest/galaxy-scan`, "user-browse", {
+            method: "POST",
+            headers: authed(store.get(OSYNC_TOKEN_KEY, ""), JSON_TYPE),
+            body: JSON.stringify({ universe_code: universe, events: batch.flatMap(([, e]) => e) })
+          });
+          status = res.status;
+          if (!res.ok) message = messageOf((await res.json().catch(() => null))?.message);
+        } catch (e) {
+          message = e instanceof Error ? e.message : String(e);
+        }
+        if (!osyncConnected(store)) break;
+        store.set(OSYNC_GALAXY_LAST, { at: deps.now?.() ?? Date.now(), system: batch.at(-1)[0], systems: batch.length, status, took: Math.round(performance.now() - from), message });
+        if (status === 401) store.delete(OSYNC_TOKEN_KEY);
+        else if (status === 0 || status === 408 || status === 429 || status >= 500) {
+          const newer = q2.waiting;
+          q2.waiting = new Map([...batch.filter(([k]) => !newer.has(k)), ...newer]);
+          break;
+        }
+      }
+      if (!osyncConnected(store)) q2.waiting.clear();
+    } finally {
+      q2.busy = false;
     }
   }
 
@@ -3860,6 +4034,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.45.0",
+      date: "2026-12-25",
+      items: [
+        ["new", {
+          it: "OStats: ogni sistema che apri in galassia arriva subito ai tuoi team, mai i tuoi pianeti. Se avevi già collegato OStats, conferma una volta in Impostazioni › Team.",
+          en: "OStats: every system you open in the galaxy goes to your teams at once, never your own planets. If OStats was already connected, confirm once in Settings › Team.",
+          fr: "OStats : chaque système ouvert dans la galaxie part aussitôt vers tes équipes, jamais tes planètes. Si OStats était déjà connecté, confirme une fois dans Paramètres › Équipe.",
+          de: "OStats: Jedes System, das du in der Galaxie öffnest, geht sofort an deine Teams, nie deine Planeten. War OStats schon verbunden, bestätige einmal unter Einstellungen › Team."
+        }]
+      ]
+    },
+    {
       version: "1.44.2",
       date: "2026-12-25",
       items: [
@@ -3976,24 +4162,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "The round stops when all fleet slots are taken, and tells you which planet or moon was next.",
           fr: "Le tour s’arrête quand tous les emplacements de flotte sont occupés et indique quel astre était le suivant.",
           de: "Die Runde hält an, wenn alle Flottenslots belegt sind, und nennt den nächsten Planeten oder Mond."
-        }]
-      ]
-    },
-    {
-      version: "1.41.1",
-      date: "2026-12-24",
-      items: [
-        ["fix", {
-          it: "Flotta: parte sempre quello che vedi. Cambiando risorse, navi o destinazione la flotta si prepara di nuovo, e il deuterio di riserva resta a casa a ogni velocità.",
-          en: "Fleet: what you see is what leaves. Change resources, ships or destination and the fleet is prepared again, and the deuterium reserve stays home at any speed.",
-          fr: "Flotte : ce que vous voyez est ce qui part. Si vous changez ressources, vaisseaux ou destination, la flotte est préparée à nouveau, et la réserve de deutérium reste sur place à toute vitesse.",
-          de: "Flotte: Es startet immer das, was du siehst. Änderst du Rohstoffe, Schiffe oder Ziel, wird die Flotte neu vorbereitet, und die Deuterium-Reserve bleibt bei jedem Tempo zu Hause."
-        }],
-        ["better", {
-          it: "La flotta è pronta subito, anche con Ripeti, e «Ultima» ricorda le ore di stazionamento e di spedizione.",
-          en: "The fleet is ready at once, also with Repeat, and “Last” remembers the holding and expedition hours.",
-          fr: "La flotte est prête tout de suite, aussi avec Répéter, et « Dernière » retient les heures de stationnement et d’expédition.",
-          de: "Die Flotte ist sofort bereit, auch mit Wiederholen, und „Letzte“ merkt sich die Halte- und Expeditionsstunden."
         }]
       ]
     }
@@ -7208,10 +7376,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.section.ptre": ["PTRE", 0, 0, 0],
     "settings.section.ostats": ["OStats", 0, 0, 0],
     "osync.consent": [
-      "OStats Sync (sync.ostats.eu) gathers the data of the teams using it.\nWith this game account connected to your OStats account, a player's sheet also shows the planets your teams saw, asked each time the sheet opens.\nWhen connecting, Future sends OStats the access code, your universe, your nickname and your player id. After that it sends the id of the player whose sheet you open, asks for the team's target board and notes when you click «Bring from OStats» in the OStats list (reading only), asks for a player's hours of activity when you click «Hours» on their sheet (reading only: the day asked and your browser's time zone go with the player's id) and, only when you click the send button in the spy table, that report: player, coordinates, resources, ships and defences. Nothing else: no galaxy, no other reports, not your planets.\nPTRE and OStats are alternatives: with both connected, choose below where the send button goes.\nThe connection stays in this browser, one per device, and is left out of backups.",
-      "OStats Sync (sync.ostats.eu) raccoglie i dati dei team che lo usano.\nCollegando questo account di gioco al tuo account OStats, la scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto, chiesti a ogni apertura della scheda.\nAl collegamento Future invia a OStats il codice di accesso, il tuo universo, il tuo nick e il tuo id giocatore. Dopo invia l'id del giocatore di cui apri la scheda, chiede bacheca bersagli e note del team quando clicchi «Scarica da OStats» nella lista OStats (solo lettura), chiede gli orari di attività di un giocatore quando clicchi «Orari» nella sua scheda (solo lettura: con l'id del giocatore partono il giorno chiesto e il fuso orario del tuo browser) e, solo quando clicchi il pulsante di invio nella tabella spiate, quel rapporto: giocatore, coordinate, risorse, navi e difese. Nient'altro: né galassia, né altri rapporti, né i tuoi pianeti.\nPTRE e OStats sono alternativi: con entrambi collegati scegli qui sotto dove va il pulsante di invio.\nIl collegamento resta in questo browser, uno per dispositivo, e non finisce nei backup.",
-      "OStats Sync (sync.ostats.eu) rassemble les données des équipes qui l’utilisent.\nUne fois ce compte de jeu connecté à votre compte OStats, la fiche d’un joueur affiche aussi les planètes vues par vos équipes, demandées à chaque ouverture de la fiche.\nÀ la connexion, Future envoie à OStats le code d’accès, votre univers, votre pseudo et votre id de joueur. Ensuite il envoie l’id du joueur dont vous ouvrez la fiche, demande le tableau des cibles et les notes de l’équipe quand vous cliquez sur « Récupérer d’OStats » dans la liste OStats (lecture seule), demande les horaires d’activité d’un joueur quand vous cliquez sur « Horaires » dans sa fiche (lecture seule : le jour demandé et le fuseau horaire de votre navigateur partent avec l’id du joueur) et, seulement quand vous cliquez sur le bouton d’envoi du tableau d’espionnage, ce rapport : joueur, coordonnées, ressources, vaisseaux et défenses. Rien d’autre : ni galaxie, ni autres rapports, ni vos planètes.\nPTRE et OStats sont des alternatives : si les deux sont connectés, choisissez ci-dessous où va le bouton d’envoi.\nLa connexion reste dans ce navigateur, une par appareil, et n’entre pas dans les sauvegardes.",
-      "OStats Sync (sync.ostats.eu) sammelt die Daten der Teams, die es nutzen.\nIst dieses Spielkonto mit deinem OStats-Konto verbunden, zeigt das Blatt eines Spielers auch die Planeten, die deine Teams gesehen haben, bei jedem Öffnen des Blatts gefragt.\nBeim Verbinden sendet Future den Zugangscode, dein Universum, deinen Nick und deine Spieler-ID an OStats. Danach die ID des Spielers, dessen Blatt du öffnest, fragt nach Zielbrett und Notizen des Teams, wenn du in der OStats-Liste auf «Von OStats holen» klickst (nur lesen), fragt nach den Aktivitätszeiten eines Spielers, wenn du auf seinem Blatt auf «Zeiten» klickst (nur lesen: mit der Spieler-ID gehen der gefragte Tag und die Zeitzone deines Browsers mit), und nur wenn du in der Spionagetabelle auf Senden klickst diesen Bericht: Spieler, Koordinaten, Rohstoffe, Schiffe und Verteidigung. Sonst nichts: keine Galaxie, keine anderen Berichte, nicht deine Planeten.\nPTRE und OStats sind Alternativen: sind beide verbunden, wähle unten, wohin der Senden-Knopf geht.\nDie Verbindung bleibt in diesem Browser, eine pro Gerät, und kommt nicht in Backups."
+      "OStats Sync (sync.ostats.eu) gathers the data of the teams using it.\nWith this game account connected to your OStats account, a player's sheet also shows the planets your teams saw, asked each time the sheet opens.\nWhen connecting, Future sends OStats the access code, your universe, your nickname and your player id. After that it sends the id of the player whose sheet you open, asks for the team's target board and notes when you click «Bring from OStats» in the OStats list (reading only), asks for a player's hours of activity when you click «Hours» on their sheet (reading only: the day asked and your browser's time zone go with the player's id) and, only when you click the send button in the spy table, that report: player, coordinates, resources, ships and defences. While you play it also sends your teams every system you open in the galaxy: coordinates, players, alliances, status, planets, moons, debris, activity and empty positions. Nothing else: no other reports, not your planets.\nPTRE and OStats are alternatives: with both connected, choose below where the send button goes.\nThe connection stays in this browser, one per device, and is left out of backups.",
+      "OStats Sync (sync.ostats.eu) raccoglie i dati dei team che lo usano.\nCollegando questo account di gioco al tuo account OStats, la scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto, chiesti a ogni apertura della scheda.\nAl collegamento Future invia a OStats il codice di accesso, il tuo universo, il tuo nick e il tuo id giocatore. Dopo invia l'id del giocatore di cui apri la scheda, chiede bacheca bersagli e note del team quando clicchi «Scarica da OStats» nella lista OStats (solo lettura), chiede gli orari di attività di un giocatore quando clicchi «Orari» nella sua scheda (solo lettura: con l'id del giocatore partono il giorno chiesto e il fuso orario del tuo browser) e, solo quando clicchi il pulsante di invio nella tabella spiate, quel rapporto: giocatore, coordinate, risorse, navi e difese. Mentre giochi invia ai tuoi team anche ogni sistema che apri in galassia: coordinate, giocatori, alleanze, stato, pianeti, lune, detriti, attività e posizioni vuote. Nient'altro: né altri rapporti, né i tuoi pianeti.\nPTRE e OStats sono alternativi: con entrambi collegati scegli qui sotto dove va il pulsante di invio.\nIl collegamento resta in questo browser, uno per dispositivo, e non finisce nei backup.",
+      "OStats Sync (sync.ostats.eu) rassemble les données des équipes qui l’utilisent.\nUne fois ce compte de jeu connecté à votre compte OStats, la fiche d’un joueur affiche aussi les planètes vues par vos équipes, demandées à chaque ouverture de la fiche.\nÀ la connexion, Future envoie à OStats le code d’accès, votre univers, votre pseudo et votre id de joueur. Ensuite il envoie l’id du joueur dont vous ouvrez la fiche, demande le tableau des cibles et les notes de l’équipe quand vous cliquez sur « Récupérer d’OStats » dans la liste OStats (lecture seule), demande les horaires d’activité d’un joueur quand vous cliquez sur « Horaires » dans sa fiche (lecture seule : le jour demandé et le fuseau horaire de votre navigateur partent avec l’id du joueur) et, seulement quand vous cliquez sur le bouton d’envoi du tableau d’espionnage, ce rapport : joueur, coordonnées, ressources, vaisseaux et défenses. Pendant que vous jouez, il envoie aussi à vos équipes chaque système que vous ouvrez dans la galaxie : coordonnées, joueurs, alliances, statut, planètes, lunes, débris, activité et positions vides. Rien d’autre : ni autres rapports, ni vos planètes.\nPTRE et OStats sont des alternatives : si les deux sont connectés, choisissez ci-dessous où va le bouton d’envoi.\nLa connexion reste dans ce navigateur, une par appareil, et n’entre pas dans les sauvegardes.",
+      "OStats Sync (sync.ostats.eu) sammelt die Daten der Teams, die es nutzen.\nIst dieses Spielkonto mit deinem OStats-Konto verbunden, zeigt das Blatt eines Spielers auch die Planeten, die deine Teams gesehen haben, bei jedem Öffnen des Blatts gefragt.\nBeim Verbinden sendet Future den Zugangscode, dein Universum, deinen Nick und deine Spieler-ID an OStats. Danach die ID des Spielers, dessen Blatt du öffnest, fragt nach Zielbrett und Notizen des Teams, wenn du in der OStats-Liste auf «Von OStats holen» klickst (nur lesen), fragt nach den Aktivitätszeiten eines Spielers, wenn du auf seinem Blatt auf «Zeiten» klickst (nur lesen: mit der Spieler-ID gehen der gefragte Tag und die Zeitzone deines Browsers mit), und nur wenn du in der Spionagetabelle auf Senden klickst diesen Bericht: Spieler, Koordinaten, Rohstoffe, Schiffe und Verteidigung. Beim Spielen sendet es deinen Teams auch jedes System, das du in der Galaxie öffnest: Koordinaten, Spieler, Allianzen, Status, Planeten, Monde, Trümmer, Aktivität und leere Positionen. Sonst nichts: keine anderen Berichte, nicht deine Planeten.\nPTRE und OStats sind Alternativen: sind beide verbunden, wähle unten, wohin der Senden-Knopf geht.\nDie Verbindung bleibt in diesem Browser, eine pro Gerät, und kommt nicht in Backups."
     ],
     "osync.account": ["OStats account", "Account OStats", "Compte OStats", "OStats-Konto"],
     "osync.offHint": [
@@ -7243,11 +7411,34 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     ],
     "osync.connecting": ["Connecting…", "Collegamento in corso…", "Connexion…", "Verbinde…"],
     "osync.connected": [
-      "Connected. Planets arrive when you open a player's sheet.",
-      "Collegato. I pianeti arrivano quando apri la scheda di un giocatore.",
-      "Connecté. Les planètes arrivent quand vous ouvrez la fiche d’un joueur.",
-      "Verbunden. Die Planeten kommen, wenn du das Blatt eines Spielers öffnest."
+      "Connected. Planets arrive when you open a player's sheet; the galaxy goes when you open a system.",
+      "Collegato. I pianeti arrivano quando apri la scheda di un giocatore; la galassia parte quando apri un sistema.",
+      "Connecté. Les planètes arrivent quand vous ouvrez la fiche d’un joueur ; la galaxie part quand vous ouvrez un système.",
+      "Verbunden. Die Planeten kommen, wenn du das Blatt eines Spielers öffnest; die Galaxie geht raus, wenn du ein System öffnest."
     ],
+    "osync.galaxy": ["Galaxy to your teams", "Galassia ai tuoi team", "Galaxie vers vos équipes", "Galaxie an deine Teams"],
+    "osync.galaxyHint": [
+      "New: every system you open goes to OStats, never your own planets. You connected OStats before this: confirm just once.",
+      "Novità: ogni sistema che apri va su OStats, mai i tuoi pianeti. Avevi collegato OStats prima: confermi una volta sola.",
+      "Nouveau : chaque système que vous ouvrez va sur OStats, jamais vos planètes. Vous aviez connecté OStats avant : confirmez une seule fois.",
+      "Neu: Jedes System, das du öffnest, geht an OStats, nie deine Planeten. Du hattest OStats schon vorher verbunden: einmal bestätigen genügt."
+    ],
+    "osync.galaxyYes": ["Confirm", "Conferma", "Confirmer", "Bestätigen"],
+    "osync.galaxyDone": [
+      "Done: from now on every system you open in the galaxy is sent.",
+      "Fatto: da ora parte ogni sistema che apri in galassia.",
+      "C’est fait : chaque système ouvert dans la galaxie est envoyé.",
+      "Fertig: Ab jetzt wird jedes System gesendet, das du in der Galaxie öffnest."
+    ],
+    "osync.galaxyLast": ["Last galaxy upload to OStats", "Ultimo invio della galassia a OStats", "Dernier envoi de la galaxie à OStats", "Letzte Galaxie-Sendung an OStats"],
+    "osync.galaxyNone": ["None yet: open a system in the galaxy.", "Ancora nessuno: apri un sistema in galassia.", "Aucun encore : ouvrez un système dans la galaxie.", "Noch keine: öffne ein System in der Galaxie."],
+    "osync.galaxyLine": [
+      "{when} · system {system} · systems sent: {n} · answer in {ms} ms",
+      "{when} · sistema {system} · sistemi inviati: {n} · risposta in {ms} ms",
+      "{when} · système {system} · systèmes envoyés : {n} · réponse en {ms} ms",
+      "{when} · System {system} · gesendete Systeme: {n} · Antwort in {ms} ms"
+    ],
+    "osync.galaxyFailed": ["{when} · system {system} · failed: {message}", "{when} · sistema {system} · non riuscito: {message}", "{when} · système {system} · échec : {message}", "{when} · System {system} · fehlgeschlagen: {message}"],
     "osync.failed": ["Connection failed: {message}", "Collegamento non riuscito: {message}", "Échec de la connexion : {message}", "Verbindung fehlgeschlagen: {message}"],
     "osync.noAccount": ["open the game with your account", "apri il gioco con il tuo account", "ouvrez le jeu avec votre compte", "öffne das Spiel mit deinem Konto"],
     "osync.on": ["Connected", "Collegato", "Connecté", "Verbunden"],
@@ -9506,96 +9697,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     const day = end.toLocaleDateString(locale, { day: "numeric", month: "short", ...year });
     return at - now > 31 * 864e5 ? day : `${day} ${time}`;
   }
-
-  // src/data/galaxy.ts
-  var KNOWN = ["vacation", "banned", "longinactive", "inactive", "noob", "strong", "honorableTarget", "outlaw", "admin", "active"];
-  var int = (text) => {
-    const digits = (text ?? "").replace(/[^\d]/g, "");
-    return digits ? Number(digits) : null;
-  };
-  function readDebris(container) {
-    const items = [...container?.querySelectorAll(".debris-content") ?? []];
-    if (!items.length) return null;
-    const [metal, crystal, deuterium] = items.map((li) => int(li.textContent) ?? 0);
-    const d = { metal: metal ?? 0, crystal: crystal ?? 0, deuterium: deuterium ?? 0 };
-    return d.metal + d.crystal + d.deuterium > 0 ? d : null;
-  }
-  function statusesOf(cell) {
-    const found = /* @__PURE__ */ new Set();
-    for (const node of cell?.querySelectorAll('[class*="status_abbr_"]') ?? []) {
-      for (const cls of node.classList) {
-        const s = cls.replace("status_abbr_", "");
-        if (cls.startsWith("status_abbr_") && KNOWN.includes(s)) found.add(s);
-      }
-    }
-    if (found.size > 1) found.delete("active");
-    return KNOWN.filter((s) => found.has(s));
-  }
-  function readActivity(cell) {
-    const a = cell?.querySelector(".activity");
-    if (!a) return null;
-    if (a.classList.contains("minute15")) return "*";
-    const min = int(a.textContent);
-    return min !== null && min > 0 ? min : null;
-  }
-  function rowSystem(row3, position) {
-    const own2 = (g, s, p) => g && s && Number(p) === position ? `${Number(g)}:${Number(s)}` : null;
-    const tip = /\[(\d+):(\d+):(\d+)\]/.exec(row3.querySelector(".galaxyTooltip h1")?.textContent ?? "");
-    const byTip = tip && own2(tip[1], tip[2], tip[3]);
-    if (byTip) return byTip;
-    for (const e of row3.querySelectorAll('[onclick*="system"], [onclick*="sendShips("], a[href*="system="]')) {
-      const text = e.getAttribute("onclick") ?? "";
-      const ship = /sendShips\(\s*\d+,\s*(\d+),\s*(\d+),\s*(\d+)/.exec(text);
-      const field = (k) => new RegExp(`['"]?${k}['"]?\\s*:\\s*['"]?(\\d+)`).exec(text)?.[1];
-      const query = new URLSearchParams((e.getAttribute("href") ?? "").split("?")[1] ?? "");
-      const found = (ship && own2(ship[1], ship[2], ship[3])) ?? own2(field("galaxy"), field("system"), field("position")) ?? own2(query.get("galaxy") ?? "", query.get("system") ?? "", query.get("position") ?? "");
-      if (found) return found;
-    }
-    return null;
-  }
-  function tableSystem(doc) {
-    let system = null;
-    for (const row3 of doc.querySelectorAll("#galaxyContent .galaxyRow.ctContentRow")) {
-      const position = int(row3.querySelector(".cellPosition")?.textContent);
-      const one = position ? rowSystem(row3, position) : null;
-      if (one && system && one !== system) return null;
-      system ?? (system = one);
-    }
-    return system;
-  }
-  function readGalaxy(doc) {
-    const content = doc.getElementById("galaxyContent");
-    if (!content) return null;
-    const table = tableSystem(doc)?.split(":").map(Number);
-    const galaxy = table?.[0] ?? int(doc.getElementById("galaxy_input")?.value);
-    const system = table?.[1] ?? int(doc.getElementById("system_input")?.value);
-    if (!galaxy || !system) return null;
-    const rows = [];
-    for (const row3 of content.querySelectorAll(".galaxyRow.ctContentRow")) {
-      const position = int(row3.querySelector(".cellPosition")?.textContent);
-      if (!position) continue;
-      const nameCell = row3.querySelector(".cellPlayerName");
-      const playerSpan = nameCell?.querySelector(".playerName");
-      const rel = playerSpan?.getAttribute("rel") ?? "";
-      const playerName = playerSpan ? [...playerSpan.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim() : "";
-      rows.push({
-        position,
-        row: row3,
-        planetId: int(row3.querySelector("[data-planet-id]")?.getAttribute("data-planet-id")),
-        planetName: row3.querySelector(".cellPlanetName")?.textContent?.trim() ?? "",
-        moonId: int(row3.querySelector("[data-moon-id]")?.getAttribute("data-moon-id")),
-        playerId: rel.startsWith("player") ? int(rel) : null,
-        playerName,
-        statuses: statusesOf(nameCell ?? null),
-        rank: int(nameCell?.querySelector(".rank a")?.textContent),
-        alliance: [...row3.querySelector(".cellAlliance > span")?.childNodes ?? []].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(),
-        debris: readDebris(row3.querySelector(".cellDebris")),
-        activity: { planet: readActivity(row3.querySelector(".cellPlanet")), moon: readActivity(row3.querySelector(".cellMoon")) }
-      });
-    }
-    return { proven: !!table, galaxy, system, rows, deepDebris: readDebris(doc.getElementById("expeditionDebrisSlotDebrisContainer")) };
-  }
-  var debrisTotal = (d) => d.metal + d.crystal + d.deuterium;
 
   // src/data/player-api.ts
   var PLAYER_SCORES_KEY = "galaxy.players";
@@ -12059,6 +12160,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   // src/modules/galaxy/index.ts
   var TARGETS_KEY = "galaxy.targets";
   var ptreSent = /* @__PURE__ */ new WeakMap();
+  var ostatsSent = /* @__PURE__ */ new WeakMap();
   var highlight = "";
   function highlightPosition(coords) {
     highlight = coords;
@@ -12161,6 +12263,15 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const next = recordSystem(o.store.get(POSITIONS_KEY, {}), s.galaxy, s.system, rows, keep, at);
     if (next) o.store.set(POSITIONS_KEY, next);
     sendToPtre(o, s, marks, recent, cards);
+    sendToOstats(o, s, at);
+  }
+  function sendToOstats(o, s, at) {
+    const first2 = s.rows[0]?.row;
+    if (!o.ostats || !first2 || !osyncGalaxyOn(o.store)) return;
+    const sig = JSON.stringify([s.galaxy, s.system, s.rows.map((r) => [r.position, r.playerId, r.planetId, r.moonId, r.activity, r.statuses, r.alliance, r.debris])]);
+    if (ostatsSent.get(first2) === sig) return;
+    ostatsSent.set(first2, sig);
+    void osyncSendGalaxy(o.ostats, s, o.ownPlanetIds, at).catch(() => void 0);
   }
   function sendToPtre(o, s, marks, recent, cards) {
     const first2 = s.rows[0]?.row;
@@ -17082,10 +17193,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return list.filter((s) => (plan2[String(s.target)]?.length ?? 0) > 0 && s.arriveAt > seenAtOf(s.target));
   }
   var norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  function pruneByQueues(plan2, queues) {
+  function pruneByQueues(plan2, queues2) {
     let changed = false;
     const started = [];
-    for (const [body, items] of Object.entries(queues)) for (const q2 of items) if (q2.level > 0 && q2.name) started.push({ body, name: norm(q2.name), level: q2.level });
+    for (const [body, items] of Object.entries(queues2)) for (const q2 of items) if (q2.level > 0 && q2.name) started.push({ body, name: norm(q2.name), level: q2.level });
     const next = {};
     for (const [key2, list] of Object.entries(plan2)) {
       const kept = list.filter((item) => {
@@ -17275,7 +17386,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     for (const s of sent) out[String(s.id)] = Math.max(0, (out[String(s.id)] ?? 0) - (Number(s.number) || 0));
     return out;
   }
-  function bodyRows(snapshot, entries, now, queues = null) {
+  function bodyRows(snapshot, entries, now, queues2 = null) {
     if (!snapshot) return [];
     const byId = new Map(snapshot.bodies.map((b) => [b.id, b]));
     const rows = [];
@@ -17303,7 +17414,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
           hoursToFull: { metal: toFull("metal"), crystal: toFull("crystal"), deuterium: toFull("deuterium") },
           ageMinutes: Math.max(0, Math.floor((now - body.resourcesAt) / 6e4)),
           mines: { metal: body.levels["1"] ?? 0, crystal: body.levels["2"] ?? 0, deuterium: body.levels["3"] ?? 0 },
-          idle: type !== "planet" ? null : queues ? !activeItems(queues.bodies[String(body.id)], now).some((i) => i.kind === "building" || i.kind === "lfbuilding") : !entry.construction.planet
+          idle: type !== "planet" ? null : queues2 ? !activeItems(queues2.bodies[String(body.id)], now).some((i) => i.kind === "building" || i.kind === "lfbuilding") : !entry.construction.planet
         });
       }
     }
@@ -21099,6 +21210,18 @@ input.field { width: 190px; }
         });
         box.append(el4("span", "fut-ptre-key", t("osync.on")), drop);
         rows.push(row3(t("osync.account"), t("osync.onHint"), box));
+        if (!store.get(OSYNC_GALAXY_OK, false)) {
+          const yes = el4("button", "seg", t("osync.galaxyYes"));
+          yes.type = "button";
+          yes.addEventListener("click", () => {
+            store.set(OSYNC_GALAXY_OK, true);
+            osyncStatus = t("osync.galaxyDone");
+            draw();
+          });
+          const yesBox = el4("span", "control");
+          yesBox.append(yes);
+          rows.push(row3(t("osync.galaxy"), t("osync.galaxyHint"), yesBox));
+        }
         rows.push(row3(t("osync.sendTo"), t("osync.sendToHint"), choice([["ptre", "PTRE"], ["ostats", "OStats"]], store.get(SPY_SEND_KEY, "ptre") === "ostats" ? "ostats" : "ptre", (v) => {
           store.set(SPY_SEND_KEY, v);
           o.onMailChange?.();
@@ -21138,6 +21261,13 @@ input.field { width: 190px; }
       st.setAttribute("role", "status");
       rows.push(st);
       if (connected) {
+        if (store.get(OSYNC_GALAXY_OK, false)) {
+          const last2 = store.get(OSYNC_GALAXY_LAST, null);
+          const line = el4("div", "notes fut-ptre-errors");
+          const when = last2 && new Date(last2.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+          line.append(el4("b", "", t("osync.galaxyLast")), el4("p", "", !last2 ? t("osync.galaxyNone") : last2.status >= 200 && last2.status < 300 ? t("osync.galaxyLine", { when, system: last2.system, n: last2.systems, ms: last2.took }) : t("osync.galaxyFailed", { when, system: last2.system, message: [last2.status ? `HTTP ${last2.status}` : "", last2.message].filter(Boolean).join(" · ") || "?" })));
+          rows.push(line);
+        }
         const diag = fold2(t("osync.diag"));
         const lastPull = store.get(OSYNC_LAST_KEY, null);
         const box2 = el4("div", "notes fut-ptre-errors");
@@ -29246,7 +29376,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     });
     window.addEventListener("beforeunload", () => saver.saveNow());
     const bodyIds = readPlanetList(document).flatMap((e) => [e.planetId, e.moonId]).filter((id) => id !== null);
-    let queues = store.get(QUEUES_KEY, null);
+    let queues2 = store.get(QUEUES_KEY, null);
     const serverOffset = clockOffset(document, Date.now());
     const seenMove = readPlanetMove(document);
     const moves = recordPlanetMove(store.get(PLANET_MOVES_KEY, {}), seenMove, Date.now() + serverOffset);
@@ -29281,10 +29411,10 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         if (lf.status === "rejected") recordError("load.lifeforms", lf.reason);
         if (account.status === "fulfilled") snapshot = account.value;
         else recordError("load.account", account.reason);
-        if (queue.status === "fulfilled") queues = queue.value;
+        if (queue.status === "fulfilled") queues2 = queue.value;
         else recordError("load.queues", queue.reason);
       };
-      if (snapshot && queues) bootLate = boot.then(landed);
+      if (snapshot && queues2) bootLate = boot.then(landed);
       else landed(await boot);
     } finally {
       endSyncPass = syncDue(gm, Date.now()) ? guard.openSyncPass() : null;
@@ -29298,10 +29428,10 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     pageResources();
     if (bodyId) store.set(VISITED_KEY, markVisited(store.get(VISITED_KEY, {}), bodyId, Date.now()));
     const pruneQueued = () => {
-      if (!queues) return;
-      const pruned = pruneByQueues(store.get(PLAN_KEY, {}), queues.bodies);
+      if (!queues2) return;
+      const pruned = pruneByQueues(store.get(PLAN_KEY, {}), queues2.bodies);
       if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
-      const released = releaseQueued(store.get(QUEUED_KEY, {}), { queues });
+      const released = releaseQueued(store.get(QUEUED_KEY, {}), { queues: queues2 });
       if (released.changed) store.set(QUEUED_KEY, released.queued);
     };
     pruneQueued();
@@ -29503,7 +29633,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           reminder: moveReminder(v.planetId, v.move, v.name, t, Date.now() + serverOffset)
         })),
         moveBell: (r) => moveBell(document, store, t, r, "fut-bell"),
-        queues,
+        queues: queues2,
         names: techNames,
         lfSlots,
         lfLevels: store.get(LF_LEVELS_KEY, null),
@@ -29578,7 +29708,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         doc: document,
         entries,
         snapshot,
-        queues,
+        queues: queues2,
         visits: store.get(VISITED_KEY, {}),
         flying: flyingTotal(store.get(FLIGHTS_KEY, null), Date.now()),
         events: eventsByBody(store.get(EVENTS_KEY, null)?.list ?? [], Date.now(), ownPlaces(entries)),
@@ -29610,7 +29740,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
               fetchImportExport({ guard, store }, "user-sync").then((state) => markMerchant(document, state)),
               syncEventsOnUserClick(eventDeps)
             ]);
-            if (queue.status === "fulfilled") queues = queue.value;
+            if (queue.status === "fulfilled") queues2 = queue.value;
             if (account.status === "rejected") {
               recordError("sync.account", account.reason);
               return false;
@@ -29887,7 +30017,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     });
     if (isGalaxyPage(document)) safely("galaxy", () => {
       const ownPlanetIds = new Set(readPlanetList(document).flatMap((e) => e.planetId ? [e.planetId] : []));
-      watchGalaxy({ doc: document, store, guard, ownPlanetIds, locale, t, ptre: ptreDeps, onSystem: galaxyDrawn, onPlayer: (id) => openSide(side, { player: id }) });
+      watchGalaxy({ doc: document, store, guard, ownPlanetIds, locale, t, ptre: ptreDeps, ostats: { guard, store, host: location.host }, onSystem: galaxyDrawn, onPlayer: (id) => openSide(side, { player: id }) });
       const arrow = (key2) => () => document.querySelector(`#galaxycomponent .galaxy_icons[onclick*="'${key2}'"]`)?.click();
       registerActions(document, store, t, { "galaxy.left": arrow("ArrowLeft"), "galaxy.right": arrow("ArrowRight"), "galaxy.down": arrow("ArrowDown"), "galaxy.up": arrow("ArrowUp") });
     });

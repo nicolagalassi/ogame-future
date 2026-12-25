@@ -12,7 +12,9 @@ import { SPY_BOARD_KEY, type SpyEntry } from '../src/engines/raids';
 import { mountSpyPanel, SPY_SEND_KEY, sendTarget } from '../src/modules/messages/spy-table';
 import {
   normalCode, OSYNC_LAST_KEY, OSYNC_TEAMS_KEY, osyncHours, parseOsyncMatrix, parseOsyncTeams, OSYNC_TARGETS_LAST_KEY, osyncTargets, parseOsyncTargets, OSYNC_PLANETS_AT_KEY, OSYNC_PULLS_KEY, OSYNC_SENT_KEY, OSYNC_TOKEN_KEY, osyncConnect, osyncConnectUrl, osyncDisconnect, osyncPlayerPlanets, osyncSendSpy, osyncUniverse, parseOsyncPlanets, spyEvent,
+  galaxyEvents, OSYNC_GALAXY_LAST, OSYNC_GALAXY_OK, osyncSendGalaxy, type OsyncGalaxyLast,
 } from '../src/data/ostats-sync';
+import type { GalaxyRow } from '../src/data/galaxy';
 
 const GAME = 'https://s808-en.ogame.gameforge.com';
 const HOST = 's808-en.ogame.gameforge.com';
@@ -42,7 +44,7 @@ describe('OStats Sync in the guard', () => {
     expect(cross).toHaveBeenCalledTimes(3);
     expect(cross.mock.calls[0]![1]).toMatchObject({ credentials: 'omit' });
     expect(fetchImpl).not.toHaveBeenCalled();
-    // Not listed (upload of planets, galaxy), wrong way, or on its own: refused.
+    // Not listed (upload of planets), wrong way (the galaxy goes only from a system the player opened), or on its own: refused.
     await expect(guard.request(`${API}ingest/player-planets`, 'user-sync', { method: 'POST' })).rejects.toBeInstanceOf(GuardError);
     await expect(guard.request(`${API}ingest/galaxy-scan`, 'user-sync', { method: 'POST' })).rejects.toBeInstanceOf(GuardError);
     // The planets may also go from the sheet's «Update» click; never on their own at page load.
@@ -412,5 +414,104 @@ describe('a player\'s hours (activity matrix)', () => {
     const down = setup((url) => (url.includes('team-streams') ? new Response(JSON.stringify({ streams: [{ teamId: TEAM }] })) : new Response('oops', { status: 500 })));
     down.store.set(OSYNC_TOKEN_KEY, 'oo_x');
     expect(await osyncHours(down.deps, 5, 'all')).toEqual({ hours: null, message: 'HTTP 500' });
+  });
+});
+
+describe('the galaxy the player opens, to the teams', () => {
+  const at = Date.UTC(2026, 11, 25, 10);
+  const slot = (position: number, over: Partial<GalaxyRow> = {}): GalaxyRow => ({
+    position, row: document.createElement('div'), planetId: 1000 + position, planetName: 'Colonia', moonId: null, playerId: 7, playerName: 'Vega', statuses: ['active'],
+    rank: 5, alliance: '', debris: null, activity: { planet: null, moon: null }, ...over,
+  });
+  const empty = { planetId: null, playerId: null, playerName: '', planetName: '', statuses: [] };
+  const sys = (system: number, rows = [slot(4)]) => ({ galaxy: 1, system, rows });
+  const ready = (answer?: (url: string, init: RequestInit) => Response) => {
+    const s = setup(answer);
+    s.store.set(OSYNC_TOKEN_KEY, 'oo_x');
+    s.store.set(OSYNC_GALAXY_OK, true);
+    return s;
+  };
+  const systemsOf = (init: unknown) => [...new Set((JSON.parse(String((init as RequestInit).body)).events as { coordinates: string }[]).map((e) => e.coordinates.split(':')[1]))];
+
+  it('says every position as OStats reads it, never the player\'s own planets', () => {
+    const rows = [
+      slot(1, empty),
+      slot(4, { statuses: ['vacation', 'inactive'], alliance: 'DTM', moonId: 42, debris: { metal: 100, crystal: 50, deuterium: 5 }, activity: { planet: '*', moon: 33 } }),
+      slot(5, { planetId: 71 }),
+      slot(6, { playerId: null }),
+      slot(7, { statuses: ['admin'] }),
+      slot(8),
+      slot(16, empty),
+    ];
+    const base = { universe_code: 's808-en', timestamp_iso: '2026-12-25T10:00:00.000Z' };
+    expect(galaxyEvents('s808-en', { galaxy: 1, system: 300, rows }, new Set([71]), at)).toEqual([
+      { ...base, coordinates: '1:300:1', player_id: 0 },
+      { ...base, coordinates: '1:300:4', player_id: 7, player_name: 'Vega', alliance_tag: 'DTM', planet_name: 'Colonia', has_moon: true, debris: { total: 155 }, player_status: 'status_abbr_inactive status_abbr_vacation', player_status_known: true, activity_min: 0, moon_activity_min: 33 },
+      { ...base, coordinates: '1:300:8', player_id: 7, player_name: 'Vega', planet_name: 'Colonia', has_moon: false, player_status: 'status_abbr_active', player_status_known: true, activity_min: 60 },
+    ]);
+  });
+
+  it('nothing goes before the player accepts it: not connected, or connected when the text said «no galaxy»', async () => {
+    const { deps, cross, store } = setup(() => new Response('{"token":"oo_x"}'));
+    await osyncSendGalaxy(deps, sys(300), new Set(), at);
+    store.set(OSYNC_TOKEN_KEY, 'oo_x');
+    await osyncSendGalaxy(deps, sys(300), new Set(), at);
+    expect(cross).not.toHaveBeenCalled();
+    // Connecting now, under the new text, accepts it; disconnecting takes it back.
+    await osyncConnect(deps, 'good_code', { nick: 'Me', playerId: 1 });
+    expect(store.get(OSYNC_GALAXY_OK, false)).toBe(true);
+    await osyncDisconnect(deps);
+    expect(store.get(OSYNC_GALAXY_OK, false)).toBe(false);
+  });
+
+  it('the first system leaves at once; those opened while it is under way go together in one call', async () => {
+    const open: (() => void)[] = [];
+    const { deps, cross, store } = ready(() => new Promise<Response>((r) => open.push(() => r(new Response('{}')))) as unknown as Response);
+    const first = osyncSendGalaxy(deps, sys(300), new Set(), at);
+    expect(cross).toHaveBeenCalledTimes(1);
+    for (let i = 301; i <= 310; i++) void osyncSendGalaxy(deps, sys(i), new Set(), at);
+    void osyncSendGalaxy(deps, sys(305, [slot(4), slot(5)]), new Set(), at + 1);
+    expect(cross).toHaveBeenCalledTimes(1);
+    open[0]!();
+    await vi.waitFor(() => expect(cross).toHaveBeenCalledTimes(2));
+    // Each once; the one opened again in its newer reading.
+    expect(systemsOf(cross.mock.calls[1]![1])).toHaveLength(10);
+    expect(JSON.parse(String(cross.mock.calls[1]![1]!.body)).events).toHaveLength(11);
+    open[1]!();
+    await first;
+    expect(cross).toHaveBeenCalledTimes(2);
+    expect(store.get<OsyncGalaxyLast | null>(OSYNC_GALAXY_LAST, null)).toMatchObject({ system: '1:305', systems: 10, status: 200 });
+  });
+
+  it('what OStats could not take goes with the next system, what it refuses does not, a revoked token stops', async () => {
+    let status = 429;
+    const { deps, cross, store } = ready(() => new Response('{"message":"slow down"}', { status }));
+    await osyncSendGalaxy(deps, sys(300), new Set(), at);
+    expect(cross).toHaveBeenCalledTimes(1);
+    expect(store.get<OsyncGalaxyLast | null>(OSYNC_GALAXY_LAST, null)).toMatchObject({ status: 429, message: 'slow down' });
+    status = 200;
+    await osyncSendGalaxy(deps, sys(301), new Set(), at);
+    expect(systemsOf(cross.mock.calls[1]![1])).toEqual(['300', '301']);
+    status = 400;
+    await osyncSendGalaxy(deps, sys(302), new Set(), at);
+    status = 401;
+    await osyncSendGalaxy(deps, sys(303), new Set(), at);
+    expect(systemsOf(cross.mock.calls[3]![1])).toEqual(['303']);
+    await osyncSendGalaxy(deps, sys(304), new Set(), at);
+    expect(cross).toHaveBeenCalledTimes(4);
+  });
+
+  it('never more than 500 events a call, however many systems wait', async () => {
+    let status = 503;
+    const { deps, cross } = ready(() => new Response('{}', { status }));
+    const full = Array.from({ length: 15 }, (_, i) => slot(i + 1));
+    for (let i = 1; i <= 120; i++) await osyncSendGalaxy(deps, sys(i, full), new Set(), at);
+    status = 200;
+    cross.mockClear();
+    await osyncSendGalaxy(deps, sys(121, full), new Set(), at);
+    const sizes = cross.mock.calls.map(([, init]) => JSON.parse(String(init!.body)).events.length);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(500);
+    expect(sizes.reduce((a, b) => a + b, 0)).toBe(99 * 15);
+    expect(systemsOf(cross.mock.calls[0]![1])).toContain('121');
   });
 });

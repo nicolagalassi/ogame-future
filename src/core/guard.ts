@@ -25,7 +25,9 @@
  *   when the player opens that player's sheet ('user-browse', not again within two minutes, data/ostats-sync) or
  *   clicks the sheet's «Update» ('user-sync'); the teams' target notes only from the click in the side bar's
  *   OStats list ('user-sync', read only); a player's hours of activity (with the ids of the player's teams on
- *   this universe) only from the click on the sheet's «Hours» ('user-sync', read only). OStats answers without CORS, so these calls go through the
+ *   this universe) only from the click on the sheet's «Hours» ('user-sync', read only); each system the game
+ *   draws in the galaxy, without the player's own planets ('user-browse', data/ostats-sync), once the player accepted
+ *   it: by connecting after reading so, or with one click for a connection older than that. OStats answers without CORS, so these calls go through the
  *   userscript manager's GM_xmlhttpRequest with `anonymous` (no cookies of any site), built here.
  * - The third outside address is Future's own sync server (DEVICE_SYNC_BASE), only once the player turned
  *   sync on with a code (data/device-sync): one vault's sync started by the page load ('page-load', at most every
@@ -81,12 +83,13 @@ export const OSTATS_SYNC_CALLS: Record<string, string> = {
   'DELETE auth/userscript/self': 'disconnecting this device, on the player\'s click',
   'GET ingest/player-planets': "a player's planets known to the player's teams, when the player opens that player's sheet",
   'POST ingest/spy-report': 'one spy report the player chose to send to their teams (the spy table\'s send button)',
+  'POST ingest/galaxy-scan': 'the systems the player opens in the galaxy, to their teams, once each time the game draws one',
   'GET ingest/target-notes': "the target board of the player's teams with its notes, read on the player's click in the side bar's OStats list",
   'GET ingest/team-streams': "which of the player's teams follow this universe (their ids), before a player's hours are read on the player's click",
   [OSYNC_MATRIX_CALL]: "a player's hours of activity as the player's teams saw them, on the player's click in that player's sheet (with the browser's time zone)",
 };
 /** The OStats Sync calls made while the player plays ('user-browse'), never from a timer. */
-export const OSTATS_SYNC_BROWSE = new Set(['GET ingest/player-planets']);
+export const OSTATS_SYNC_BROWSE = new Set(['GET ingest/player-planets', 'POST ingest/galaxy-scan']);
 
 /** Future's own sync server (sync/worker.ts): the vault of the player's devices, encrypted on the device. */
 export const DEVICE_SYNC_BASE = 'https://future-sync.ovalue.net/v1/';
@@ -279,6 +282,7 @@ export class NetworkGuard {
     if (reason === 'user-browse' && !OSTATS_SYNC_BROWSE.has(call)) {
       return "Call refused: 'user-browse' reaches only the OStats Sync calls made while playing (OSTATS_SYNC_BROWSE).";
     }
+    if (reason !== 'user-browse' && call === 'POST ingest/galaxy-scan') return 'Call refused: the galaxy goes to OStats only from a system the player opened.';
     if (!this.crossSite) return 'Call refused: OStats Sync needs the userscript manager\'s cross-site request (not in the extension).';
     return null;
   }
