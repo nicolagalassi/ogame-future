@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.46.1',
+    date: '2026-12-25',
+    items: [
+      ['fix', {
+        it: 'Diagnostica: su Firefox cambiare pagina non lascia più errori finti, e una lettura fallita dice se eri offline.',
+        en: 'Diagnostics: on Firefox changing page no longer leaves false errors, and a failed read says whether you were offline.',
+        fr: 'Diagnostic : sur Firefox, changer de page ne laisse plus de fausses erreurs, et une lecture échouée indique si tu étais hors ligne.',
+        de: 'Diagnose: In Firefox hinterlässt ein Seitenwechsel keine falschen Fehler mehr, und ein gescheiterter Abruf zeigt, ob du offline warst.',
+      }],
+    ],
+  },
+  {
     version: '1.46.0',
     date: '2026-12-25',
     items: [
@@ -138,18 +150,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Merchant: while the import/export offer is waiting, its button in the menu has a light blue outline and stands out.',
         fr: 'Marchand : quand l’offre d’import/export est disponible, son bouton dans le menu a un contour bleu clair et se remarque tout de suite.',
         de: 'Händler: Solange das Import/Export-Angebot wartet, hat der Knopf im Menü einen hellblauen Rahmen und fällt sofort auf.',
-      }],
-    ],
-  },
-  {
-    version: '1.43.1',
-    date: '2026-12-24',
-    items: [
-      ['fix', {
-        it: 'Pagina flotta: le spiegazioni dei tasti non finiscono più dietro «Ripeti» e «Salta».',
-        en: 'Fleet page: the explanations of the buttons no longer end up behind «Repeat» and «Skip».',
-        fr: 'Page flotte : les explications des boutons ne passent plus derrière « Répéter » et « Sauter ».',
-        de: 'Flottenseite: Die Erklärungen der Knöpfe verschwinden nicht mehr hinter «Wiederholen» und «Auslassen».',
       }],
     ],
   },
