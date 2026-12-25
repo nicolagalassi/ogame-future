@@ -246,6 +246,45 @@ describe('the spy table\'s send button: PTRE or OStats', () => {
     expect(button()!.title).toBe('Inviato a OStats');
     expect(ptre).not.toHaveBeenCalled();
   });
+
+  it('a send changes its own button only: the table is never redrawn, not even while it waits or when it fails', async () => {
+    document.body.innerHTML = '<div data-subtab-id="20" class="active"></div><div id="messages"><div class="messagesHolder"></div></div>';
+    const store = new Store(new MemoryStore(), 'one-button');
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    store.set(SPY_BOARD_KEY, Object.fromEntries(['7001', '7002'].map((id, i) => [id, entry({ id, key: `1:47${i}:5`, coords: `1:47${i}:5`, apiKey: `sr-en-808-${id}` })])));
+    const answers: ((r: { ok: boolean; message: string }) => void)[] = [];
+    const ostats = vi.fn(() => new Promise<{ ok: boolean; message: string }>((r) => answers.push(r)));
+    const o = { doc: document, store, t: translator('it'), locale: 'it', now: () => 61_000, spy: { bases: [], researches: {}, classId: 0, server: 's808-en', lang: 'it', ostats } };
+    mountSpyPanel(o);
+    const panel = document.getElementById('fut-spypanel')!;
+    const [a, b] = [...panel.querySelectorAll<HTMLButtonElement>('.fut-sp-ptre')] as [HTMLButtonElement, HTMLButtonElement];
+    const idOf = (x: HTMLElement) => x.dataset.focus!.replace('ptre-', '');
+    a.click();
+    a.click();
+    b.click();
+    // The second report leaves while the first still waits; a double click sends once.
+    expect(ostats).toHaveBeenCalledTimes(2);
+    expect(a.getAttribute('aria-busy')).toBe('true');
+    store.set(OSYNC_SENT_KEY, { [idOf(a)]: 1 });
+    answers[0]!({ ok: true, message: '' });
+    await vi.waitFor(() => expect(a.classList.contains('ok')).toBe(true));
+    expect(a.hasAttribute('aria-busy')).toBe(false);
+    answers[1]!({ ok: false, message: 'timeout' });
+    await vi.waitFor(() => expect(b.classList.contains('bad')).toBe(true));
+    expect(b.title).toContain('timeout');
+    mountSpyPanel(o);
+    expect(document.getElementById('fut-spypanel')).toBe(panel);
+    expect(a.isConnected && b.isConnected).toBe(true);
+    // Redrawn while a report is on its way: the answer reaches the button now in the page.
+    b.click();
+    mountSpyPanel({ ...o, now: () => 200_000 });
+    const again = [...document.querySelectorAll<HTMLButtonElement>('.fut-sp-ptre')].find((x) => x.dataset.focus === b.dataset.focus)!;
+    expect(again).not.toBe(b);
+    expect(again.getAttribute('aria-busy')).toBe('true');
+    store.set(OSYNC_SENT_KEY, { '7001': 1, '7002': 2 });
+    answers[2]!({ ok: true, message: '' });
+    await vi.waitFor(() => expect(again.classList.contains('ok')).toBe(true));
+  });
 });
 
 describe('the teams\' target board with its notes', () => {
@@ -342,6 +381,17 @@ describe('a player\'s hours (activity matrix)', () => {
     // Disconnecting forgets the teams too.
     await osyncDisconnect(deps);
     expect(store.get(OSYNC_TEAMS_KEY, null)).toBeNull();
+  });
+
+  it('asks every team at once, not one after the other', async () => {
+    const other = '00000000-0000-4000-8000-000000000001';
+    const open: (() => void)[] = [];
+    const { deps, store } = setup((url) => (url.includes('team-streams') ? new Response(JSON.stringify({ streams: [{ teamId: TEAM }, { teamId: other }] })) : (new Promise<Response>((r) => open.push(() => r(new Response(JSON.stringify({ coverageDays: 1, bodies: [] }))))) as unknown as Response)));
+    store.set(OSYNC_TOKEN_KEY, 'oo_x');
+    const asked = osyncHours(deps, 5, 'all');
+    await vi.waitFor(() => expect(open).toHaveLength(2));
+    open.forEach((f) => f());
+    expect((await asked).hours?.days).toBe(1);
   });
 
   it('says why nothing came: not connected, no team on this universe, a refused token (forgotten)', async () => {

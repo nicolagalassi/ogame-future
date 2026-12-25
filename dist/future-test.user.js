@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.44.1
+// @version      1.44.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1203,8 +1203,8 @@
       let out = null;
       let failed = "";
       const looks = /* @__PURE__ */ new Set();
-      for (const team of teams) {
-        const r = await get(`${OSTATS_SYNC_BASE}userscript/intel/teams/${team}/players/${playerId}/activity-matrix?${params}`);
+      const answers = await Promise.all(teams.map((team) => get(`${OSTATS_SYNC_BASE}userscript/intel/teams/${team}/players/${playerId}/activity-matrix?${params}`)));
+      for (const r of answers) {
         const one = r.status === 200 ? parseOsyncMatrix(r.data, looks) : null;
         if (r.status === 401) return { hours: null, message: "no-token" };
         if (!one) {
@@ -3860,6 +3860,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.44.2",
+      date: "2026-12-25",
+      items: [
+        ["better", {
+          it: "Tabella spionaggio: l’invio di un rapporto a OStats o PTRE parte subito al clic, anche con centinaia di rapporti.",
+          en: "Espionage table: sending a report to OStats or PTRE starts right on the click, even with hundreds of reports.",
+          fr: "Tableau d’espionnage : l’envoi d’un rapport à OStats ou PTRE part dès le clic, même avec des centaines de rapports.",
+          de: "Spionagetabelle: Ein Bericht geht sofort beim Klick an OStats oder PTRE, auch bei Hunderten von Berichten."
+        }],
+        ["fix", {
+          it: "Scheda giocatore, «Orari»: se OStats non risponde, un altro clic riprova.",
+          en: "Player sheet, «Hours»: if OStats does not answer, another click tries again.",
+          fr: "Fiche joueur, « Heures » : si OStats ne répond pas, un autre clic réessaie.",
+          de: "Spielerkarte, „Stunden“: Antwortet OStats nicht, versucht es ein weiterer Klick erneut."
+        }]
+      ]
+    },
+    {
       version: "1.44.1",
       date: "2026-12-24",
       items: [
@@ -3976,18 +3994,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "The fleet is ready at once, also with Repeat, and “Last” remembers the holding and expedition hours.",
           fr: "La flotte est prête tout de suite, aussi avec Répéter, et « Dernière » retient les heures de stationnement et d’expédition.",
           de: "Die Flotte ist sofort bereit, auch mit Wiederholen, und „Letzte“ merkt sich die Halte- und Expeditionsstunden."
-        }]
-      ]
-    },
-    {
-      version: "1.41.0",
-      date: "2026-12-24",
-      items: [
-        ["better", {
-          it: "Il Diario è tutto nuovo: ogni scheda ha la stessa forma, il risultato a sinistra e i dettagli a destra, e la finestra non cambia più altezza.",
-          en: "The Journal is all new: every tab has the same layout, the result on the left and the details on the right, and the window keeps its height.",
-          fr: "Le Journal fait peau neuve : chaque onglet a la même forme, le résultat à gauche et les détails à droite, et la fenêtre garde sa hauteur.",
-          de: "Das Tagebuch ist ganz neu: Jeder Reiter ist gleich aufgebaut, links das Ergebnis, rechts die Details, und das Fenster behält seine Höhe."
         }]
       ]
     }
@@ -11863,7 +11869,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function askHours(o, id) {
     const key2 = `${id}|${hoursScope}`;
-    if (hoursAnswers.has(key2)) return;
+    const had = hoursAnswers.get(key2);
+    if (had === "loading" || had?.hours) return;
     hoursAnswers.set(key2, "loading");
     void osyncHours({ guard: o.guard, store: o.store, host: o.doc.location.host }, id, hoursScope).catch(() => ({ hours: null, message: "net" })).then((r) => {
       hoursAnswers.set(key2, r);
@@ -15253,17 +15260,20 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
     const view2 = { ...DEFAULT_VIEW, ...o.store.get(VIEW_KEY2, {}) };
     if (!COLS.includes(view2.sort)) view2.sort = "loot";
     view2.cols = columnOrder(view2.cols);
-    const prefs = [o.store.get(SPY_SHARED_KEY, true), o.store.get(SIM_KEY, "osims"), [...expanded], sendTarget(o.store, o.spy), [...ptreState], Object.keys(o.store.get(PTRE_SENT_KEY, {})).length, Object.keys(o.store.get(OSYNC_SENT_KEY, {})).length, o.store.get(SPY_HIGHLIGHT_KEY, null)];
+    const prefs = [o.store.get(SPY_SHARED_KEY, true), o.store.get(SIM_KEY, "osims"), [...expanded], sendTarget(o.store, o.spy), o.store.get(SPY_HIGHLIGHT_KEY, null)];
     const raids = [...raidsByPlace(o.store.get(EVENTS_KEY, null)?.list ?? [], o.now?.() ?? Date.now())];
     const sig = JSON.stringify([Object.values(board).map((e) => e.id), view2, prefs, raids, Math.floor((o.now?.() ?? Date.now()) / 6e4)]);
-    if (old && old.dataset.sig === sig && old.nextElementSibling === anchor) return;
+    const sent = sentCount(o.store);
+    if (old && old.dataset.sig === sig && old.dataset.sent === sent && old.nextElementSibling === anchor) return;
     const focus = doc.activeElement?.closest(`#${SPY_PANEL_ID}`) ? doc.activeElement.dataset.focus : void 0;
     const panel2 = renderPanel(o, board, view2);
     panel2.dataset.sig = sig;
+    panel2.dataset.sent = sent;
     if (old) old.remove();
     anchor.before(panel2);
     if (focus) panel2.querySelector(`[data-focus="${focus}"]`)?.focus();
   }
+  var sentCount = (store) => [PTRE_SENT_KEY, OSYNC_SENT_KEY].map((k) => Object.keys(store.get(k, {})).length).join();
   function renderPanel(o, board, view2) {
     const { doc, store, t, locale, spy } = o;
     const now = o.now?.() ?? Date.now();
@@ -15292,6 +15302,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
       return b;
     };
     const ships = store.get(SHIPS_INFO_KEY, {});
+    const sentMarks = {};
     const clockAt = (at) => {
       const d = new Date(at);
       const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -15425,6 +15436,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
     const list = el4("div", "fut-sp-list");
     list.setAttribute("role", "rowgroup");
     rows.forEach((r, index) => {
+      var _a;
       const e = r.entry;
       const [g, s, p] = e.coords.split(":");
       const raid = raids.get(`${e.coords}|${e.moon ? "m" : "p"}`);
@@ -15532,14 +15544,26 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
       const send2 = sendTo === "ptre" && e.apiKey && spy.ptre ? { id: e.apiKey, sentKey: PTRE_SENT_KEY, go: () => spy.ptre(e.apiKey), p: "ptre" } : sendTo === "ostats" && e.id && spy.ostats ? { id: e.id, sentKey: OSYNC_SENT_KEY, go: () => spy.ostats(e), p: "osync" } : null;
       if (send2) {
         const stateKey = `${sendTo}:${send2.id}`;
-        const sent = store.get(send2.sentKey, {})[send2.id];
-        const state = ptreState.get(stateKey);
-        const label = state?.busy ? t(`${send2.p}.saving`) : state?.error ? t(`${send2.p}.saveFailed`, { message: state.error }) : sent ? t(`${send2.p}.saved`) : t(`${send2.p}.save`);
-        const b = iconButton3(`fut-sp-ptre${sent && !state?.error ? " ok" : ""}${state?.error ? " bad" : ""}`, sent && !state?.error ? "check" : "upload", label, () => {
+        const focusKey = `ptre-${e.id}`;
+        const paint = (b2, sent) => {
+          const state = ptreState.get(stateKey);
+          const done = sent && !state?.error;
+          const label = state?.busy ? t(`${send2.p}.saving`) : state?.error ? t(`${send2.p}.saveFailed`, { message: state.error }) : sent ? t(`${send2.p}.saved`) : t(`${send2.p}.save`);
+          b2.classList.toggle("ok", done);
+          b2.classList.toggle("bad", !!state?.error);
+          b2.title = label;
+          b2.setAttribute("aria-label", label);
+          b2.replaceChildren(icon(doc, done ? "check" : "upload", 16));
+          if (state?.busy) b2.setAttribute("aria-busy", "true");
+          else b2.removeAttribute("aria-busy");
+        };
+        const isSent = () => !!store.get(send2.sentKey, {})[send2.id];
+        const b = iconButton3("fut-sp-ptre", "upload", "", () => {
           if (ptreState.get(stateKey)?.busy) return;
           ptreState.set(stateKey, { busy: true, error: "" });
-          mountSpyPanel(o);
-          void send2.go().then((r2) => {
+          const answer = send2.go();
+          paint(b, isSent());
+          void answer.then((r2) => {
             if (r2.ok) {
               ptreState.delete(stateKey);
               if (sendTo === "ptre") {
@@ -15547,11 +15571,15 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
                 store.set(PTRE_SENT_KEY, Object.fromEntries(Object.entries(all3).sort((a, b2) => a[1] - b2[1]).slice(-PTRE_SENT_MAX)));
               }
             } else ptreState.set(stateKey, { busy: false, error: r2.message === "no-key" ? t("ptre.noKey") : r2.message === "no-token" ? t("osync.noToken") : r2.message === "server" ? t("ptre.noServer") : r2.message || "?" });
-            mountSpyPanel(o);
+            const panel3 = doc.getElementById(SPY_PANEL_ID);
+            const now2 = [...panel3?.querySelectorAll(".fut-sp-ptre") ?? []].find((x) => x.dataset.focus === focusKey);
+            if (!panel3 || !now2) return;
+            paint(now2, isSent());
+            panel3.dataset.sent = sentCount(store);
           });
         });
-        b.dataset.focus = `ptre-${e.id}`;
-        if (state?.busy) b.setAttribute("aria-busy", "true");
+        paint(b, !!(sentMarks[_a = send2.sentKey] ?? (sentMarks[_a] = store.get(send2.sentKey, {})))[send2.id]);
+        b.dataset.focus = focusKey;
         acts.append(b);
       }
       acts.append(iconButton3("fut-sp-del", "trash", t(e.shared ? "spy.removeShared" : "spy.remove"), () => {
