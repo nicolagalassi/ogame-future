@@ -71,6 +71,16 @@ Altre 5 anomalie (PvE e PvP, livelli 296–379) danno lo stesso `m` con la formu
 - Battaglie: un rapporto di combattimento con luogo `anomaly` conta anche dove l'anomalia non è mai stata vista.
 - Detriti riciclati all'anomalia: non ancora (serve un rapporto di riciclaggio fatto lì).
 
+## Valore vero di una missione (1.47.0)
+
+- Ogni ondata di una missione rende uguale per litio: due ondate vere di «Misteriosa nebulosa stellare» (s284-it,
+  2026-12-25), con navi diverse, valgono 118.909.000 e 118.910.000 MSU per 5.742.187 di litio l'una (×20,71). Un caso solo,
+  ma è quello che dice la formula sopra. Aspettare la fine non cambia la resa, quindi Future non dà consigli.
+- La resa di un **tipo** invece si muove nel tempo: k imparato per l'Incontro alieno medio, ×23,3 il 1° dicembre e ×25,1 il 6.
+  Sui backup di Nicola la stima dal tipo sbaglia fino al 57% sui riscatti vecchi e 0-1% sui 7 con il rapporto (1-6 dicembre).
+- Quindi, appena un'ondata è pronta o riscattata, la missione vale la **sua** resa vera, portata alle ondate che mancano
+  (`realValue`); la stima dal tipo resta solo finché non si sa nulla, o se tra le navi ce n'è una sconosciuta.
+
 ## Navi come ricompensa
 
 - Una parte del budget va in navi («Navi casuali N»: la pagina dice quante, non quali). Nell'Incontro alieno

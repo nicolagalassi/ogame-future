@@ -107,7 +107,7 @@ describe('orion page: total and order', () => {
     watchOrion({ doc: document, store: new Store(new MemoryStore(), 't-words'), t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
     wide.mockRestore();
     expect(titles().map((x) => x.className)).toEqual(['missionDetailsTitle fut-or-titled', 'missionDetailsTitle fut-or-titled']);
-    for (const x of titles()) expect(x.querySelector('.fut-or-val small')!.textContent).toContain('MSU per litio');
+    for (const x of titles()) expect(x.querySelector('.fut-or-val small')!.textContent).toContain('stima');
   });
 
   it('has one shape and one place for the value, however many the rewards (#444)', () => {
@@ -216,7 +216,7 @@ describe('orion page: total and order', () => {
     store.set('orion.archive', { entries: { h1: entry } });
     document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder">${scan}</div>`;
     watchOrion(opts);
-    expect(val().textContent).toMatch(/^×4,5/);
+    expect(val().textContent).toMatch(/^≈×4,5/);
     expect(tip()).toMatch(/^Valore dai tuoi 2 riscatti veri di questo tipo \(il riscatto tipico\)/);
     // Valued now, it counts for the grades (still learning: said in the box, no badge on the card).
     expect(document.querySelector('.fut-or-box')!.textContent).toMatch(/\d+\/100 offerte viste: poi le classi/);
@@ -304,7 +304,7 @@ describe('orion page: total and order', () => {
     expect(names()).toEqual(['Incontro alieno', 'Missione Caos']);
     expect(document.querySelector('.anomalyMission .fut-or-rank')!.textContent).toBe('Cristallo: ×2,9 per litio');
     // The mission's whole MSU next to the rate.
-    expect(document.querySelector('.anomalyMission .fut-or-total')!.textContent).toBe('≈42,0M MSU la missione intera');
+    expect(document.querySelector('.anomalyMission .fut-or-total')!.textContent).toBe('≈42,0M MSU la missione intera (stima)');
     expect(document.querySelector('.anomalyMission')!.classList.contains('fut-or-card')).toBe(true);
     // The pick survives a redraw: the select shows it.
     expect(document.querySelector<HTMLSelectElement>('.fut-or-sort select')!.value).toBe('crystal');
@@ -480,7 +480,7 @@ describe('orion page: total and order', () => {
     // artifacts, the relics itself: not repeated). The rolls are done: no low-roll figure.
     const card = document.querySelector('.anomalyMission')!;
     const now = card.querySelector('.rewardsCell .fut-or-now')!;
-    expect(now.querySelector('b')!.textContent).toBe('≈198M MSU');
+    expect(now.querySelector('b')!.textContent).toBe('198M MSU');
     expect(now.textContent).toContain('per 15,9M di litio');
     // What Future cannot count is named in its tooltip (#340: never with the game's class «note»).
     expect(now.querySelector('.fut-or-pill')!.getAttribute('title')).toContain('Reliquie');
@@ -509,10 +509,10 @@ describe('orion page: total and order', () => {
     const store = new Store(new MemoryStore(), 't');
     watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
     // 77.039 × 4.500 + 11.232 × 5.000 + 2.570 × 12.000 + 1 × 14.000.000 + 402 × 36.500 = 462.348.500 MSU.
-    expect(card.querySelector('.fut-or-total')!.textContent).toBe('≈462M MSU la missione intera');
+    expect(card.querySelector('.fut-or-total')!.textContent).toBe('462M MSU la missione intera');
     expect(card.querySelector('.fut-or-val b')!.textContent).not.toBe('—');
     expect(card.querySelector('.fut-or-now')!.textContent).toContain('per 37,2M di litio');
-    expect(card.querySelector('.fut-or-now')!.textContent).toContain('≈462M MSU');
+    expect(card.querySelector('.fut-or-now')!.textContent).toContain('462M MSU');
     // The tag sits in the completed card's header: the card has no title row of its own.
     expect(card.querySelector('.missionCompletedHeader .fut-or-tag')).not.toBeNull();
     // Nothing expected is left on a completed card: no empty «Previste:» row, no «in attesa».

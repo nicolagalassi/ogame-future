@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.47.0',
+    date: '2026-12-25',
+    items: [
+      ['new', {
+        it: 'Orion: «Raccogli le ricompense» mostra quanto rende ogni ondata, in MSU per litio.',
+        en: 'Orion: the collect window shows what each wave yields, in MSU per lithium.',
+        fr: 'Orion : la fenêtre de collecte montre le rendement de chaque vague, en MSU par lithium.',
+        de: 'Orion: Das Fenster zum Einsammeln zeigt den Ertrag jeder Welle in MSU pro Lithium.',
+      }],
+      ['better', {
+        it: 'Orion: quando un’ondata è pronta, la × della missione usa le ricompense vere. «≈» e «stima» segnano i valori ancora ipotizzati.',
+        en: 'Orion: once a wave is ready, the mission’s × uses the real rewards. «≈» and «estimate» mark the values still guessed.',
+        fr: 'Orion : dès qu’une vague est prête, le × de la mission utilise les vraies récompenses. « ≈ » et « estimée » marquent les valeurs encore supposées.',
+        de: 'Orion: Sobald eine Welle bereit ist, nutzt das × der Mission die echten Belohnungen. «≈» und «Schätzung» markieren noch geschätzte Werte.',
+      }],
+    ],
+  },
+  {
     version: '1.46.1',
     date: '2026-12-25',
     items: [
@@ -138,18 +156,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Journal, Orion tab: when you scroll, the summary on the left no longer ends up over the table of anomalies.',
         fr: 'Journal, onglet Orion : en faisant défiler, le résumé à gauche ne passe plus par-dessus le tableau des anomalies.',
         de: 'Tagebuch, Reiter Orion: Beim Scrollen liegt die Übersicht links nicht mehr über der Tabelle der Anomalien.',
-      }],
-    ],
-  },
-  {
-    version: '1.43.2',
-    date: '2026-12-24',
-    items: [
-      ['better', {
-        it: 'Mercante: quando l’import/export è disponibile, il tasto nel menu ha un contorno azzurro e si nota subito.',
-        en: 'Merchant: while the import/export offer is waiting, its button in the menu has a light blue outline and stands out.',
-        fr: 'Marchand : quand l’offre d’import/export est disponible, son bouton dans le menu a un contour bleu clair et se remarque tout de suite.',
-        de: 'Händler: Solange das Import/Export-Angebot wartet, hat der Knopf im Menü einen hellblauen Rahmen und fällt sofort auf.',
       }],
     ],
   },

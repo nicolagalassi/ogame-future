@@ -951,6 +951,44 @@ export function fromWaves(now: Rewards, nowCost: number, wholeCost: number, ship
   return { now: value, whole: wholeCost > nowCost ? (value * wholeCost) / nowCost : value };
 }
 
+/** What a mission really gave so far: the waves ready to collect and those already claimed (their reward reports). */
+export interface RealValue {
+  msu: number;
+  cost: number;
+  /** The whole mission, the waves to come at this same mission's yield. */
+  whole: number;
+  /** Waves whose value is real, of `total`; `all`: none is left to estimate. */
+  waves: number;
+  total: number;
+  all: boolean;
+}
+
+/**
+ * A mission's own waves pay the same per lithium (docs/ORION-NOTES.md: paid and received in proportion), while its
+ * type's yield moves with the player's bonuses: once a wave is known, it says more than any estimate of the type.
+ */
+export function realValue(parts: { msu: number; cost: number }[], wholeCost: number, total: number): RealValue | null {
+  const cost = parts.reduce((s, p) => s + p.cost, 0);
+  const value = parts.reduce((s, p) => s + p.msu, 0);
+  if (!cost || !value) return null;
+  // The game rounds each wave's cost: a few lithium short is still the whole.
+  const all = cost >= wholeCost * 0.999;
+  const waves = all ? total : Math.min(Math.max(total - 1, 0), Math.max(1, Math.round((cost / wholeCost) * total)));
+  return { msu: value, cost, whole: all ? value : (value * wholeCost) / cost, waves, total, all };
+}
+
+/** What each anomaly already paid, by its id: the claims whose reward report was read, ships at their build cost. */
+export function claimedValues(archive: Archive, now: number): Record<string, { msu: number; cost: number }> {
+  const out: Record<string, { msu: number; cost: number }> = {};
+  for (const ev of orionEvents(archive, new Set(), now)) {
+    if (ev.kind !== 'collect' || !ev.c.ships || !ev.c.cost) continue;
+    const o = (out[ev.entry] ??= { msu: 0, cost: 0 });
+    o.msu += msu(ev.c) + unitsMsu(ev.c.ships);
+    o.cost += ev.c.cost;
+  }
+  return out;
+}
+
 /** Lithium per hour of an anomaly scanner at `level` while converting: floor(15.36 × L × 1.1^L × economy speed). */
 export const iasProduction = (level: number, economy: number): number => (level > 0 ? Math.floor(15.36 * level * 1.1 ** level * economy) : 0);
 
