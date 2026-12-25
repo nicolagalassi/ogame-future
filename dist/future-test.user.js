@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.45.1
+// @version      1.46.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -4034,6 +4034,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.46.0",
+      date: "2026-12-25",
+      items: [
+        ["new", {
+          it: "Impostazioni: «Cosa mostra» fa vedere la scheda di un tuo pianeta, che cambia a ogni scelta.",
+          en: "Settings: «What it shows» now draws the card of one of your planets, and it changes with every choice.",
+          fr: "Paramètres : « Ce qu’elle montre » affiche la fiche d’une de tes planètes, qui change à chaque choix.",
+          de: "Einstellungen: «Was sie zeigt» zeigt die Karte eines deiner Planeten, die sich mit jeder Wahl ändert."
+        }],
+        ["better", {
+          it: "Impostazioni riordinate: il Diario breve è in «Diario e promemoria», il posto dei Bersagli in «Galassia e bersagli».",
+          en: "Settings in order: the short Journal is under «Journal and reminders», where the Targets go under «Galaxy and targets».",
+          fr: "Paramètres réorganisés : le Journal court est dans « Journal et rappels », la place des Cibles dans « Galaxie et cibles ».",
+          de: "Einstellungen geordnet: Das kurze Tagebuch steht unter «Tagebuch und Erinnerungen», der Platz der Ziele unter «Galaxie und Ziele»."
+        }],
+        ["fix", {
+          it: "«Azzera le impostazioni» ora riporta all’inizio anche Diario breve, soglie delle spiate e ordine di Orion, e le scelte vecchie non tornano.",
+          en: "«Reset settings» now also resets the short Journal, the spy thresholds and Orion’s order, and old choices no longer come back.",
+          fr: "« Remettre à zéro les réglages » concerne aussi le Journal court, les seuils d’espionnage et l’ordre d’Orion ; les anciens choix ne reviennent plus.",
+          de: "«Einstellungen zurücksetzen» gilt jetzt auch für das kurze Tagebuch, die Spionage-Schwellen und Orions Reihenfolge; alte Einstellungen kommen nicht zurück."
+        }]
+      ]
+    },
+    {
       version: "1.45.1",
       date: "2026-12-25",
       items: [
@@ -4144,18 +4168,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Fleet page: the explanations of the buttons no longer end up behind «Repeat» and «Skip».",
           fr: "Page flotte : les explications des boutons ne passent plus derrière « Répéter » et « Sauter ».",
           de: "Flottenseite: Die Erklärungen der Knöpfe verschwinden nicht mehr hinter «Wiederholen» und «Auslassen»."
-        }]
-      ]
-    },
-    {
-      version: "1.43.0",
-      date: "2026-12-24",
-      items: [
-        ["better", {
-          it: "Pagina flotta ridisegnata: occupa circa la metà. Missioni sopra le navi, riserve e stiva sotto, il colore solo sulla missione in uso.",
-          en: "Fleet page redrawn: it takes about half the room. Missions above the ships, reserves and cargo below, colour only on the mission in use.",
-          fr: "Page flotte redessinée : elle prend environ moitié moins de place. Missions au-dessus des vaisseaux, réserves et fret en dessous, la couleur seulement sur la mission en cours.",
-          de: "Flottenseite neu gezeichnet: Sie braucht etwa halb so viel Platz. Aufträge über den Schiffen, Reserven und Laderaum darunter, Farbe nur beim aktiven Auftrag."
         }]
       ]
     }
@@ -5871,10 +5883,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     ],
     "settings.reset.settings": ["Reset settings", "Azzera le impostazioni", "Remettre à zéro les réglages", "Einstellungen zurücksetzen"],
     "settings.reset.settingsHint": [
-      "Every choice goes back to the start, team key included; targets, notes, plans and statistics stay.",
-      "Tutte le scelte tornano all’inizio, team key compresa; bersagli, note, piani e statistiche restano.",
-      "Tous les choix reviennent au départ, team key comprise ; cibles, notes, plans et statistiques restent.",
-      "Alle Einstellungen zurück auf Anfang, Team Key inklusive; Ziele, Notizen, Pläne und Statistiken bleiben."
+      "Every choice for this universe goes back to the start, team key included. The look, the OStats connection, targets, notes, plans and statistics stay.",
+      "Tutte le scelte di questo universo tornano all’inizio, team key compresa. Restano l’aspetto, il collegamento a OStats, bersagli, note, piani e statistiche.",
+      "Tous les choix de cet univers reviennent au départ, team key comprise. L’apparence, la connexion à OStats, les cibles, notes, plans et statistiques restent.",
+      "Alle Einstellungen dieses Universums zurück auf Anfang, Team Key inklusive. Aussehen, OStats-Verbindung, Ziele, Notizen, Pläne und Statistiken bleiben."
     ],
     "settings.resetDo": ["Reset", "Azzera", "Remettre à zéro", "Zurücksetzen"],
     "settings.resetYes": ["Yes, reset", "Sì, azzera", "Oui, remettre à zéro", "Ja, zurücksetzen"],
@@ -5956,7 +5968,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     ],
     "settings.search": ["Search", "Cerca", "Rechercher", "Suchen"],
     "settings.searchNone": ["No setting with these words.", "Nessuna impostazione con queste parole.", "Aucun réglage avec ces mots.", "Keine Einstellung mit diesen Wörtern."],
-    "settings.area.planets": ["Planets", "Pianeti", "Planètes", "Planeten"],
+    "settings.area.planets": ["Display", "Schermo", "Affichage", "Anzeige"],
     "settings.area.fleet": ["Fleet", "Flotta", "Flotte", "Flotte"],
     "settings.area.mail": ["Mail and galaxy", "Posta e galassia", "Messages et galaxie", "Nachrichten und Galaxie"],
     "settings.area.commands": ["Controls", "Comandi", "Commandes", "Steuerung"],
@@ -6236,7 +6248,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Temps restant et destination de la planète qui se déplace.",
       "Restzeit und Ziel des umziehenden Planeten."
     ],
-    "settings.dockGroup": ["Targets and Journal", "Bersagli e Diario", "Cibles et Journal", "Ziele und Tagebuch"],
+    "settings.dockGroup": ["Under the game menu", "Sotto il menu del gioco", "Sous le menu du jeu", "Unter dem Spielmenü"],
     "settings.dockTargets": ["Targets", "Bersagli", "Cibles", "Ziele"],
     "settings.dockTargetsHint": [
       "How many players each of your lists holds, with a key for each. When off, the lists stay saved.",
@@ -6325,7 +6337,14 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Expeditionssammlung: kein Hauptmond. In den Einstellungen (Zahnrad) wählen."
     ],
     "fleet.invert": ["Invert this ship's selection", "Inverti la selezione di questa nave", "Inverser la sélection de ce vaisseau", "Auswahl dieses Schiffs umkehren"],
-    "settings.section.galaxy": ["Galaxy", "Galassia", "Galaxie", "Galaxie"],
+    "settings.section.journal": ["Journal and reminders", "Diario e promemoria", "Journal et rappels", "Tagebuch und Erinnerungen"],
+    "settings.cardIdle": [
+      "Nothing is going on here: this part appears by itself when there is something.",
+      "Qui non c’è niente in corso: la parte compare da sola quando serve.",
+      "Rien en cours ici : cette partie apparaît d’elle-même quand il y a quelque chose.",
+      "Hier läuft gerade nichts: Dieser Teil erscheint von selbst, wenn es etwas gibt."
+    ],
+    "settings.section.galaxy": ["Galaxy and targets", "Galassia e bersagli", "Galaxie et cibles", "Galaxie und Ziele"],
     "settings.bigDebris": ["Debris to highlight", "Detriti da evidenziare", "Débris à mettre en évidence", "Hervorzuhebende Trümmer"],
     "settings.bigDebrisHint": [
       "Debris highlighted from this total up (e.g. 500k, 1M).",
@@ -9025,12 +9044,16 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "planetMenu.plan",
     "dock.targets",
     "dock.journalOn",
+    "dock.journal",
     "keys.map",
     "keys.touch",
     "msg.expStyle",
     "msg.fold",
     "spy.view",
     "spy.shared",
+    "spy.highlight",
+    "spy.sendTo",
+    "orion.sort",
     "galaxy.bigDebris",
     "exp.kind",
     "exp.period",
@@ -9043,7 +9066,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   var MARKS_VIEW = "marks.view";
 
   // src/engines/reset.ts
-  var RESET_SETTINGS = [...CARRY_COPY, MARKS_VIEW, SETTINGS_KEY, PROFILES_KEY, "ptre.teamKey", "ptre.auto"];
+  var RESET_SETTINGS = [...CARRY_COPY, MARKS_VIEW, SETTINGS_KEY, PROFILES_KEY, "dash.scrapStore", "ptre.teamKey", "ptre.auto"];
   var RESET_STATS = [JOURNAL_KEY, HISTORY_KEY, ARCHIVE_KEY, MULT_KEY];
   function resetKeys(held2, namespace, kind) {
     const names = new Set((kind === "settings" ? RESET_SETTINGS : RESET_STATS).map((k) => `${namespace}:${k}`));
@@ -16740,6 +16763,48 @@ ${SUMMARY_CSS}
 .fut-totals .fut-msu .fut-tnum:last-child { color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); }
 
 `;
+  var CARD_CSS2 = `
+.fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
+  max-height: calc((100vh - 8px) / var(--fut-zoom, 1)); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px ${tint("shade", 60)};
+  color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
+  animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
+@keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }
+@keyframes fut-pc-fade { from { opacity: 0; } }
+.fut-pcard.fut-pc-instant { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fut-pcard { animation-name: fut-pc-fade; } .fut-pcard.fut-pc-instant { animation: none; } }
+.fut-pcard a { color: var(--link); text-decoration: none; }
+.fut-pcard a:hover, .fut-pcard a:focus-visible { color: var(--text); text-decoration: underline; outline: none; }
+.fut-pc-head { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; background: var(--band); }
+.fut-pc-pic { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.fut-pcard-moon .fut-pc-pic { width: 30px; height: 30px; margin: 4px 7px; }
+.fut-pc-who { display: flex; flex-direction: column; min-width: 0; }
+.fut-pc-who b { font: var(--fut-t-display-weight, 600) 15px/18px var(--display); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fut-pc-co { font: 400 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--on-band); }
+.fut-pc-fact { font-size: 11px; line-height: 15px; color: var(--label); }
+.fut-pcard a.fut-pc-lf { color: var(--q-lfbuilding); }
+.fut-pc-sec { padding: 6px 10px 7px; background: var(--surface); }
+.fut-pc-h { display: block; margin-bottom: 3px; font: var(--fut-t-display-weight, 600) 11px/14px var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--label); }
+.fut-pcard a.fut-pc-h { color: var(--label); }
+.fut-pcard a.fut-pc-h::after { content: " ›"; }
+.fut-pc-act { margin: 0; padding: 0; list-style: none; }
+.fut-pc-act li { padding: 1px 0; color: var(--text-2); }
+.fut-pc-act li.fut-pc-bad { color: var(--bad); font-weight: 600; }
+.fut-pc-act li.fut-pc-warn { color: var(--warn); }
+.fut-pc-mines { display: flex; gap: 14px; font: var(--fut-t-display-weight, 600) 16px/20px var(--display); font-variant-numeric: tabular-nums; }
+.fut-pc-mines span { display: inline-flex; align-items: center; gap: 4px; }
+.fut-pc-metal { color: var(--m); } .fut-pc-crystal { color: var(--c); } .fut-pc-deuterium { color: var(--d); }
+.fut-pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 12px; margin-top: 2px; }
+.fut-pc-lv { display: flex; gap: 6px; justify-content: space-between; min-width: 0; font-size: 11px; line-height: 15px; }
+.fut-pc-lv .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label); }
+.fut-pc-lv b { font: var(--fut-t-display-weight, 600) 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+.fut-pc-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.fut-pcard a.fut-pc-a { display: block; padding: 5px 4px; background: var(--surface); text-align: center; font-size: 11px; line-height: 14px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out); }
+.fut-pcard a.fut-pc-a:active { transform: scale(0.97); }
+.fut-pcard a.fut-pc-a:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
+.fut-pcard a.fut-pc-a:last-child:nth-child(3n+2) { grid-column: span 2; }
+.fut-pcard a.fut-pc-a:hover, .fut-pcard a.fut-pc-a:focus-visible { background: var(--hover); text-decoration: none; box-shadow: inset 0 -2px 0 var(--accent); }
+`;
   var PLANET_MENU_CSS = `
 #planetbarcomponent, .fut-totals, .fut-plan-tip, .fut-pcard { ${WINDOW_TOKENS} }
 #planetbarcomponent.fut-wide #rechts,
@@ -17025,47 +17090,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 .fut-plan-tip .fut-pt-res span { display: inline-flex; align-items: center; gap: 3px; }
 .fut-plan-tip .fut-pt-metal { color: var(--m); } .fut-plan-tip .fut-pt-crystal { color: var(--c); } .fut-plan-tip .fut-pt-deuterium { color: var(--d); }
 
-.fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
-  max-height: calc((100vh - 8px) / var(--fut-zoom, 1)); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px ${tint("shade", 60)};
-  color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
-  animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
-@keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }
-@keyframes fut-pc-fade { from { opacity: 0; } }
-.fut-pcard.fut-pc-instant { animation: none; }
-@media (prefers-reduced-motion: reduce) { .fut-pcard { animation-name: fut-pc-fade; } .fut-pcard.fut-pc-instant { animation: none; } }
-.fut-pcard a { color: var(--link); text-decoration: none; }
-.fut-pcard a:hover, .fut-pcard a:focus-visible { color: var(--text); text-decoration: underline; outline: none; }
-.fut-pc-head { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; background: var(--band); }
-.fut-pc-pic { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
-.fut-pcard-moon .fut-pc-pic { width: 30px; height: 30px; margin: 4px 7px; }
-.fut-pc-who { display: flex; flex-direction: column; min-width: 0; }
-.fut-pc-who b { font: var(--fut-t-display-weight, 600) 15px/18px var(--display); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fut-pc-co { font: 400 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--on-band); }
-.fut-pc-fact { font-size: 11px; line-height: 15px; color: var(--label); }
-.fut-pcard a.fut-pc-lf { color: var(--q-lfbuilding); }
-.fut-pc-sec { padding: 6px 10px 7px; background: var(--surface); }
-.fut-pc-h { display: block; margin-bottom: 3px; font: var(--fut-t-display-weight, 600) 11px/14px var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--label); }
-.fut-pcard a.fut-pc-h { color: var(--label); }
-.fut-pcard a.fut-pc-h::after { content: " ›"; }
-.fut-pc-act { margin: 0; padding: 0; list-style: none; }
-.fut-pc-act li { padding: 1px 0; color: var(--text-2); }
-.fut-pc-act li.fut-pc-bad { color: var(--bad); font-weight: 600; }
-.fut-pc-act li.fut-pc-warn { color: var(--warn); }
-.fut-pc-mines { display: flex; gap: 14px; font: var(--fut-t-display-weight, 600) 16px/20px var(--display); font-variant-numeric: tabular-nums; }
-.fut-pc-mines span { display: inline-flex; align-items: center; gap: 4px; }
-.fut-pc-metal { color: var(--m); } .fut-pc-crystal { color: var(--c); } .fut-pc-deuterium { color: var(--d); }
-.fut-pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 12px; margin-top: 2px; }
-.fut-pc-lv { display: flex; gap: 6px; justify-content: space-between; min-width: 0; font-size: 11px; line-height: 15px; }
-.fut-pc-lv .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label); }
-.fut-pc-lv b { font: var(--fut-t-display-weight, 600) 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
-.fut-pc-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
-.fut-pcard a.fut-pc-a { display: block; padding: 5px 4px; background: var(--surface); text-align: center; font-size: 11px; line-height: 14px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out); }
-.fut-pcard a.fut-pc-a:active { transform: scale(0.97); }
-.fut-pcard a.fut-pc-a:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
-.fut-pcard a.fut-pc-a:last-child:nth-child(3n+2) { grid-column: span 2; }
-.fut-pcard a.fut-pc-a:hover, .fut-pcard a.fut-pc-a:focus-visible { background: var(--hover); text-decoration: none; box-shadow: inset 0 -2px 0 var(--accent); }
-`;
+${CARD_CSS2}`;
 
   // src/engines/planner.ts
   var PLAN_KEY = "planner";
@@ -20548,11 +20573,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   var SETTINGS_ID = "fut-settings-window";
   var TAB_KEY = "settings.tab";
   var AREAS = [
-    ["planets", ["menu"]],
+    ["planets", ["menu", "look"]],
     ["fleet", ["fleet", "expedition", "fleetsave", "bodies"]],
-    ["mail", ["mail", "galaxy"]],
+    ["mail", ["mail", "journal", "galaxy"]],
     ["commands", ["keys", "guide"]],
-    ["account", ["look", "team", "sync", "data"]]
+    ["account", ["team", "sync", "data"]]
   ];
   var SECTIONS = AREAS.flatMap(([, list]) => list);
   var fold = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -20607,7 +20632,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   .search { order: 5; flex: 1 0 100%; height: 38px; font-size: 15px; }
 }
 .look .hint { margin: 0 0 10px; }
-.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .theme { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: 12px/1.35 var(--body); text-align: left; cursor: pointer; }
 .theme { transition: transform 140ms var(--ease-out); }
 .theme:active { transform: scale(0.98); }
@@ -20646,6 +20671,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
 .seg:last-child { border-radius: 0 calc(13px * var(--fut-t-round, 1)) calc(13px * var(--fut-t-round, 1)) 0; }
 .seg + .seg { border-left: 0; }
 .seg:only-child { border-radius: calc(13px * var(--fut-t-round, 1)); }
+.seg:not([aria-pressed]) { border-radius: calc(13px * var(--fut-t-round, 1)); }
+.control > * + .seg:not([aria-pressed]) { margin-left: 6px; border-left: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) { .seg:hover { color: var(--text); } }
 a.seg { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 a.seg .fut-ico { color: var(--bad); }
@@ -20690,19 +20717,22 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-fold .bad { color: var(--warn); }
 .fut-fold a { color: var(--accent); }
 .row + .fut-fold { margin-top: -2px; padding-left: 12px; }
-.fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
+.fut-ptre-key { align-self: center; margin-right: 4px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 input.field.fut-sync-code { width: 250px; font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
 .fut-sync-shown { margin-right: 0; white-space: nowrap; user-select: all; -webkit-user-select: all; }
 .row .control:has(> .fut-sync-shown), .row .control:has(> .fut-sync-code) { flex-wrap: wrap; align-items: center; gap: 6px; }
-.row .control:has(> .fut-sync-shown) > .seg, .row .control:has(> .fut-sync-code) > .seg { border-left: 1px solid var(--line); border-radius: calc(13px * var(--fut-t-round, 1)); }
+.row .control:has(> .fut-sync-shown) > .seg, .row .control:has(> .fut-sync-code) > .seg { margin-left: 0; border-left: 1px solid var(--line); border-radius: calc(13px * var(--fut-t-round, 1)); }
 .field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px var(--body); }
 input.field { width: 190px; }
+.row .control .bpick-btn { height: 26px; min-width: 0; width: 190px; box-sizing: border-box; border-color: var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); font-size: 12px; }
+.row .control .bpick-btn b.none { margin-right: auto; }
 .secret { -webkit-text-security: disc; }
 @media (hover: hover) and (pointer: fine) { .field:hover { border-color: var(--line-hover); } }
 .group { display: flex; align-items: center; gap: 7px; margin: 12px 0 6px; padding: 0 2px; color: var(--text); font-size: 12px; font-weight: 700; }
 .group:first-child { margin-top: 8px; }
 .group .gi { display: inline-flex; color: var(--accent); }
 .switch { display: inline-flex; align-items: center; height: 28px; padding: 0 2px; border: 0; background: none; cursor: pointer; }
+.switch:disabled { opacity: 0.45; cursor: not-allowed; }
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: calc(9px * var(--fut-t-round, 1)); }
 .keygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
 .keygrid + .row { margin-top: 12px; }
@@ -20716,8 +20746,13 @@ input.field { width: 190px; }
 .shot:not(:disabled):active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .shot:not(:disabled):active { transform: none; } }
 @media (hover: hover) and (pointer: fine) { .shot:not(:disabled):hover { color: var(--text); border-color: var(--line-hover); } .shot[aria-pressed="true"]:hover { border-color: var(--accent); } }
-.sum-preview { box-sizing: border-box; display: flex; justify-content: center; padding: 6px 12px 12px; background: var(--raised); }
-.sum-preview .fut-totals { width: 225px; margin: 0; }
+.row.with-pic { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto 1fr; }
+.row.with-pic > .control { grid-column: 1; grid-row: 3; justify-self: start; justify-content: flex-start; margin-top: 8px; }
+.row.with-pic > .calc { grid-column: 1; grid-row: 4; align-self: start; margin-top: 8px; font-size: 11px; line-height: 1.4; }
+.row.with-pic > .pic { grid-column: 2; grid-row: 1 / span 4; align-self: center; }
+.pic .fut-totals { width: 225px; margin: 0; }
+.pic .fut-pcard { max-width: 100%; }
+.pic .fut-pcard { position: static; zoom: 1; max-height: none; animation: none; box-shadow: none; outline: 1px solid var(--line); outline-offset: -1px; }
 .keyrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px 6px 10px;
   border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); }
 .keyrow .g, .keyrow .g span { display: inline-flex; color: var(--accent); }
@@ -20734,7 +20769,7 @@ input.field { width: 190px; }
 .mini[hidden] { display: inline-block; visibility: hidden; }
 .fut-done { align-items: center; gap: 6px; color: var(--ok); font: var(--fut-t-display-weight, 600) 12px var(--display); }
 .fut-step-done .name { color: var(--muted); }
-@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } .row .control:has(.calc) { align-items: flex-start; } .row .control > .seg { padding: 0 8px; } .fut-sync-shown { flex: 1 0 100%; } input.field.fut-sync-code { flex: 1 1 100%; width: auto; } }
+@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } .row .control:has(.calc) { align-items: flex-start; } .row .control { max-width: 100%; } .row .control > .seg { flex: 0 1 auto; min-width: 0; height: auto; min-height: 26px; padding: 2px 8px; line-height: 1.15; white-space: normal; } .fut-sync-shown { flex: 1 0 100%; } input.field.fut-sync-code { flex: 1 1 100%; width: auto; } .row.with-pic > :is(.control, .calc, .pic) { grid-column: 1; grid-row: auto; } .row.with-pic > .pic { justify-self: center; margin-top: 10px; } }
 `;
   var keyHandler = null;
   function closeSettings(doc) {
@@ -20787,6 +20822,10 @@ input.field { width: 190px; }
     let savePanel = null;
     let menu = { ...o.menu.settings };
     let status = "";
+    const readAgain = () => {
+      menu = { ...o.menu.settings };
+      rulesPanel = savePanel = null;
+    };
     let diagOpen = false;
     let osyncStatus = "";
     const fold2 = (summary, open2 = false, cls = "") => {
@@ -20851,13 +20890,14 @@ input.field { width: 190px; }
       control.querySelector(".switch")?.setAttribute("aria-label", name);
       return r;
     };
-    const yesNo = (v, onPick) => {
+    const yesNo = (v, onPick, disabled = false) => {
       const box = el4("span", "control");
       const b = el4("button", "switch");
       b.type = "button";
       b.setAttribute("role", "switch");
       b.setAttribute("aria-checked", String(v));
       b.title = t(v ? "settings.on" : "settings.off");
+      b.disabled = disabled;
       b.append(el4("i", "sw-track"));
       b.addEventListener("click", () => {
         onPick(!v);
@@ -20988,6 +21028,7 @@ input.field { width: 190px; }
         button4(t("settings.resetYes"), () => {
           resetAsk = null;
           status = reset(kind);
+          readAgain();
           draw();
         }, "confirm");
         button4(t("settings.resetNo"), () => {
@@ -21473,17 +21514,30 @@ input.field { width: 190px; }
           });
           partsBox.append(b);
         }
-        const flagRow = (f) => row3(t(f.label), t(`${f.label}Hint`), yesNo(isOn(menu, f.flag), (v) => setMenu({ [f.flag]: v })));
-        const summaryPreview = () => {
-          const live = doc.querySelector(".fut-totals");
-          if (!live || !isOn(menu, "showTotals")) return [];
-          const box = el4("div", "sum-preview");
+        const flagRow = (f) => row3(t(f.label), t(`${f.label}Hint`), yesNo(isOn(menu, f.flag), (v) => setMenu({ [f.flag]: v }), f.flag === "totalsTop" && !isOn(menu, "showTotals")));
+        const withPic = (r, css, what) => {
+          const box = el4("div", "pic");
           box.inert = true;
           box.setAttribute("aria-hidden", "true");
           const style2 = el4("style");
-          style2.textContent = TOTALS_CSS;
-          box.append(style2, live.cloneNode(true));
-          return [box];
+          style2.textContent = css;
+          box.append(style2, what);
+          r.classList.add("with-pic");
+          r.append(box);
+          return r;
+        };
+        const cardRow = () => {
+          const r = row3(t("settings.cardParts"), t("settings.cardPartsHint"), partsBox);
+          const card = mode === "future" ? o.cardPreview?.(parts) : null;
+          if (!card) return r;
+          card.removeAttribute("id");
+          if (parts.includes("activity") && !card.querySelector(".fut-pc-act")) r.append(el4("small", "calc", t("settings.cardIdle")));
+          return withPic(r, CARD_CSS2, card);
+        };
+        const summaryRow = () => {
+          const r = row3(t("settings.summary"), t("settings.summaryHint"), choice(SUMMARY_VIEWS.map((v) => [v, t(`settings.summary.${v}`)]), menu.summary ?? "bar", (v) => setMenu({ summary: v }), !isOn(menu, "showTotals")));
+          const live = doc.querySelector(".fut-totals");
+          return live && isOn(menu, "showTotals") ? withPic(r, TOTALS_CSS, live.cloneNode(true)) : r;
         };
         body.append(
           group(t("settings.readingGroup"), icon(doc, "eye", 16)),
@@ -21491,25 +21545,21 @@ input.field { width: 190px; }
           ...MENU_FLAGS.filter((f) => f.group === "reading").map(flagRow),
           group(t("settings.cardGroup"), icon(doc, "planet", 16)),
           row3(t("settings.card"), t("settings.cardHint"), choice(CARD_MODES.map((m) => [m, t(`settings.card.${m}`)]), mode, (v) => setMenu({ card: v }))),
-          row3(t("settings.cardParts"), t("settings.cardPartsHint"), partsBox),
+          cardRow(),
           group(t("settings.rowsGroup"), icon(doc, "sliders", 16)),
           ...MENU_FLAGS.filter((f) => f.group === "rows").map(flagRow),
           group(t("settings.totalsGroup"), icon(doc, "chart", 16)),
           ...MENU_FLAGS.filter((f) => f.group === "totals").map(flagRow),
-          row3(t("settings.summary"), t("settings.summaryHint"), choice(SUMMARY_VIEWS.map((v) => [v, t(`settings.summary.${v}`)]), menu.summary ?? "bar", (v) => setMenu({ summary: v }), !isOn(menu, "showTotals"))),
-          ...summaryPreview(),
+          summaryRow(),
           row3(t("settings.totalView"), t("settings.totalViewHint"), choice([["msu", "MSU 3:2:1"], ["sum", "1:1:1"]], menu.totalView ?? "msu", (v) => setMenu({ totalView: v }), !isOn(menu, "showTotals")))
         );
+      } else if (s === "journal") {
         const dock = dockJournal(store.get(DOCK_JOURNAL_KEY, null));
         const setDock = (next) => {
           store.set(DOCK_JOURNAL_KEY, { ...dock, ...next });
           o.onDockChange?.();
         };
         const journalOn = store.get(DOCK_JOURNAL_ON_KEY, true);
-        const setPlace = (key2, v) => {
-          store.set(key2, v);
-          o.onDockChange?.();
-        };
         const sources = el4("span", "control chips");
         sources.setAttribute("role", "group");
         for (const k of SOURCES) {
@@ -21552,8 +21602,10 @@ input.field { width: 190px; }
         }
         body.append(
           group(t("settings.dockGroup"), icon(doc, "chart", 16)),
-          row3(t("settings.dockTargets"), t("settings.dockTargetsHint"), choice(DOCK_TARGETS.map((v) => [v, t(`settings.dockTargets.${v}`)]), dockTargets(store.get(DOCK_TARGETS_KEY, "top")), (v) => setPlace(DOCK_TARGETS_KEY, v))),
-          row3(t("settings.dockJournal"), t("settings.dockJournalHint"), yesNo(journalOn, (v) => setPlace(DOCK_JOURNAL_ON_KEY, v))),
+          row3(t("settings.dockJournal"), t("settings.dockJournalHint"), yesNo(journalOn, (v) => {
+            store.set(DOCK_JOURNAL_ON_KEY, v);
+            o.onDockChange?.();
+          })),
           row3(t("settings.dockShow"), t("settings.dockShowHint"), shows),
           row3(t("settings.dockSources"), t("settings.dockSourcesHint"), sources)
         );
@@ -21584,10 +21636,9 @@ input.field { width: 190px; }
         };
         const tools = Object.entries(SIM_TOOLS).map(([k, v]) => [k, v.name]);
         const hlRow = (metric) => {
-          const all2 = highlights(store.get(SPY_HIGHLIGHT_KEY, null));
-          const tiers = all2[metric];
+          const tiers = highlights(store.get(SPY_HIGHLIGHT_KEY, null))[metric].map((x) => ({ ...x }));
           const save = (next) => {
-            set2(SPY_HIGHLIGHT_KEY, { ...all2, [metric]: next });
+            set2(SPY_HIGHLIGHT_KEY, { ...highlights(store.get(SPY_HIGHLIGHT_KEY, null)), [metric]: next });
             draw();
           };
           const add = el4("button", "seg", t("settings.hl.add"));
@@ -21613,12 +21664,11 @@ input.field { width: 190px; }
             input.addEventListener("change", () => {
               const n = parseAmount(input.value);
               if (n > 0) {
-                status = "";
-                save(tiers.map((x, j) => j === i ? { ...x, min: n } : x));
-              } else {
-                status = t("settings.hl.bad");
-                draw();
+                tier.min = n;
+                set2(SPY_HIGHLIGHT_KEY, { ...highlights(store.get(SPY_HIGHLIGHT_KEY, null)), [metric]: tiers });
               }
+              input.value = formatUnits(tier.min, uiLang);
+              hlStatus.textContent = n > 0 ? "" : t("settings.hl.bad");
             });
             const sw = el4("span", "swatches");
             sw.setAttribute("role", "group");
@@ -21677,13 +21727,20 @@ input.field { width: 190px; }
         input.addEventListener("change", () => {
           const n = parseAmount(input.value);
           if (n > 0) store.set(BIG_DEBRIS_KEY, n);
-          status = n > 0 ? t("settings.bigDebrisSaved", { n: n.toLocaleString(uiLang) }) : t("settings.bigDebrisBad");
-          draw();
+          input.value = formatUnits(store.get(BIG_DEBRIS_KEY, BIG_DEBRIS), uiLang);
+          st.textContent = n > 0 ? t("settings.bigDebrisSaved", { n: n.toLocaleString(uiLang) }) : t("settings.bigDebrisBad");
         });
         box.append(input);
         const st = el4("div", "status", status);
         st.setAttribute("role", "status");
-        body.append(row3(t("settings.bigDebris"), t("settings.bigDebrisHint"), box), st);
+        body.append(
+          row3(t("settings.dockTargets"), t("settings.dockTargetsHint"), choice(DOCK_TARGETS.map((v) => [v, t(`settings.dockTargets.${v}`)]), dockTargets(store.get(DOCK_TARGETS_KEY, "top")), (v) => {
+            store.set(DOCK_TARGETS_KEY, v);
+            o.onDockChange?.();
+          })),
+          row3(t("settings.bigDebris"), t("settings.bigDebrisHint"), box),
+          st
+        );
       } else if (s === "fleet" || s === "expedition") {
         body.append(...fleetRows(s));
       } else if (s === "bodies" && o.rules) {
@@ -21719,6 +21776,7 @@ input.field { width: 190px; }
             file.text().then((text) => {
               const done = joining && onImportStats ? onImportStats(text) : onImport(text);
               status = typeof done === "string" ? done : t("settings.backupRestored", { n: done });
+              readAgain();
             }).catch(() => {
               status = t("settings.backupBad");
             }).finally(draw);
@@ -21883,7 +21941,9 @@ input.field { width: 190px; }
       }
       return out.length ? out : [el4("p", "empty", t("settings.searchNone"))];
     };
+    const FOCUSABLE = "button, input, select, summary, a[href]";
     const draw = () => {
+      const at = root.activeElement && page.contains(root.activeElement) ? [...page.querySelectorAll(FOCUSABLE)].indexOf(root.activeElement) : -1;
       const query = search.value.trim();
       const title = el4("div", "pagehead");
       const back = el4("button", "back");
@@ -21899,6 +21959,7 @@ input.field { width: 190px; }
       page.replaceChildren(title);
       if (query) page.append(...results(query));
       else fill(section3, page);
+      if (at >= 0) page.querySelectorAll(FOCUSABLE)[at]?.focus({ preventScroll: true });
       nav.replaceChildren();
       for (const [area, list] of AREAS) {
         const shown3 = list.filter((s) => sections.includes(s));
@@ -23052,8 +23113,7 @@ input.field { width: 190px; }
     }
     return lines;
   }
-  function cardBuilder(o, byId) {
-    const parts = o.settings.cardParts ?? CARD_PARTS;
+  function cardBuilder(o, byId, parts = o.settings.cardParts ?? CARD_PARTS) {
     const techName2 = o.techName ?? ((id) => String(id));
     return (link) => {
       const entry = o.entries.find((e) => e.planetLink === link || e.moonLink === link);
@@ -23065,6 +23125,16 @@ input.field { width: 190px; }
       const name = (moon ? pic?.getAttribute("alt") || body?.name : entry.name) || entry.name;
       return buildCard(o.doc, { moon, name, coords: entry.coords, pic, game: gameCardOf(link), body, activity: activityOf2(entry, moon, o) }, { t: o.t, techName: techName2, parts });
     };
+  }
+  var lastCards = null;
+  function cardPreview(parts) {
+    if (!lastCards) return null;
+    const { o, byId } = lastCards;
+    const busy = (e) => activityOf2(e, false, o).length > 0;
+    const planets = o.entries.filter((e) => e.planetLink);
+    const here = planets.find((e) => e.current) ?? planets[0];
+    const entry = here && !busy(here) ? planets.find(busy) ?? here : here;
+    return entry?.planetLink ? cardBuilder(o, byId, parts)(entry.planetLink) : null;
   }
   var drawn2 = /* @__PURE__ */ new WeakMap();
   var minute = (at) => Math.floor(at / 6e4);
@@ -23112,6 +23182,7 @@ input.field { width: 190px; }
     doc.getElementById("planetbarcomponent")?.classList.toggle("fut-contrast", isOn(o.settings, "contrast"));
     list.classList.add("fut-menu");
     const byId = new Map((o.snapshot?.bodies ?? []).map((b) => [b.id, b]));
+    lastCards = { o, byId };
     const view2 = { fleet: o.settings.showFleet === true, t: o.t };
     list.style.removeProperty("--fut-row-h");
     const cardMode = o.settings.card ?? "future";
@@ -29509,13 +29580,22 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     let refreshSpyTable = null;
     let refreshFleet = null;
     let menuCtx = { colonies: "" };
+    const settingsAgain = () => {
+      settings = loadMenuSettings(store);
+      draw();
+      drawDock?.();
+      refreshInbox?.();
+      refreshFleet?.();
+    };
     const openFutureSettings = (section3) => {
       openSettings({
         doc: document,
         store,
         t,
         menu: {
-          settings,
+          get settings() {
+            return settings;
+          },
           onChange: (next) => {
             settings = next;
             saveMenuSettings(store, next);
@@ -29523,6 +29603,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           }
         },
         onDockChange: () => drawDock?.(),
+        cardPreview,
         dockPreviews: () => journalPreviews?.() ?? null,
         theme: {
           current: theme,
@@ -29542,7 +29623,11 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
               json3 = JSON.parse(text);
             } catch {
             }
-            if (!isOglightDb(json3)) return importBackup(gm, text, mergeStored);
+            if (!isOglightDb(json3)) {
+              const n = importBackup(gm, text, mergeStored);
+              settingsAgain();
+              return n;
+            }
             const out = convertOglight(json3, loadMarks(store.get(MARKS_KEY, null)), store.get(POSITIONS_KEY, {}), Date.now());
             store.set(MARKS_KEY, out.marks);
             store.set(POSITIONS_KEY, out.positions);
@@ -29554,6 +29639,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         reset: (kind) => {
           if (kind === "stats") for (const key2 of RESET_STATS) noteErased(store, key2, Date.now());
           for (const key2 of resetKeys(gm.keys(), namespace, kind)) gm.delete(key2);
+          settingsAgain();
           return t(`settings.resetDone.${kind}`);
         },
         notes: [menuCtx.colonies, snapshot ? t("toolbar.lastSync", { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }) : ""].filter(Boolean),

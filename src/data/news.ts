@@ -16,6 +16,30 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.46.0',
+    date: '2026-12-25',
+    items: [
+      ['new', {
+        it: 'Impostazioni: «Cosa mostra» fa vedere la scheda di un tuo pianeta, che cambia a ogni scelta.',
+        en: 'Settings: «What it shows» now draws the card of one of your planets, and it changes with every choice.',
+        fr: 'Paramètres : « Ce qu’elle montre » affiche la fiche d’une de tes planètes, qui change à chaque choix.',
+        de: 'Einstellungen: «Was sie zeigt» zeigt die Karte eines deiner Planeten, die sich mit jeder Wahl ändert.',
+      }],
+      ['better', {
+        it: 'Impostazioni riordinate: il Diario breve è in «Diario e promemoria», il posto dei Bersagli in «Galassia e bersagli».',
+        en: 'Settings in order: the short Journal is under «Journal and reminders», where the Targets go under «Galaxy and targets».',
+        fr: 'Paramètres réorganisés : le Journal court est dans « Journal et rappels », la place des Cibles dans « Galaxie et cibles ».',
+        de: 'Einstellungen geordnet: Das kurze Tagebuch steht unter «Tagebuch und Erinnerungen», der Platz der Ziele unter «Galaxie und Ziele».',
+      }],
+      ['fix', {
+        it: '«Azzera le impostazioni» ora riporta all’inizio anche Diario breve, soglie delle spiate e ordine di Orion, e le scelte vecchie non tornano.',
+        en: '«Reset settings» now also resets the short Journal, the spy thresholds and Orion’s order, and old choices no longer come back.',
+        fr: '« Remettre à zéro les réglages » concerne aussi le Journal court, les seuils d’espionnage et l’ordre d’Orion ; les anciens choix ne reviennent plus.',
+        de: '«Einstellungen zurücksetzen» gilt jetzt auch für das kurze Tagebuch, die Spionage-Schwellen und Orions Reihenfolge; alte Einstellungen kommen nicht zurück.',
+      }],
+    ],
+  },
+  {
     version: '1.45.1',
     date: '2026-12-25',
     items: [
@@ -126,18 +150,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Fleet page: the explanations of the buttons no longer end up behind «Repeat» and «Skip».',
         fr: 'Page flotte : les explications des boutons ne passent plus derrière « Répéter » et « Sauter ».',
         de: 'Flottenseite: Die Erklärungen der Knöpfe verschwinden nicht mehr hinter «Wiederholen» und «Auslassen».',
-      }],
-    ],
-  },
-  {
-    version: '1.43.0',
-    date: '2026-12-24',
-    items: [
-      ['better', {
-        it: 'Pagina flotta ridisegnata: occupa circa la metà. Missioni sopra le navi, riserve e stiva sotto, il colore solo sulla missione in uso.',
-        en: 'Fleet page redrawn: it takes about half the room. Missions above the ships, reserves and cargo below, colour only on the mission in use.',
-        fr: 'Page flotte redessinée : elle prend environ moitié moins de place. Missions au-dessus des vaisseaux, réserves et fret en dessous, la couleur seulement sur la mission en cours.',
-        de: 'Flottenseite neu gezeichnet: Sie braucht etwa halb so viel Platz. Aufträge über den Schiffen, Reserven und Laderaum darunter, Farbe nur beim aktiven Auftrag.',
       }],
     ],
   },
