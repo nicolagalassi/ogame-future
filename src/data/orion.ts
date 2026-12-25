@@ -267,6 +267,15 @@ export function readCollectDialog(dialog: Element): { id: string; waves: number[
   };
 }
 
+/** One wave of that window: its lithium and its rewards; `payable`: among those «Accept» takes. */
+export function readCollectRow(row: Element): { cost: number; rewards: Rewards; payable: boolean } {
+  return {
+    cost: parseNumber((row.querySelector('.cwCost')?.textContent ?? '').split(':').pop()),
+    rewards: readRewards(row, '.cwRewards .rewardLine'),
+    payable: row.classList.contains('affordable'),
+  };
+}
+
 /** The game greys a refused button out with the attribute, a class or aria-disabled: a click on it does nothing. */
 export const isDisabled = (el: Element): boolean => !!((el as HTMLButtonElement).disabled || el.classList.contains('disabled') || el.getAttribute('aria-disabled') === 'true');
 
