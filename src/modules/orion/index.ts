@@ -111,7 +111,7 @@ const CSS = `
 .fut-or-prize.ready .top small { color: var(--ok); }
 .fut-or-prize .more { display: flex; align-items: center; gap: 3px; }
 .fut-or-prize .more b + .pic, .fut-or-prize .more b + .n { margin-left: 2px; }
-.fut-or-prize .more .n { padding: 0 5px; border-radius: 9px; background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); }
+.fut-or-prize .more .n { padding: 0 5px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); }
 @media (hover: hover) and (pointer: fine) { .fut-or-prize .pic.big { transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1); } .fut-or-prize:hover .pic.big { transform: scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { .fut-or-prize .pic.big { transition: none; } .fut-or-prize:hover .pic.big { transform: none; } }
 /* An estimate wears «≈» and says so; a real value has neither (the state: «vera», «2/3 vere», «stima»). */
