@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.45.0
+// @version      1.45.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -4034,6 +4034,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.45.1",
+      date: "2026-12-25",
+      items: [
+        ["fix", {
+          it: "Flotta: la spiegazione che appare passando su un tasto non si sovrappone più a «Scegli cosa preparare».",
+          en: "Fleet: the explanation shown when you point at a button no longer overlaps «Pick what to prepare».",
+          fr: "Flotte : l’explication affichée au survol d’un bouton ne chevauche plus le message de la barre.",
+          de: "Flotte: Die Erklärung beim Zeigen auf eine Taste überdeckt sich nicht mehr mit der Meldung der Leiste."
+        }]
+      ]
+    },
+    {
       version: "1.45.0",
       date: "2026-12-25",
       items: [
@@ -4144,24 +4156,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Fleet page redrawn: it takes about half the room. Missions above the ships, reserves and cargo below, colour only on the mission in use.",
           fr: "Page flotte redessinée : elle prend environ moitié moins de place. Missions au-dessus des vaisseaux, réserves et fret en dessous, la couleur seulement sur la mission en cours.",
           de: "Flottenseite neu gezeichnet: Sie braucht etwa halb so viel Platz. Aufträge über den Schiffen, Reserven und Laderaum darunter, Farbe nur beim aktiven Auftrag."
-        }]
-      ]
-    },
-    {
-      version: "1.42.0",
-      date: "2026-12-24",
-      items: [
-        ["new", {
-          it: "Flotta: un avviso ti dice quando una flotta porta il deuterio sotto la tua riserva, per esempio per il carburante.",
-          en: "Fleet: a warning tells you when a fleet takes the deuterium below your reserve, for example because of the fuel.",
-          fr: "Flotte : un avertissement signale quand une flotte fait passer le deutérium sous votre réserve, par exemple à cause du carburant.",
-          de: "Flotte: Ein Hinweis zeigt, wenn eine Flotte das Deuterium unter deine Reserve bringt, etwa durch den Treibstoff."
-        }],
-        ["better", {
-          it: "Il giro si ferma quando gli slot flotta sono tutti occupati, e ti dice quale era il pianeta o la luna successiva.",
-          en: "The round stops when all fleet slots are taken, and tells you which planet or moon was next.",
-          fr: "Le tour s’arrête quand tous les emplacements de flotte sont occupés et indique quel astre était le suivant.",
-          de: "Die Runde hält an, wenn alle Flottenslots belegt sind, und nennt den nächsten Planeten oder Mond."
         }]
       ]
     }
@@ -17966,6 +17960,7 @@ ${TONED.split(", ").map((x) => `${x} .ico`).join(", ")} { color: var(--tone); }
 .fut-fask-b:hover { color: ${themed("glare")}; border-color: var(--accent); }
 .fut-fask-b:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .fut-frow:has(> .fut-fread > .tip:not(:empty)) > .fut-fround { opacity: 0; }
+.fut-fread > .tip:not(:empty) + .fut-finfo { opacity: 0; }
 .fut-fread .tip b { color: var(--hi); }
 .fut-fread .tip:empty { display: none; }
 .fut-finfo { color: var(--mute); }

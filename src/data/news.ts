@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.45.1',
+    date: '2026-12-25',
+    items: [
+      ['fix', {
+        it: 'Flotta: la spiegazione che appare passando su un tasto non si sovrappone più a «Scegli cosa preparare».',
+        en: 'Fleet: the explanation shown when you point at a button no longer overlaps «Pick what to prepare».',
+        fr: 'Flotte : l’explication affichée au survol d’un bouton ne chevauche plus le message de la barre.',
+        de: 'Flotte: Die Erklärung beim Zeigen auf eine Taste überdeckt sich nicht mehr mit der Meldung der Leiste.',
+      }],
+    ],
+  },
+  {
     version: '1.45.0',
     date: '2026-12-25',
     items: [
@@ -126,24 +138,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Fleet page redrawn: it takes about half the room. Missions above the ships, reserves and cargo below, colour only on the mission in use.',
         fr: 'Page flotte redessinée : elle prend environ moitié moins de place. Missions au-dessus des vaisseaux, réserves et fret en dessous, la couleur seulement sur la mission en cours.',
         de: 'Flottenseite neu gezeichnet: Sie braucht etwa halb so viel Platz. Aufträge über den Schiffen, Reserven und Laderaum darunter, Farbe nur beim aktiven Auftrag.',
-      }],
-    ],
-  },
-  {
-    version: '1.42.0',
-    date: '2026-12-24',
-    items: [
-      ['new', {
-        it: 'Flotta: un avviso ti dice quando una flotta porta il deuterio sotto la tua riserva, per esempio per il carburante.',
-        en: 'Fleet: a warning tells you when a fleet takes the deuterium below your reserve, for example because of the fuel.',
-        fr: 'Flotte : un avertissement signale quand une flotte fait passer le deutérium sous votre réserve, par exemple à cause du carburant.',
-        de: 'Flotte: Ein Hinweis zeigt, wenn eine Flotte das Deuterium unter deine Reserve bringt, etwa durch den Treibstoff.',
-      }],
-      ['better', {
-        it: 'Il giro si ferma quando gli slot flotta sono tutti occupati, e ti dice quale era il pianeta o la luna successiva.',
-        en: 'The round stops when all fleet slots are taken, and tells you which planet or moon was next.',
-        fr: 'Le tour s’arrête quand tous les emplacements de flotte sont occupés et indique quel astre était le suivant.',
-        de: 'Die Runde hält an, wenn alle Flottenslots belegt sind, und nennt den nächsten Planeten oder Mond.',
       }],
     ],
   },
