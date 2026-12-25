@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.46.0
+// @version      1.46.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1580,6 +1580,12 @@
       return `${m?.[1] ?? ""}${m?.[2] ?? ""}`;
     }).replace(/\b(cp|id|token|key|sid|session\w*|hash\w*)=[^\s&)'"]*/gi, "$1=…").slice(0, max);
   }
+  var errLeaving = -Infinity;
+  var LEAVING_FOR = 1e4;
+  var CUT_OFF = /^TypeError: (Failed to fetch|NetworkError when attempting to fetch resource|Load failed)|^AbortError/;
+  function leavingPage(now = Date.now()) {
+    errLeaving = now;
+  }
   var sameError = (a, b) => a.where === b.where && a.message === b.message;
   function errJoin(kept, mine) {
     const out = Array.isArray(kept) ? [...kept] : [];
@@ -1600,17 +1606,21 @@
     try {
       console.warn("[Future]", where, error);
       const message = cutAddresses(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+      const cut = CUT_OFF.test(message);
+      if (cut && now - errLeaving < LEAVING_FOR) return;
+      const net = cut ? `${navigator.onLine === false ? "offline" : "online"}, ${(performance.now() / 1e3).toFixed(1)} s after the page opened` : void 0;
       errDirty = true;
       const same = errMine.find((e) => e.where === where && e.message === message);
       if (same) {
         same.count++;
         same.at = now;
+        if (net) same.net = net;
         errSave(now, WRITE_GAP);
         return;
       }
       const frames = error instanceof Error && error.stack ? error.stack.split("\n").map((l) => cutAddresses(l.trim(), 200)) : [];
       if (frames[0] === message) frames.shift();
-      errMine = [...errMine, { at: now, where, message, stack: frames.slice(0, 5).join("\n"), page: errContext.page, version: errContext.version, count: 1 }].slice(-ERRORS_MAX);
+      errMine = [...errMine, { at: now, where, message, stack: frames.slice(0, 5).join("\n"), page: errContext.page, version: errContext.version, count: 1, ...net && { net } }].slice(-ERRORS_MAX);
       errSave(now, NEW_GAP);
     } catch (failed) {
       errDropped++;
@@ -1643,6 +1653,7 @@
     const lines = [`Future ${errContext.version || "?"} · ${userAgent}${errDropped ? ` · ${errDropped} not logged` : ""}`];
     for (const e of [...loggedErrors()].reverse()) {
       lines.push("", `${new Date(e.at).toLocaleString(locale)} · ${e.where} · ${e.page || "?"} · ${e.version || "?"}${e.count > 1 ? ` · ×${e.count}` : ""}`, e.message);
+      if (e.net) lines.push(`(${e.net})`);
       if (e.stack) lines.push(e.stack);
     }
     return lines.join("\n");
@@ -4034,6 +4045,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.46.1",
+      date: "2026-12-25",
+      items: [
+        ["fix", {
+          it: "Diagnostica: su Firefox cambiare pagina non lascia più errori finti, e una lettura fallita dice se eri offline.",
+          en: "Diagnostics: on Firefox changing page no longer leaves false errors, and a failed read says whether you were offline.",
+          fr: "Diagnostic : sur Firefox, changer de page ne laisse plus de fausses erreurs, et une lecture échouée indique si tu étais hors ligne.",
+          de: "Diagnose: In Firefox hinterlässt ein Seitenwechsel keine falschen Fehler mehr, und ein gescheiterter Abruf zeigt, ob du offline warst."
+        }]
+      ]
+    },
+    {
       version: "1.46.0",
       date: "2026-12-25",
       items: [
@@ -4156,18 +4179,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Merchant: while the import/export offer is waiting, its button in the menu has a light blue outline and stands out.",
           fr: "Marchand : quand l’offre d’import/export est disponible, son bouton dans le menu a un contour bleu clair et se remarque tout de suite.",
           de: "Händler: Solange das Import/Export-Angebot wartet, hat der Knopf im Menü einen hellblauen Rahmen und fällt sofort auf."
-        }]
-      ]
-    },
-    {
-      version: "1.43.1",
-      date: "2026-12-24",
-      items: [
-        ["fix", {
-          it: "Pagina flotta: le spiegazioni dei tasti non finiscono più dietro «Ripeti» e «Salta».",
-          en: "Fleet page: the explanations of the buttons no longer end up behind «Repeat» and «Skip».",
-          fr: "Page flotte : les explications des boutons ne passent plus derrière « Répéter » et « Sauter ».",
-          de: "Flottenseite: Die Erklärungen der Knöpfe verschwinden nicht mehr hinter «Wiederholen» und «Auslassen»."
         }]
       ]
     }
@@ -29412,6 +29423,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     const query = new URLSearchParams(location.search);
     attachErrors(shared, { page: query.get("component") ?? query.get("page") ?? "", version: opened2.version });
     window.addEventListener("pagehide", () => flushErrors());
+    window.addEventListener("beforeunload", () => leavingPage());
     const saved = shared.get(THEME_KEY, "plancia");
     let theme = isThemeId(saved) ? saved : "plancia";
     applyTheme(document, theme);

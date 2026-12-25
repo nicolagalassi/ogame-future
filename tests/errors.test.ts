@@ -37,6 +37,35 @@ describe('error log', () => {
     expect(store.get<{ count: number }[]>(m.ERRORS_KEY, [])[0]!.count).toBe(51);
   });
 
+  it('a read cut off because the player left the page is not an error; one that fails by itself is', () => {
+    m.attachErrors(shared(), { page: 'shop', version: '1' }, 0);
+    const cut = () => new TypeError('Failed to fetch');
+    m.recordError('load.events', cut(), 1000);
+    expect(m.loggedErrors()).toHaveLength(1);
+    m.leavingPage(2000);
+    m.recordError('load.queues', cut(), 2050);
+    m.recordError('load.queues', new TypeError('NetworkError when attempting to fetch resource.'), 2050);
+    m.recordError('load.queues', new TypeError('Load failed'), 2050);
+    expect(m.loggedErrors()).toHaveLength(1);
+    // A broken part or a wrong answer is kept, leaving or not.
+    m.recordError('load.lifeforms', new Error('speciesBonuses: no expedition data in the answer'), 2060);
+    m.recordError('menu', new TypeError('x is null'), 2070);
+    expect(m.loggedErrors()).toHaveLength(3);
+    // The player stayed after all (a download, «Stay on this page»): failures count again.
+    m.recordError('load.merchant', cut(), 2000 + 15_000);
+    expect(m.loggedErrors()).toHaveLength(4);
+  });
+
+  it('a request that did not get through says whether the player was offline and how long the page had been open', () => {
+    m.attachErrors(shared(), { page: 'shop', version: '1' }, 0);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    vi.spyOn(performance, 'now').mockReturnValue(2345);
+    m.recordError('load.events', new TypeError('Failed to fetch'), 1000);
+    m.recordError('menu', new TypeError('x is null'), 1000);
+    expect(m.errorsReport('UA', 'it')).toContain('TypeError: Failed to fetch\n(offline, 2.3 s after the page opened)');
+    expect(m.loggedErrors().find((e) => e.where === 'menu')!.net).toBeUndefined();
+  });
+
   it('keeps the last 20', () => {
     m.attachErrors(shared(), { page: '', version: '' });
     for (let i = 0; i < 25; i++) m.recordError('p', `e${i}`, i);
