@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.45.0',
+    date: '2026-12-25',
+    items: [
+      ['new', {
+        it: 'OStats: ogni sistema che apri in galassia arriva subito ai tuoi team, mai i tuoi pianeti. Se avevi già collegato OStats, conferma una volta in Impostazioni › Team.',
+        en: 'OStats: every system you open in the galaxy goes to your teams at once, never your own planets. If OStats was already connected, confirm once in Settings › Team.',
+        fr: 'OStats : chaque système ouvert dans la galaxie part aussitôt vers tes équipes, jamais tes planètes. Si OStats était déjà connecté, confirme une fois dans Paramètres › Équipe.',
+        de: 'OStats: Jedes System, das du in der Galaxie öffnest, geht sofort an deine Teams, nie deine Planeten. War OStats schon verbunden, bestätige einmal unter Einstellungen › Team.',
+      }],
+    ],
+  },
+  {
     version: '1.44.2',
     date: '2026-12-25',
     items: [
@@ -132,24 +144,6 @@ export const NEWS: NewsEntry[] = [
         en: 'The round stops when all fleet slots are taken, and tells you which planet or moon was next.',
         fr: 'Le tour s’arrête quand tous les emplacements de flotte sont occupés et indique quel astre était le suivant.',
         de: 'Die Runde hält an, wenn alle Flottenslots belegt sind, und nennt den nächsten Planeten oder Mond.',
-      }],
-    ],
-  },
-  {
-    version: '1.41.1',
-    date: '2026-12-24',
-    items: [
-      ['fix', {
-        it: 'Flotta: parte sempre quello che vedi. Cambiando risorse, navi o destinazione la flotta si prepara di nuovo, e il deuterio di riserva resta a casa a ogni velocità.',
-        en: 'Fleet: what you see is what leaves. Change resources, ships or destination and the fleet is prepared again, and the deuterium reserve stays home at any speed.',
-        fr: 'Flotte : ce que vous voyez est ce qui part. Si vous changez ressources, vaisseaux ou destination, la flotte est préparée à nouveau, et la réserve de deutérium reste sur place à toute vitesse.',
-        de: 'Flotte: Es startet immer das, was du siehst. Änderst du Rohstoffe, Schiffe oder Ziel, wird die Flotte neu vorbereitet, und die Deuterium-Reserve bleibt bei jedem Tempo zu Hause.',
-      }],
-      ['better', {
-        it: 'La flotta è pronta subito, anche con Ripeti, e «Ultima» ricorda le ore di stazionamento e di spedizione.',
-        en: 'The fleet is ready at once, also with Repeat, and “Last” remembers the holding and expedition hours.',
-        fr: 'La flotte est prête tout de suite, aussi avec Répéter, et « Dernière » retient les heures de stationnement et d’expédition.',
-        de: 'Die Flotte ist sofort bereit, auch mit Wiederholen, und „Letzte“ merkt sich die Halte- und Expeditionsstunden.',
       }],
     ],
   },
