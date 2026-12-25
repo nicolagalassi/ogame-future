@@ -21,8 +21,8 @@ export const CARRY_COPY = [
   'planetMenu.totals', 'planetMenu.fleet', 'planetMenu.totalView', 'planetMenu.gameTips', 'planetMenu.card', 'planetMenu.cardParts',
   'planetMenu.flights', 'planetMenu.moves', 'planetMenu.storage', 'planetMenu.age', 'planetMenu.queues', 'planetMenu.gate',
   'planetMenu.summary', 'planetMenu.size', 'planetMenu.totalsTop', 'planetMenu.contrast', 'planetMenu.plan',
-  'dock.targets', 'dock.journalOn',
-  'keys.map', 'keys.touch', 'msg.expStyle', 'msg.fold', 'spy.view', 'spy.shared', 'galaxy.bigDebris',
+  'dock.targets', 'dock.journalOn', 'dock.journal',
+  'keys.map', 'keys.touch', 'msg.expStyle', 'msg.fold', 'spy.view', 'spy.shared', 'spy.highlight', 'spy.sendTo', 'orion.sort', 'galaxy.bigDebris',
   'exp.kind', 'exp.period', 'settings.tab', 'sim.tool', 'remind.desktop', 'dash.rates', 'dash.investExclude',
 ];
 /** The targets bar's view: kept, without the old universe's player whose sheet was open. */

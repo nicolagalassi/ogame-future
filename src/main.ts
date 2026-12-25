@@ -75,7 +75,7 @@ import { mountSpyPanel, universeOf } from './modules/messages/spy-table';
 import { openJournal } from './modules/messages/journal-view';
 import { isHighscorePage, watchHighscore } from './modules/highscore';
 import { bellButton, clockOffset, startReminders, watchEventList } from './modules/reminders';
-import { renderPlanetMenu, watchPlanetBar, type MenuSettings, type PlanMark } from './modules/planet-menu';
+import { cardPreview, renderPlanetMenu, watchPlanetBar, type MenuSettings, type PlanMark } from './modules/planet-menu';
 import { loadMenuSettings, saveMenuSettings } from './modules/planet-menu/prefs';
 import { fleetsAfterMove, PLANET_MOVES_KEY, readPlanetMove, recordPlanetMove, type PlanetMoves } from './data/planet-move';
 import { decorateOverviewMove, moveBell, moveReminder } from './modules/planet-move';
@@ -337,13 +337,21 @@ async function bootstrap(): Promise<void> {
   let refreshFleet: (() => void) | null = null;
   // Planet menu facts the settings show (whether the side view fits, colonies); updated by the menu.
   let menuCtx = { colonies: '' };
+  /** The stored settings changed under the page (a reset, an import): the menu follows, so its next choice does not write the old ones back. */
+  const settingsAgain = () => {
+    settings = loadMenuSettings(store);
+    draw();
+    drawDock?.();
+    refreshInbox?.();
+    refreshFleet?.();
+  };
   const openFutureSettings = (section?: Section) => {
     openSettings({
       doc: document,
       store,
       t,
       menu: {
-        settings,
+        get settings() { return settings; },
         onChange: (next) => {
           settings = next;
           saveMenuSettings(store, next);
@@ -351,6 +359,7 @@ async function bootstrap(): Promise<void> {
         },
       },
       onDockChange: () => drawDock?.(),
+      cardPreview,
       dockPreviews: () => journalPreviews?.() ?? null,
       theme: {
         current: theme,
@@ -369,7 +378,11 @@ async function bootstrap(): Promise<void> {
           let json: unknown = null;
           try { json = JSON.parse(text); } catch { /* not JSON: importBackup says so */ }
           // Statistics join record by record: what this device logged is never replaced by the file's copy.
-          if (!isOglightDb(json)) return importBackup(gm, text, mergeStored);
+          if (!isOglightDb(json)) {
+            const n = importBackup(gm, text, mergeStored);
+            settingsAgain();
+            return n;
+          }
           const out = convertOglight(json, loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null)), store.get<Positions>(POSITIONS_KEY, {}), Date.now());
           store.set(MARKS_KEY, out.marks);
           store.set(POSITIONS_KEY, out.positions);
@@ -381,6 +394,7 @@ async function bootstrap(): Promise<void> {
       reset: (kind) => {
         if (kind === 'stats') for (const key of RESET_STATS) noteErased(store, key, Date.now());
         for (const key of resetKeys(gm.keys(), namespace, kind)) gm.delete(key);
+        settingsAgain();
         return t(`settings.resetDone.${kind}`);
       },
       notes: [menuCtx.colonies, snapshot ? t('toolbar.lastSync', { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }) : ''].filter(Boolean),

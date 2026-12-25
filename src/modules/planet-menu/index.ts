@@ -23,7 +23,7 @@ import { setTouchNote } from '../shortcuts';
 import type { BodyEvents } from '../../data/events';
 import type { PlanetMoves } from '../../data/planet-move';
 import { gateClock, type GateTimers } from '../../engines/jumpgate';
-import { CARD_PARTS, isOn, MENU_SIZES, type MenuSettings } from './prefs';
+import { CARD_PARTS, type CardPart, isOn, MENU_SIZES, type MenuSettings } from './prefs';
 import { buildSummary } from './summary';
 import { buildCard, closeCard, menuZoom, TIP_ID, watchPlanetCards, type CardLine } from './card';
 import { gameCardSource, readGameCard, type GameCard } from '../../data/planet-list';
@@ -868,8 +868,7 @@ function activityOf(entry: PlanetListEntry, moon: boolean, o: PlanetMenuOptions)
 }
 
 /** Builds Future's card for a planet or moon link of the list, from this redraw's data. */
-function cardBuilder(o: PlanetMenuOptions, byId: Map<number, OwnBody>): (link: HTMLAnchorElement) => HTMLElement | null {
-  const parts = o.settings.cardParts ?? CARD_PARTS;
+function cardBuilder(o: PlanetMenuOptions, byId: Map<number, OwnBody>, parts = o.settings.cardParts ?? CARD_PARTS): (link: HTMLAnchorElement) => HTMLElement | null {
   const techName = o.techName ?? ((id: number) => String(id));
   return (link) => {
     const entry = o.entries.find((e) => e.planetLink === link || e.moonLink === link);
@@ -881,6 +880,22 @@ function cardBuilder(o: PlanetMenuOptions, byId: Map<number, OwnBody>): (link: H
     const name = (moon ? pic?.getAttribute('alt') || body?.name : entry.name) || entry.name;
     return buildCard(o.doc, { moon, name, coords: entry.coords, pic, game: gameCardOf(link), body, activity: activityOf(entry, moon, o) }, { t: o.t, techName, parts });
   };
+}
+
+/** What the last redraw had, for the settings' preview. */
+let lastCards: { o: PlanetMenuOptions; byId: Map<number, OwnBody> } | null = null;
+/**
+ * The card of one of the player's planets with these parts, for the settings window: the planet they are on, or the
+ * first with something going on when there it is quiet. Always the same planet whatever the parts.
+ */
+export function cardPreview(parts: CardPart[]): HTMLElement | null {
+  if (!lastCards) return null;
+  const { o, byId } = lastCards;
+  const busy = (e: PlanetListEntry) => activityOf(e, false, o).length > 0;
+  const planets = o.entries.filter((e) => e.planetLink);
+  const here = planets.find((e) => e.current) ?? planets[0];
+  const entry = here && !busy(here) ? planets.find(busy) ?? here : here;
+  return entry?.planetLink ? cardBuilder(o, byId, parts)(entry.planetLink) : null;
 }
 
 /** What the menu on the page was drawn from. */
@@ -936,6 +951,7 @@ export function renderPlanetMenu(o: PlanetMenuOptions): void {
   list.classList.add('fut-menu');
 
   const byId = new Map((o.snapshot?.bodies ?? []).map((b) => [b.id, b]));
+  lastCards = { o, byId };
   const view = { fleet: o.settings.showFleet === true, t: o.t };
   list.style.removeProperty('--fut-row-h');
 

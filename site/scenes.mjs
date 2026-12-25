@@ -46,7 +46,7 @@ export const SCENES = [
       4: { at: '.fut-tool-sync' },
       // Beside the gear: above it, its number would touch Sync's.
       5: { at: '.fut-tool-settings', mark: 'right' },
-      6: { at: '[data-fut-dock="journal"]', tips: [['settings.dockShow', 'settings.dockShowHint', 'settings.section.menu']] },
+      6: { at: '[data-fut-dock="journal"]', tips: [['settings.dockShow', 'settings.dockShowHint', 'settings.section.journal']] },
       7: { at: '[data-fut-dock="targets"]' },
       8: { at: '#fut-touchbar', optional: true, tips: [['settings.touch', 'settings.touchHint', 'settings.section.keys']] },
     },
@@ -102,7 +102,7 @@ export const SCENES = [
         at: '#eventContent .fut-bell',
         title: 'settings.remindGroup',
         text: ['remind.add', 'dash.queuesHint'],
-        tips: [['settings.remindDesktop', 'settings.remindDesktopHint', 'settings.section.menu']],
+        tips: [['settings.remindDesktop', 'settings.remindDesktopHint', 'settings.section.journal']],
       },
     ],
   },
