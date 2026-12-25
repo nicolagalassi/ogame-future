@@ -150,6 +150,8 @@ ${TONED.split(', ').map((x) => `${x} .ico`).join(', ')} { color: var(--tone); }
 .fut-fask-b:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 /* While a hint is read, the round's switches step aside (faded, not hidden: the keyboard's place is kept). */
 .fut-frow:has(> .fut-fread > .tip:not(:empty)) > .fut-fround { opacity: 0; }
+/* The game puts both on the same level, and the later one wins: the outcome steps aside too, or the two texts overlap. */
+.fut-fread > .tip:not(:empty) + .fut-finfo { opacity: 0; }
 .fut-fread .tip b { color: var(--hi); }
 .fut-fread .tip:empty { display: none; }
 .fut-finfo { color: var(--mute); }
