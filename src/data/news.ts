@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.44.2',
+    date: '2026-12-25',
+    items: [
+      ['better', {
+        it: 'Tabella spionaggio: l’invio di un rapporto a OStats o PTRE parte subito al clic, anche con centinaia di rapporti.',
+        en: 'Espionage table: sending a report to OStats or PTRE starts right on the click, even with hundreds of reports.',
+        fr: 'Tableau d’espionnage : l’envoi d’un rapport à OStats ou PTRE part dès le clic, même avec des centaines de rapports.',
+        de: 'Spionagetabelle: Ein Bericht geht sofort beim Klick an OStats oder PTRE, auch bei Hunderten von Berichten.',
+      }],
+      ['fix', {
+        it: 'Scheda giocatore, «Orari»: se OStats non risponde, un altro clic riprova.',
+        en: 'Player sheet, «Hours»: if OStats does not answer, another click tries again.',
+        fr: 'Fiche joueur, « Heures » : si OStats ne répond pas, un autre clic réessaie.',
+        de: 'Spielerkarte, „Stunden“: Antwortet OStats nicht, versucht es ein weiterer Klick erneut.',
+      }],
+    ],
+  },
+  {
     version: '1.44.1',
     date: '2026-12-24',
     items: [
@@ -132,18 +150,6 @@ export const NEWS: NewsEntry[] = [
         en: 'The fleet is ready at once, also with Repeat, and “Last” remembers the holding and expedition hours.',
         fr: 'La flotte est prête tout de suite, aussi avec Répéter, et « Dernière » retient les heures de stationnement et d’expédition.',
         de: 'Die Flotte ist sofort bereit, auch mit Wiederholen, und „Letzte“ merkt sich die Halte- und Expeditionsstunden.',
-      }],
-    ],
-  },
-  {
-    version: '1.41.0',
-    date: '2026-12-24',
-    items: [
-      ['better', {
-        it: 'Il Diario è tutto nuovo: ogni scheda ha la stessa forma, il risultato a sinistra e i dettagli a destra, e la finestra non cambia più altezza.',
-        en: 'The Journal is all new: every tab has the same layout, the result on the left and the details on the right, and the window keeps its height.',
-        fr: "Le Journal fait peau neuve : chaque onglet a la même forme, le résultat à gauche et les détails à droite, et la fenêtre garde sa hauteur.",
-        de: 'Das Tagebuch ist ganz neu: Jeder Reiter ist gleich aufgebaut, links das Ergebnis, rechts die Details, und das Fenster behält seine Höhe.',
       }],
     ],
   },

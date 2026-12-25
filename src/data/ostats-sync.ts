@@ -384,8 +384,9 @@ export async function osyncHours(deps: OsyncDeps & { timeZone?: string }, player
     let out: OsyncHours | null = null;
     let failed = '';
     const looks = new Set<string>();
-    for (const team of teams) {
-      const r = await get(`${OSTATS_SYNC_BASE}userscript/intel/teams/${team}/players/${playerId}/activity-matrix?${params}`);
+    // All the teams at once: one after the other, three teams took three waits.
+    const answers = await Promise.all(teams.map((team) => get(`${OSTATS_SYNC_BASE}userscript/intel/teams/${team}/players/${playerId}/activity-matrix?${params}`)));
+    for (const r of answers) {
       const one = r.status === 200 ? parseOsyncMatrix(r.data, looks) : null;
       if (r.status === 401) return { hours: null, message: 'no-token' };
       if (!one) {

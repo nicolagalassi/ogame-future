@@ -198,19 +198,24 @@ export function mountSpyPanel(o: SpyPanelOptions): void {
   // A sort saved before 2026-11-10 (MSU per hour, flight) falls back to the loot.
   if (!COLS.includes(view.sort)) view.sort = 'loot';
   view.cols = columnOrder(view.cols);
-  const prefs = [o.store.get<boolean>(SPY_SHARED_KEY, true), o.store.get<string>(SIM_KEY, 'osims'), [...expanded], sendTarget(o.store, o.spy), [...ptreState], Object.keys(o.store.get<Record<string, number>>(PTRE_SENT_KEY, {})).length, Object.keys(o.store.get<Record<string, number>>(OSYNC_SENT_KEY, {})).length, o.store.get<unknown>(SPY_HIGHLIGHT_KEY, null)];
+  const prefs = [o.store.get<boolean>(SPY_SHARED_KEY, true), o.store.get<string>(SIM_KEY, 'osims'), [...expanded], sendTarget(o.store, o.spy), o.store.get<unknown>(SPY_HIGHLIGHT_KEY, null)];
   // Own attacks in flight (stored event list): the table redraws when that list lands after the page load.
   const raids = [...raidsByPlace(o.store.get<Events | null>(EVENTS_KEY, null)?.list ?? [], o.now?.() ?? Date.now())];
   const sig = JSON.stringify([Object.values(board).map((e) => e.id), view, prefs, raids, Math.floor((o.now?.() ?? Date.now()) / 60_000)]);
-  if (old && old.dataset.sig === sig && old.nextElementSibling === anchor) return;
+  const sent = sentCount(o.store);
+  if (old && old.dataset.sig === sig && old.dataset.sent === sent && old.nextElementSibling === anchor) return;
   // Keep the keyboard where it was across the redraw.
   const focus = (doc.activeElement as HTMLElement | null)?.closest(`#${SPY_PANEL_ID}`) ? (doc.activeElement as HTMLElement).dataset.focus : undefined;
   const panel = renderPanel(o, board, view);
   panel.dataset.sig = sig;
+  panel.dataset.sent = sent;
   if (old) old.remove();
   anchor!.before(panel);
   if (focus) panel.querySelector<HTMLElement>(`[data-focus="${focus}"]`)?.focus();
 }
+
+/** How many reports are marked sent, to either service: the table redraws when another tab sends one. */
+const sentCount = (store: Store): string => [PTRE_SENT_KEY, OSYNC_SENT_KEY].map((k) => Object.keys(store.get<Record<string, number>>(k, {})).length).join();
 
 function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLElement {
   const { doc, store, t, locale, spy } = o;
@@ -241,6 +246,8 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   };
 
   const ships = store.get<ShipsInfo>(SHIPS_INFO_KEY, {});
+  /** The reports already sent, read once for all the rows. */
+  const sentMarks: Record<string, Record<string, number>> = {};
   // The report's clock time and 15 minutes later, when the planet's activity is back to 15 (Nicola, 2026-12-22),
   // with the day when not today; and how long ago, for the age.
   const clockAt = (at: number) => {
@@ -525,14 +532,27 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
         : null;
     if (send) {
       const stateKey = `${sendTo}:${send.id}`;
-      const sent = store.get<Record<string, number>>(send.sentKey, {})[send.id];
-      const state = ptreState.get(stateKey);
-      const label = state?.busy ? t(`${send.p}.saving`) : state?.error ? t(`${send.p}.saveFailed`, { message: state.error }) : sent ? t(`${send.p}.saved`) : t(`${send.p}.save`);
-      const b = iconButton(`fut-sp-ptre${sent && !state?.error ? ' ok' : ''}${state?.error ? ' bad' : ''}`, sent && !state?.error ? 'check' : 'upload', label, () => {
+      const focusKey = `ptre-${e.id}`;
+      // Only this button changes with a send: redrawing hundreds of rows would hold back the request, then its answer.
+      const paint = (b: HTMLElement, sent: boolean) => {
+        const state = ptreState.get(stateKey);
+        const done = sent && !state?.error;
+        const label = state?.busy ? t(`${send.p}.saving`) : state?.error ? t(`${send.p}.saveFailed`, { message: state.error }) : sent ? t(`${send.p}.saved`) : t(`${send.p}.save`);
+        b.classList.toggle('ok', done);
+        b.classList.toggle('bad', !!state?.error);
+        b.title = label;
+        b.setAttribute('aria-label', label);
+        b.replaceChildren(icon(doc, done ? 'check' : 'upload', 16));
+        if (state?.busy) b.setAttribute('aria-busy', 'true');
+        else b.removeAttribute('aria-busy');
+      };
+      const isSent = () => !!store.get<Record<string, number>>(send.sentKey, {})[send.id];
+      const b = iconButton('fut-sp-ptre', 'upload', '', () => {
         if (ptreState.get(stateKey)?.busy) return;
         ptreState.set(stateKey, { busy: true, error: '' });
-        mountSpyPanel(o);
-        void send.go().then((r) => {
+        const answer = send.go();
+        paint(b, isSent());
+        void answer.then((r) => {
           if (r.ok) {
             ptreState.delete(stateKey);
             // PTRE's marks are kept here; OStats' by data/ostats-sync.
@@ -541,11 +561,16 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
               store.set(PTRE_SENT_KEY, Object.fromEntries(Object.entries(all).sort((a, b) => a[1] - b[1]).slice(-PTRE_SENT_MAX)));
             }
           } else ptreState.set(stateKey, { busy: false, error: r.message === 'no-key' ? t('ptre.noKey') : r.message === 'no-token' ? t('osync.noToken') : r.message === 'server' ? t('ptre.noServer') : r.message || '?' });
-          mountSpyPanel(o);
+          // The table may have been redrawn meanwhile: the button in the page now.
+          const panel = doc.getElementById(SPY_PANEL_ID);
+          const now = [...(panel?.querySelectorAll<HTMLElement>('.fut-sp-ptre') ?? [])].find((x) => x.dataset.focus === focusKey);
+          if (!panel || !now) return;
+          paint(now, isSent());
+          panel.dataset.sent = sentCount(store);
         });
       });
-      b.dataset.focus = `ptre-${e.id}`;
-      if (state?.busy) b.setAttribute('aria-busy', 'true');
+      paint(b, !!(sentMarks[send.sentKey] ??= store.get<Record<string, number>>(send.sentKey, {}))[send.id]);
+      b.dataset.focus = focusKey;
       acts.append(b);
     }
     acts.append(iconButton('fut-sp-del', 'trash', t(e.shared ? 'spy.removeShared' : 'spy.remove'), () => {
