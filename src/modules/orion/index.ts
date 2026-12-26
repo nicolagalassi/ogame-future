@@ -22,8 +22,9 @@ import { OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, W
 import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readCollectRow, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
+import { learnYields, toToday, unitStory, UNITS_KEY, type Units } from '../../engines/orion-yield';
 import {
-  ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, prizesOf, trustedMults, TRUST_CLAIMS, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, claimedValues, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, realValue, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, prizesOf, trustedMults, TRUST_CLAIMS, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, claimedValues, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, realValue, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type Prize, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
@@ -800,16 +801,19 @@ export function watchOrion(o: OrionOptions): void {
     const perHour = l?.perHour ?? 0;
     // Each mission type's k (MSU per lithium before the wave bonus), learned from the scanner cards
     // whose rewards are all resources: it values the others (ships…) on the cards that have them.
-    const mults = { ...store.get<Mults>(MULT_KEY, {}) };
-    let learned = false;
-    if (kind.scanner) for (const c of Array.from(doc.querySelectorAll(kind.card))) {
-      const x = readScanCard(c);
-      if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
+    let mults = store.get<Mults>(MULT_KEY, {});
+    let units = store.get<Units>(UNITS_KEY, {});
+    const learned = kind.scanner ? learnYields(mults, units, Array.from(doc.querySelectorAll(kind.card), (c) => readScanCard(c)), Date.now()) : null;
+    if (learned) {
+      ({ mults, units } = learned);
+      store.set(MULT_KEY, mults);
+      store.set(UNITS_KEY, units);
     }
-    if (learned) store.set(MULT_KEY, mults);
+    // Older figures, claims and offers, are carried to what they would pay today before they are compared.
+    const story = unitStory(units, loadArch(), Date.now());
     // What each type really paid per lithium in the claims collected: from TRUST_CLAIMS on it values the cards whose
     // rewards are not all resources, before what the offers promise (Nicola, 2026-12-22); below, the ships-only ones.
-    const rates = paidRates(loadArch(), Date.now());
+    const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
     const claimed = kind.scanner ? {} : claimedValues(loadArch(), Date.now());
     // The best MSU per lithium the types can give, promised or paid: the reference each card's × is read against.
     const best = maxRatio(trustedMults(mults, rates));
@@ -868,7 +872,8 @@ export function watchOrion(o: OrionOptions): void {
         }
       }
       rarity ??= rarityModel(offers);
-      grades ??= gradeModel(offers);
+      // The offers keep no mode; the bonuses that move over time move both modes alike.
+      grades ??= gradeModel(offers, (at) => toToday(story, story.pvp?.length ? 'pvp' : 'pve', at));
       const by = sortBy();
       const rar = rarity.of(data.name);
       const metric = rankMetric(by, p, whole.rewards, rar?.oneIn ?? null, s?.hours ?? 0);
@@ -1160,7 +1165,8 @@ export function watchOrion(o: OrionOptions): void {
     const read = all.filter((m) => !ignored[m.coords]);
     const off = all.length - read.length;
     if (!read.length) return null;
-    const rates = paidRates(loadArch(), Date.now());
+    const story = unitStory(store.get<Units>(UNITS_KEY, {}), loadArch(), Date.now());
+    const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
     const mults = store.get<Mults>(MULT_KEY, {});
     const shipOf = matcher(store, locale, t);
     const claimed = claimedValues(loadArch(), Date.now());

@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.49.1',
+    date: '2026-12-26',
+    items: [
+      ['fix', {
+        it: 'Orion: se un bonus cambia le ricompense, la × stimata, le classi S–C e il massimo possibile si adeguano subito alla resa di oggi. Le rese assurde salvate per sbaglio si correggono da sole.',
+        en: 'Orion: when a bonus changes the rewards, the estimated ×, the S–C grades and the highest possible follow today’s yield at once. Absurd yields saved by mistake put themselves right.',
+        fr: 'Orion : quand un bonus change les récompenses, le × estimé, les classes S–C et le maximum possible suivent aussitôt le rendement du jour. Les rendements absurdes enregistrés par erreur se corrigent seuls.',
+        de: 'Orion: Ändert ein Bonus die Belohnungen, richten sich das geschätzte ×, die Klassen S–C und das mögliche Maximum sofort nach dem heutigen Ertrag. Versehentlich gespeicherte absurde Erträge korrigieren sich selbst.',
+      }],
+    ],
+  },
+  {
     version: '1.49.0',
     date: '2026-12-26',
     items: [
@@ -144,18 +156,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Player sheet, «Hours»: if OStats does not answer, another click tries again.',
         fr: 'Fiche joueur, « Heures » : si OStats ne répond pas, un autre clic réessaie.',
         de: 'Spielerkarte, „Stunden“: Antwortet OStats nicht, versucht es ein weiterer Klick erneut.',
-      }],
-    ],
-  },
-  {
-    version: '1.44.1',
-    date: '2026-12-24',
-    items: [
-      ['better', {
-        it: 'Future parla come il gioco: pianeti e lune, ovunque. Nella pagina flotta il tasto dice «Salta pianeta» o «Salta luna», secondo dove sei.',
-        en: 'Future speaks like the game: planets and moons, everywhere. On the fleet page the button says «Skip planet» or «Skip moon», depending on where you are.',
-        fr: 'Future parle comme le jeu : planètes et lunes, partout. Sur la page flotte, le bouton dit « Sauter planète » ou « Sauter lune », selon où tu es.',
-        de: 'Future spricht wie das Spiel: überall Planeten und Monde.',
       }],
     ],
   },
