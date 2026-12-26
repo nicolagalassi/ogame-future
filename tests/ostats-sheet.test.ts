@@ -219,6 +219,27 @@ describe('«Orari» on the player sheet (OStats Sync activity matrix)', () => {
     closeSide(document, store);
   });
 
+  it('after an answer that never came, a click on the same view asks again', async () => {
+    resetSideCache();
+    const store = new Store(new MemoryStore(), 'osheet-hours-retry');
+    store.set(OSYNC_TOKEN_KEY, 'oo_secret');
+    store.set(OSYNC_PLANETS_AT_KEY, { 8: Date.now() });
+    const cross = vi.fn(async () => { throw new TypeError('network error'); });
+    const guard = new NetworkGuard(vi.fn(async () => new Response(xml)), location.origin, undefined, cross);
+    guard.closePageLoadWindow();
+    document.body.innerHTML = '';
+    openSide({ doc: document, store, guard, t, locale: 'it' }, { player: 8 });
+    const root = () => document.getElementById(SIDE_ID)!.shadowRoot!;
+    const button = () => [...root().querySelectorAll<HTMLButtonElement>('.actions button')].find((b) => b.textContent === 'Orari');
+    await vi.waitFor(() => expect(button()).toBeTruthy());
+    button()!.click();
+    await vi.waitFor(() => expect(root().querySelector('.ptre .msg.err')).toBeTruthy());
+    expect(cross).toHaveBeenCalledTimes(1);
+    [...root().querySelectorAll<HTMLButtonElement>('.ptre .chips .chip')][0]!.click();
+    await vi.waitFor(() => expect(cross).toHaveBeenCalledTimes(2));
+    closeSide(document, store);
+  });
+
   it('has no «Orari» button nor OStats Sync line while OStats is not connected', async () => {
     resetSideCache();
     const store = new Store(new MemoryStore(), 'osheet-hours2');

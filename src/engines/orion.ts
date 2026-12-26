@@ -855,17 +855,6 @@ export type Mults = Record<string, number>;
 export const waveBonus = (waves: number): number => 1 + (Math.max(1, waves) - 1) / 51;
 export const multKey = (name: string, mode: string): string => `${name.trim()}|${mode.trim().toLowerCase()}`;
 
-/** Learns k from a card whose rewards are only resources (and lithium); true when it changed. */
-export function learnMult(mults: Mults, name: string, mode: string, cost: number, waves: number, r: Rewards): boolean {
-  const value = msu(r);
-  if (!name || !cost || !waves || !value || r.other.length) return false;
-  const k = value / (cost * waveBonus(waves));
-  const key = multKey(name, mode);
-  if (mults[key] !== undefined && Math.abs(mults[key]! - k) / k < 1e-6) return false;
-  mults[key] = k;
-  return true;
-}
-
 /** The most waves an anomaly has: its wave bonus is then at its highest (+17.6%). */
 export const MAX_WAVES = 10;
 
@@ -901,20 +890,21 @@ export function budgetOf(k: number | undefined, cost: number, waves: number, r: 
  * one lucky claim does not move it (Nicola, 2026-12-22). It values the cards no budget can, those that give only
  * ships (the hunting squadrons: light fighters in a random number; Nicola, 2026-12-21), and from TRUST_CLAIMS on
  * it is the type's value, before what the scanner's offers promise: the Missione Caos pays about twice its offer.
+ * `toNow` carries each claim to what it would pay today (engines/orion-yield.ts).
  */
-export function paidRates(archive: Archive, now: number): Record<string, { k: number; n: number }> {
+export function paidRates(archive: Archive, now: number, toNow: (mode: string, at: number) => number = () => 1): Record<string, { k: number; n: number }> {
   const ks: Record<string, number[]> = {};
   // The claims joined to their reward reports, as the journal counts them: the ships are in the reports (issue 384).
   for (const ev of orionEvents(archive, new Set(), now)) {
     const e = archive.entries[ev.entry];
     if (ev.kind !== 'collect' || !e?.name || !ev.c.ships || !ev.c.cost) continue;
-    (ks[multKey(e.name, e.mode)] ??= []).push((msu(ev.c) + unitsMsu(ev.c.ships)) / (ev.c.cost * waveBonus(e.waves)));
+    (ks[multKey(e.name, e.mode)] ??= []).push(((msu(ev.c) + unitsMsu(ev.c.ships)) / (ev.c.cost * waveBonus(e.waves))) * toNow(e.mode, ev.c.at));
   }
   return Object.fromEntries(Object.entries(ks).map(([key, x]) => [key, { k: median(x), n: x.length }]));
 }
 
 /** The middle value; of an even count, the mean of the middle two. */
-const median = (xs: number[]): number => {
+export const median = (xs: number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
   const mid = s.length >> 1;
   return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
@@ -949,6 +939,99 @@ export function fromWaves(now: Rewards, nowCost: number, wholeCost: number, ship
   const value = msu(now) + msu(unitsValue(units));
   if (!value) return null;
   return { now: value, whole: wholeCost > nowCost ? (value * wholeCost) / nowCost : value };
+}
+
+/** What a mission really gave so far: the waves ready to collect and those already claimed (their reward reports). */
+export interface RealValue {
+  msu: number;
+  cost: number;
+  /** The whole mission, the waves to come at this same mission's yield. */
+  whole: number;
+  /** Waves whose value is real, of `total`; `all`: none is left to estimate. */
+  waves: number;
+  total: number;
+  all: boolean;
+}
+
+/**
+ * A mission's own waves pay the same per lithium (docs/ORION-NOTES.md: paid and received in proportion), while its
+ * type's yield moves with the player's bonuses: once a wave is known, it says more than any estimate of the type.
+ */
+export function realValue(parts: { msu: number; cost: number; res?: number }[], wholeCost: number, total: number, rest?: (cost: number, res: number) => number | null): RealValue | null {
+  const cost = parts.reduce((s, p) => s + p.cost, 0);
+  const value = parts.reduce((s, p) => s + p.msu, 0);
+  if (!cost || !value) return null;
+  // The game rounds each wave's cost: a few lithium short is still the whole.
+  const all = cost >= wholeCost * 0.999;
+  const waves = all ? total : Math.min(Math.max(total - 1, 0), Math.max(1, Math.round((cost / wholeCost) * total)));
+  // The waves to come: what the card still promises, when it can be valued; else as the ones done.
+  const left = all ? 0 : rest?.(wholeCost - cost, parts.reduce((s, p) => s + (p.res ?? 0), 0)) ?? ((value * wholeCost) / cost - value);
+  return { msu: value, cost, whole: value + left, waves, total, all };
+}
+
+/** One reward of a mission, as its folded card shows it. */
+export interface Prize {
+  kind: 'metal' | 'crystal' | 'deuterium' | 'lithium' | RewardKind | 'ship' | 'other';
+  span: Span;
+  /** A ship's id; a reward Future has no figure for, as the game names it. */
+  id?: number;
+  name?: string;
+  /** In MSU; 0 for what has no MSU value (artifacts, experience, items). */
+  msu: number;
+}
+
+/**
+ * The rewards one by one, the one worth most first; those without an MSU value after, in the game's order.
+ * `rest`: what the mission's estimate leaves for its random ships, which the page only counts.
+ */
+export function prizesOf(r: Rewards, shipOf: (text: string) => { id: number; n: number } | null, rest = 0): Prize[] {
+  const one = (n: number): Span => ({ min: n, max: n });
+  const out: Prize[] = [];
+  for (const kind of ['metal', 'crystal', 'deuterium'] as const) if (r[kind]) out.push({ kind, span: one(r[kind]), msu: msu({ metal: 0, crystal: 0, deuterium: 0, [kind]: r[kind] }) });
+  const kinds = REWARD_KINDS.filter((k) => r[k]?.max);
+  for (const kind of kinds) out.push({ kind, span: r[kind]!, msu: kind === 'ships' ? rest : 0 });
+  if (r.lithium) out.push({ kind: 'lithium', span: one(r.lithium), msu: 0 });
+  for (const text of r.rest ?? (kinds.length ? [] : r.other)) {
+    const s = shipOf(text);
+    if (s) {
+      const same = out.find((p) => p.id === s.id);
+      const value = unitsMsu({ [s.id]: s.n });
+      if (same) {
+        same.span = one(same.span.max + s.n);
+        same.msu += value;
+      } else out.push({ kind: 'ship', id: s.id, span: one(s.n), msu: value });
+    } else {
+      const m = /^(.*?)\s*([\d.,\s]+)$/.exec(text);
+      const n = Number(m?.[2]!.replace(/\D/g, '')) || 0;
+      out.push({ kind: 'other', name: n ? m![1]! : text, span: one(n), msu: 0 });
+    }
+  }
+  return out.map((p, i) => ({ p, i })).sort((a, b) => b.p.msu - a.p.msu || a.i - b.i).map((x) => x.p);
+}
+
+/** What each anomaly already paid, by its id: the claims whose reward report was read, ships at their build cost. */
+export function claimedValues(archive: Archive, now: number): Record<string, { msu: number; cost: number; res: number }> {
+  const out: Record<string, { msu: number; cost: number; res: number }> = {};
+  for (const ev of orionEvents(archive, new Set(), now)) {
+    if (ev.kind !== 'collect' || !ev.c.ships || !ev.c.cost) continue;
+    const o = (out[ev.entry] ??= { msu: 0, cost: 0, res: 0 });
+    o.msu += msu(ev.c) + unitsMsu(ev.c.ships);
+    o.cost += ev.c.cost;
+    o.res += msu(ev.c);
+  }
+  return out;
+}
+
+/**
+ * What the waves to come are worth, for `cost` lithium and with `res` MSU of resources already received: the resources
+ * the card still promises are exact, the rest of the budget is ships at their rate (a wave gives either). Checked on
+ * 9 claims of «Missione Caos» (2026-12-26). Null when the ships cannot be valued.
+ */
+export function restValue(possible: Rewards, budget: number | null, rate: number, wholeCost: number, cost: number, res: number): number | null {
+  const left = Math.max(0, msu(possible) - res);
+  if (!possible.other.length) return left;
+  if (!budget || !wholeCost) return null;
+  return left + Math.max(0, (budget * cost) / wholeCost - left) * rate;
 }
 
 /** Lithium per hour of an anomaly scanner at `level` while converting: floor(15.36 × L × 1.1^L × economy speed). */

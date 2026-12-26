@@ -65,6 +65,8 @@ export interface TechOptions {
   metalPerDay?: () => number | null;
   /** Sensor Phalanx: the player's range bonus (Discoverer) and the galaxy's shape. */
   phalanx?: () => { bonus: number; systems: number; round: boolean } | null;
+  /** True: nothing is drawn, the plan still follows what is built (Orion's look switched off). */
+  quiet?: () => boolean;
   /** The technology list arrives after the page, inside a tab (Project Orion's control centre). */
   late?: boolean;
 }
@@ -781,6 +783,7 @@ export function watchTechPages(o: TechOptions): void {
   );
   let lastRoot: Element | null = null;
   const check = () => {
+    if (o.quiet?.()) return;
     const details = readTechDetails(doc);
     if (!details) return;
     if (details.root === lastRoot && details.root.querySelector('.fut-tp')) return;

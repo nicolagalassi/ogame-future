@@ -27,6 +27,8 @@ export interface LoggedError {
   page: string;
   version: string;
   count: number;
+  /** For a request that did not get through: offline or not, and how long after the page opened. */
+  net?: string;
 }
 
 // Module state with names of their own: the bundle shares one scope, and a common name (`list`, `store`) would make
@@ -55,6 +57,20 @@ export function cutAddresses(text: string, max = 300): string {
     })
     .replace(/\b(cp|id|token|key|sid|session\w*|hash\w*)=[^\s&)'"]*/gi, '$1=…')
     .slice(0, max);
+}
+
+/** When the player started leaving the page; reads still under way are cut off by the browser. */
+let errLeaving = -Infinity;
+/** `beforeunload` also comes for a download, or when the player then stays: after this long, failures count again. */
+const LEAVING_FOR = 10_000;
+/** What Chrome, Firefox and Safari call a request that did not get through: the same words when it was cut off. */
+const CUT_OFF = /^TypeError: (Failed to fetch|NetworkError when attempting to fetch resource|Load failed)|^AbortError/;
+/**
+ * On `beforeunload`: from here a request that does not get through is the page going away, not a fault to report.
+ * Firefox rejects every read under way on a page change; Chrome does not (tried 2026-12-25), so there it is a real failure.
+ */
+export function leavingPage(now = Date.now()): void {
+  errLeaving = now;
 }
 
 const sameError = (a: LoggedError, b: LoggedError) => a.where === b.where && a.message === b.message;
@@ -89,18 +105,22 @@ export function recordError(where: string, error: unknown, now = Date.now()): vo
   try {
     console.warn('[Future]', where, error);
     const message = cutAddresses(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+    const cut = CUT_OFF.test(message);
+    if (cut && now - errLeaving < LEAVING_FOR) return;
+    const net = cut ? `${navigator.onLine === false ? 'offline' : 'online'}, ${(performance.now() / 1000).toFixed(1)} s after the page opened` : undefined;
     errDirty = true;
     const same = errMine.find((e) => e.where === where && e.message === message);
     if (same) {
       same.count++;
       same.at = now;
+      if (net) same.net = net;
       errSave(now, WRITE_GAP);
       return;
     }
     const frames = error instanceof Error && error.stack ? error.stack.split('\n').map((l) => cutAddresses(l.trim(), 200)) : [];
     // Chrome starts the stack with the message, already on a line of its own; Firefox does not.
     if (frames[0] === message) frames.shift();
-    errMine = [...errMine, { at: now, where, message, stack: frames.slice(0, 5).join('\n'), page: errContext.page, version: errContext.version, count: 1 }].slice(-ERRORS_MAX);
+    errMine = [...errMine, { at: now, where, message, stack: frames.slice(0, 5).join('\n'), page: errContext.page, version: errContext.version, count: 1, ...(net && { net }) }].slice(-ERRORS_MAX);
     errSave(now, NEW_GAP);
   } catch (failed) {
     // Nothing safer is left to report it with: counted, and shown at the top of the report.
@@ -145,6 +165,7 @@ export function errorsReport(userAgent: string, locale: string): string {
   const lines = [`Future ${errContext.version || '?'} · ${userAgent}${errDropped ? ` · ${errDropped} not logged` : ''}`];
   for (const e of [...loggedErrors()].reverse()) {
     lines.push('', `${new Date(e.at).toLocaleString(locale)} · ${e.where} · ${e.page || '?'} · ${e.version || '?'}${e.count > 1 ? ` · ×${e.count}` : ''}`, e.message);
+    if (e.net) lines.push(`(${e.net})`);
     if (e.stack) lines.push(e.stack);
   }
   return lines.join('\n');

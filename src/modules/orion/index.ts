@@ -14,6 +14,7 @@
  *   observer follows the game redrawing them.
  * - §4.2 no cp=, no planet switching. §1.4 no alarm or notification. §1.9 data stays in this browser.
  */
+import { foreignTool } from '../messages';
 import type { Store } from '../../core/storage';
 import { formatUnits, groupInt } from '../../core/format';
 import { resIconSvg } from '../../core/res-icons';
@@ -21,15 +22,22 @@ import { icon } from '../../core/icons';
 import { OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
 import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
-import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
+import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readCollectRow, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
+import { LOG_KEY, yieldChanges, type AccountLog, expectedUnits, followBonuses, LAB_RES, LAB_SHIPS, knownSince, labBonus, learnYields, toToday, unitStory, UNITS_KEY, yieldParts, type Units } from '../../engines/orion-yield';
+import { SNAPSHOT_KEY, type AccountSnapshot } from '../../data/account-info';
+import { ITEMS_KEY, LF_BONUS_KEY, orionItemBoost, type ActiveItems, type LfBonuses } from '../../data/bonuses';
+import { closeInsights, openInsights, type InsightRow } from './insights';
 import {
-  ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, trustedMults, TRUST_CLAIMS, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, learnMult, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
-  type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type RewardKind, type Rewards, type SortBy, type Span,
+  ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, prizesOf, trustedMults, TRUST_CLAIMS, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, claimedValues, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, realValue, restValue, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type Prize, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
-import { gradeModel, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_KEY, pipsOf, RARITY_SOURCE, RARITY_TIERS, rarityModel, type Grade, type GradeModel, type Offers, type RarityModel } from '../../data/orion-rarity';
+import { gradeModel, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_KEY, gradeTier, pipsOf, STAR, RARITY_SOURCE, RARITY_TIERS, rarityModel, type GradeModel, type Offers, type RarityModel, TYPE_NAMES, typeM } from '../../data/orion-rarity';
 import { matcher } from '../messages/orion-view';
+import { shipIcon, shipName } from '../../data/ship-icons';
 import { el as h } from '../../core/dom';
+import { explain } from '../../core/hover-card';
+import { HOVER_CSS, hoverCards, type OfferFacts, type ValueFacts } from './hover';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -42,10 +50,16 @@ export interface OrionOptions {
   sim: { server: string; lang: string; tool: () => SimTool; player: () => Attacker | null };
 }
 
+/** Orion's graphics: 'auto' steps aside when another tool decorates Orion's pages, 'never' draws nothing. The figures are kept in every case. */
+export const ORION_LOOK_KEY = 'orion.look';
+export type OrionLook = 'auto' | 'always' | 'never';
+/** What Future adds to Orion's pages. */
+const OURS = '.fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-sim';
+
 const STYLE_ID = 'fut-orion-style';
 /* The tokens and shapes of the inbox summaries (messages/style.ts): tiles on a faint panel, the value
    on the right after a rule, mono-width numbers, cyan for what is chosen. */
-const CSS = `
+const CSS = `${HOVER_CSS}
 /* Window tokens (core/sheet.ts) for every surface this sheet styles. */
 .fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-card, .fut-or-sim, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint('tile', 10)}; --line: ${tint('tile', 14)}; }
 .fut-or-x, .fut-or-box, .fut-or-sum { box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left; }
@@ -53,8 +67,8 @@ const CSS = `
 /* The figures in the display face (DESIGN: Printed Once): big, condensed, the ink of the page. */
 .fut-or-tag .fut-or-val b, .fut-or-pill b, .fut-or-k b, .fut-or-free b, .fut-or-board b, .fut-or-pay, .fut-or-sum .fut-or-val b, .fut-or-g {
   font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); }
-/* The verdict's colours (a tag, a board row): the grades' S gold, A green, B blue, C grey; free is gold. */
-.fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
+/* The verdict's colours (a tag, a board row): the grades' S+ and S gold, A green, B blue, C grey; free is gold. */
+.fut-or-t-best, .fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
 .fut-or-t-good { --t: var(--ok); }
 .fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--mute)); }
 .fut-or-t-poor { --t: var(--mute); }
@@ -63,6 +77,9 @@ const CSS = `
    Light ink on dark stays crisp at small sizes (dark ink on a bright fill looked grainy, Nicola 2026-12-22). */
 .fut-or-tag, .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 20%, var(--bg)); --ring: color-mix(in srgb, var(--t) 60%, transparent); }
 .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 42%, var(--bg)); }
+/* S+: the same gold as S, more of it and a full double ring. */
+.fut-or-tag.fut-or-t-best { --fill: color-mix(in srgb, var(--t) 34%, var(--bg)); box-shadow: inset 0 0 0 2px var(--t); }
+.fut-or-tag.fut-or-t-best .fut-or-val b { color: var(--hi); }
 
 /* ---------- the tag, in the card's title row ---------- */
 .fut-or-titled { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 8px; }
@@ -82,15 +99,61 @@ const CSS = `
 /* The tag's hole: a price tag on the card. */
 .fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--t); }
 .fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font-size: 15px; line-height: 20px; text-align: center; }
+/* S+: a full block at the head of the tag with a star, where S has only its outline: told apart by shape, not by
+   colour alone (Nicola, 2026-12-26). */
+.fut-or-tag.fut-or-t-best::before { display: none; }
+.fut-or-tag .fut-or-g-Sp { align-self: stretch; display: inline-flex; align-items: center; gap: 4px; height: auto; margin: 0 2px 0 0; padding: 0 8px 0 7px; border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); font-size: 18px; }
+.fut-or-g-Sp::before { content: ""; flex: none; width: 12px; height: 12px; background: currentColor; clip-path: ${STAR}; }
+.fut-or-tag .fut-or-g-S { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
 .fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
 .fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; color: var(--t); }
 .fut-or-t-none .fut-or-val b, .fut-or-t-poor .fut-or-val b { color: var(--hi); }
 .fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 400 10px/12px Verdana, Arial, sans-serif; }
 .fut-or-tag .fut-or-val small { color: var(--mute); }
 .fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; color: var(--t); }
+/* What a mission gives, on its folded card: in the room the game leaves empty beside its button, so no card grows.
+   The reward worth most as a picture with its figure, the next ones beside it, «+n» for the others. */
+.fut-or-prize { display: flex; align-items: center; gap: 9px; height: 40px; max-width: 179px; margin-left: 10px; }
+.anomalyMission.expanded .fut-or-prize { display: none; }
+:is(.fut-or-prize, .fut-hc) .pic { --k: var(--mute); position: relative; flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--k) 18%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); color: var(--k); }
+:is(.fut-or-prize, .fut-hc) .pic img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+:is(.fut-or-prize, .fut-hc) .pic > svg { width: 64%; height: 64%; }
+:is(.fut-or-prize, .fut-hc) .k-metal { --k: ${RES_COLORS.metal}; } :is(.fut-or-prize, .fut-hc) .k-crystal { --k: ${RES_COLORS.crystal}; } :is(.fut-or-prize, .fut-hc) .k-deuterium { --k: ${RES_COLORS.deuterium}; }
+:is(.fut-or-prize, .fut-hc) .k-artifacts { --k: var(--warn); } :is(.fut-or-prize, .fut-hc) .k-experience { --k: ${RARITY_COLORS[0]}; } :is(.fut-or-prize, .fut-hc) .k-ships, :is(.fut-or-prize, .fut-hc) .k-ship { --k: var(--hi); }
+:is(.fut-or-prize, .fut-hc) .pic.big { width: 38px; height: 38px; border-radius: calc(9px * var(--fut-t-round, 1)); }
+.fut-or-prize .mark { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); color: var(--txt); }
+.fut-or-prize.ready .pic { box-shadow: 0 0 0 1.5px var(--ok); }
+.fut-or-prize.ready .mark { background: var(--ok); color: var(--bg); }
+.fut-or-prize .txt { display: grid; gap: 2px; min-width: 0; }
+.fut-or-prize b { font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--txt); white-space: nowrap; }
+.fut-or-prize .top { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.fut-or-prize .top b { font-size: 19px; line-height: 19px; color: var(--hi); }
+.fut-or-prize .top b.long { font-size: 16px; }
+.fut-or-prize .top small { font-size: 12px; line-height: 14px; color: var(--mute); }
+.fut-or-prize.ready .top small { color: var(--ok); }
+.fut-or-prize .more { display: flex; align-items: center; gap: 3px; }
+.fut-or-prize .more b + .pic, .fut-or-prize .more b + .n { margin-left: 2px; }
+.fut-or-prize .more .n { padding: 0 5px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); }
+@media (hover: hover) and (pointer: fine) { :is(.fut-or-prize, .fut-hc) .pic.big { transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1); } .fut-or-prize:hover .pic.big { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { :is(.fut-or-prize, .fut-hc) .pic.big { transition: none; } .fut-or-prize:hover .pic.big { transform: none; } }
+/* An estimate wears «≈» and says so; a real value has neither (the state: «vera», «2/3 vere», «stima»). */
+.fut-or-tag .fut-or-val .fut-or-about { margin-right: -5px; font: 400 15px/1 Verdana, Arial, sans-serif; color: var(--mute); }
+.fut-or-tag .fut-or-val small .fut-or-state.real { color: var(--ok); }
+/* The game's collect window: each wave's yield under its cost, in room the row already has. */
+.collectWaveRow.fut-or-cwrow { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
+.fut-or-cwrow > .cwWave { grid-area: 1 / 1 / 3 / 2; }
+.fut-or-cwrow > .cwRewards { grid-area: 1 / 2 / 3 / 3; }
+.fut-or-cwrow > .cwCost { grid-area: 1 / 3; align-self: end; }
+.fut-or-cwrow > .fut-or-cw { grid-area: 2 / 3; align-self: start; }
+.fut-or-cw { flex: none; display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+.fut-or-cw b { font: var(--fut-t-display-weight, 600) 17px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--hi); }
+.fut-or-cw small { font-size: 10px; color: var(--mute); }
+.fut-or-cw.low b { color: var(--warn); }
 .fut-or-pay lithium-icon { flex: none; }
 /* On a phone the game's page is drawn scaled down: the unit goes (it is in the tap bubble), the word grows. */
-@media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
+/* On a phone the state's word alone: «≈» would push a long title onto one more line. */
+@media (pointer: coarse) { .anomalyMission .fut-or-tag .fut-or-val .fut-or-about { display: none; } }
+@media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word, .fut-or-state) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
 .fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed var(--ring); color: var(--hi); font-size: 17px; }
 /* The rarity beside the tag: four gems, as many filled as the type is rare, in the game's rarity colours. */
 .fut-or-pips { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 32px; padding: 0 9px; border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, currentColor 14%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); color: var(--mute); cursor: default; }
@@ -174,7 +237,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-box.folded .fut-or-free b { font-size: 20px; }
 /* The ranking board: one row per offer, the bar in the verdict's colour; a click shows its card. */
 .fut-or-board { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
-.fut-or-brow { display: grid; grid-template-columns: 18px minmax(150px, 1.5fr) minmax(80px, 0.9fr) minmax(0, 1.1fr) max-content 16px; align-items: center; column-gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
+.fut-or-brow { display: grid; grid-template-columns: 18px minmax(0, 1fr) 80px 196px 78px 16px; align-items: center; column-gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
   transition: background-color 140ms ease, transform 160ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .fut-or-brow:hover { background: var(--hover); } }
 .fut-or-brow:active { background: var(--hover); transform: scale(0.99); }
@@ -194,10 +257,13 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-t-none .bar b, .fut-or-t-poor .bar b { color: var(--hi); }
 /* «27,5M/h» is longer than «×31»: the shortest fill still holds it. */
 .fut-or-brow .bar.hour i { min-width: 66px; }
+.fut-or-brow.hour { grid-template-columns: 18px minmax(0, 1fr) 116px 196px 78px 16px; }
 .fut-or-brow .bar.none b { color: var(--mute); }
-/* The rewards in short stay in their column: what does not fit is cut, the whole list in the row's tooltip. */
-.fut-or-brow .rw { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
-.fut-or-brow .rw small { display: none; }
+/* The rewards in short: as many as their column holds whole (BOARD_ROOM), the others counted. */
+.fut-or-brow .rw { display: flex; align-items: center; gap: 9px; min-width: 0; white-space: nowrap; }
+.fut-or-brow .rw b { font-size: 14px; line-height: 16px; }
+.fut-or-brow .rw .n { flex: none; padding: 0 6px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); }
+.fut-or-brow .rw .slim { display: none; }
 .fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
 
 .fut-or-brow .go { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
@@ -267,7 +333,9 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-warn b { color: ${themed('glare')}; }
 @media (max-width: 640px) {
   .fut-or-head { flex-wrap: wrap; } .fut-or-tools { margin-left: auto; }
-  .fut-or-brow { grid-template-columns: 18px minmax(0, 1fr) minmax(70px, 0.8fr) 16px; } .fut-or-brow .rw, .fut-or-brow .pay { display: none; }
+  /* The reward worth most, and how many others. */
+  .fut-or-brow, .fut-or-brow.hour { grid-template-columns: 14px minmax(0, 1fr) 72px max-content 16px; column-gap: 7px; } .fut-or-brow .pay, .fut-or-brow .bar.hour small { display: none; }
+  .fut-or-brow .rw { gap: 5px; justify-content: flex-end; } .fut-or-brow .rw > :not(:first-child) { display: none; } .fut-or-brow .rw > .slim { display: block; }
   .fut-or-rows { grid-template-columns: minmax(0, 1fr); }
 }
 `;
@@ -276,8 +344,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
  * A card's verdict, the colour of its tag: from its grade once the grades are learned (S top … C poor), until then
  * from its share of the best MSU per lithium seen (Nicola, 2026-12-22: the verdict at a glance, in a word).
  */
-type Tier = ShareTier | 'free' | 'none';
-const GRADE_TIER: Record<Grade, Tier> = { S: 'top', A: 'good', B: 'fair', C: 'poor' };
+type Tier = ShareTier | 'best' | 'free' | 'none';
 
 /** One offer of the scanner, in short, for the ranking board. */
 interface BoardRow {
@@ -296,7 +363,9 @@ interface BoardRow {
   metric: number | null;
   free: boolean;
   hours: number | null;
-  rewards: Rewards;
+  /** What its small windows say (hover.ts): what it gives and asks, and its value. */
+  offer: OfferFacts;
+  worth: ValueFacts | null;
   /** Whether the lithium covers every wave; null where there is no plan. */
   go: boolean | null;
   rarity: (typeof RARITY_TIERS)[number] | null;
@@ -312,7 +381,8 @@ export const hoursText = (hours: number): string => {
 /** A card counts while it is in the page AND shown: after Discover the game may remove it or just hide it. */
 const isShown = (el: Element) => el.isConnected && el.getClientRects().length > 0;
 
-export function watchOrion(o: OrionOptions): void {
+/** Returns a redraw, for after a change in the settings. */
+export function watchOrion(o: OrionOptions): () => void {
   const { doc, store, t, locale } = o;
   const win = pageWindow() as Window & { lithiumProduction?: unknown; scannerLoca?: Record<string, string> };
   const fmt = (n: number) => formatUnits(n, locale);
@@ -346,12 +416,42 @@ export function watchOrion(o: OrionOptions): void {
     s.innerHTML = html;
     return s.firstElementChild ?? s;
   };
-  if (!doc.getElementById(STYLE_ID)) {
+  // ---------- drawn or not ----------
+  let quiet = false;
+  let foreign = false;
+  let looked = -1;
+  /** Nothing to draw: the player's choice, or another tool on these pages (once seen, for the whole page). */
+  const silent = (): boolean => {
+    const look = store.get<OrionLook>(ORION_LOOK_KEY, 'always');
+    if (look !== 'auto') return look === 'never';
+    if (foreign) return true;
+    const roots = Array.from(doc.querySelectorAll('#scannerResultHolder, .orionTabContentWrapper.anomalyMissions'));
+    // Looked at again only when something came or went: the game's countdowns change the page every second.
+    const size = roots.reduce((n, r) => n + r.getElementsByTagName('*').length, 0);
+    if (size !== looked) foreign = roots.some((r) => foreignTool(r, OURS));
+    looked = size;
+    return foreign;
+  };
+  /** Orion's pages as the game drew them. */
+  const strip = () => {
+    doc.getElementById(STYLE_ID)?.remove();
+    closeInsights(doc);
+    doc.documentElement.removeAttribute('data-fut-or-hidden');
+    doc.querySelectorAll(OURS).forEach((n) => n.remove());
+    doc.querySelectorAll('[class*="fut-or-"]').forEach((n) => n.classList.remove(...Array.from(n.classList).filter((c) => c.startsWith('fut-or-'))));
+    doc.querySelectorAll<HTMLElement>('[data-fut-sim]').forEach((n) => {
+      n.style.display = '';
+      n.removeAttribute('data-fut-sim');
+    });
+    doc.querySelectorAll('.collectWaveRow[data-fut-or]').forEach((n) => n.removeAttribute('data-fut-or'));
+  };
+  const dress = () => {
+    if (doc.getElementById(STYLE_ID)) return;
     const style = h(doc, 'style');
     style.id = STYLE_ID;
     style.textContent = CSS;
     doc.head.append(style);
-  }
+  };
 
   const loadLedger = () => store.get<Ledger>(LEDGER_KEY, {});
   const loadIgnored = () => store.get<Ignored>(IGNORED_KEY, {});
@@ -520,6 +620,19 @@ export function watchOrion(o: OrionOptions): void {
     if (rest.length) out.push(chip('fut-or-note', null, rest.join(', '), t('orion.notCountedHint')));
     return out;
   };
+  const prizeAmount = (p: Prize) => (p.span.max ? spanText(p.span) : '');
+  /** A figure's width in the display face (px), `digit` for each figure or letter: counted, not measured. */
+  const textWidth = (text: string, digit: number) => [...text].reduce((w, c) => w + (/[.,]/.test(c) ? digit / 2 : c === 'M' ? digit * 1.3 : digit), 0);
+  /** The board's column of rewards (px), as in its grid. */
+  const BOARD_ROOM = 196 + 9;
+  const prizeChip = (p: Prize) => {
+    const res = p.kind === 'metal' || p.kind === 'crystal' || p.kind === 'deuterium' ? p.kind : null;
+    const cls = res ? `fut-or-${res[0]}` : p.kind === 'lithium' ? 'fut-or-li' : p.kind === 'ship' ? 'fut-or-ships' : `fut-or-${p.kind}`;
+    const pic = res ? svg(resIconSvg(res, 12)) : p.kind === 'lithium' ? lithiumIcon() : icon(doc, p.kind === 'other' ? 'crate' : p.kind === 'ship' ? 'fleet' : KIND_ICON[p.kind as RewardKind], 12);
+    const x = h(doc, 'span', `fut-or-chip ${cls}`);
+    x.append(pic, h(doc, 'b', '', prizeAmount(p)));
+    return x;
+  };
   /** The ranking board: the scanner's offers in their order, each in one row (value bar, rewards in short, hours,
    * whether it can be launched); a click brings its card into view. Nothing here acts on the game. */
   const boardBox = (rows: BoardRow[]) => {
@@ -532,12 +645,14 @@ export function watchOrion(o: OrionOptions): void {
     const figure = (r: BoardRow) => (!own ? r.x : r.free && by !== 'hour' ? null : r.metric);
     const max = Math.max(0, ...rows.map((r) => figure(r) ?? 0));
     rows.forEach((r, i) => {
-      const row = h(doc, 'button', `fut-or-brow fut-or-t-${r.tier}`);
+      const row = h(doc, 'button', `fut-or-brow fut-or-t-${r.tier}${by === 'hour' ? ' hour' : ''}`);
       row.type = 'button';
       row.append(h(doc, 'span', 'rk', String(i + 1)));
       const n = h(doc, 'span', 'n', r.name);
-      const sub = h(doc, 'small', '', [`${r.stars ? `${r.stars}★` : ''}${r.mode ? ` ${r.mode}` : ''}`.trim(), `[${r.coords}]`, r.waves > 1 ? t('orion.wavesK', { n: r.waves }) : ''].filter(Boolean).join(' · '));
-      if (r.rarity) sub.append(' · ', h(doc, 'span', `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
+      const sub = h(doc, 'small', '', [`${r.stars ? `${r.stars}★` : ''}${r.mode ? ` ${r.mode}` : ''}`.trim(), r.waves > 1 ? t('orion.wavesK', { n: r.waves }) : ''].filter(Boolean).join(' · '));
+      if (r.rarity) sub.append(sub.textContent ? ' · ' : '', h(doc, 'span', `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
+      // The coordinates last: the only part the row's card (a click away) shows as big.
+      sub.append(sub.textContent ? ' · ' : '', `[${r.coords}]`);
       n.append(sub);
       const bar = h(doc, 'span', 'bar');
       const fill = h(doc, 'i');
@@ -558,7 +673,20 @@ export function watchOrion(o: OrionOptions): void {
       bar.append(fill, main);
       if (by === 'hour' && r.x !== null) bar.append(h(doc, 'small', '', perLithium));
       const rw = h(doc, 'span', 'rw');
-      rw.append(...rewardChips(r.rewards));
+      // The kind the cards are ordered by first: it is why the row is where it is.
+      const prizes = [...r.offer.prizes].sort((a, b) => Number(b.kind === by) - Number(a.kind === by));
+      let room = BOARD_ROOM;
+      let fit = 0;
+      for (const p of prizes) {
+        const need = 12 + 4 + textWidth(prizeAmount(p), 7) + 9;
+        // «+n» keeps its own place while something is still left out.
+        if (need > room - (fit + 1 < prizes.length ? 30 : 0)) break;
+        room -= need;
+        fit++;
+        rw.append(prizeChip(p));
+      }
+      if (fit < prizes.length) rw.append(h(doc, 'span', 'n', `+${prizes.length - fit}`));
+      if (prizes.length > 1) rw.append(h(doc, 'span', 'n slim', `+${prizes.length - 1}`));
       const pay = h(doc, 'span', 'pay');
       if (r.hours !== null) pay.append(lithiumIcon(), hoursText(r.hours));
       const go = h(doc, 'span', `go${r.go === false ? ' short' : ''}`);
@@ -569,10 +697,10 @@ export function watchOrion(o: OrionOptions): void {
         go.setAttribute('aria-label', go.title);
       }
       row.append(n, bar, rw, pay, go);
-      // Every reward in full in the row's tooltip: the column may cut the last ones.
-      const amount = (c: Element) => (c.textContent ?? '').replace(c.querySelector('small')?.textContent ?? '', '');
       const figures = own ? [`${t(`orion.sort.${by}`)}: ${main.textContent}`, `${t('orion.sort.lithium')}: ${perLithium}`] : [];
-      row.title = [...figures, ...[...rw.children].map((c) => `${(c as HTMLElement).title}: ${amount(c)}`), t('orion.boardGo')].join('\n');
+      row.title = [`${r.name} [${r.coords}]`, ...figures, ...prizes.map((p) => (prizeAmount(p) ? `${prizeName(p)}: ${prizeAmount(p)}` : prizeName(p))), t('orion.boardGo')].join('\n');
+      explain(row, () => cardsOf.offer({ ...r.offer, own: own ? { label: t(`orion.sort.${by}`), value: main.textContent ?? '' } : null, link: true }));
+      if (r.worth) explain(bar, () => cardsOf.value(r.worth!));
       row.addEventListener('click', (e) => {
         e.preventDefault();
         const still = doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -585,8 +713,190 @@ export function watchOrion(o: OrionOptions): void {
     return wrap;
   };
   /** The other rewards (ships…) valued from the type's learned budget: null when they cannot be (type not learned yet). */
+  const isGeneral = () => doc.querySelector('meta[name="ogame-player-characterclass-id"]')?.getAttribute('content') === '2';
+  /** What the account adds to a type's reward in a mode today: class, active amplifier, the other bonuses. */
+  const partsOf = (units: Units, mode: string) => yieldParts(units[mode.trim().toLowerCase()]?.at(-1)?.[1], mode, isGeneral(),
+    booster(), orionItemBoost(store.get<ActiveItems | null>(ITEMS_KEY, null), 'res'), lab(LAB_RES) ?? 0);
+  const booster = () => store.get<LfBonuses | null>(LF_BONUS_KEY, null)?.classBooster?.['2'] ?? 0;
+  const lab = (ids: readonly number[]) => labBonus(store.get<AccountSnapshot | null>(SNAPSHOT_KEY, null)?.bodies ?? [], ids);
+  /** Class, lifeforms, control centre or amplifier changed: the yields follow at once, before an offer shows it. */
+  const followGame = () => {
+    const items = store.get<ActiveItems | null>(ITEMS_KEY, null);
+    const lf = store.get<LfBonuses | null>(LF_BONUS_KEY, null);
+    const res = lab(LAB_RES);
+    if (res === null || !items?.orion || !lf?.classBooster) return;
+    const expected = expectedUnits(isGeneral(), booster(), res + orionItemBoost(items, 'res'));
+    const since = knownSince([lf.at, items.at, store.get<AccountSnapshot | null>(SNAPSHOT_KEY, null)!.fetchedAt], items.orion.map((i) => i.until), Date.now());
+    const units = store.get<Units>(UNITS_KEY, {});
+    const next = followBonuses(store.get<Mults>(MULT_KEY, {}), units, unitStory(units, loadArch(), Date.now()), expected, since);
+    if (!next) return;
+    store.set(MULT_KEY, next.mults);
+    store.set(UNITS_KEY, next.units);
+  };
+  /** A ship reward's rate: the resource amplifier is in the budget but does not reach the ships, theirs does. */
+  const shipRate = (units: Units, mode: string) => {
+    const p = partsOf(units, mode);
+    return p ? (SHIP_RATE * (1 + p.bonus - p.item - p.lab + (p.lab ? lab(LAB_SHIPS) ?? 0 : 0) + orionItemBoost(store.get<ActiveItems | null>(ITEMS_KEY, null), 'ships'))) / (1 + p.bonus) : SHIP_RATE;
+  };
+  /** Every type known or learned, under the name this server uses, with today's figures. */
+  const insightFacts = () => {
+    followGame();
+    const mults = store.get<Mults>(MULT_KEY, {});
+    const units = store.get<Units>(UNITS_KEY, {});
+    const offers = store.get<Offers>(OFFERS_KEY, {});
+    const story = unitStory(units, loadArch(), Date.now());
+    const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
+    const met = new Set([...Object.keys(mults), ...Object.keys(rates)].map((k) => k.slice(0, k.lastIndexOf('|'))).concat(Object.values(offers).map((x) => x[0])));
+    // A type once, under the name met here; the Italian names stand in only for an Italian player.
+    const it = locale.startsWith('it');
+    const names = new Set([...met].filter((n) => !TYPE_NAMES.some((all) => all.includes(n))));
+    for (const all of TYPE_NAMES) {
+      const here = all.filter((n) => met.has(n));
+      const name = it ? here[0] ?? all[0] : here.at(-1);
+      if (name) names.add(name);
+    }
+    const uOf = (mode: string) => story[mode]?.at(-1)?.[1];
+    const rows: InsightRow[] = [...names].map((name) => {
+      const known = typeM(name);
+      const k = (mode: string) => { const u = uOf(mode); return known && u ? known * u : mults[multKey(name, mode)] ?? null; };
+      const pvp = k('pvp');
+      const u = uOf('pvp');
+      return { name, m: known ?? (pvp && u ? Math.round(pvp / u) : null), pve: k('pve'), pvp, paid: rates[multKey(name, 'pvp')] ?? rates[multKey(name, 'pve')] ?? null };
+    });
+    const items = store.get<ActiveItems | null>(ITEMS_KEY, null);
+    const labNow = lab(LAB_RES);
+    const today = labNow !== null && items?.orion ? { general: isGeneral(), boost: booster(), lab: labNow, item: orionItemBoost(items, 'res') } : null;
+    const trend = story.pvp?.length ? 'pvp' : 'pve';
+    return {
+      changes: yieldChanges(story[trend] ?? [], trend, today, store.get<AccountLog>(LOG_KEY, {})),
+      doc, t, locale, ratio, rows, rarity: rarityModel(offers), grades: gradeModel(offers, (at) => toToday(story, story.pvp?.length ? 'pvp' : 'pve', at)),
+      parts: { pve: partsOf(story, 'pve'), pvp: partsOf(story, 'pvp') }, general: isGeneral(), story,
+      item: ((x) => (x?.orion ? orionItemBoost(x, 'res') : null))(store.get<ActiveItems | null>(ITEMS_KEY, null)),
+    };
+  };
   const extraOf = (mults: Mults, name: string, mode: string, cost: number, waves: number, r: Rewards) =>
     r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
+  /** The type's multiplier is one of those known, and the account's yield in this mode was read. */
+  const sure = (mults: Mults, units: Units, name: string, mode: string) => !!typeM(name) && !!mults[multKey(name, mode)] && !!units[mode.trim().toLowerCase()]?.length;
+  type ShipOf = ReturnType<typeof matcher>;
+  const prizeName = (p: Prize) => (p.kind === 'ship' ? shipName(p.id!, store.get<ShipsInfo>(SHIPS_INFO_KEY, {}), t)
+    : p.kind === 'other' ? p.name! : p.kind === 'lithium' ? t('orion.lithiumBack') : t(p.kind === 'metal' || p.kind === 'crystal' || p.kind === 'deuterium' ? `msg.res.${p.kind}` : `orion.kind.${p.kind}`));
+  const prizePic = (p: Prize, big: boolean) => {
+    const x = h(doc, 'span', `pic k-${p.kind}${big ? ' big' : ''}`);
+    const size = big ? 24 : 12;
+    if (p.kind === 'ship') {
+      const img = shipIcon(doc, p.id!, prizeName(p), 'ship');
+      // The whole box has one tooltip, the list: not each picture's own.
+      img.removeAttribute('title');
+      // Nor its name, which a picture that does not load would write over the figures.
+      img.setAttribute('alt', '');
+      x.append(img);
+    } else if (p.kind === 'lithium') x.append(lithiumIcon());
+    else if (p.kind === 'other') x.append(icon(doc, 'crate', size));
+    else if (p.kind === 'metal' || p.kind === 'crystal' || p.kind === 'deuterium') x.append(svg(resIconSvg(p.kind, size)));
+    else x.append(icon(doc, KIND_ICON[p.kind], size));
+    return x;
+  };
+  const cardsOf = hoverCards({ locale, doc, t, fmt, ratio, pct, int: (n) => groupInt(n, locale), hoursText, lithiumIcon, prizeName, prizeAmount, prizePic: (p) => prizePic(p, false), endsIn: (r) => endsIn(r) });
+  /** Room for the smaller rewards (px), and about what each takes: counted, not measured, so drawing a list of cards never makes the page lay itself out again. */
+  const PRIZE_ROOM = 132;
+  const prizeWidth = (text: string) => 18 + 3 + 5 + textWidth(text, 6);
+  /** What a mission gives, for its folded card: what is ready to collect, else what it may give. */
+  const prizeBox = (list: Prize[], ready: boolean, facts: OfferFacts) => {
+    const amount = prizeAmount;
+    const x = h(doc, 'span', `fut-or-x fut-or-prize${ready ? ' ready' : ''}`);
+    const word = t(ready ? 'orion.prizeReady' : 'orion.prizeMaybe');
+    const main = prizePic(list[0]!, true);
+    const mark = h(doc, 'span', 'mark');
+    mark.append(icon(doc, ready ? 'check' : 'clock', 11));
+    main.append(mark);
+    const txt = h(doc, 'span', 'txt');
+    const top = h(doc, 'span', 'top');
+    if (amount(list[0]!)) top.append(h(doc, 'b', amount(list[0]!).length > 8 ? 'long' : '', amount(list[0]!)));
+    top.append(h(doc, 'small', '', word));
+    txt.append(top);
+    const others = list.slice(1);
+    if (others.length) {
+      const more = h(doc, 'span', 'more');
+      let room = PRIZE_ROOM;
+      let shown = 0;
+      for (const p of others) {
+        const need = prizeWidth(amount(p));
+        // «+n» keeps its own place while something is still left out.
+        if (need > room - (shown + 1 < others.length ? 24 : 0)) break;
+        room -= need;
+        shown++;
+        more.append(prizePic(p, false), h(doc, 'b', '', amount(p)));
+      }
+      if (shown < others.length) more.append(h(doc, 'span', 'n', `+${others.length - shown}`));
+      txt.append(more);
+    }
+    x.append(main, txt);
+    x.title = [`${t(ready ? 'orion.prizeReadyHint' : 'orion.prizeMaybeHint')}:`, ...list.map((p) => `${prizeName(p)}${amount(p) ? ` ${amount(p)}` : ''}`)].join('\n');
+    explain(x, () => cardsOf.offer(facts));
+    x.setAttribute('role', 'img');
+    x.setAttribute('aria-label', x.title.replace(/\n/g, ', ').replace(':,', ':'));
+    return x;
+  };
+  /** Ships among these rewards Future does not know: their value would be missing, so no figure is given as real. */
+  const strangers = (box: ParentNode, selector: string, shipOf: ShipOf) =>
+    Array.from(box.querySelectorAll(selector)).some((x) => x.querySelector('technology-icon') && !shipOf(`${x.querySelector('.rewardName')?.textContent ?? ''} ${x.querySelector('.rewardAmount')?.textContent ?? ''}`.replace(/\s+/g, ' ').trim()));
+  /** What a mission really gave: its waves ready to collect and those claimed; null while there is none, or a ship is unknown. */
+  const realOf = (card: Element, m: MissionCard, shipOf: ShipOf, claimed: ReturnType<typeof claimedValues>, mults: Mults, units: Units) => {
+    const ready = m.cost && !strangers(card, '.rewardsCell .rewardLine', shipOf) ? fromWaves(m.rewards, m.cost, m.cost, shipOf) : null;
+    if (m.cost && !ready) return null;
+    const past = m.totalCost ? claimed[m.id] : undefined;
+    return realValue([...(ready ? [{ msu: ready.now, cost: m.cost, res: msu(m.rewards) }] : []), ...(past ? [past] : [])], m.totalCost || m.cost, m.total,
+      (cost, res) => restValue(m.possible, extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible)?.budget ?? null, shipRate(units, m.mode), m.totalCost, cost, res));
+  };
+
+  /**
+   * The game's collect window: each wave's real MSU per lithium, and that of all the waves «Accept» takes. The
+   * player opened it: nothing is asked of the game, and its rows and buttons are left as they are.
+   */
+  const dressDialog = () => {
+    const rows = Array.from(doc.querySelectorAll(`${COLLECT_DIALOG} .collectWaveRow:not([data-fut-or])`));
+    if (!rows.length) return;
+    const shipOf = matcher(store, locale, t);
+    const dialog = rows[0]!.closest(COLLECT_DIALOG)!;
+    dialog.querySelectorAll('.fut-or-cw').forEach((n) => n.remove());
+    const read = Array.from(dialog.querySelectorAll('.collectWaveRow')).map((row) => {
+      row.setAttribute('data-fut-or', '');
+      const { cost, rewards, payable } = readCollectRow(row);
+      const blind = strangers(row, '.cwRewards .rewardLine', shipOf);
+      const value = blind || !cost ? 0 : fromWaves(rewards, cost, cost, shipOf)?.now ?? 0;
+      return { row, cost, lithium: rewards.lithium, value, payable, blind };
+    });
+    const cell = (cost: number, lithium: number, value: number, blind: boolean) => {
+      const p = profit(cost, { ...noRewards(), metal: value, lithium }, 0);
+      const x = h(doc, 'span', 'fut-or-x fut-or-cw');
+      x.append(h(doc, 'b', '', blind ? '×?' : p.free ? t('orion.freeWord') : `×${ratio(p.index)}`));
+      if (!blind) x.append(h(doc, 'small', '', t('orion.nowMsu', { v: fmt(value) })));
+      x.title = blind ? t('orion.cwBlind') : t('orion.cwHint');
+      return { x, index: p.index, free: p.free };
+    };
+    const known = read.filter((r) => r.cost && (r.value || r.blind));
+    const cells = known.map((r) => ({ r, ...cell(r.cost, r.lithium, r.value, r.blind) }));
+    const best = Math.max(...cells.filter((c) => !c.r.blind).map((c) => c.index));
+    const shown = cells.filter((c) => !c.r.blind).map((c) => ({ row: c.r.row, n: Number(/\d+/.exec(c.r.row.querySelector('.cwWave')?.textContent ?? '')?.[0]) || read.indexOf(c.r) + 1, x: c.index, free: c.free }));
+    for (const c of cells) {
+      if (!c.r.blind && c.index < best * 0.95) {
+        c.x.classList.add('low');
+        c.x.title = `${t('orion.cwLow')}\n${c.x.title}`;
+      }
+      if (!c.r.blind) explain(c.x, () => cardsOf.waves(shown, shown.findIndex((w) => w.row === c.r.row), { msu: c.r.value, cost: c.r.cost - c.r.lithium, x: c.index, free: c.free }));
+      c.r.row.classList.add('fut-or-cwrow');
+      c.r.row.append(c.x);
+    }
+    const taken = known.filter((r) => r.payable);
+    const add = (k: 'cost' | 'lithium' | 'value') => taken.reduce((s, r) => s + r[k], 0);
+    if (taken.length) {
+      const blind = taken.some((r) => r.blind);
+      const all = cell(add('cost'), add('lithium'), add('value'), blind);
+      if (!blind) explain(all.x, () => cardsOf.waves(shown, -1, { msu: add('value'), cost: add('cost') - add('lithium'), x: all.index, free: all.free }));
+      dialog.querySelector('.collectSummary')?.append(all.x);
+    }
+  };
   const endsIn = (r: LedgerRecord) => (r.endAt <= Date.now() ? t('orion.over') : t('orion.endsIn', { h: hoursText((r.endAt - Date.now()) / 3_600_000) }));
   const recordText = (r: LedgerRecord) => `${r.name} [${r.coords}] ${fmt(r.cost)}${r.partial ? ` (${t('orion.soFar')})` : ''}${r.lithium ? ` −${fmt(r.lithium)} ${t('orion.back')}` : ''}, ${endsIn(r)}`;
 
@@ -604,16 +914,21 @@ export function watchOrion(o: OrionOptions): void {
     const perHour = l?.perHour ?? 0;
     // Each mission type's k (MSU per lithium before the wave bonus), learned from the scanner cards
     // whose rewards are all resources: it values the others (ships…) on the cards that have them.
-    const mults = { ...store.get<Mults>(MULT_KEY, {}) };
-    let learned = false;
-    if (kind.scanner) for (const c of Array.from(doc.querySelectorAll(kind.card))) {
-      const x = readScanCard(c);
-      if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
+    followGame();
+    let mults = store.get<Mults>(MULT_KEY, {});
+    let units = store.get<Units>(UNITS_KEY, {});
+    const learned = kind.scanner ? learnYields(mults, units, Array.from(doc.querySelectorAll(kind.card), (c) => readScanCard(c)), Date.now()) : null;
+    if (learned) {
+      ({ mults, units } = learned);
+      store.set(MULT_KEY, mults);
+      store.set(UNITS_KEY, units);
     }
-    if (learned) store.set(MULT_KEY, mults);
+    // Older figures, claims and offers, are carried to what they would pay today before they are compared.
+    const story = unitStory(units, loadArch(), Date.now());
     // What each type really paid per lithium in the claims collected: from TRUST_CLAIMS on it values the cards whose
     // rewards are not all resources, before what the offers promise (Nicola, 2026-12-22); below, the ships-only ones.
-    const rates = paidRates(loadArch(), Date.now());
+    const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
+    const claimed = kind.scanner ? {} : claimedValues(loadArch(), Date.now());
     // The best MSU per lithium the types can give, promised or paid: the reference each card's × is read against.
     const best = maxRatio(trustedMults(mults, rates));
     const bestReal = best ? rates[multKey(best.name, best.mode)] : undefined;
@@ -626,8 +941,10 @@ export function watchOrion(o: OrionOptions): void {
     const shipOf = kind.scanner ? null : matcher(store, locale, t);
     const scored: { card: Element; index: number; metric: number | null }[] = [];
     const boardRows: BoardRow[] = [];
-    for (const card of Array.from(doc.querySelectorAll(kind.card))) {
-      card.setAttribute('data-fut-or', fingerprint(card, kind.rewards));
+    for (const shownCard of Array.from(doc.querySelectorAll(kind.card))) {
+      shownCard.setAttribute('data-fut-or', fingerprint(shownCard, kind.rewards));
+      // Not drawn: the same work on a copy that is thrown away, so what is learned from the card is the same.
+      const card = quiet ? (shownCard.cloneNode(true) as Element) : shownCard;
       card.querySelectorAll('.fut-or-x').forEach((n) => n.remove());
       const s = kind.scanner ? readScanCard(card, words) : null;
       const m = kind.scanner ? null : readMissionCard(card, words);
@@ -641,17 +958,22 @@ export function watchOrion(o: OrionOptions): void {
       const waves = s ? s.waves : m?.total ?? 0;
       const typeKey = multKey(data.name, data.mode);
       // Rewards not all resources and enough claims of this type: what it really paid is its value, not the offers'
-      // estimate. Resources alone are exact on the card.
-      const real = whole.rewards.other.length && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : undefined;
+      // estimate. Resources alone are exact on the card, and a type whose multiplier is known is valued from the card too:
+      // how many waves give ships changes from one mission to the next, which an average of claims cannot tell.
+      const real = whole.rewards.other.length && !sure(mults, units, data.name, data.mode) && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : undefined;
       const est = real ? null : extraOf(mults, s?.name ?? m?.name ?? '', s?.mode ?? m?.mode ?? '', whole.cost, waves, whole.rewards);
-      const extraMsu = est ? est.extra * SHIP_RATE : 0;
+      const rate = shipRate(units, data.mode);
+      const extraMsu = est ? est.extra * rate : 0;
       // What the done waves left on the card (ships at their build cost), for the lithium it costs now.
       const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
       // The possible rewards cannot be valued (ships of a type not learned yet): the whole mission at the
       // MSU per lithium of what is ready.
-      const seen = !real && ready && whole.rewards.other.length && !est ? ready : null;
+      const guess = !real && ready && whole.rewards.other.length && !est ? ready : null;
+      // The waves already known, ready or claimed: real figures, before any estimate of the type.
+      const known = m && shipOf ? realOf(card, m, shipOf, claimed, mults, units) : null;
+      const seen = known ? { now: known.msu, whole: known.whole } : guess;
       // Still nothing (ships only, no budget, no wave done): what this type paid per lithium in your collected waves.
-      const paid = real ?? (!est && !seen && whole.rewards.other.length ? rates[typeKey] : undefined);
+      const paid = known ? undefined : real ?? (!est && !seen && whole.rewards.other.length ? rates[typeKey] : undefined);
       // Not even that: its value is unknown, «×?», not «×0», and it stays out of the grades.
       const blind = !!whole.cost && !est && !seen && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
       const p = seen || paid
@@ -668,7 +990,8 @@ export function watchOrion(o: OrionOptions): void {
         }
       }
       rarity ??= rarityModel(offers);
-      grades ??= gradeModel(offers);
+      // The offers keep no mode; the bonuses that move over time move both modes alike.
+      grades ??= gradeModel(offers, (at) => toToday(story, story.pvp?.length ? 'pvp' : 'pve', at));
       const by = sortBy();
       const rar = rarity.of(data.name);
       const metric = rankMetric(by, p, whole.rewards, rar?.oneIn ?? null, s?.hours ?? 0);
@@ -677,12 +1000,14 @@ export function watchOrion(o: OrionOptions): void {
       // (Nicola, 2026-12-22: on a phone a longer list is unusable).
       const part = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => h(doc, tag, `fut-or-x ${cls}`, text);
       // ---------- the tag, in the title row: the value, its verdict, the hours of production that pay it back ----------
-      const g = whole.cost && !blind ? (p.free ? { grade: 'S' as const, better: 0 } : grades.of(p.index)) : null;
+      const g = whole.cost && !blind ? (p.free ? { grade: 'S+' as const, better: 0 } : grades.of(p.index)) : null;
       const share = best && whole.cost && !p.free && !blind && p.index <= best.x ? p.index / best.x : null;
-      const tier: Tier = p.free ? 'free' : g ? GRADE_TIER[g.grade] : share !== null ? shareTier(share) : 'none';
+      const tier: Tier = p.free ? 'free' : g ? gradeTier(g.grade) : share !== null ? shareTier(share) : 'none';
       const tag = part('span', `fut-or-tag fut-or-t-${tier}`);
       const val = h(doc, 'span', 'fut-or-val');
       const tip: string[] = [];
+      // Real only when no wave is left to guess; on an offer, the resources are the game's own figures.
+      const about = m ? !known?.all : !!whole.rewards.other.length;
       if (!whole.cost) {
         const waiting = !!m && !msu(whole.rewards);
         val.append(h(doc, 'b', '', waiting ? '—' : `≈${fmt(p.msu)}`), h(doc, 'small', '', waiting ? t('orion.waitingShort') : t('orion.msuNoCost')));
@@ -692,15 +1017,18 @@ export function watchOrion(o: OrionOptions): void {
         val.append(h(doc, 'b', '', '×?'), h(doc, 'small', '', t('orion.unitX')));
         tip.push(t('orion.blindHint'));
       } else {
+        if (about) val.append(h(doc, 'i', 'fut-or-about', '≈'));
         val.append(h(doc, 'b', '', `×${ratio(p.index)}`));
         const words = h(doc, 'small');
         if (tier !== 'none') words.append(h(doc, 'span', 'fut-or-word', t(`orion.tier.${tier}`)));
-        words.append(h(doc, 'span', '', t('orion.unitX')));
+        // A mission says how much of its figure is real; an offer, whose waves are all to come, the unit.
+        if (m) words.append(h(doc, 'span', `fut-or-state${known?.all ? ' real' : ''}`, !known ? t('orion.stateEst') : known.all ? t('orion.stateReal') : t('orion.statePart', { n: known.waves, of: known.total })));
+        else words.append(h(doc, 'span', '', t('orion.unitX')));
         val.append(words);
       }
       // The grade, once learned: its letter at the start of the tag.
       if (g && !p.free) {
-        const badge = h(doc, 'span', `fut-or-g fut-or-g-${g.grade}`, g.grade);
+        const badge = h(doc, 'span', `fut-or-g fut-or-g-${g.grade.replace('+', 'p')}`, g.grade);
         badge.title = t('orion.gradeHint', { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) });
         tag.append(badge);
       }
@@ -714,9 +1042,10 @@ export function watchOrion(o: OrionOptions): void {
         tag.append(pay);
       }
       // The other rewards' estimate, said where the figure it is part of is.
-      const extraNote = est ? t('orion.extraHint', { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 }) : '';
+      if (known && !p.free) tip.push(t(known.all ? 'orion.realAll' : 'orion.realPart', { n: known.waves, of: known.total, v: fmt(known.msu), cost: fmt(known.cost) }));
+      const extraNote = est && !known ? t('orion.extraHint', { budget: fmt(est.budget), extra: fmt(est.extra), rate: Math.round(rate * 100) }) : '';
       const perMission = s && s.hours > 0 && p.msu ? t('orion.perMissionHour', { v: fmt(p.msu / s.hours) }) : '';
-      if (!blind) tip.push(`${paid ? `${t('orion.paidHint', { n: paid.n })}\n` : ''}${t('orion.rewards', { v: fmt(p.msu) })}${extraMsu ? ` (${t('orion.withExtra', { v: fmt(extraMsu) })})` : ''}${whole.rewards.lithium ? ` · ${t('orion.paidBack', { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ''}${m ? ` · ${t('orion.wholeMission')}` : ''}`);
+      if (!blind) tip.push(`${paid ? `${t('orion.paidHint', { n: paid.n })}\n` : ''}${t('orion.rewards', { v: fmt(p.msu) })}${extraMsu && !known ? ` (${t('orion.withExtra', { v: fmt(extraMsu) })})` : ''}${whole.rewards.lithium ? ` · ${t('orion.paidBack', { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ''}${m ? ` · ${t('orion.wholeMission')}` : ''}`);
       if (perMission) tip.push(perMission);
       // How far from the best an anomaly can give: the tag's colour while the grades are learning, said in words here.
       if (best && share !== null) {
@@ -727,6 +1056,23 @@ export function watchOrion(o: OrionOptions): void {
       }
       if (g && !p.free) tip.push(t('orion.gradeHint', { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }));
       tag.title = tip.join('\n');
+      const extraShown = extraMsu && !known ? extraMsu : 0;
+      const worthFacts: ValueFacts | null = blind || !whole.cost ? null : {
+        tier, x: p.index, free: p.free, msu: p.msu, about, extra: extraShown, cost: whole.cost, back: whole.rewards.lithium,
+        source: m ? t(!known ? 'orion.stateEst' : known.all ? 'orion.stateReal' : 'orion.statePart', { n: known?.waves ?? 0, of: known?.total ?? 0 }) : paid ? t('orion.hc.fromPaid', { n: paid.n }) : t(about ? 'orion.stateEst' : 'orion.hc.fromCard'),
+        hours: perHour > 0 ? p.hours : null, perHour: s && s.hours > 0 && p.msu ? p.msu / s.hours : null,
+        grade: g && !p.free ? { ...g, n: grades.n } : null,
+        max: best && share !== null ? { x: best.x, name: best.name, waves: MAX_WAVES, share, from: bestReal && bestReal.n >= TRUST_CLAIMS ? t('orion.maxFromPaid', { n: bestReal.n }) : t('orion.maxFromScan') } : null,
+      };
+      const m1 = typeM(data.name);
+      const parts = worthFacts && m1 ? partsOf(units, data.mode) : null;
+      if (worthFacts && m1 && parts) worthFacts.how = { m: m1, mode: data.mode, general: isGeneral(), ...parts, waves };
+      if (worthFacts) explain(tag, () => cardsOf.value(worthFacts));
+      const plan = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records, s.coords, Date.now()) : null;
+      const offerFacts: OfferFacts = {
+        name: data.name, sub: data.coords ? `[${data.coords}]` : '', prizes: prizesOf(whole.rewards, shipOf ?? (() => null), Math.max(0, p.msu - msu(whole.rewards))), msu: blind ? 0 : p.msu, about,
+        cost: whole.cost, back: whole.rewards.lithium, hours: perHour > 0 && !p.free ? p.hours : null, plan, known: m && known && !known.all ? known : null,
+      };
       tag.setAttribute('role', 'img');
       tag.setAttribute('aria-label', [g && !p.free ? g.grade : '', val.textContent, tag.querySelector('.fut-or-pay')?.textContent, ...tip].filter(Boolean).join('. '));
       // ---------- the rarity: four gems beside the name, in the game's rarity colours ----------
@@ -766,6 +1112,9 @@ export function watchOrion(o: OrionOptions): void {
           on >= 3 && rar.count < 3 ? t('orion.rarityFew') : '',
           rarity.seeded ? `${t('orion.rarityCredit')} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : '',
         ].filter(Boolean).join('\n');
+        const r = rar;
+        const model = rarity;
+        explain(x, () => cardsOf.rarity({ tier: r.tier, oneIn: r.oneIn, own: model.own, of: model.seeded ? LEARN_OFFERS : null, few: on >= 3 && r.count < 3, credit: model.seeded ? `${t('orion.rarityCredit')} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : '' }));
         tagbox.append(x);
       } else if (rank) tagbox.append(Object.assign(h(doc, 'span', 'fut-or-rar fut-or-rank none', t('orion.rarityUnknown')), { title: t('orion.rarityUnknownHint') }));
       title.classList.add('fut-or-titled');
@@ -787,14 +1136,16 @@ export function watchOrion(o: OrionOptions): void {
         pills.append(x);
         return x;
       };
-      if (whole.cost && (p.msu || blind)) {
-        const projected = !!seen && !!m && whole.cost > m.cost;
+      // A completed mission: the pill under its rewards already says all it is worth.
+      if (whole.cost && (p.msu || blind) && !card.querySelector('.missionCompleted')) {
+        const projected = !!m && about;
         const total = rich('orion.msuShort', { v: blind ? '?' : fmt(p.msu) });
         total.className = 'fut-or-total';
         // The «≈» goes with its figure, not in a column of its own.
-        total.querySelector('b')!.prepend(total.firstChild!);
+        if (known?.all) total.firstChild!.remove();
+        else total.querySelector('b')!.prepend(total.firstChild!);
         total.title = blind ? t('orion.blindHint')
-          : [m ? '' : t('orion.msuWhole', { v: fmt(p.msu) }), projected ? t('orion.fromWavesHint', { now: fmt(seen!.now), cost: fmt(m!.cost) }) : '', est ? `${t('orion.extraShort', { v: fmt(extraMsu) })}. ${extraNote}` : ''].filter(Boolean).join('\n');
+          : [m ? '' : t('orion.msuWhole', { v: fmt(p.msu) }), projected && seen ? t('orion.fromWavesHint', { now: fmt(seen.now), cost: fmt(known?.cost ?? m!.cost) }) : '', est && !known ? `${t('orion.extraShort', { v: fmt(extraMsu) })}. ${extraNote}` : ''].filter(Boolean).join('\n');
         // Per hour of the mission, always under it (Nicola, 2026-12-22); underlined when it is the order picked.
         if (perMission && !blind) {
           const hour = rich('orion.perHourShort', { v: fmt(p.msu / s!.hours) });
@@ -804,8 +1155,9 @@ export function watchOrion(o: OrionOptions): void {
         }
         // The missions tab gives no length to divide by: it says what the figure covers.
         if (m) total.append(h(doc, 'span', 'fut-or-of', ` ${t(projected ? 'orion.ofMissionEst' : 'orion.ofMission')}`));
+        explain(worth, () => cardsOf.offer(offerFacts));
         worth.append(total);
-      } else if (est) pill('orion.extraShort', { v: fmt(extraMsu) }, '', extraNote);
+      } else if (est && !known) pill('orion.extraShort', { v: fmt(extraMsu) }, '', extraNote);
       // The figure the cards are ordered by, when it is not one already shown: what put this card here.
       if (by !== 'lithium' && by !== 'rarity' && by !== 'hour' && !p.free) {
         const kindName = t(`orion.kind.${by}`);
@@ -814,7 +1166,6 @@ export function watchOrion(o: OrionOptions): void {
         pill(metric === null ? 'orion.rankNone' : big ? 'orion.rankPer' : 'orion.rankPerM', { v: metric === null ? '' : big ? `×${ratio(metric)}` : fmt(metric * 1e6), kind: kindName }, `fut-or-rank${metric === null ? ' none' : ''}`);
       }
       // The launch plan, on scanner cards: the mission's length and waves are on the card.
-      const plan = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records, s.coords, Date.now()) : null;
       if (plan && s) {
         const all = plan.covered >= plan.waves;
         const go = h(doc, 'span', `fut-or-go${all ? '' : ' short'}`);
@@ -828,6 +1179,7 @@ export function watchOrion(o: OrionOptions): void {
           `${t('orion.planTitle', { h: hoursText(s.hours) })}${plan.due.length ? `\n  ${plan.due.map(recordText).join('\n  ')}` : ` ${t('orion.planNone')}`}`,
           s.rewards.lithium ? t('orion.planOwnBack', { v: fmt(s.rewards.lithium) }) : '',
         ].filter(Boolean).join('\n');
+        explain(go, () => cardsOf.launch(plan, s.cost, s.hours, s.rewards.lithium, perHour <= 0));
         worth.append(go);
       }
       if (m) {
@@ -846,6 +1198,16 @@ export function watchOrion(o: OrionOptions): void {
             nowCell.append(now);
           }
         }
+        // What it gives, on the folded card: beside the game's button, only where the game leaves that side empty.
+        const side = card.querySelector('.missionActionBar .actionLeft');
+        if (side && shipOf && !side.childElementCount) {
+          const waiting = prizesOf(m.rewards, shipOf);
+          const prizes = waiting.length ? waiting : prizesOf(m.possible, shipOf, Math.max(0, p.msu - msu(m.possible)));
+          const now = waiting.length ? fromWaves(m.rewards, m.cost, m.cost, shipOf)?.now ?? msu(m.rewards) : 0;
+          if (prizes.length) side.append(prizeBox(prizes, !!waiting.length, waiting.length
+            ? { name: t('orion.prizeReadyHint'), sub: data.name, prizes, msu: strangers(card, '.rewardsCell .rewardLine', shipOf) ? 0 : now, about: false, cost: m.cost, back: m.rewards.lithium, hours: null }
+            : { ...offerFacts, name: t('orion.prizeMaybeHint'), sub: data.name }));
+        }
         // A delivery: only cargo ships, at least the capacity of each incoming NPC fleet.
         if (!combat) {
           const waves = readMissionWaves(card).map((w, i) => ({ n: m.incoming + i, cap: w ? fleetCapacity(w.ships) : 0 })).filter((w) => w.cap > 0);
@@ -856,6 +1218,7 @@ export function watchOrion(o: OrionOptions): void {
             const x = pill('orion.cargoShort', { cap: fmt(top.cap), wave: String(top.n), lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }, 'fut-or-cargo');
             x.prepend(icon(doc, 'deliver', 13));
             x.title = `${t('orion.cargoNeed', { cap: fmt(top.cap), wave: top.n, lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }).replace(/<\/?b>/g, '')}\n${t('orion.cargoHint')}\n${waves.map((w) => `${t('orion.waveN', { n: w.n })}: ${fmt(w.cap)}`).join('\n')}`;
+            explain(x, () => cardsOf.cargo(waves, [203, 202].map((id) => ({ name: shipName(id, ships, t), n: shipsFor(top.cap, per(id)).toLocaleString(locale) }))));
           }
         }
       }
@@ -867,15 +1230,15 @@ export function watchOrion(o: OrionOptions): void {
         else (text ?? card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(worth);
       }
       // For the ranking board: what the card is, in short.
-      boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true) as HTMLElement, x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan ? plan.covered >= plan.waves : null, rarity: rar?.tier ?? null });
-      scored.push({ card, index: p.index, metric });
+      boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true) as HTMLElement, x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, offer: offerFacts, worth: worthFacts, go: plan ? plan.covered >= plan.waves : null, rarity: rar?.tier ?? null });
+      scored.push({ card: shownCard, index: p.index, metric });
     }
     if (fresh) store.set(OFFERS_KEY, offers);
     // Best first, within the list each card already sits in. Only the cards move: each keeps its own
     // buttons and the anomaly id inside them, so what a click does is unchanged.
     // The order the player picked (MSU per lithium unless changed); the gold frame follows it.
     scored.sort(byRank);
-    for (const { card } of scored) card.parentElement?.append(card);
+    if (!quiet) for (const { card } of scored) card.parentElement?.append(card);
     const shown = scored.filter((x) => isShown(x.card));
     // The ranking board lists the scanner's offers in the same order, the ones shown only.
     if (kind.scanner) board = scored.filter((x) => isShown(x.card)).map((x) => boardRows.find((r) => r.card === x.card)!).filter(Boolean);
@@ -913,19 +1276,30 @@ export function watchOrion(o: OrionOptions): void {
 
   // ---------- the missions under way, whole: what they are worth together ----------
   const missionsBox = (perHour: number): HTMLElement | null => {
-    const all = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c, words)).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
+    const cards = new Map<MissionCard, Element>();
+    const all = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => {
+      const m = readMissionCard(c, words);
+      cards.set(m, c);
+      return m;
+    }).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
     // The missions switched off in the scanner's lithium list stay out of the gain and of the lithium spent too (issue 371).
     const ignored = loadIgnored();
     const read = all.filter((m) => !ignored[m.coords]);
     const off = all.length - read.length;
     if (!read.length) return null;
-    const rates = paidRates(loadArch(), Date.now());
+    const units = store.get<Units>(UNITS_KEY, {});
+    const story = unitStory(units, loadArch(), Date.now());
+    const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
     const mults = store.get<Mults>(MULT_KEY, {});
     const shipOf = matcher(store, locale, t);
+    const claimed = claimedValues(loadArch(), Date.now());
     const sum = missionsTotal(read.map((m) => {
+      // As on its card: the waves already known first, ready or claimed.
+      const known = m.totalCost ? realOf(cards.get(m)!, m, shipOf, claimed, mults, units) : null;
+      if (known) return { rewards: m.possible, cost: m.totalCost, extra: known.whole - msu(m.possible) };
       // As on its card: not all resources and enough claims of the type, what it really paid; else the offers' budget.
       const real = rates[multKey(m.name, m.mode)];
-      if (m.possible.other.length && real && real.n >= TRUST_CLAIMS) {
+      if (m.possible.other.length && !sure(mults, units, m.name, m.mode) && real && real.n >= TRUST_CLAIMS) {
         const whole = real.k * m.totalCost * waveBonus(m.total);
         return { rewards: m.possible, cost: m.totalCost, extra: Math.max(0, whole - msu(m.possible)) };
       }
@@ -935,7 +1309,7 @@ export function watchOrion(o: OrionOptions): void {
       const seen = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
       const paid = est || seen ? undefined : rates[multKey(m.name, m.mode)];
       const whole = seen ? seen.whole : paid ? paid.k * m.totalCost * waveBonus(m.total) : -1;
-      return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? (est ? est.extra * SHIP_RATE : whole >= 0 ? Math.max(0, whole - msu(m.possible)) : null) : 0 };
+      return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? (est ? est.extra * shipRate(units, m.mode) : whole >= 0 ? Math.max(0, whole - msu(m.possible)) : null) : 0 };
     }));
     // As the mission cards (#342): the title and the estimated total on one line, then the rewards as small chips
     // with the lithium cost and its production hours; the notes in the total's tooltip.
@@ -949,6 +1323,10 @@ export function watchOrion(o: OrionOptions): void {
       sum.extraMsu ? t('orion.sumExtra', { v: fmt(sum.extraMsu) }) : '',
       sum.artifacts.max || sum.experience.max ? t('orion.sumApart') : '',
     ].filter(Boolean).join('\n');
+    const totals: Rewards = { ...noRewards(), metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] };
+    const net = profit(sum.cost, { ...noRewards(), lithium: sum.lithium }, perHour);
+    const sumCard = () => cardsOf.offer({ name: t('orion.sumTitle', { n: sum.count }), sub: sum.unvalued ? t('orion.sumUnvalued', { n: sum.unvalued }) : '', prizes: prizesOf(totals, shipOf, sum.extraMsu), msu: sum.msu + sum.extraMsu, about: true, cost: sum.cost, back: sum.lithium, hours: perHour > 0 && !net.free ? net.hours : null });
+    explain(val, sumCard);
     top.append(val);
     // Left visible: without it the total reads as whole when it is not.
     if (sum.unvalued) {
@@ -964,6 +1342,7 @@ export function watchOrion(o: OrionOptions): void {
     }
     box.append(top);
     const chips = h(doc, 'div', 'fut-or-chips');
+    explain(chips, sumCard);
     chips.append(...rewardChips({ metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, other: [], ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] }));
     if (sum.cost) {
       const cost = chip('fut-or-li neg', lithiumIcon(), `−${fmt(sum.cost)}`, t('orion.redeemCost'));
@@ -983,6 +1362,8 @@ export function watchOrion(o: OrionOptions): void {
   let lastScanCost: number | null = null;
   const renderBox = (l: Lithium | null, records: LedgerRecord[]) => {
     doc.querySelectorAll('.fut-or-box, .fut-or-warn, .fut-or-sum').forEach((n) => n.remove());
+    lastScanCost = scanCost(doc);
+    if (quiet) return;
     const scanner = doc.querySelector('#scannerResultHolder') ?? doc.querySelector(SCAN_CARD)?.parentElement ?? null;
     const missions = doc.querySelector('.orionTabContentWrapper.anomalyMissions');
     const holder = scanner ?? missions;
@@ -1002,6 +1383,8 @@ export function watchOrion(o: OrionOptions): void {
     const freeK = h(doc, 'span', `fut-or-free${free < 0 ? ' neg' : ''}`);
     freeK.append(h(doc, 'b', '', fmt(free)), h(doc, 'span', '', t('orion.kFree')));
     freeK.title = `${t('orion.kFree')}: ${t('orion.kFreeSub')}`;
+    const tankCard = () => cardsOf.tank({ l, free, toPay, held: sorted.length ? t(`orion.kHeldSub${sorted.length === 1 ? 'One' : ''}`, { n: sorted.length }) : '', scans });
+    explain(freeK, tankCard);
     head.append(freeK);
     if (Number.isFinite(l.cap) && l.cap > 0) {
       // The storage at a glance: held for the anomalies under way (hatched), free, empty.
@@ -1017,6 +1400,7 @@ export function watchOrion(o: OrionOptions): void {
       bar.setAttribute('role', 'img');
       bar.setAttribute('aria-label', `${t('orion.kBar')}: ${fmt(l.now)} / ${fmt(l.cap)}`);
       bar.title = [`${t('orion.kFree')}: ${fmt(free)}`, sorted.length ? `${t('orion.kHeld')}: ${fmt(toPay)}` : '', `${t('orion.kBar')}: ${fmt(l.now)} / ${fmt(l.cap)}`].filter(Boolean).join('\n');
+      explain(bar, tankCard);
       head.append(bar);
     } else head.append(h(doc, 'span', 'fut-or-grow'));
     const tools = h(doc, 'span', 'fut-or-tools');
@@ -1033,6 +1417,16 @@ export function watchOrion(o: OrionOptions): void {
         store.set(BOARD_KEY, !boardOn);
         redraw();
         doc.querySelector<HTMLButtonElement>('.fut-or-board-btn')?.focus();
+      });
+      tools.append(b);
+    }
+    if (!folded) {
+      const b = h(doc, 'button', 'fut-or-tool fut-or-insights-btn');
+      b.type = 'button';
+      b.append(icon(doc, 'star', 14), t('orion.in.title'));
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        openInsights(insightFacts(), () => doc.querySelector<HTMLButtonElement>('.fut-or-insights-btn')?.focus());
       });
       tools.append(b);
     }
@@ -1074,6 +1468,7 @@ export function watchOrion(o: OrionOptions): void {
         if (part) x.append(part);
       });
       x.title = hint;
+      if (cls !== 'learn') explain(x, tankCard);
       kline.append(x);
       return x;
     };
@@ -1165,7 +1560,13 @@ export function watchOrion(o: OrionOptions): void {
   };
 
   const render = () => {
-    placeSimButtons();
+    quiet = silent();
+    if (quiet) strip();
+    else {
+      dress();
+      placeSimButtons();
+      dressDialog();
+    }
     syncMissions();
     commitDiscovered();
     const l = lithium();
@@ -1176,9 +1577,10 @@ export function watchOrion(o: OrionOptions): void {
 
   /** Something changed for the cards since the last render: one new, gone, hidden, or its cost or rewards moved. */
   const outOfDate = () => {
-    if (doc.querySelector(`${WAVE_SIM}:not([data-fut-sim])`)) return true;
+    if (silent() !== quiet) return true;
+    if (!quiet && doc.querySelector(`${WAVE_SIM}:not([data-fut-sim])`)) return true;
     if (doc.querySelector('#orionMission:not([data-fut-or-synced]), .orionTabContentWrapper.anomalyMissions:not([data-fut-or-synced])')) return true;
-    if ((doc.querySelector('#scannerResultHolder') || doc.querySelector('.orionTabContentWrapper.anomalyMissions')) && !doc.querySelector('.fut-or-box') && lithiumNow(doc) !== null) return true;
+    if (!quiet && (doc.querySelector('#scannerResultHolder') || doc.querySelector('.orionTabContentWrapper.anomalyMissions')) && !doc.querySelector('.fut-or-box') && lithiumNow(doc) !== null) return true;
     if (doc.querySelector('#scannerResultHolder') && scanCost(doc) !== lastScanCost) return true;
     if (Object.keys(store.get<PendingMap>(PENDING_KEY, {})).length || discovered.size) return true;
     const shown: Element[] = [];
@@ -1212,6 +1614,15 @@ export function watchOrion(o: OrionOptions): void {
     (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb: () => void) => setTimeout(cb, 16))(() => {
       scheduled = false;
       if (doc.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
+      if (!quiet && doc.querySelector(`${COLLECT_DIALOG} .collectWaveRow:not([data-fut-or])`)) {
+        // Only the window: the cards behind it stay as they are.
+        observer.disconnect();
+        try {
+          dressDialog();
+        } finally {
+          watch();
+        }
+      }
       if (!outOfDate()) return;
       // Not while the sort menu is open or in use: a redraw would close it under the pointer. On blur.
       if ((doc.activeElement as Element | null)?.closest?.('.fut-or-sort')) deferred = true;
@@ -1219,4 +1630,5 @@ export function watchOrion(o: OrionOptions): void {
     });
   });
   redraw();
+  return redraw;
 }

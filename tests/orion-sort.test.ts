@@ -107,7 +107,7 @@ describe('orion page: total and order', () => {
     watchOrion({ doc: document, store: new Store(new MemoryStore(), 't-words'), t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
     wide.mockRestore();
     expect(titles().map((x) => x.className)).toEqual(['missionDetailsTitle fut-or-titled', 'missionDetailsTitle fut-or-titled']);
-    for (const x of titles()) expect(x.querySelector('.fut-or-val small')!.textContent).toContain('MSU per litio');
+    for (const x of titles()) expect(x.querySelector('.fut-or-val small')!.textContent).toContain('stima');
   });
 
   it('has one shape and one place for the value, however many the rewards (#444)', () => {
@@ -180,14 +180,14 @@ describe('orion page: total and order', () => {
     store.set('orion.offers', Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, ['A', i, 1]])));
     select.value = 'hour';
     select.dispatchEvent(new Event('change'));
-    expect(card(0).querySelector('.fut-or-g')!.className).toBe('fut-or-g fut-or-g-S');
-    expect(card(0).querySelector('.fut-or-g')!.getAttribute('title')).toContain('Classe S: rende per litio almeno quanto 100%');
+    expect(card(0).querySelector('.fut-or-g')!.className).toBe('fut-or-g fut-or-g-Sp');
+    expect(card(0).querySelector('.fut-or-g')!.getAttribute('title')).toContain('Classe S+: rende per litio almeno quanto 100%');
     // Ordered by MSU per hour of the mission: that badge, framed.
     expect(card(0).querySelector('.fut-or-hour')!.classList.contains('fut-or-rank')).toBe(true);
     expect(card(0).querySelector('.fut-or-hour b')!.textContent).toBe('472k');
     // Learned: the grade colours the tag, and the box no longer counts.
-    expect(tag(0).classList.contains('fut-or-t-top')).toBe(true);
-    expect(tag(0).getAttribute('title')).toContain('Classe S');
+    expect(tag(0).classList.contains('fut-or-t-best')).toBe(true);
+    expect(tag(0).getAttribute('title')).toContain('Classe S+');
     expect(document.querySelector('.fut-or-box')!.textContent).not.toContain('offerte viste');
   });
 
@@ -216,7 +216,7 @@ describe('orion page: total and order', () => {
     store.set('orion.archive', { entries: { h1: entry } });
     document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div id="scannerResultHolder">${scan}</div>`;
     watchOrion(opts);
-    expect(val().textContent).toMatch(/^×4,5/);
+    expect(val().textContent).toMatch(/^≈×4,5/);
     expect(tip()).toMatch(/^Valore dai tuoi 2 riscatti veri di questo tipo \(il riscatto tipico\)/);
     // Valued now, it counts for the grades (still learning: said in the box, no badge on the card).
     expect(document.querySelector('.fut-or-box')!.textContent).toMatch(/\d+\/100 offerte viste: poi le classi/);
@@ -304,7 +304,7 @@ describe('orion page: total and order', () => {
     expect(names()).toEqual(['Incontro alieno', 'Missione Caos']);
     expect(document.querySelector('.anomalyMission .fut-or-rank')!.textContent).toBe('Cristallo: ×2,9 per litio');
     // The mission's whole MSU next to the rate.
-    expect(document.querySelector('.anomalyMission .fut-or-total')!.textContent).toBe('≈42,0M MSU la missione intera');
+    expect(document.querySelector('.anomalyMission .fut-or-total')!.textContent).toBe('≈42,0M MSU la missione intera (stima)');
     expect(document.querySelector('.anomalyMission')!.classList.contains('fut-or-card')).toBe(true);
     // The pick survives a redraw: the select shows it.
     expect(document.querySelector<HTMLSelectElement>('.fut-or-sort select')!.value).toBe('crystal');
@@ -388,6 +388,32 @@ describe('orion page: total and order', () => {
     // Nobody gives crystal: no figure, no bar.
     sort('crystal');
     expect(bars().map((x) => [x[1], x[3]])).toEqual([['–', '0%'], ['–', '0%']]);
+    shown.mockRestore();
+  });
+
+  it('shows each reward of the board whole, the one worth most first, and counts the others', () => {
+    const shown = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as never);
+    const card = (name: string, coords: string, rewards: string) => `<div class="scannerResultCard"><div class="scannerResultTitle"><span class="scannerResultName">${name}</span></div>
+      <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
+      <span class="cell">10</span><span class="cell">[${coords}]</span><span class="cell">1h</span><span class="cell">1</span><span class="cell">1</span><span class="cell">Battaglia</span><span class="cell">2.000.000</span></div></div>
+      <div class="scannerResultRewards"><span class="scannerResultRewardsList">${rewards}</span></div></div>`;
+    const deut = (n: string) => line('<resource-icon class="deuterium tooltip"></resource-icon>', 'Deuterio', `≈${n}`);
+    const many = METAL('108.000.000') + CRYSTAL('97.600.000') + deut('62.300.000') + SHIPS + line('', 'Reliquie', '3') + line('', 'Sfere', '12');
+    document.body.innerHTML = `<span id="lithiumAmount">60.000.000</span><div id="scannerResultHolder">${card('Difendere', '1:2:5', many)}${card('Missione Caos', '1:2:6', METAL('9.000.000'))}</div>`;
+    const store = new Store(new MemoryStore(), 't-board');
+    store.set(BOARD_KEY, true);
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const rows = [...document.querySelectorAll('.fut-or-brow .rw')];
+    const chips = [...rows[0]!.querySelectorAll('.fut-or-chip')].map((x) => x.textContent);
+    // In MSU this deuterium is worth more than the metal and the crystal.
+    expect(chips[0]).toBe('62,3M');
+    const more = Number(rows[0]!.querySelector('.n:not(.slim)')!.textContent);
+    expect(chips.length + more).toBe(6);
+    // On a phone the first alone, with all the others counted.
+    expect(rows[0]!.querySelector('.n.slim')!.textContent).toBe('+5');
+    expect([...rows[1]!.children].map((x) => x.textContent)).toEqual(['9,0M']);
+    // The whole list stays in the row's explanation.
+    for (const x of ['Metallo: 108M', 'Cristallo: 97,6M', 'Deuterio: 62,3M', 'Navi casuali: 2,3k–5,8k', 'Reliquie: 3', 'Sfere: 12']) expect(document.querySelector('.fut-or-brow')!.getAttribute('title')).toContain(x);
     shown.mockRestore();
   });
 
@@ -480,7 +506,7 @@ describe('orion page: total and order', () => {
     // artifacts, the relics itself: not repeated). The rolls are done: no low-roll figure.
     const card = document.querySelector('.anomalyMission')!;
     const now = card.querySelector('.rewardsCell .fut-or-now')!;
-    expect(now.querySelector('b')!.textContent).toBe('≈198M MSU');
+    expect(now.querySelector('b')!.textContent).toBe('198M MSU');
     expect(now.textContent).toContain('per 15,9M di litio');
     // What Future cannot count is named in its tooltip (#340: never with the game's class «note»).
     expect(now.querySelector('.fut-or-pill')!.getAttribute('title')).toContain('Reliquie');
@@ -509,10 +535,11 @@ describe('orion page: total and order', () => {
     const store = new Store(new MemoryStore(), 't');
     watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
     // 77.039 × 4.500 + 11.232 × 5.000 + 2.570 × 12.000 + 1 × 14.000.000 + 402 × 36.500 = 462.348.500 MSU.
-    expect(card.querySelector('.fut-or-total')!.textContent).toBe('≈462M MSU la missione intera');
+    // Said once, under its rewards: the second copy ran into the prizes in the button's row.
+    expect(card.querySelector('.fut-or-total')).toBeNull();
     expect(card.querySelector('.fut-or-val b')!.textContent).not.toBe('—');
     expect(card.querySelector('.fut-or-now')!.textContent).toContain('per 37,2M di litio');
-    expect(card.querySelector('.fut-or-now')!.textContent).toContain('≈462M MSU');
+    expect(card.querySelector('.fut-or-now')!.textContent).toContain('462M MSU');
     // The tag sits in the completed card's header: the card has no title row of its own.
     expect(card.querySelector('.missionCompletedHeader .fut-or-tag')).not.toBeNull();
     // Nothing expected is left on a completed card: no empty «Previste:» row, no «in attesa».

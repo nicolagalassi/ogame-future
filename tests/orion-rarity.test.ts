@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gradeModel, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_WINDOW, pipsOf, RARITY_TIERS, rarityModel, type Offers } from '../src/data/orion-rarity';
+import { gradeModel, gradeSpot, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_WINDOW, pipsOf, RARITY_TIERS, rarityModel, type Offers } from '../src/data/orion-rarity';
 
 /** `n` offers of each type, all different. */
 const offers = (list: [string, number][]): Offers =>
@@ -65,9 +65,14 @@ describe('orion rarity, learned from the scanner', () => {
     const seen: Offers = Object.fromEntries(Array.from({ length: LEARN_GRADE }, (_, i) => [`k${i}`, ['A', i, i + 1] as [string, number, number]]));
     const m = gradeModel({ ...seen, none: ['B', 0], zero: ['C', 0, 0] });
     expect(m.n).toBe(LEARN_GRADE);
-    // Better than all: S; the share of the offers worth more decides the rest.
-    expect(m.of(1000)).toEqual({ grade: 'S', better: 0 });
+    // Better than all: S+; the share of the offers worth more decides the rest.
+    expect(m.of(1000)).toEqual({ grade: 'S+', better: 0 });
+    expect(m.of(96)!.grade).toBe('S+');
+    expect(m.of(95)!.grade).toBe('S');
     expect(m.of(91)!.grade).toBe('S');
+    expect(m.cuts).toEqual({ 'S+': 96, S: 91, A: 71, B: 31 });
+    // On the scales each grade starts where its band does.
+    expect([0, 0.3, 0.7, 0.9, 0.95, 1].map((p) => Math.round(gradeSpot(p)))).toEqual([0, 28, 58, 76, 88, 100]);
     expect(m.of(90)!.grade).toBe('A');
     expect(m.of(71)!.grade).toBe('A');
     expect(m.of(70)!.grade).toBe('B');

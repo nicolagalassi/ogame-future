@@ -1310,10 +1310,11 @@ function activityBars(doc: Document, slots: { activity: number; ratio: number; s
   return [bars, axis];
 }
 
-/** Reads one player's hours from OStats for the view picked, once per page (a click asks again only for a new view). */
+/** Reads one player's hours from OStats for the view picked, once per page (a click asks again only for a new view, or after a failure). */
 function askHours(o: SideOptions, id: number): void {
   const key = `${id}|${hoursScope}`;
-  if (hoursAnswers.has(key)) return;
+  const had = hoursAnswers.get(key);
+  if (had === 'loading' || had?.hours) return;
   hoursAnswers.set(key, 'loading');
   void osyncHours({ guard: o.guard, store: o.store, host: o.doc.location.host }, id, hoursScope)
     .catch(() => ({ hours: null, message: 'net' }))

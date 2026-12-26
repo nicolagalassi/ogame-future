@@ -200,6 +200,34 @@ describe('PTRE while playing, in the galaxy', () => {
   });
 });
 
+describe('OStats Sync while playing, in the galaxy', () => {
+  it('one call per table the game draws, no switch, without the player\'s own planet', async () => {
+    const { watchGalaxy } = await import('../src/modules/galaxy');
+    const { translator } = await import('../src/core/i18n');
+    const store = new Store(new MemoryStore(), 'go');
+    store.set('ostatsSync.token', 'oo_x');
+    store.set('ostatsSync.galaxyOk', true);
+    const cross = vi.fn(async (_url: string, _init?: RequestInit) => new Response('{}'));
+    const guard = new NetworkGuard((async () => new Response('')) as never, 'https://s1-it.ogame.gameforge.com', undefined, cross);
+    guard.closePageLoadWindow();
+    watchGalaxy({ doc: document, store, guard, ownPlanetIds: new Set([71]), locale: 'it', t: translator('it'), ostats: { guard, store, host: 's1-it.ogame.gameforge.com' } });
+    // At once: no waiting between the drawing and the call.
+    expect(cross).toHaveBeenCalledTimes(1);
+    expect(cross.mock.calls[0]![0]).toBe('https://sync.ostats.eu/v1/ingest/galaxy-scan');
+    const coords = (i: number) => (JSON.parse(String(cross.mock.calls[i]![1]!.body)).events as { coordinates: string }[]).map((e) => e.coordinates);
+    expect(coords(0)).toEqual(expect.arrayContaining(['1:300:3', '1:300:4', '1:300:5', '1:300:6']));
+    expect(coords(0)).not.toContain('1:300:7');
+    document.querySelector('#galaxyRow4')!.append(document.createElement('span'));
+    (document.getElementById('system_input') as HTMLInputElement).value = '301';
+    document.querySelector('#galaxyRow5')!.append(document.createElement('span'));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(cross).toHaveBeenCalledTimes(1);
+    document.querySelectorAll('.ctContentRow .cellAction').forEach((c, i) => { c.innerHTML = discover(301, i + 3); });
+    await vi.waitFor(() => expect(cross).toHaveBeenCalledTimes(2));
+    expect(coords(1).every((c) => c.startsWith('1:301:'))).toBe(true);
+  });
+});
+
 describe("the game's tooltip on a name, in the galaxy", () => {
   it('is replaced by the card, which keeps its actions', async () => {
     const { watchGalaxy } = await import('../src/modules/galaxy');

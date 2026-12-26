@@ -42,6 +42,23 @@ Altre 5 anomalie (PvE e PvP, livelli 296–379) danno lo stesso `m` con la formu
   livelli dell'universo il rapporto parte altissimo e poi scende (**community**).
 - **Bonus ondate**: (W + 50) / 51, da +0% con 1 ondata a +17,6% con 10 (verificato).
 
+## La formula completa (dai 140 riscatti di Nicola, 2026-12-26)
+
+```
+MSU per litio = 0,306 × m × bonus ondate × modo × (1 + R)
+modo: PvP 2, PvE 1; col Generale PvP 2 + 2 × (1 + b), PvE 1 + 0,5 × (1 + b)
+```
+
+- `m` è un numero intero: 11 Spedizione di valore · 12 Incontro alieno piccolo · 13 Risorse, Consegne, Incontro alieno medio,
+  Salvataggio, Nebulosa · 14 Incontro pirata medio · 15 Soccorso · 18 Incontro alieno, Difendere · 20 Covo dei pirati, Nave
+  ammiraglia, Mercante · 25 Missione Caos.
+- `b` è il potenziamento della classe dalle forme di vita (`classBooster[2]`): 0,2814 ricavato dai riscatti, 0,28143 letto dal gioco.
+- `R` somma i bonus alle ricompense: 0,45 fino al 23 dicembre, 0,80 dal 24 con il Potenziatore risorse Orion +35%: si somma,
+  non moltiplica. Il giorno senza Generale (3 dicembre) dà modo = 2 esatto con R = 0,45. Da dove venga lo 0,45 è da verificare.
+- **Navi**: 0,75 × la parte di budget che non è in risorse; il Potenziatore risorse non le tocca.
+- Le schede includono già i bonus del momento, e un bonus preso a missione in corso vale al riscatto (2 casi, 30 novembre).
+- `src/engines/orion-yield.ts`: `u = k / m` per modalità, con la sua storia (`orion.units`); ogni resa vecchia è riportata a oggi.
+
 ## Casualità
 
 - **Combattimento**: secondo la community al riscatto si prende il 100% oppure il 37,5% delle ricompense ("low roll").
@@ -70,6 +87,16 @@ Altre 5 anomalie (PvE e PvP, livelli 296–379) danno lo stesso `m` con la formu
   raccolte scritte prima dei rapporti contano come erano.
 - Battaglie: un rapporto di combattimento con luogo `anomaly` conta anche dove l'anomalia non è mai stata vista.
 - Detriti riciclati all'anomalia: non ancora (serve un rapporto di riciclaggio fatto lì).
+
+## Valore vero di una missione (1.47.0)
+
+- Ogni ondata di una missione rende uguale per litio: due ondate vere di «Misteriosa nebulosa stellare» (s284-it,
+  2026-12-25), con navi diverse, valgono 118.909.000 e 118.910.000 MSU per 5.742.187 di litio l'una (×20,71). Un caso solo,
+  ma è quello che dice la formula sopra. Aspettare la fine non cambia la resa, quindi Future non dà consigli.
+- La resa di un **tipo** invece si muove nel tempo: k imparato per l'Incontro alieno medio, ×23,3 il 1° dicembre e ×25,1 il 6.
+  Sui backup di Nicola la stima dal tipo sbaglia fino al 57% sui riscatti vecchi e 0-1% sui 6 con il rapporto (1-6 dicembre).
+- Quindi, appena un'ondata è pronta o riscattata, la missione vale la **sua** resa vera, portata alle ondate che mancano
+  (`realValue`); la stima dal tipo resta solo finché non si sa nulla, o se tra le navi ce n'è una sconosciuta.
 
 ## Navi come ricompensa
 
@@ -134,8 +161,60 @@ del litio per livello, Catalytic Converter −0,05% sul costo di conversione per
 - In media le missioni di livello alto hanno 3,7 ondate, cioè 7–8 ore; ogni ondata ha 10 minuti in più per
   reagire.
 
+## Cosa dà una missione, a scheda chiusa (1.48.0)
+
+Riquadro in `.missionActionBar .actionLeft`, che il gioco lascia vuoto (189 × 40 px): la scheda non cresce. Bozza C,
+scelta da Nicola il 2026-12-25. In grande il premio con più MSU, accanto gli altri, «+N» per quelli che non ci stanno,
+tutti nell'elenco del suggerimento (mouse o tocco). «pronto»: quello che si può ritirare adesso; «possibile»: le
+ricompense possibili della missione. Manufatti, esperienza, litio e oggetti non hanno un valore in MSU: vengono dopo.
+A dettagli aperti sparisce; se il gioco mette qualcosa in quel posto, Future non disegna. Codice: `prizesOf`, `prizeBox`.
+
 ## Come sceglie Future
 
 Indice principale: MSU per ora di produzione di litio (o per 1M di litio). Accanto: MSU per ora di
 missione sulle schede dello scanner, valore stimato delle altre ricompense, rarità del tipo. Il menu «Ordina»
 non ha più «MSU per h di missione» (Nicola, 2026-12-11); al suo posto «Rarità», le più rare prima. Codice: `src/engines/orion.ts` (sezione «reward model»), `src/modules/orion`.
+
+## Le finestrelle sui dati (1.49.0)
+
+- `src/core/hover-card.ts`: un componente solo. `explain(elemento, costruisci)` registra; si costruisce solo all'apertura. Mouse dopo 160 ms e poi subito da un dato all'altro, tastiera col focus, dito tramite `core/tap-tip.ts`. Non riceve clic. Si apre sotto, sopra o di lato, mai sul dato che spiega.
+- Il `title` di testo resta sull'elemento (lettori di schermo, dove la finestrella non si apre) e viene tolto solo mentre è aperta.
+- `src/modules/orion/hover.ts`: i contenuti (offerta o missione, ×, lancio, rarità, litio, ondate da ritirare, stiva delle consegne). Ricevono cifre già calcolate, non le ricalcolano.
+- Restano frasi: interruttori, ordine, classifica, simulatori, valore non ancora stimato, briefing, ondata in corso.
+- Misura: `node scripts/bench.mjs windows <dir>`.
+
+## Approfondimenti e «Come nasce la ×» (1.50.0)
+
+- `src/modules/orion/insights.ts`: la finestra; `yieldParts` (`orion-yield.ts`) scompone la resa in modo, potenziatore e altri bonus.
+- Il potenziatore attivo si legge per nome e percentuale da `accountInfo` (`planets.*.buffs`: `name`, `itemUuid`, `effectEnd`) una volta
+  per sessione, e dalla barra oggetti della Panoramica. Verificato in gioco il 2026-12-26: «Potenziatore risorse Orion Epico +35%».
+- Se i conti non tornano (classe cambiata dopo l'ultima lettura) la scomposizione non compare.
+
+## Da dove viene il +45%: il Centro controllo (1.51.0, letto in gioco il 2026-12-26)
+
+- Edifici 4001 navi, 4002 litio, 4003 metallo, 4004 cristallo, 4006 deuterio: +0,2% a livello, sommati su tutti i pianeti (15 × 15 = 45%).
+  4007 costi di conversione: 0,05% a livello. `accountInfo` elenca i livelli (4001–4007 e lo scanner, 45).
+- Con il bonus di classe delle forme di vita a 0 le rese viste sono esatte: PvE 0,306 × 1,5 × 1,8 = 0,8262; PvP 0,306 × 4 × 1,8 = 2,2032.
+- `followBonuses`: quando i bonus letti cambiano la resa si aggiorna subito; un'offerta o un riscatto visto dopo vince sempre.
+  La somma vale quanto la sua lettura più vecchia (`knownSince`).
+- `speciesBonuses` senza la sezione `expedition` è una risposta valida: nessun pianeta ha tecnologie di spedizione attive.
+
+## Missioni in corso: fatte + da fare (1.51.1)
+
+- Un'ondata dà risorse o navi, e quante diano navi cambia da missione a missione. Valore = ondate fatte (vero) + risorse che la scheda
+  promette ancora (esatte) + resto della quota in navi alla loro resa (`restValue`): 0,75, o 0,60 con il +35% attivo.
+- Verificato su 9 riscatti di «Missione Caos»: navi / (quota − risorse) = 0,749–0,764 prima del 24 dicembre, 0,56–0,61 dopo.
+- Per i tipi con moltiplicatore noto e resa letta il conto dalla scheda viene prima della mediana dei riscatti.
+
+## Classe S+ (1.52.0)
+
+- S+ il 5% migliore delle offerte viste, S fino al 10% (Nicola, 2026-12-26). Su 519 offerte vere: S da ×32,9, S+ da ×42; tra ×37 e ×39 c'è un vuoto.
+- `GRADES` (`data/orion-rarity.ts`) è l'unico elenco: quote, colori e larghezze delle scale.
+
+## Perché la resa è cambiata, e Orion spento (1.53.0)
+
+- `orion.log`: classe, potenziatori, Centro controllo, bonus Generale delle forme di vita, scanner. Si scrive solo quando un valore cambia, con l'ora della sua lettura; tra dispositivi si uniscono tutte le voci.
+- `yieldChanges`: ogni salto oltre l'1%. Se il registro lo spiega è certo; prima del registro si parte dal conto di oggi e si va indietro, e la causa si dice («probabile») solo se una sola la spiega. Oltre 72 ore senza dati: «causa non nota».
+- Sullo storico vero: 8 salti PvP su 8 spiegati. Il 3 dicembre u = 0,306 × 2 × 1,45, cioè senza Generale e con il 45% del Centro controllo.
+- `orion.look` (`always`, `auto`, `never`): da spento le schede si leggono e si calcolano su una copia buttata via, così i dati raccolti sono gli stessi. `auto` riconosce i segni delle estensioni (come per i rapporti); non è provato con un altro strumento installato davvero.
+- Diario, totali e Dashboard contano Orion anche da spento.

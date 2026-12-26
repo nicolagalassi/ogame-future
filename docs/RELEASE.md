@@ -89,6 +89,37 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
+## Note di rilascio: dalla 1.44.1 alla 1.53.1
+
+### Italiano
+
+**Orion**
+- La × di ogni missione conta le ricompense vere, e la finestra di raccolta la dice ondata per ondata.
+- La scheda chiusa mostra cosa dà la missione e se c'è già qualcosa da ritirare.
+- Passando su un dato, o toccandolo, si apre una finestrella con barre e numeri.
+- Nuova finestra «Approfondimenti»: tutti i tipi di anomalia a confronto, e la tua resa nel tempo con quello che l'ha cambiata.
+- Le stime seguono i tuoi bonus di oggi: classe, Centro controllo, potenziatore, forme di vita.
+- Nuova classe S+, con la stella, per il 5% migliore delle offerte viste.
+- Nella classifica ogni ricompensa si legge intera.
+- La grafica di Orion si può spegnere da Impostazioni, Aspetto: i dati si registrano lo stesso.
+
+**OStats (solo userscript)**
+- Con l'account OStats collegato, ogni sistema che apri in galassia arriva subito ai tuoi team, senza i tuoi pianeti. Chi era già collegato conferma una volta.
+- L'invio di un rapporto parte appena premi.
+
+**Altro**
+- Impostazioni riordinate, con l'anteprima della scheda del pianeta; «Azzera» cancella tutto quello che dice.
+- Flotta: la spiegazione di un tasto non si sovrappone più al messaggio.
+- Diagnostica: niente errori finti quando cambi pagina.
+
+### English (stores)
+
+```text
+Orion: the × of each mission counts the real rewards, and the collect window shows it wave by wave. A closed card shows what the mission gives and whether something is ready to collect. Point at a figure, or tap it, for a small window with bars and numbers. A new Insights window compares every anomaly type and shows your yield over time with what changed it. Estimates follow your bonuses of today: class, control centre, amplifier, lifeforms. A new S+ grade, with a star, for the best 5% of the offers seen. Orion's graphics can be turned off in Settings, Look; the data is still recorded.
+OStats (userscript only): once your OStats account is connected, every system you open in the galaxy reaches your teams at once, without your own planets; if you were already connected, you confirm once.
+Other: settings tidied up, with a preview of the planet card; on the fleet page a button's explanation no longer covers the message; no more false errors in Diagnostics when you change page.
+```
+
 ## Note di rilascio: dalla 1.36.1 alla 1.44.1
 
 ### Italiano

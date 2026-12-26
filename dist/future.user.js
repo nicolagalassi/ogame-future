@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.44.1
+// @version      1.53.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -801,11 +801,12 @@
     "DELETE auth/userscript/self": "disconnecting this device, on the player's click",
     "GET ingest/player-planets": "a player's planets known to the player's teams, when the player opens that player's sheet",
     "POST ingest/spy-report": "one spy report the player chose to send to their teams (the spy table's send button)",
+    "POST ingest/galaxy-scan": "the systems the player opens in the galaxy, to their teams, once each time the game draws one",
     "GET ingest/target-notes": "the target board of the player's teams with its notes, read on the player's click in the side bar's OStats list",
     "GET ingest/team-streams": "which of the player's teams follow this universe (their ids), before a player's hours are read on the player's click",
     [OSYNC_MATRIX_CALL]: "a player's hours of activity as the player's teams saw them, on the player's click in that player's sheet (with the browser's time zone)"
   };
-  var OSTATS_SYNC_BROWSE = /* @__PURE__ */ new Set(["GET ingest/player-planets"]);
+  var OSTATS_SYNC_BROWSE = /* @__PURE__ */ new Set(["GET ingest/player-planets", "POST ingest/galaxy-scan"]);
   var DEVICE_SYNC_BASE = "https://future-sync.ovalue.net/v1/";
   var DEVICE_SYNC_CALLS = { sync: /^POST vault\/[0-9a-f]{32}\/sync$/, wipe: /^DELETE vault\/[0-9a-f]{32}$/ };
   function redactUrl(url) {
@@ -937,6 +938,7 @@
       if (reason === "user-browse" && !OSTATS_SYNC_BROWSE.has(call)) {
         return "Call refused: 'user-browse' reaches only the OStats Sync calls made while playing (OSTATS_SYNC_BROWSE).";
       }
+      if (reason !== "user-browse" && call === "POST ingest/galaxy-scan") return "Call refused: the galaxy goes to OStats only from a system the player opened.";
       if (!this.crossSite) return "Call refused: OStats Sync needs the userscript manager's cross-site request (not in the extension).";
       return null;
     }
@@ -970,6 +972,96 @@
       return new URL(url, this.gameOrigin).origin === new URL(this.gameOrigin).origin;
     }
   };
+
+  // src/data/galaxy.ts
+  var KNOWN = ["vacation", "banned", "longinactive", "inactive", "noob", "strong", "honorableTarget", "outlaw", "admin", "active"];
+  var int = (text) => {
+    const digits = (text ?? "").replace(/[^\d]/g, "");
+    return digits ? Number(digits) : null;
+  };
+  function readDebris(container) {
+    const items = [...container?.querySelectorAll(".debris-content") ?? []];
+    if (!items.length) return null;
+    const [metal, crystal, deuterium] = items.map((li) => int(li.textContent) ?? 0);
+    const d = { metal: metal ?? 0, crystal: crystal ?? 0, deuterium: deuterium ?? 0 };
+    return d.metal + d.crystal + d.deuterium > 0 ? d : null;
+  }
+  function statusesOf(cell) {
+    const found = /* @__PURE__ */ new Set();
+    for (const node of cell?.querySelectorAll('[class*="status_abbr_"]') ?? []) {
+      for (const cls of node.classList) {
+        const s = cls.replace("status_abbr_", "");
+        if (cls.startsWith("status_abbr_") && KNOWN.includes(s)) found.add(s);
+      }
+    }
+    if (found.size > 1) found.delete("active");
+    return KNOWN.filter((s) => found.has(s));
+  }
+  function readActivity(cell) {
+    const a = cell?.querySelector(".activity");
+    if (!a) return null;
+    if (a.classList.contains("minute15")) return "*";
+    const min = int(a.textContent);
+    return min !== null && min > 0 ? min : null;
+  }
+  function rowSystem(row3, position) {
+    const own2 = (g, s, p) => g && s && Number(p) === position ? `${Number(g)}:${Number(s)}` : null;
+    const tip = /\[(\d+):(\d+):(\d+)\]/.exec(row3.querySelector(".galaxyTooltip h1")?.textContent ?? "");
+    const byTip = tip && own2(tip[1], tip[2], tip[3]);
+    if (byTip) return byTip;
+    for (const e of row3.querySelectorAll('[onclick*="system"], [onclick*="sendShips("], a[href*="system="]')) {
+      const text = e.getAttribute("onclick") ?? "";
+      const ship = /sendShips\(\s*\d+,\s*(\d+),\s*(\d+),\s*(\d+)/.exec(text);
+      const field = (k) => new RegExp(`['"]?${k}['"]?\\s*:\\s*['"]?(\\d+)`).exec(text)?.[1];
+      const query = new URLSearchParams((e.getAttribute("href") ?? "").split("?")[1] ?? "");
+      const found = (ship && own2(ship[1], ship[2], ship[3])) ?? own2(field("galaxy"), field("system"), field("position")) ?? own2(query.get("galaxy") ?? "", query.get("system") ?? "", query.get("position") ?? "");
+      if (found) return found;
+    }
+    return null;
+  }
+  function tableSystem(doc) {
+    let system = null;
+    for (const row3 of doc.querySelectorAll("#galaxyContent .galaxyRow.ctContentRow")) {
+      const position = int(row3.querySelector(".cellPosition")?.textContent);
+      const one = position ? rowSystem(row3, position) : null;
+      if (one && system && one !== system) return null;
+      system ?? (system = one);
+    }
+    return system;
+  }
+  function readGalaxy(doc) {
+    const content = doc.getElementById("galaxyContent");
+    if (!content) return null;
+    const table = tableSystem(doc)?.split(":").map(Number);
+    const galaxy = table?.[0] ?? int(doc.getElementById("galaxy_input")?.value);
+    const system = table?.[1] ?? int(doc.getElementById("system_input")?.value);
+    if (!galaxy || !system) return null;
+    const rows = [];
+    for (const row3 of content.querySelectorAll(".galaxyRow.ctContentRow")) {
+      const position = int(row3.querySelector(".cellPosition")?.textContent);
+      if (!position) continue;
+      const nameCell = row3.querySelector(".cellPlayerName");
+      const playerSpan = nameCell?.querySelector(".playerName");
+      const rel = playerSpan?.getAttribute("rel") ?? "";
+      const playerName = playerSpan ? [...playerSpan.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim() : "";
+      rows.push({
+        position,
+        row: row3,
+        planetId: int(row3.querySelector("[data-planet-id]")?.getAttribute("data-planet-id")),
+        planetName: row3.querySelector(".cellPlanetName")?.textContent?.trim() ?? "",
+        moonId: int(row3.querySelector("[data-moon-id]")?.getAttribute("data-moon-id")),
+        playerId: rel.startsWith("player") ? int(rel) : null,
+        playerName,
+        statuses: statusesOf(nameCell ?? null),
+        rank: int(nameCell?.querySelector(".rank a")?.textContent),
+        alliance: [...row3.querySelector(".cellAlliance > span")?.childNodes ?? []].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(),
+        debris: readDebris(row3.querySelector(".cellDebris")),
+        activity: { planet: readActivity(row3.querySelector(".cellPlanet")), moon: readActivity(row3.querySelector(".cellMoon")) }
+      });
+    }
+    return { proven: !!table, galaxy, system, rows, deepDebris: readDebris(doc.getElementById("expeditionDebrisSlotDebrisContainer")) };
+  }
+  var debrisTotal = (d) => d.metal + d.crystal + d.deuterium;
 
   // src/data/ostats-sync.ts
   var OSYNC_TOKEN_KEY = "ostatsSync.token";
@@ -1008,6 +1100,7 @@
       const token = data?.token ?? data?.access_token;
       if (!res.ok || typeof token !== "string" || !token) return { ok: false, message: messageOf(data?.message) || `HTTP ${res.status}` };
       deps.store.set(OSYNC_TOKEN_KEY, token);
+      deps.store.set(OSYNC_GALAXY_OK, true);
       await deps.guard.request(`${OSTATS_SYNC_BASE}me/game-identity`, "user-sync", {
         method: "POST",
         headers: authed(token, JSON_TYPE),
@@ -1023,6 +1116,8 @@
     deps.store.delete(OSYNC_TOKEN_KEY);
     deps.store.delete(OSYNC_PLANETS_AT_KEY);
     deps.store.delete(OSYNC_TEAMS_KEY);
+    deps.store.delete(OSYNC_GALAXY_OK);
+    deps.store.delete(OSYNC_GALAXY_LAST);
     if (token) await deps.guard.request(`${OSTATS_SYNC_BASE}auth/userscript/self`, "user-sync", { method: "DELETE", headers: authed(token) }).catch(() => null);
   }
   function activityOf(min) {
@@ -1203,8 +1298,8 @@
       let out = null;
       let failed = "";
       const looks = /* @__PURE__ */ new Set();
-      for (const team of teams) {
-        const r = await get(`${OSTATS_SYNC_BASE}userscript/intel/teams/${team}/players/${playerId}/activity-matrix?${params}`);
+      const answers = await Promise.all(teams.map((team) => get(`${OSTATS_SYNC_BASE}userscript/intel/teams/${team}/players/${playerId}/activity-matrix?${params}`)));
+      for (const r of answers) {
         const one = r.status === 200 ? parseOsyncMatrix(r.data, looks) : null;
         if (r.status === 401) return { hours: null, message: "no-token" };
         if (!one) {
@@ -1270,6 +1365,85 @@
       return { ok: true, message: "" };
     } catch (err) {
       return { ok: false, message: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  var OSYNC_GALAXY_OK = "ostatsSync.galaxyOk";
+  var osyncGalaxyOn = (store) => osyncConnected(store) && store.get(OSYNC_GALAXY_OK, false);
+  var OSYNC_GALAXY_LAST = "ostatsSync.galaxyLast";
+  var SYSTEMS_PER_CALL = 33;
+  var SYSTEMS_WAITING = 99;
+  var minutesOf = (a) => a === "*" ? 0 : a ?? 60;
+  function galaxyEvents(universe, s, own2, at) {
+    const out = [];
+    for (const r of s.rows) {
+      if (r.position < 1 || r.position > 15 || r.statuses.includes("admin")) continue;
+      const base3 = { universe_code: universe, timestamp_iso: new Date(at).toISOString(), coordinates: `${s.galaxy}:${s.system}:${r.position}` };
+      if (!r.planetId && !r.playerId) {
+        out.push({ ...base3, player_id: 0 });
+        continue;
+      }
+      if (!r.planetId || !r.playerId || own2.has(r.planetId)) continue;
+      out.push({
+        ...base3,
+        player_id: r.playerId,
+        player_name: r.playerName,
+        ...r.alliance ? { alliance_tag: r.alliance } : {},
+        ...r.planetName ? { planet_name: r.planetName } : {},
+        has_moon: !!r.moonId,
+        ...r.debris ? { debris: { total: debrisTotal(r.debris) } } : {},
+        player_status: r.statuses.map((x) => `status_abbr_${x}`).sort().join(" "),
+        player_status_known: true,
+        activity_min: minutesOf(r.activity.planet),
+        ...r.moonId ? { moon_activity_min: minutesOf(r.activity.moon) } : {}
+      });
+    }
+    return out;
+  }
+  var queues = /* @__PURE__ */ new WeakMap();
+  async function osyncSendGalaxy(deps, s, own2, at) {
+    const { store, guard } = deps;
+    const universe = osyncUniverse(deps.host);
+    if (!universe || !guard.canReachOstatsSync || !osyncGalaxyOn(store)) return;
+    const events = galaxyEvents(universe, s, own2, at);
+    if (!events.length) return;
+    const q2 = queues.get(store) ?? { busy: false, waiting: /* @__PURE__ */ new Map() };
+    queues.set(store, q2);
+    const system = `${s.galaxy}:${s.system}`;
+    q2.waiting.delete(system);
+    q2.waiting.set(system, events);
+    while (q2.waiting.size > SYSTEMS_WAITING) q2.waiting.delete(q2.waiting.keys().next().value);
+    if (q2.busy) return;
+    q2.busy = true;
+    try {
+      while (q2.waiting.size && osyncGalaxyOn(store)) {
+        const batch = [...q2.waiting].slice(-SYSTEMS_PER_CALL);
+        for (const [k] of batch) q2.waiting.delete(k);
+        const from = performance.now();
+        let status = 0;
+        let message = "";
+        try {
+          const res = await guard.request(`${OSTATS_SYNC_BASE}ingest/galaxy-scan`, "user-browse", {
+            method: "POST",
+            headers: authed(store.get(OSYNC_TOKEN_KEY, ""), JSON_TYPE),
+            body: JSON.stringify({ universe_code: universe, events: batch.flatMap(([, e]) => e) })
+          });
+          status = res.status;
+          if (!res.ok) message = messageOf((await res.json().catch(() => null))?.message);
+        } catch (e) {
+          message = e instanceof Error ? e.message : String(e);
+        }
+        if (!osyncConnected(store)) break;
+        store.set(OSYNC_GALAXY_LAST, { at: deps.now?.() ?? Date.now(), system: batch.at(-1)[0], systems: batch.length, status, took: Math.round(performance.now() - from), message });
+        if (status === 401) store.delete(OSYNC_TOKEN_KEY);
+        else if (status === 0 || status === 408 || status === 429 || status >= 500) {
+          const newer = q2.waiting;
+          q2.waiting = new Map([...batch.filter(([k]) => !newer.has(k)), ...newer]);
+          break;
+        }
+      }
+      if (!osyncConnected(store)) q2.waiting.clear();
+    } finally {
+      q2.busy = false;
     }
   }
 
@@ -1406,6 +1580,12 @@
       return `${m?.[1] ?? ""}${m?.[2] ?? ""}`;
     }).replace(/\b(cp|id|token|key|sid|session\w*|hash\w*)=[^\s&)'"]*/gi, "$1=…").slice(0, max);
   }
+  var errLeaving = -Infinity;
+  var LEAVING_FOR = 1e4;
+  var CUT_OFF = /^TypeError: (Failed to fetch|NetworkError when attempting to fetch resource|Load failed)|^AbortError/;
+  function leavingPage(now = Date.now()) {
+    errLeaving = now;
+  }
   var sameError = (a, b) => a.where === b.where && a.message === b.message;
   function errJoin(kept, mine) {
     const out = Array.isArray(kept) ? [...kept] : [];
@@ -1426,17 +1606,21 @@
     try {
       console.warn("[Future]", where, error);
       const message = cutAddresses(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+      const cut = CUT_OFF.test(message);
+      if (cut && now - errLeaving < LEAVING_FOR) return;
+      const net = cut ? `${navigator.onLine === false ? "offline" : "online"}, ${(performance.now() / 1e3).toFixed(1)} s after the page opened` : void 0;
       errDirty = true;
       const same = errMine.find((e) => e.where === where && e.message === message);
       if (same) {
         same.count++;
         same.at = now;
+        if (net) same.net = net;
         errSave(now, WRITE_GAP);
         return;
       }
       const frames = error instanceof Error && error.stack ? error.stack.split("\n").map((l) => cutAddresses(l.trim(), 200)) : [];
       if (frames[0] === message) frames.shift();
-      errMine = [...errMine, { at: now, where, message, stack: frames.slice(0, 5).join("\n"), page: errContext.page, version: errContext.version, count: 1 }].slice(-ERRORS_MAX);
+      errMine = [...errMine, { at: now, where, message, stack: frames.slice(0, 5).join("\n"), page: errContext.page, version: errContext.version, count: 1, ...net && { net } }].slice(-ERRORS_MAX);
       errSave(now, NEW_GAP);
     } catch (failed) {
       errDropped++;
@@ -1469,6 +1653,7 @@
     const lines = [`Future ${errContext.version || "?"} · ${userAgent}${errDropped ? ` · ${errDropped} not logged` : ""}`];
     for (const e of [...loggedErrors()].reverse()) {
       lines.push("", `${new Date(e.at).toLocaleString(locale)} · ${e.where} · ${e.page || "?"} · ${e.version || "?"}${e.count > 1 ? ` · ×${e.count}` : ""}`, e.message);
+      if (e.net) lines.push(`(${e.net})`);
       if (e.stack) lines.push(e.stack);
     }
     return lines.join("\n");
@@ -1532,6 +1717,181 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 0);
     return Object.keys(file.data).length;
+  }
+
+  // src/core/viewport.ts
+  var ZOOMED_OUT = 0.95;
+  var PHONE_TEXT = 1.15;
+  function placeOnViewport(el4, vv, fit) {
+    const s = vv.scale || 1;
+    if (fit === "bottom") {
+      Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
+      return;
+    }
+    if (fit === "top") {
+      Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
+      return;
+    }
+    if (s >= ZOOMED_OUT) {
+      for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el4.style[p] = "";
+      return;
+    }
+    Object.assign(el4.style, {
+      inset: "auto",
+      left: `${vv.offsetLeft}px`,
+      top: `${vv.offsetTop}px`,
+      width: `${vv.width * s / PHONE_TEXT}px`,
+      height: `${vv.height * s / PHONE_TEXT}px`,
+      transformOrigin: "0 0",
+      transform: `scale(${PHONE_TEXT / s})`
+    });
+  }
+  function followViewport(doc, el4, fit) {
+    const vv = doc.defaultView?.visualViewport;
+    if (!vv) {
+      if (fit === "bottom") Object.assign(el4.style, { top: "auto", bottom: "0", width: "100%" });
+      if (fit === "top") Object.assign(el4.style, { top: "0", bottom: "auto", width: "100%" });
+      return;
+    }
+    const place3 = () => {
+      if (!el4.isConnected) {
+        vv.removeEventListener("resize", place3);
+        vv.removeEventListener("scroll", place3);
+        return;
+      }
+      placeOnViewport(el4, vv, fit);
+    };
+    placeOnViewport(el4, vv, fit);
+    vv.addEventListener("resize", place3);
+    vv.addEventListener("scroll", place3);
+  }
+  function revealActiveTabs(root) {
+    for (const strip of root.querySelectorAll(".tabs")) {
+      if (strip.scrollWidth <= strip.clientWidth) continue;
+      const tab2 = strip.querySelector('[aria-pressed="true"], [aria-selected="true"]');
+      if (!tab2) continue;
+      const s = strip.getBoundingClientRect();
+      const r = tab2.getBoundingClientRect();
+      const k = strip.offsetWidth ? s.width / strip.offsetWidth : 1;
+      if (r.left < s.left) strip.scrollLeft -= (s.left - r.left) / k + 16;
+      else if (r.right > s.right) strip.scrollLeft += (r.right - s.right) / k + 16;
+    }
+  }
+
+  // src/core/hover-card.ts
+  var HOVER_CARD_ID = "fut-hovercard";
+  var REST = 160;
+  var EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
+  var builders = /* @__PURE__ */ new WeakMap();
+  var explain = (at, build) => void builders.set(at, build);
+  function explained(from) {
+    for (let n = from; n; n = n.parentElement) if (builders.has(n)) return n;
+    return null;
+  }
+  var buildCard = (at) => builders.get(at)?.() ?? null;
+  function placeTip(view2, tip, at, animate = true) {
+    const vv = view2.visualViewport;
+    const s = vv?.scale || 1;
+    const area = { left: vv?.offsetLeft ?? 0, top: vv?.offsetTop ?? 0, width: vv?.width ?? view2.innerWidth, height: vv?.height ?? view2.innerHeight };
+    const margin = 8 / s;
+    tip.style.maxWidth = "320px";
+    at.ownerDocument.body.append(tip);
+    const wanted = s < ZOOMED_OUT ? PHONE_TEXT / s : 1;
+    let k = Math.min(wanted, (area.width - 2 * margin) / (tip.offsetWidth || 1), (area.height - 2 * margin) / (tip.offsetHeight || 1));
+    const box = at.getBoundingClientRect();
+    const gap = 6 / s;
+    const right = area.left + area.width - margin;
+    const bottom = area.top + area.height - margin;
+    const under = bottom - box.bottom - gap;
+    const over = box.top - gap - area.top - margin;
+    const tall = tip.offsetHeight * k > Math.max(under, over);
+    const wide = tip.offsetWidth * k + gap;
+    const side = !tall ? null : right - box.right >= wide ? box.right + gap : box.left - area.left - margin >= wide ? box.left - wide : null;
+    if (tall && side === null) k = Math.max(k / 2, Math.min(k, Math.max(under, over) / tip.offsetHeight));
+    const w = tip.offsetWidth * k;
+    const h4 = tip.offsetHeight * k;
+    const below = h4 <= under || under >= over;
+    const left = side ?? Math.max(area.left + margin, Math.min(box.left + box.width / 2 - w / 2, area.left + area.width - w - margin));
+    tip.style.left = `${left}px`;
+    tip.style.top = `${side !== null ? Math.max(area.top + margin, Math.min(box.top, bottom - h4)) : below ? Math.min(box.bottom + gap, bottom - h4) : Math.max(area.top + margin, box.top - gap - h4)}px`;
+    tip.style.transform = `scale(${k})`;
+    if (!animate) return;
+    const still = view2.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const from = still ? `scale(${k})` : `translateY(${(below ? -4 : 4) / s}px) scale(${k})`;
+    tip.animate?.([{ opacity: 0, transform: from }, { opacity: 1, transform: `scale(${k})` }], { duration: 140, easing: EASE });
+  }
+  function watchHoverCards(doc) {
+    const view2 = doc.defaultView;
+    if (!view2) return () => void 0;
+    let owner = null;
+    let timer2 = 0;
+    let aside = [];
+    const close = () => {
+      view2.clearTimeout(timer2);
+      doc.getElementById(HOVER_CARD_ID)?.remove();
+      for (const [n, title] of aside) if (!n.hasAttribute("title")) n.setAttribute("title", title);
+      aside = [];
+      owner = null;
+    };
+    const quiet2 = (from) => {
+      for (let n = from; n; n = n.parentElement) {
+        const title = n.getAttribute("title");
+        if (!title) continue;
+        aside.push([n, title]);
+        n.removeAttribute("title");
+      }
+    };
+    const open2 = (at, animate) => {
+      if (!at.isConnected) return;
+      const card = buildCard(at);
+      if (!card) return close();
+      card.id = HOVER_CARD_ID;
+      card.setAttribute("aria-hidden", "true");
+      placeTip(view2, card, at, animate);
+    };
+    const onOver = (e) => {
+      if (view2.matchMedia && !view2.matchMedia("(hover: hover)").matches) return;
+      const from = e.target instanceof Element ? e.target : null;
+      const at = explained(from);
+      if (at && at === owner) return quiet2(from);
+      const swap = !!doc.getElementById(HOVER_CARD_ID);
+      if (owner) close();
+      if (!at) return;
+      owner = at;
+      quiet2(from);
+      if (swap) open2(at, false);
+      else timer2 = view2.setTimeout(() => open2(at, true), REST);
+    };
+    const onOut = (e) => {
+      if (!e.relatedTarget) close();
+    };
+    const onFocus = (e) => {
+      const from = e.target instanceof Element ? e.target : null;
+      const at = from?.matches(":focus-visible") ? explained(from) : null;
+      if (at === owner) return;
+      close();
+      if (!at) return;
+      owner = at;
+      quiet2(from);
+      open2(at, false);
+    };
+    const onKey2 = (e) => {
+      if (e.key === "Escape") close();
+    };
+    const on2 = [
+      [doc, "mouseover", onOver],
+      [doc, "mouseout", onOut],
+      [doc, "focusin", onFocus],
+      [doc, "focusout", close],
+      [doc, "mousedown", close],
+      [doc, "keydown", onKey2],
+      [view2, "scroll", close]
+    ];
+    for (const [n, type, fn] of on2) n.addEventListener(type, fn, { capture: true, passive: true });
+    return () => {
+      close();
+      for (const [n, type, fn] of on2) n.removeEventListener(type, fn, { capture: true });
+    };
   }
 
   // src/core/sheet.ts
@@ -1804,65 +2164,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .num, td, .value, .kpi-line, .roi, .prod-val, .cost, .scale, .hours, .facts { font-variant-numeric: tabular-nums; }
 `;
 
-  // src/core/viewport.ts
-  var ZOOMED_OUT = 0.95;
-  var PHONE_TEXT = 1.15;
-  function placeOnViewport(el4, vv, fit) {
-    const s = vv.scale || 1;
-    if (fit === "bottom") {
-      Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
-      return;
-    }
-    if (fit === "top") {
-      Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
-      return;
-    }
-    if (s >= ZOOMED_OUT) {
-      for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el4.style[p] = "";
-      return;
-    }
-    Object.assign(el4.style, {
-      inset: "auto",
-      left: `${vv.offsetLeft}px`,
-      top: `${vv.offsetTop}px`,
-      width: `${vv.width * s / PHONE_TEXT}px`,
-      height: `${vv.height * s / PHONE_TEXT}px`,
-      transformOrigin: "0 0",
-      transform: `scale(${PHONE_TEXT / s})`
-    });
-  }
-  function followViewport(doc, el4, fit) {
-    const vv = doc.defaultView?.visualViewport;
-    if (!vv) {
-      if (fit === "bottom") Object.assign(el4.style, { top: "auto", bottom: "0", width: "100%" });
-      if (fit === "top") Object.assign(el4.style, { top: "0", bottom: "auto", width: "100%" });
-      return;
-    }
-    const place3 = () => {
-      if (!el4.isConnected) {
-        vv.removeEventListener("resize", place3);
-        vv.removeEventListener("scroll", place3);
-        return;
-      }
-      placeOnViewport(el4, vv, fit);
-    };
-    placeOnViewport(el4, vv, fit);
-    vv.addEventListener("resize", place3);
-    vv.addEventListener("scroll", place3);
-  }
-  function revealActiveTabs(root) {
-    for (const strip of root.querySelectorAll(".tabs")) {
-      if (strip.scrollWidth <= strip.clientWidth) continue;
-      const tab2 = strip.querySelector('[aria-pressed="true"], [aria-selected="true"]');
-      if (!tab2) continue;
-      const s = strip.getBoundingClientRect();
-      const r = tab2.getBoundingClientRect();
-      const k = strip.offsetWidth ? s.width / strip.offsetWidth : 1;
-      if (r.left < s.left) strip.scrollLeft -= (s.left - r.left) / k + 16;
-      else if (r.right > s.right) strip.scrollLeft += (r.right - s.right) / k + 16;
-    }
-  }
-
   // src/core/tap-tip.ts
   var TAP_TIP_ID = "fut-taptip";
   var ours = (n) => {
@@ -1877,7 +2178,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       if (n.matches(ACTS)) return null;
       const view2 = n.ownerDocument.defaultView;
       if (view2 && view2.getComputedStyle(n).cursor === "pointer") return null;
-      if (n.getAttribute("title")) return ours(n) ? n : null;
+      if (n.getAttribute("title") || explained(n) === n) return ours(n) ? n : null;
     }
     return null;
   }
@@ -1895,47 +2196,33 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       hide();
       if (!at || again) return;
       owner = at;
-      const vv = view2.visualViewport;
-      const s = vv?.scale || 1;
-      const k = s < ZOOMED_OUT ? PHONE_TEXT / s : 1;
-      const area = { left: vv?.offsetLeft ?? 0, top: vv?.offsetTop ?? 0, width: vv?.width ?? view2.innerWidth, height: vv?.height ?? view2.innerHeight };
-      const margin = 8 / s;
-      const tip = doc.createElement("div");
+      const part = explained(at);
+      const card = part && buildCard(part);
+      const tip = card || doc.createElement("div");
       tip.id = TAP_TIP_ID;
       tip.setAttribute("aria-hidden", "true");
-      tip.textContent = at.getAttribute("title");
-      tip.style.cssText = [
-        "position:fixed",
-        "left:0",
-        "top:0",
-        "width:max-content",
-        `max-width:${Math.min(320, (area.width - 2 * margin) / k)}px`,
-        "z-index:2147483646",
-        "box-sizing:border-box",
-        "padding:8px 12px",
-        "white-space:pre-line",
-        "pointer-events:none",
-        `background:${themed("raised")}`,
-        `color:${themed("text")}`,
-        `border:1px solid ${themed("line-strong")}`,
-        "border-radius:calc(6px * var(--fut-t-round, 1))",
-        `box-shadow:${themed("shadow-panel")}`,
-        `font:13px/1.4 ${themed("body")}`,
-        "transform-origin:0 0",
-        `transform:scale(${k})`
-      ].join(";");
-      doc.body.append(tip);
-      const box = at.getBoundingClientRect();
-      const w = tip.offsetWidth * k;
-      const h4 = tip.offsetHeight * k;
-      const gap = 6 / s;
-      const below = box.bottom + gap + h4 <= area.top + area.height - margin;
-      const left = Math.max(area.left + margin, Math.min(box.left + box.width / 2 - w / 2, area.left + area.width - w - margin));
-      tip.style.left = `${left}px`;
-      tip.style.top = `${below ? box.bottom + gap : Math.max(area.top + margin, box.top - gap - h4)}px`;
-      const still = view2.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const from = still ? `scale(${k})` : `translateY(${(below ? -4 : 4) / s}px) scale(${k})`;
-      tip.animate?.([{ opacity: 0, transform: from }, { opacity: 1, transform: `scale(${k})` }], { duration: 140, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+      if (!card) {
+        tip.textContent = at.getAttribute("title");
+        tip.style.cssText = [
+          "position:fixed",
+          "left:0",
+          "top:0",
+          "width:max-content",
+          "z-index:2147483646",
+          "box-sizing:border-box",
+          "padding:8px 12px",
+          "white-space:pre-line",
+          "pointer-events:none",
+          `background:${themed("raised")}`,
+          `color:${themed("text")}`,
+          `border:1px solid ${themed("line-strong")}`,
+          "border-radius:calc(6px * var(--fut-t-round, 1))",
+          `box-shadow:${themed("shadow-panel")}`,
+          `font:13px/1.4 ${themed("body")}`,
+          "transform-origin:0 0"
+        ].join(";");
+      }
+      placeTip(view2, tip, card ? part : at);
     };
     doc.addEventListener("click", onTap, true);
     view2.addEventListener("scroll", hide, { capture: true, passive: true });
@@ -1987,7 +2274,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     [226, ["Incontro alieno medio"]],
     [204, ["Consegna: Metallo"]],
     [189, ["Incontro alieno", "Alien Encounter"]],
-    [182, ["Consegna: Cristallo"]],
+    [182, ["Consegna: Cristallo", "Delivery: Crystal"]],
     [147, ["Incontro pirata medio"]],
     [143, ["Soccorso", "Rescue"]],
     [97, ["Salvataggio Forme di vita"]],
@@ -1995,7 +2282,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     [88, ["Risorsa: Cristallo"]],
     [87, ["Risorsa: Metallo"]],
     [79, ["Spedizione di valore"]],
-    [76, ["Consegna: Deuterio"]],
+    [76, ["Consegna: Deuterio", "Delivery: Deuterium"]],
     [73, ["Difendere"]],
     [70, ["Squadrone di caccia"]],
     [62, ["Armada di caccia"]],
@@ -2008,8 +2295,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     [9, ["Mercante specializzato"]],
     [4, ["Nave madre aliena"]]
   ];
+  var TYPE_M = [12, 13, 13, 18, 13, 14, 15, 13, 13, 13, 13, 11, 13, 18, 0, 0, 0, 25, 20, 13, 13, 20, 20, 0];
   var key = (name) => name.replace(/\s+/g, " ").trim().toLowerCase();
   var ID = new Map(TYPES.flatMap(([, names], i) => names.map((n) => [key(n), String(i)])));
+  var typeM = (name) => TYPE_M[Number(ID.get(key(name)) ?? -1)] || void 0;
+  var TYPE_NAMES = TYPES.map(([, names]) => names);
   var RARITY_TIERS = ["common", "uncommon", "rare", "veryRare"];
   var pipsOf = (tier) => RARITY_TIERS.indexOf(tier) + 1;
   var OFFERS_KEY = "orion.offers";
@@ -2020,15 +2310,36 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (!add.length) return null;
     return windowed({ ...offers, ...Object.fromEntries(add.map((o) => [o.key, o.x === void 0 ? [o.name, now] : [o.name, now, o.x]])) });
   }
+  var GRADES = [
+    { g: "C", tier: "poor", share: 0.3, w: 28 },
+    { g: "B", tier: "fair", share: 0.4, w: 30 },
+    { g: "A", tier: "good", share: 0.2, w: 18 },
+    { g: "S", tier: "top", share: 0.05, w: 12 },
+    { g: "S+", tier: "best", share: 0.05, w: 12 }
+  ];
+  var STAR = "polygon(50% 0, 62% 35%, 98% 36%, 69% 58%, 79% 93%, 50% 72%, 21% 93%, 31% 58%, 2% 36%, 38% 35%)";
+  var gradeTier = (g) => GRADES.find((x) => x.g === g).tier;
+  function gradeSpot(beaten) {
+    let at = 0, left = beaten;
+    for (const { share, w } of GRADES) {
+      if (left <= share) return at + Math.max(0, left) / share * w;
+      left -= share;
+      at += w;
+    }
+    return 100;
+  }
   var LEARN_GRADE = 100;
-  function gradeModel(offers) {
-    const xs = Object.values(offers).flatMap((o) => typeof o[2] === "number" && o[2] > 0 ? [o[2]] : []);
+  function gradeModel(offers, toNow = () => 1) {
+    const xs = Object.values(offers).flatMap((o) => typeof o[2] === "number" && o[2] > 0 ? [o[2] * toNow(o[1])] : []);
+    const down = [...xs].sort((a, b) => b - a);
+    const from = (share) => down[Math.max(0, Math.ceil(share * down.length) - 1)];
     return {
       n: xs.length,
+      cuts: xs.length < LEARN_GRADE ? null : { "S+": from(0.05), S: from(0.1), A: from(0.3), B: from(0.7) },
       of(x) {
         if (xs.length < LEARN_GRADE) return null;
         const better = xs.filter((y) => y > x).length / xs.length;
-        return { grade: better < 0.1 ? "S" : better < 0.3 ? "A" : better < 0.7 ? "B" : "C", better };
+        return { grade: better < 0.05 ? "S+" : better < 0.1 ? "S" : better < 0.3 ? "A" : better < 0.7 ? "B" : "C", better };
       }
     };
   }
@@ -2514,15 +2825,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var MULT_KEY = "orion.mult";
   var waveBonus = (waves) => 1 + (Math.max(1, waves) - 1) / 51;
   var multKey = (name, mode) => `${name.trim()}|${mode.trim().toLowerCase()}`;
-  function learnMult(mults, name, mode, cost, waves, r) {
-    const value = msu(r);
-    if (!name || !cost || !waves || !value || r.other.length) return false;
-    const k = value / (cost * waveBonus(waves));
-    const key2 = multKey(name, mode);
-    if (mults[key2] !== void 0 && Math.abs(mults[key2] - k) / k < 1e-6) return false;
-    mults[key2] = k;
-    return true;
-  }
   var MAX_WAVES = 10;
   function maxRatio(mults) {
     let best = null;
@@ -2537,13 +2839,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const budget = k * cost * waveBonus(waves);
     return { budget, extra: Math.max(0, budget - msu(r)) };
   }
-  function paidRates(archive, now) {
+  function paidRates(archive, now, toNow = () => 1) {
     var _a;
     const ks = {};
     for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
       const e = archive.entries[ev.entry];
       if (ev.kind !== "collect" || !e?.name || !ev.c.ships || !ev.c.cost) continue;
-      (ks[_a = multKey(e.name, e.mode)] ?? (ks[_a] = [])).push((msu(ev.c) + unitsMsu(ev.c.ships)) / (ev.c.cost * waveBonus(e.waves)));
+      (ks[_a = multKey(e.name, e.mode)] ?? (ks[_a] = [])).push((msu(ev.c) + unitsMsu(ev.c.ships)) / (ev.c.cost * waveBonus(e.waves)) * toNow(e.mode, ev.c.at));
     }
     return Object.fromEntries(Object.entries(ks).map(([key2, x]) => [key2, { k: median(x), n: x.length }]));
   }
@@ -2568,6 +2870,57 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const value = msu(now) + msu(unitsValue(units3));
     if (!value) return null;
     return { now: value, whole: wholeCost > nowCost ? value * wholeCost / nowCost : value };
+  }
+  function realValue(parts, wholeCost, total2, rest) {
+    const cost = parts.reduce((s, p) => s + p.cost, 0);
+    const value = parts.reduce((s, p) => s + p.msu, 0);
+    if (!cost || !value) return null;
+    const all2 = cost >= wholeCost * 0.999;
+    const waves = all2 ? total2 : Math.min(Math.max(total2 - 1, 0), Math.max(1, Math.round(cost / wholeCost * total2)));
+    const left = all2 ? 0 : rest?.(wholeCost - cost, parts.reduce((s, p) => s + (p.res ?? 0), 0)) ?? value * wholeCost / cost - value;
+    return { msu: value, cost, whole: value + left, waves, total: total2, all: all2 };
+  }
+  function prizesOf(r, shipOf, rest = 0) {
+    const one = (n) => ({ min: n, max: n });
+    const out = [];
+    for (const kind of ["metal", "crystal", "deuterium"]) if (r[kind]) out.push({ kind, span: one(r[kind]), msu: msu({ metal: 0, crystal: 0, deuterium: 0, [kind]: r[kind] }) });
+    const kinds = REWARD_KINDS.filter((k) => r[k]?.max);
+    for (const kind of kinds) out.push({ kind, span: r[kind], msu: kind === "ships" ? rest : 0 });
+    if (r.lithium) out.push({ kind: "lithium", span: one(r.lithium), msu: 0 });
+    for (const text of r.rest ?? (kinds.length ? [] : r.other)) {
+      const s = shipOf(text);
+      if (s) {
+        const same = out.find((p) => p.id === s.id);
+        const value = unitsMsu({ [s.id]: s.n });
+        if (same) {
+          same.span = one(same.span.max + s.n);
+          same.msu += value;
+        } else out.push({ kind: "ship", id: s.id, span: one(s.n), msu: value });
+      } else {
+        const m = /^(.*?)\s*([\d.,\s]+)$/.exec(text);
+        const n = Number(m?.[2].replace(/\D/g, "")) || 0;
+        out.push({ kind: "other", name: n ? m[1] : text, span: one(n), msu: 0 });
+      }
+    }
+    return out.map((p, i) => ({ p, i })).sort((a, b) => b.p.msu - a.p.msu || a.i - b.i).map((x) => x.p);
+  }
+  function claimedValues(archive, now) {
+    var _a;
+    const out = {};
+    for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
+      if (ev.kind !== "collect" || !ev.c.ships || !ev.c.cost) continue;
+      const o = out[_a = ev.entry] ?? (out[_a] = { msu: 0, cost: 0, res: 0 });
+      o.msu += msu(ev.c) + unitsMsu(ev.c.ships);
+      o.cost += ev.c.cost;
+      o.res += msu(ev.c);
+    }
+    return out;
+  }
+  function restValue(possible, budget, rate, wholeCost, cost, res) {
+    const left = Math.max(0, msu(possible) - res);
+    if (!possible.other.length) return left;
+    if (!budget || !wholeCost) return null;
+    return left + Math.max(0, budget * cost / wholeCost - left) * rate;
   }
   var iasProduction = (level2, economy) => level2 > 0 ? Math.floor(15.36 * level2 * 1.1 ** level2 * economy) : 0;
   var BASE_CARGO = { 202: 5e3, 203: 25e3, 204: 50, 205: 100, 206: 800, 207: 1500, 208: 7500, 209: 2e4, 210: 5, 211: 500, 213: 2e3, 214: 1e6, 215: 750, 217: 0, 218: 1e4, 219: 1e4 };
@@ -2608,6 +2961,221 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       else if (m.rewards.other.length) t.unvalued++;
     }
     return t;
+  }
+
+  // src/engines/orion-yield.ts
+  var UNITS_KEY = "orion.units";
+  var MAX_POINTS = 400;
+  var MAX_M = 40;
+  var SAME = 1e-3;
+  var modeOfKey = (key2) => key2.slice(key2.lastIndexOf("|") + 1);
+  var nameOfKey = (key2) => key2.slice(0, key2.lastIndexOf("|"));
+  var near = (a, b, by) => Math.abs(a / b - 1) <= by;
+  function learnYields(mults, units3, cards, now) {
+    const seen3 = {};
+    for (const c of cards) {
+      const value = msu(c.rewards);
+      const mode = c.mode.trim().toLowerCase();
+      if (!c.name || !c.cost || !c.waves || !value || c.rewards.other.length) continue;
+      (seen3[mode] ?? (seen3[mode] = [])).push([multKey(c.name, mode), value / (c.cost * waveBonus(c.waves))]);
+    }
+    const out = { ...mults };
+    const all2 = { ...units3 };
+    for (const [mode, ks] of Object.entries(seen3)) {
+      const before = units3[mode]?.at(-1)?.[1];
+      const mOf = (key2) => typeM(nameOfKey(key2)) ?? (before && mults[key2] ? mults[key2] / before : void 0);
+      const us = ks.flatMap(([key2, k]) => {
+        const m = mOf(key2);
+        return m ? [k / m] : [];
+      });
+      const u = us.length ? median(us) : before ?? ks[0][1] / 13;
+      for (const key2 of Object.keys(out)) {
+        if (modeOfKey(key2) !== mode) continue;
+        const m = mOf(key2);
+        if (m) out[key2] = m * u;
+      }
+      for (const [key2, k] of ks) {
+        const m = mOf(key2);
+        if (m) out[key2] = m * u;
+        else if (k / u <= MAX_M) out[key2] = k;
+      }
+      const pts = units3[mode] ?? [];
+      const last2 = pts.at(-1);
+      const point = [now, u];
+      if (!last2 || !near(u, last2[1], SAME)) all2[mode] = [...pts, point].slice(-MAX_POINTS);
+      else if (now - last2[0] > 36e5) all2[mode] = [...pts.length > 1 && near(pts.at(-2)[1], u, SAME) ? pts.slice(0, -1) : pts, point].slice(-MAX_POINTS);
+    }
+    const moved = Object.keys(out).some((k) => mults[k] === void 0 || !near(out[k], mults[k], 1e-6));
+    return moved || Object.keys(all2).some((k) => all2[k] !== units3[k]) ? { mults: out, units: all2 } : null;
+  }
+  function unitStory(units3, archive, now) {
+    var _a;
+    const out = Object.fromEntries(Object.entries(units3).map(([k, v]) => [k, [...v]]));
+    for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
+      const e = archive.entries[ev.entry];
+      if (ev.kind !== "collect" || !e || !ev.c.cost || ev.c.other.length || Object.keys(ev.c.ships ?? {}).length) continue;
+      const m = typeM(e.name);
+      const value = msu(ev.c);
+      if (m && value) (out[_a = e.mode.trim().toLowerCase()] ?? (out[_a] = [])).push([ev.c.at, value / (ev.c.cost * waveBonus(e.waves)) / m]);
+    }
+    for (const v of Object.values(out)) v.sort((a, b) => a[0] - b[0]);
+    return out;
+  }
+  function toToday(story, mode, at) {
+    const pts = story[mode.trim().toLowerCase()];
+    if (!pts?.length) return 1;
+    let then = pts[0];
+    for (const p of pts) {
+      if (p[0] > at) break;
+      then = p;
+    }
+    return pts.at(-1)[1] / then[1];
+  }
+  function mergeUnits(a, b) {
+    const out = {};
+    for (const mode of /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const at = new Map([...b[mode] ?? [], ...a[mode] ?? []].map((p) => [p[0], p]));
+      out[mode] = [...at.values()].sort((x, y) => x[0] - y[0]).slice(-MAX_POINTS);
+    }
+    return out;
+  }
+  var BASE_YIELD = 0.306;
+  function yieldParts(u, mode, general, boost, item, lab = 0) {
+    if (!u) return null;
+    const modeX = modeFactor(mode, general, boost);
+    const bonus = u / BASE_YIELD / modeX - 1;
+    if (bonus < -0.02 || bonus > 5) return null;
+    const amp = item > 0 && item <= bonus + 0.02 ? item : 0;
+    return { modeX, bonus: Math.max(0, bonus), item: amp, lab: lab > 0 && amp + lab <= bonus + 0.02 ? lab : 0 };
+  }
+  var modeFactor = (mode, general, boost) => mode.trim().toLowerCase() === "pvp" ? 2 + (general ? 2 * (1 + boost) : 0) : 1 + (general ? 0.5 * (1 + boost) : 0);
+  var LAB_RES = [4003, 4004, 4006];
+  var LAB_SHIPS = [4001];
+  function labBonus(bodies, ids) {
+    if (!bodies.some((b) => ids.some((id) => b.levels[id] !== void 0))) return null;
+    return bodies.reduce((sum, b) => sum + ids.reduce((s, id) => s + (b.levels[id] ?? 0), 0), 0) * 2e-3 / ids.length;
+  }
+  var expectedUnits = (general, boost, bonus) => Object.fromEntries(["pve", "pvp"].map((mode) => [mode, BASE_YIELD * modeFactor(mode, general, boost) * (1 + bonus)]));
+  var knownSince = (readAt, ends, now) => Math.max(Math.min(...readAt), ...ends.map((e) => e && e <= now ? e : 0));
+  function followBonuses(mults, units3, story, expected, changedAt) {
+    const out = { ...mults };
+    const all2 = { ...units3 };
+    let moved = false;
+    for (const [mode, u] of Object.entries(expected)) {
+      const last2 = story[mode]?.at(-1);
+      if (last2 && (last2[0] >= changedAt || near(last2[1], u, 5e-3))) continue;
+      moved = true;
+      all2[mode] = [...units3[mode] ?? [], [changedAt, u]].slice(-MAX_POINTS);
+      for (const key2 of Object.keys(out)) {
+        if (modeOfKey(key2) !== mode) continue;
+        const m = typeM(nameOfKey(key2));
+        if (m) out[key2] = m * u;
+        else if (last2) out[key2] = out[key2] * u / last2[1];
+      }
+    }
+    return moved ? { mults: out, units: all2 } : null;
+  }
+  var LOG_KEY = "orion.log";
+  var LOG_POINTS = 200;
+  var tidy = (pts) => [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]).filter((p, i, all2) => !i || Math.abs(p[1] - all2[i - 1][1]) > 1e-9).slice(-LOG_POINTS);
+  function noteAccount(log, readings) {
+    const out = { ...log };
+    let moved = false;
+    for (const [k, at, v] of readings) {
+      if (!Number.isFinite(at) || !Number.isFinite(v)) continue;
+      const pts = out[k] ?? [];
+      const next = tidy([...pts, [at, v]]);
+      if (JSON.stringify(next) === JSON.stringify(pts)) continue;
+      out[k] = next;
+      moved = true;
+    }
+    return moved ? out : null;
+  }
+  function mergeLog(a, b) {
+    const out = {};
+    for (const k of /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])) out[k] = tidy([...a[k] ?? [], ...b[k] ?? []]);
+    return out;
+  }
+  var AMPLIFIERS = [0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4];
+  var JUMP = 0.01;
+  var MAX_BOOST = 0.6;
+  var HOUR2 = 36e5;
+  var CAUSE = { cls: "class", res: "item", lab: "lab", boost: "boost", scan: "scan" };
+  function yieldChanges(points, mode, today, log) {
+    const unit = (s) => BASE_YIELD * modeFactor(mode, s.general, s.boost) * (1 + s.lab + s.item);
+    const boostFor = (u, s) => {
+      const x = u / BASE_YIELD / (1 + s.lab + s.item);
+      return mode.trim().toLowerCase() === "pvp" ? (x - 2) / 2 - 1 : (x - 1) / 0.5 - 1;
+    };
+    const labFor = (u, s) => u / BASE_YIELD / modeFactor(mode, s.general, s.boost) - 1 - s.item;
+    const okBoost = (b) => b > -0.01 && b <= MAX_BOOST;
+    const settle3 = (u, s) => {
+      const b = boostFor(u, s);
+      if (s.general && okBoost(b)) return { ...s, boost: Math.max(0, b) };
+      const lab = labFor(u, s.general ? { ...s, boost: 0 } : s);
+      return lab > -0.01 && lab <= s.lab + 0.02 ? { ...s, boost: s.general ? 0 : s.boost, lab: Math.max(0, lab) } : null;
+    };
+    const at = (k, t) => (log[k] ?? []).filter((p) => p[0] <= t).at(-1)?.[1];
+    const said = (k, from2, to) => (log[k] ?? []).flatMap((p, i, all2) => i && p[0] > from2 && p[0] <= to ? [{ at: p[0], from: all2[i - 1][1], to: p[1] }] : []);
+    const used = /* @__PURE__ */ new Set();
+    const out = [];
+    let state = today && points.length && near(unit(today), points.at(-1)[1], 0.015) ? today : null;
+    for (let i = points.length - 1; i > 0; i--) {
+      const [t0, u0] = points[i - 1];
+      const [t1, u1] = points[i];
+      if (Math.abs(u1 / u0 - 1) <= JUMP) {
+        state = state && settle3(u0, state);
+        continue;
+      }
+      const after = t1 - t0 <= 72 * HOUR2 ? state : null;
+      const until = Math.min(t1 + 24 * HOUR2, points[i + 1]?.[0] ?? Infinity);
+      const seen3 = ["cls", "res", "lab", "boost"].flatMap((k) => {
+        const c = said(k, t0 - HOUR2, Math.max(until, t1));
+        return c.length ? [{ k, from: c[0].from, to: c.at(-1).to, all: c }] : [];
+      });
+      if (seen3.length) {
+        const was = (k) => seen3.find((c) => c.k === k)?.from ?? at(k, t1);
+        const [cls, res, lab, boost] = [was("cls"), was("res"), was("lab"), was("boost")];
+        if (cls !== void 0 && res !== void 0 && lab !== void 0 && boost !== void 0) {
+          const before = { general: cls === 2, item: res, lab, boost };
+          if (near(unit(before), u0, 0.02)) {
+            for (const c of seen3) for (const x of c.all) used.add(`${c.k}${x.at}`);
+            out.push({ at: t1, from: u0, to: u1, sure: true, causes: seen3.map((c) => ({ cause: CAUSE[c.k], from: c.from, to: c.to })) });
+            state = before;
+            continue;
+          }
+        }
+      }
+      const fits = [];
+      if (after) {
+        const { general, item, lab, boost } = after;
+        const b = boostFor(u0, after);
+        if (general) {
+          if (near(BASE_YIELD * modeFactor(mode, false, 0) * (1 + lab + item), u0, 0.01)) fits.push({ cause: "class", from: 0, to: 2, before: { ...after, general: false } });
+          if (okBoost(b)) fits.push({ cause: "boost", from: Math.max(0, b), to: boost, before: { ...after, boost: Math.max(0, b) } });
+        } else {
+          const g = boostFor(u0, { ...after, general: true });
+          if (okBoost(g)) fits.push({ cause: "class", from: 2, to: 0, before: { ...after, general: true, boost: Math.max(0, g) } });
+        }
+        for (const a of AMPLIFIERS) {
+          if (Math.abs(a - item) < 1e-3) continue;
+          const s = { ...after, item: a };
+          const same = general ? Math.abs(boostFor(u0, s) - boost) <= 0.012 : near(unit(s), u0, 0.01);
+          if (same) fits.push({ cause: "item", from: a, to: item, before: general ? { ...s, boost: Math.max(0, boostFor(u0, s)) } : s });
+        }
+        const l = labFor(u0, after);
+        if (l > -0.01 && l < lab) fits.push({ cause: "lab", from: Math.max(0, l), to: lab, before: { ...after, lab: Math.max(0, l) } });
+      }
+      const exact = fits.filter((f) => f.cause === "class" || f.cause === "item");
+      const free = fits.filter((f) => !exact.includes(f));
+      const one = exact.length ? exact.length === 1 ? exact[0] : null : free.length === 2 ? { ...free.find((f) => f.cause === "boost"), cause: "growth" } : free[0] ?? null;
+      out.push({ at: t1, from: u0, to: u1, sure: false, causes: one ? [{ cause: one.cause, from: one.from, to: one.to }] : [] });
+      state = one?.before ?? null;
+    }
+    const from = points[0]?.[0] ?? 0;
+    for (const k of ["cls", "res", "scan"])
+      for (const c of said(k, from, Infinity)) if (!used.has(`${k}${c.at}`)) out.push({ at: c.at, from: null, to: null, sure: true, causes: [{ cause: CAUSE[k], from: c.from, to: c.to }] });
+    return out.sort((a, b) => a.at - b.at);
   }
 
   // src/engines/merge.ts
@@ -2714,6 +3282,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     [ARCHIVE_KEY]: both(isArchive, (m, t) => mergeArchive(loadArchive(m), loadArchive(t))),
     [LEDGER_KEY]: both((v) => isMap(v), mergeLedger),
     [MULT_KEY]: both((v) => isMap(v), (m, t) => ({ ...t, ...m })),
+    [UNITS_KEY]: both((v) => isMap(v), mergeUnits),
+    [LOG_KEY]: both((v) => isMap(v), mergeLog),
     [IGNORED_KEY]: both((v) => isMap(v), (m, t) => ({ ...t, ...m })),
     // Scanner offers learned for the rarity: each once, so a device's copy never counts them twice.
     [OFFERS_KEY]: both((v) => isMap(v), mergeOffers)
@@ -3854,140 +4424,146 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return true;
   }
 
-  // src/assets/logo-mark.png
-  var logo_mark_default = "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";
+  // src/assets/logo-mark.webp
+  var logo_mark_default = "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";
 
   // src/data/news.ts
   var NEWS2 = [
     {
-      version: "1.44.1",
-      date: "2026-12-24",
+      version: "1.53.1",
+      date: "2026-12-26",
       items: [
         ["better", {
-          it: "Future parla come il gioco: pianeti e lune, ovunque. Nella pagina flotta il tasto dice «Salta pianeta» o «Salta luna», secondo dove sei.",
-          en: "Future speaks like the game: planets and moons, everywhere. On the fleet page the button says «Skip planet» or «Skip moon», depending on where you are.",
-          fr: "Future parle comme le jeu : planètes et lunes, partout. Sur la page flotte, le bouton dit « Sauter planète » ou « Sauter lune », selon où tu es.",
-          de: "Future spricht wie das Spiel: überall Planeten und Monde."
+          it: "Orion: la S+ ha una stella e un blocco pieno, la S solo il contorno. Si distinguono anche senza guardare il colore.",
+          en: "Orion: S+ has a star and a full block, S only an outline. You can tell them apart without looking at the colour.",
+          fr: "Orion : S+ a une étoile et un bloc plein, S seulement un contour. On les distingue même sans regarder la couleur.",
+          de: "Orion: S+ hat einen Stern und einen vollen Block, S nur eine Umrandung. So sind sie auch ohne Farbe zu unterscheiden."
         }]
       ]
     },
     {
-      version: "1.44.0",
-      date: "2026-12-24",
+      version: "1.53.0",
+      date: "2026-12-26",
       items: [
         ["new", {
-          it: "Dashboard ridisegnata: in Riepilogo, Investimenti, Storico e Rottamatore il risultato sta sempre a sinistra e i dettagli a destra, e la finestra non cambia più altezza.",
-          en: "Dashboard redesigned: in Summary, Investments, History and Scrap the result is always on the left and the details on the right, and the window keeps its height.",
-          fr: "Tableau de bord redessiné : dans Résumé, Investissements, Historique et Ferrailleur, le résultat est toujours à gauche et les détails à droite, et la fenêtre garde sa hauteur.",
-          de: "Dashboard neu gestaltet: In Übersicht, Investitionen, Verlauf und Schrotthändler steht das Ergebnis immer links und die Details rechts, und das Fenster behält seine Höhe."
-        }]
-      ]
-    },
-    {
-      version: "1.43.4",
-      date: "2026-12-24",
-      items: [
+          it: "Orion, Approfondimenti: la resa nel tempo dice che cosa l’ha cambiata: classe, potenziatore, Centro controllo, forme di vita. Anche per il passato, quando i conti tornano.",
+          en: "Orion, Insights: your yield over time now says what changed it: class, amplifier, control centre, lifeforms. For the past too, when the figures add up.",
+          fr: "Orion, Analyses : le rendement au fil du temps dit ce qui l’a changé : classe, amplificateur, centre de contrôle, formes de vie. Pour le passé aussi, quand les chiffres concordent.",
+          de: "Orion, Einblicke: Der Ertrag im Lauf der Zeit zeigt, was ihn verändert hat: Klasse, Verstärker, Kontrollzentrum, Lebensformen. Auch rückwirkend, wenn die Zahlen passen."
+        }],
+        ["new", {
+          it: "Impostazioni, Aspetto: la grafica di Orion si può spegnere, per chi usa un altro strumento. I dati si registrano lo stesso.",
+          en: "Settings, Look: Orion’s graphics can be switched off, if you use another tool. The data is still recorded.",
+          fr: "Réglages, Apparence : l’affichage d’Orion peut être désactivé, si tu utilises un autre outil. Les données sont enregistrées quand même.",
+          de: "Einstellungen, Aussehen: Die Orion-Anzeige lässt sich abschalten, falls du ein anderes Tool nutzt. Die Daten werden trotzdem erfasst."
+        }],
         ["fix", {
-          it: "Dashboard: niente più testi tagliati, numeri scritti tutti allo stesso modo e grafici leggibili anche sul telefono.",
-          en: "Dashboard: no more cut texts, numbers all written the same way, and charts you can read on a phone too.",
-          fr: "Tableau de bord : plus de textes coupés, des nombres tous écrits de la même façon et des graphiques lisibles aussi sur téléphone.",
-          de: "Dashboard: keine abgeschnittenen Texte mehr, einheitlich geschriebene Zahlen und Diagramme, die auch am Handy lesbar sind."
+          it: "Orion: in una missione completata il valore intero è scritto una volta sola e non tocca più i premi.",
+          en: "Orion: on a completed mission the whole value is written once and no longer touches the prizes.",
+          fr: "Orion : sur une mission terminée, la valeur totale est écrite une seule fois et ne touche plus les récompenses.",
+          de: "Orion: Bei einer abgeschlossenen Mission steht der Gesamtwert nur einmal da und berührt die Belohnungen nicht mehr."
         }]
       ]
     },
     {
-      version: "1.43.3",
-      date: "2026-12-24",
-      items: [
-        ["fix", {
-          it: "Diario, scheda Orion: scorrendo, il riepilogo a sinistra non finisce più sopra la tabella delle anomalie.",
-          en: "Journal, Orion tab: when you scroll, the summary on the left no longer ends up over the table of anomalies.",
-          fr: "Journal, onglet Orion : en faisant défiler, le résumé à gauche ne passe plus par-dessus le tableau des anomalies.",
-          de: "Tagebuch, Reiter Orion: Beim Scrollen liegt die Übersicht links nicht mehr über der Tabelle der Anomalien."
-        }]
-      ]
-    },
-    {
-      version: "1.43.2",
-      date: "2026-12-24",
-      items: [
-        ["better", {
-          it: "Mercante: quando l’import/export è disponibile, il tasto nel menu ha un contorno azzurro e si nota subito.",
-          en: "Merchant: while the import/export offer is waiting, its button in the menu has a light blue outline and stands out.",
-          fr: "Marchand : quand l’offre d’import/export est disponible, son bouton dans le menu a un contour bleu clair et se remarque tout de suite.",
-          de: "Händler: Solange das Import/Export-Angebot wartet, hat der Knopf im Menü einen hellblauen Rahmen und fällt sofort auf."
-        }]
-      ]
-    },
-    {
-      version: "1.43.1",
-      date: "2026-12-24",
-      items: [
-        ["fix", {
-          it: "Pagina flotta: le spiegazioni dei tasti non finiscono più dietro «Ripeti» e «Salta».",
-          en: "Fleet page: the explanations of the buttons no longer end up behind «Repeat» and «Skip».",
-          fr: "Page flotte : les explications des boutons ne passent plus derrière « Répéter » et « Sauter ».",
-          de: "Flottenseite: Die Erklärungen der Knöpfe verschwinden nicht mehr hinter «Wiederholen» und «Auslassen»."
-        }]
-      ]
-    },
-    {
-      version: "1.43.0",
-      date: "2026-12-24",
-      items: [
-        ["better", {
-          it: "Pagina flotta ridisegnata: occupa circa la metà. Missioni sopra le navi, riserve e stiva sotto, il colore solo sulla missione in uso.",
-          en: "Fleet page redrawn: it takes about half the room. Missions above the ships, reserves and cargo below, colour only on the mission in use.",
-          fr: "Page flotte redessinée : elle prend environ moitié moins de place. Missions au-dessus des vaisseaux, réserves et fret en dessous, la couleur seulement sur la mission en cours.",
-          de: "Flottenseite neu gezeichnet: Sie braucht etwa halb so viel Platz. Aufträge über den Schiffen, Reserven und Laderaum darunter, Farbe nur beim aktiven Auftrag."
-        }]
-      ]
-    },
-    {
-      version: "1.42.0",
-      date: "2026-12-24",
+      version: "1.52.0",
+      date: "2026-12-26",
       items: [
         ["new", {
-          it: "Flotta: un avviso ti dice quando una flotta porta il deuterio sotto la tua riserva, per esempio per il carburante.",
-          en: "Fleet: a warning tells you when a fleet takes the deuterium below your reserve, for example because of the fuel.",
-          fr: "Flotte : un avertissement signale quand une flotte fait passer le deutérium sous votre réserve, par exemple à cause du carburant.",
-          de: "Flotte: Ein Hinweis zeigt, wenn eine Flotte das Deuterium unter deine Reserve bringt, etwa durch den Treibstoff."
-        }],
-        ["better", {
-          it: "Il giro si ferma quando gli slot flotta sono tutti occupati, e ti dice quale era il pianeta o la luna successiva.",
-          en: "The round stops when all fleet slots are taken, and tells you which planet or moon was next.",
-          fr: "Le tour s’arrête quand tous les emplacements de flotte sont occupés et indique quel astre était le suivant.",
-          de: "Die Runde hält an, wenn alle Flottenslots belegt sind, und nennt den nächsten Planeten oder Mond."
+          it: "Orion: nuova classe S+ per il 5% migliore delle offerte viste. La S resta per quelle subito sotto, fino al 10%.",
+          en: "Orion: a new S+ grade for the best 5% of the offers you saw. S stays for the ones right below, up to 10%.",
+          fr: "Orion : nouvelle classe S+ pour les 5 % meilleures offres vues. La classe S reste pour celles juste en dessous, jusqu’à 10 %.",
+          de: "Orion: neue Klasse S+ für die besten 5 % der gesehenen Angebote. S bleibt für die direkt darunter, bis 10 %."
         }]
       ]
     },
     {
-      version: "1.41.1",
-      date: "2026-12-24",
+      version: "1.51.1",
+      date: "2026-12-26",
       items: [
         ["fix", {
-          it: "Flotta: parte sempre quello che vedi. Cambiando risorse, navi o destinazione la flotta si prepara di nuovo, e il deuterio di riserva resta a casa a ogni velocità.",
-          en: "Fleet: what you see is what leaves. Change resources, ships or destination and the fleet is prepared again, and the deuterium reserve stays home at any speed.",
-          fr: "Flotte : ce que vous voyez est ce qui part. Si vous changez ressources, vaisseaux ou destination, la flotte est préparée à nouveau, et la réserve de deutérium reste sur place à toute vitesse.",
-          de: "Flotte: Es startet immer das, was du siehst. Änderst du Rohstoffe, Schiffe oder Ziel, wird die Flotte neu vorbereitet, und die Deuterium-Reserve bleibt bei jedem Tempo zu Hause."
-        }],
-        ["better", {
-          it: "La flotta è pronta subito, anche con Ripeti, e «Ultima» ricorda le ore di stazionamento e di spedizione.",
-          en: "The fleet is ready at once, also with Repeat, and “Last” remembers the holding and expedition hours.",
-          fr: "La flotte est prête tout de suite, aussi avec Répéter, et « Dernière » retient les heures de stationnement et d’expédition.",
-          de: "Die Flotte ist sofort bereit, auch mit Wiederholen, und „Letzte“ merkt sich die Halte- und Expeditionsstunden."
+          it: "Orion: la × di una missione in corso non estende più le prime ondate a tutte le altre. Conta le risorse ancora in arrivo e le navi alla loro resa, che è più bassa.",
+          en: "Orion: the × of a mission under way no longer takes its first waves for all the others. It counts the resources still to come, and the ships at their own lower yield.",
+          fr: "Orion : le × d’une mission en cours n’étend plus les premières vagues à toutes les autres. Il compte les ressources encore à venir, et les vaisseaux à leur rendement, plus faible.",
+          de: "Orion: Das × einer laufenden Mission überträgt die ersten Wellen nicht mehr auf alle anderen. Es zählt die noch kommenden Ressourcen und die Schiffe mit ihrem geringeren Ertrag."
         }]
       ]
     },
     {
-      version: "1.41.0",
-      date: "2026-12-24",
+      version: "1.51.0",
+      date: "2026-12-26",
       items: [
-        ["better", {
-          it: "Il Diario è tutto nuovo: ogni scheda ha la stessa forma, il risultato a sinistra e i dettagli a destra, e la finestra non cambia più altezza.",
-          en: "The Journal is all new: every tab has the same layout, the result on the left and the details on the right, and the window keeps its height.",
-          fr: "Le Journal fait peau neuve : chaque onglet a la même forme, le résultat à gauche et les détails à droite, et la fenêtre garde sa hauteur.",
-          de: "Das Tagebuch ist ganz neu: Jeder Reiter ist gleich aufgebaut, links das Ergebnis, rechts die Details, und das Fenster behält seine Höhe."
+        ["new", {
+          it: "Orion: la × distingue Centro controllo e potenziatore attivo, letti da soli una volta per sessione. Se cambi bonus, le rese si aggiornano subito.",
+          en: "Orion: the × tells the Control centre and the active amplifier apart, read on their own once per session. Change your bonuses and the yields follow at once.",
+          fr: "Orion : le × distingue le Centre de contrôle et l’amplificateur actif, lus tout seuls une fois par session. Si tes bonus changent, les rendements suivent aussitôt.",
+          de: "Orion: Das × unterscheidet Kontrollzentrum und aktiven Verstärker, einmal pro Sitzung von selbst gelesen. Ändern sich deine Boni, folgen die Erträge sofort."
+        }],
+        ["fix", {
+          it: "Spedizioni, simulatori e Orion: se le forme di vita non danno più bonus alle spedizioni, Future non usa più quello vecchio.",
+          en: "Expeditions, simulators and Orion: when lifeforms no longer give an expedition bonus, Future stops using the old one.",
+          fr: "Expéditions, simulateurs et Orion : si les formes de vie ne donnent plus de bonus d’expédition, Future n’utilise plus l’ancien.",
+          de: "Expeditionen, Simulatoren und Orion: Geben Lebensformen keinen Expeditionsbonus mehr, nutzt Future den alten nicht weiter."
+        }]
+      ]
+    },
+    {
+      version: "1.50.1",
+      date: "2026-12-26",
+      items: [
+        ["fix", {
+          it: "Orion, «Approfondimenti»: si vede quale potenziatore risorse è attivo, e sceglierne un altro lo sostituisce invece di sommarsi. Apri la Panoramica una volta per farlo leggere.",
+          en: "Orion, “Insights”: you can see which resource amplifier is active, and picking another one replaces it instead of adding to it. Open the Overview once to have it read.",
+          fr: "Orion, « Analyses » : on voit quel amplificateur de ressources est actif, et en choisir un autre le remplace au lieu de s’y ajouter. Ouvre une fois la Vue d’ensemble pour qu’il soit lu.",
+          de: "Orion, „Einblicke“: Du siehst, welcher Ressourcen-Verstärker aktiv ist, und ein anderer ersetzt ihn, statt dazuzukommen. Öffne einmal die Übersicht, damit er gelesen wird."
+        }]
+      ]
+    },
+    {
+      version: "1.50.0",
+      date: "2026-12-26",
+      items: [
+        ["new", {
+          it: "Orion: «Approfondimenti» confronta tutti i tipi di anomalia e la tua resa nel tempo. La finestrella sulla × spiega come nasce, con classe, potenziatore, ricerche e ondate.",
+          en: "Orion: “Insights” compares every anomaly type and your yield over time. The small window on the × explains how it is made, with class, amplifier, research and waves.",
+          fr: "Orion : « Analyses » compare tous les types d’anomalie et ton rendement au fil du temps. La petite fenêtre sur le × explique d’où il vient : classe, amplificateur, recherches et vagues.",
+          de: "Orion: „Einblicke“ vergleicht alle Anomalietypen und deinen Ertrag im Lauf der Zeit. Das kleine Fenster am × erklärt, wie es entsteht: Klasse, Verstärker, Forschung und Wellen."
+        }]
+      ]
+    },
+    {
+      version: "1.49.1",
+      date: "2026-12-26",
+      items: [
+        ["fix", {
+          it: "Orion: se un bonus cambia le ricompense, la × stimata, le classi S–C e il massimo possibile si adeguano subito alla resa di oggi. Le rese assurde salvate per sbaglio si correggono da sole.",
+          en: "Orion: when a bonus changes the rewards, the estimated ×, the S–C grades and the highest possible follow today’s yield at once. Absurd yields saved by mistake put themselves right.",
+          fr: "Orion : quand un bonus change les récompenses, le × estimé, les classes S–C et le maximum possible suivent aussitôt le rendement du jour. Les rendements absurdes enregistrés par erreur se corrigent seuls.",
+          de: "Orion: Ändert ein Bonus die Belohnungen, richten sich das geschätzte ×, die Klassen S–C und das mögliche Maximum sofort nach dem heutigen Ertrag. Versehentlich gespeicherte absurde Erträge korrigieren sich selbst."
+        }]
+      ]
+    },
+    {
+      version: "1.49.0",
+      date: "2026-12-26",
+      items: [
+        ["new", {
+          it: "Orion: passa il mouse su un dato, o toccalo, e si apre una finestrella con barre e numeri. Quanto pesa ogni premio, cosa ricevi per ciò che spendi, se puoi lanciarla e quale ondata rende di più.",
+          en: "Orion: rest the mouse on a figure, or tap it, and a small window opens with bars and numbers. What each reward weighs, what you get for what you spend, whether you can launch it and which wave pays best.",
+          fr: "Orion : passe la souris sur une donnée, ou touche-la, et une petite fenêtre s’ouvre avec barres et chiffres. Le poids de chaque récompense, ce que tu reçois pour ta dépense, si tu peux la lancer et quelle vague rapporte le plus.",
+          de: "Orion: Fahr mit der Maus über einen Wert oder tippe ihn an, und ein kleines Fenster mit Balken und Zahlen öffnet sich. Wie viel jede Belohnung zählt, was du für deinen Einsatz bekommst, ob du starten kannst und welche Welle am meisten bringt."
+        }]
+      ]
+    },
+    {
+      version: "1.48.1",
+      date: "2026-12-26",
+      items: [
+        ["fix", {
+          it: "Orion, classifica: ogni ricompensa si legge intera, quella che vale di più davanti, e «+N» conta le altre. Anche sul telefono.",
+          en: "Orion, ranking: every reward reads whole, the one worth most first, and “+N” counts the others. On phones too.",
+          fr: "Orion, classement : chaque récompense se lit en entier, la plus précieuse devant, et « +N » compte les autres. Sur téléphone aussi.",
+          de: "Orion, Rangliste: Jede Belohnung ist ganz lesbar, die wertvollste zuerst, und „+N“ zählt die übrigen. Auch auf dem Handy."
         }]
       ]
     }
@@ -4251,7 +4827,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     const finish2 = (done) => {
       ending = null;
       host.remove();
-      win2?.removeEventListener("keydown", onKey, true);
+      win2?.removeEventListener("keydown", onKey2, true);
       win2?.removeEventListener("scroll", replace, true);
       win2?.removeEventListener("resize", replace);
       win2?.visualViewport?.removeEventListener("resize", replace);
@@ -4302,7 +4878,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       replace();
       next.focus({ preventScroll: true });
     };
-    const onKey = (e) => {
+    const onKey2 = (e) => {
       if (e.key === "Escape") finish2(false);
       else if (e.key === "ArrowRight") {
         if (i < live.length - 1) show3(i + 1);
@@ -4312,7 +4888,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       e.preventDefault();
       e.stopImmediatePropagation();
     };
-    win2?.addEventListener("keydown", onKey, true);
+    win2?.addEventListener("keydown", onKey2, true);
     win2?.addEventListener("scroll", replace, true);
     win2?.addEventListener("resize", replace);
     win2?.visualViewport?.addEventListener("resize", replace);
@@ -4394,19 +4970,19 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     card.tabIndex = -1;
     let unfit = () => {
     };
-    const onKey = (e) => {
+    const onKey2 = (e) => {
       if (e.key === "Escape") answer(d.onClose);
     };
     const answer = (then) => {
       d.store.set(WELCOME_KEY, Date.now());
-      doc.removeEventListener("keydown", onKey, true);
+      doc.removeEventListener("keydown", onKey2, true);
       unfit();
       closeWelcome(doc);
       then();
     };
     const head2 = el4("div", "head");
     const img = el4("img", "logo");
-    img.src = `data:image/png;base64,${logo_mark_default}`;
+    img.src = `data:image/webp;base64,${logo_mark_default}`;
     img.alt = "";
     const titles = el4("div");
     const h4 = el4("h3", "", t("welcome.title"));
@@ -4439,7 +5015,7 @@ a.b { display: inline-flex; align-items: center; gap: 6px; text-decoration: none
     center.append(card);
     root.append(style, center);
     doc.body.append(host);
-    doc.addEventListener("keydown", onKey, true);
+    doc.addEventListener("keydown", onKey2, true);
     const vv = doc.defaultView?.visualViewport;
     if (vv && vv.scale < ZOOMED_OUT) {
       card.classList.add("docked");
@@ -4506,7 +5082,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     box.id = PANEL;
     const top = el(doc, "div", "top");
     const img = el(doc, "img");
-    img.src = `data:image/png;base64,${logo_mark_default}`;
+    img.src = `data:image/webp;base64,${logo_mark_default}`;
     img.alt = "";
     top.append(img, el(doc, "span", "", t("news.running", { version: d.version })));
     for (const [href, label, cls] of [[DONATE_URL, t("news.donate"), "give"], [SITE_URL, t("news.site"), ""]]) {
@@ -4557,7 +5133,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     tab2.title = t("news.title");
     const pic = el(doc, "div", "fut-newsimg");
     const mark2 = el(doc, "img");
-    mark2.src = `data:image/png;base64,${logo_mark_default}`;
+    mark2.src = `data:image/webp;base64,${logo_mark_default}`;
     mark2.alt = "";
     pic.append(mark2);
     const badge = el(doc, "div", "newMessagesCount", "1");
@@ -5703,10 +6279,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     ],
     "settings.reset.settings": ["Reset settings", "Azzera le impostazioni", "Remettre à zéro les réglages", "Einstellungen zurücksetzen"],
     "settings.reset.settingsHint": [
-      "Every choice goes back to the start, team key included; targets, notes, plans and statistics stay.",
-      "Tutte le scelte tornano all’inizio, team key compresa; bersagli, note, piani e statistiche restano.",
-      "Tous les choix reviennent au départ, team key comprise ; cibles, notes, plans et statistiques restent.",
-      "Alle Einstellungen zurück auf Anfang, Team Key inklusive; Ziele, Notizen, Pläne und Statistiken bleiben."
+      "Every choice for this universe goes back to the start, team key included. The look, the OStats connection, targets, notes, plans and statistics stay.",
+      "Tutte le scelte di questo universo tornano all’inizio, team key compresa. Restano l’aspetto, il collegamento a OStats, bersagli, note, piani e statistiche.",
+      "Tous les choix de cet univers reviennent au départ, team key comprise. L’apparence, la connexion à OStats, les cibles, notes, plans et statistiques restent.",
+      "Alle Einstellungen dieses Universums zurück auf Anfang, Team Key inklusive. Aussehen, OStats-Verbindung, Ziele, Notizen, Pläne und Statistiken bleiben."
     ],
     "settings.resetDo": ["Reset", "Azzera", "Remettre à zéro", "Zurücksetzen"],
     "settings.resetYes": ["Yes, reset", "Sì, azzera", "Oui, remettre à zéro", "Ja, zurücksetzen"],
@@ -5788,7 +6364,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     ],
     "settings.search": ["Search", "Cerca", "Rechercher", "Suchen"],
     "settings.searchNone": ["No setting with these words.", "Nessuna impostazione con queste parole.", "Aucun réglage avec ces mots.", "Keine Einstellung mit diesen Wörtern."],
-    "settings.area.planets": ["Planets", "Pianeti", "Planètes", "Planeten"],
+    "settings.area.planets": ["Display", "Schermo", "Affichage", "Anzeige"],
     "settings.area.fleet": ["Fleet", "Flotta", "Flotte", "Flotte"],
     "settings.area.mail": ["Mail and galaxy", "Posta e galassia", "Messages et galaxie", "Nachrichten und Galaxie"],
     "settings.area.commands": ["Controls", "Comandi", "Commandes", "Steuerung"],
@@ -6068,7 +6644,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Temps restant et destination de la planète qui se déplace.",
       "Restzeit und Ziel des umziehenden Planeten."
     ],
-    "settings.dockGroup": ["Targets and Journal", "Bersagli e Diario", "Cibles et Journal", "Ziele und Tagebuch"],
+    "settings.dockGroup": ["Under the game menu", "Sotto il menu del gioco", "Sous le menu du jeu", "Unter dem Spielmenü"],
     "settings.dockTargets": ["Targets", "Bersagli", "Cibles", "Ziele"],
     "settings.dockTargetsHint": [
       "How many players each of your lists holds, with a key for each. When off, the lists stay saved.",
@@ -6157,7 +6733,14 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Expeditionssammlung: kein Hauptmond. In den Einstellungen (Zahnrad) wählen."
     ],
     "fleet.invert": ["Invert this ship's selection", "Inverti la selezione di questa nave", "Inverser la sélection de ce vaisseau", "Auswahl dieses Schiffs umkehren"],
-    "settings.section.galaxy": ["Galaxy", "Galassia", "Galaxie", "Galaxie"],
+    "settings.section.journal": ["Journal and reminders", "Diario e promemoria", "Journal et rappels", "Tagebuch und Erinnerungen"],
+    "settings.cardIdle": [
+      "Nothing is going on here: this part appears by itself when there is something.",
+      "Qui non c’è niente in corso: la parte compare da sola quando serve.",
+      "Rien en cours ici : cette partie apparaît d’elle-même quand il y a quelque chose.",
+      "Hier läuft gerade nichts: Dieser Teil erscheint von selbst, wenn es etwas gibt."
+    ],
+    "settings.section.galaxy": ["Galaxy and targets", "Galassia e bersagli", "Galaxie et cibles", "Galaxie und Ziele"],
     "settings.bigDebris": ["Debris to highlight", "Detriti da evidenziare", "Débris à mettre en évidence", "Hervorzuhebende Trümmer"],
     "settings.bigDebrisHint": [
       "Debris highlighted from this total up (e.g. 500k, 1M).",
@@ -6576,7 +7159,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.json": ["Export JSON", "Esporta JSON", "Exporter JSON", "JSON exportieren"],
     "orion.clear": ["Clear Orion archive", "Svuota archivio Orion", "Vider l’archive Orion", "Orion-Archiv leeren"],
     "orion.costs": ["Costs", "Costi", "Coûts", "Kosten"],
-    "orion.title": ["Orion journal", "Diario Orion", "Journal Orion", "Orion-Tagebuch"],
     "orion.countSwitch": ["Count in lithium planning", "Conta nel piano del litio", "Compter dans le plan du lithium", "In der Lithiumplanung zählen"],
     "orion.waitingShort": ["waiting", "in attesa", "en attente", "wartet"],
     "orion.redeemCost": ["reward cost", "costo ricompensa", "coût récompense", "Belohnungskosten"],
@@ -7202,10 +7784,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "settings.section.ptre": ["PTRE", 0, 0, 0],
     "settings.section.ostats": ["OStats", 0, 0, 0],
     "osync.consent": [
-      "OStats Sync (sync.ostats.eu) gathers the data of the teams using it.\nWith this game account connected to your OStats account, a player's sheet also shows the planets your teams saw, asked each time the sheet opens.\nWhen connecting, Future sends OStats the access code, your universe, your nickname and your player id. After that it sends the id of the player whose sheet you open, asks for the team's target board and notes when you click «Bring from OStats» in the OStats list (reading only), asks for a player's hours of activity when you click «Hours» on their sheet (reading only: the day asked and your browser's time zone go with the player's id) and, only when you click the send button in the spy table, that report: player, coordinates, resources, ships and defences. Nothing else: no galaxy, no other reports, not your planets.\nPTRE and OStats are alternatives: with both connected, choose below where the send button goes.\nThe connection stays in this browser, one per device, and is left out of backups.",
-      "OStats Sync (sync.ostats.eu) raccoglie i dati dei team che lo usano.\nCollegando questo account di gioco al tuo account OStats, la scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto, chiesti a ogni apertura della scheda.\nAl collegamento Future invia a OStats il codice di accesso, il tuo universo, il tuo nick e il tuo id giocatore. Dopo invia l'id del giocatore di cui apri la scheda, chiede bacheca bersagli e note del team quando clicchi «Scarica da OStats» nella lista OStats (solo lettura), chiede gli orari di attività di un giocatore quando clicchi «Orari» nella sua scheda (solo lettura: con l'id del giocatore partono il giorno chiesto e il fuso orario del tuo browser) e, solo quando clicchi il pulsante di invio nella tabella spiate, quel rapporto: giocatore, coordinate, risorse, navi e difese. Nient'altro: né galassia, né altri rapporti, né i tuoi pianeti.\nPTRE e OStats sono alternativi: con entrambi collegati scegli qui sotto dove va il pulsante di invio.\nIl collegamento resta in questo browser, uno per dispositivo, e non finisce nei backup.",
-      "OStats Sync (sync.ostats.eu) rassemble les données des équipes qui l’utilisent.\nUne fois ce compte de jeu connecté à votre compte OStats, la fiche d’un joueur affiche aussi les planètes vues par vos équipes, demandées à chaque ouverture de la fiche.\nÀ la connexion, Future envoie à OStats le code d’accès, votre univers, votre pseudo et votre id de joueur. Ensuite il envoie l’id du joueur dont vous ouvrez la fiche, demande le tableau des cibles et les notes de l’équipe quand vous cliquez sur « Récupérer d’OStats » dans la liste OStats (lecture seule), demande les horaires d’activité d’un joueur quand vous cliquez sur « Horaires » dans sa fiche (lecture seule : le jour demandé et le fuseau horaire de votre navigateur partent avec l’id du joueur) et, seulement quand vous cliquez sur le bouton d’envoi du tableau d’espionnage, ce rapport : joueur, coordonnées, ressources, vaisseaux et défenses. Rien d’autre : ni galaxie, ni autres rapports, ni vos planètes.\nPTRE et OStats sont des alternatives : si les deux sont connectés, choisissez ci-dessous où va le bouton d’envoi.\nLa connexion reste dans ce navigateur, une par appareil, et n’entre pas dans les sauvegardes.",
-      "OStats Sync (sync.ostats.eu) sammelt die Daten der Teams, die es nutzen.\nIst dieses Spielkonto mit deinem OStats-Konto verbunden, zeigt das Blatt eines Spielers auch die Planeten, die deine Teams gesehen haben, bei jedem Öffnen des Blatts gefragt.\nBeim Verbinden sendet Future den Zugangscode, dein Universum, deinen Nick und deine Spieler-ID an OStats. Danach die ID des Spielers, dessen Blatt du öffnest, fragt nach Zielbrett und Notizen des Teams, wenn du in der OStats-Liste auf «Von OStats holen» klickst (nur lesen), fragt nach den Aktivitätszeiten eines Spielers, wenn du auf seinem Blatt auf «Zeiten» klickst (nur lesen: mit der Spieler-ID gehen der gefragte Tag und die Zeitzone deines Browsers mit), und nur wenn du in der Spionagetabelle auf Senden klickst diesen Bericht: Spieler, Koordinaten, Rohstoffe, Schiffe und Verteidigung. Sonst nichts: keine Galaxie, keine anderen Berichte, nicht deine Planeten.\nPTRE und OStats sind Alternativen: sind beide verbunden, wähle unten, wohin der Senden-Knopf geht.\nDie Verbindung bleibt in diesem Browser, eine pro Gerät, und kommt nicht in Backups."
+      "OStats Sync (sync.ostats.eu) gathers the data of the teams using it.\nWith this game account connected to your OStats account, a player's sheet also shows the planets your teams saw, asked each time the sheet opens.\nWhen connecting, Future sends OStats the access code, your universe, your nickname and your player id. After that it sends the id of the player whose sheet you open, asks for the team's target board and notes when you click «Bring from OStats» in the OStats list (reading only), asks for a player's hours of activity when you click «Hours» on their sheet (reading only: the day asked and your browser's time zone go with the player's id) and, only when you click the send button in the spy table, that report: player, coordinates, resources, ships and defences. While you play it also sends your teams every system you open in the galaxy: coordinates, players, alliances, status, planets, moons, debris, activity and empty positions. Nothing else: no other reports, not your planets.\nPTRE and OStats are alternatives: with both connected, choose below where the send button goes.\nThe connection stays in this browser, one per device, and is left out of backups.",
+      "OStats Sync (sync.ostats.eu) raccoglie i dati dei team che lo usano.\nCollegando questo account di gioco al tuo account OStats, la scheda di un giocatore mostra anche i pianeti che i tuoi team hanno visto, chiesti a ogni apertura della scheda.\nAl collegamento Future invia a OStats il codice di accesso, il tuo universo, il tuo nick e il tuo id giocatore. Dopo invia l'id del giocatore di cui apri la scheda, chiede bacheca bersagli e note del team quando clicchi «Scarica da OStats» nella lista OStats (solo lettura), chiede gli orari di attività di un giocatore quando clicchi «Orari» nella sua scheda (solo lettura: con l'id del giocatore partono il giorno chiesto e il fuso orario del tuo browser) e, solo quando clicchi il pulsante di invio nella tabella spiate, quel rapporto: giocatore, coordinate, risorse, navi e difese. Mentre giochi invia ai tuoi team anche ogni sistema che apri in galassia: coordinate, giocatori, alleanze, stato, pianeti, lune, detriti, attività e posizioni vuote. Nient'altro: né altri rapporti, né i tuoi pianeti.\nPTRE e OStats sono alternativi: con entrambi collegati scegli qui sotto dove va il pulsante di invio.\nIl collegamento resta in questo browser, uno per dispositivo, e non finisce nei backup.",
+      "OStats Sync (sync.ostats.eu) rassemble les données des équipes qui l’utilisent.\nUne fois ce compte de jeu connecté à votre compte OStats, la fiche d’un joueur affiche aussi les planètes vues par vos équipes, demandées à chaque ouverture de la fiche.\nÀ la connexion, Future envoie à OStats le code d’accès, votre univers, votre pseudo et votre id de joueur. Ensuite il envoie l’id du joueur dont vous ouvrez la fiche, demande le tableau des cibles et les notes de l’équipe quand vous cliquez sur « Récupérer d’OStats » dans la liste OStats (lecture seule), demande les horaires d’activité d’un joueur quand vous cliquez sur « Horaires » dans sa fiche (lecture seule : le jour demandé et le fuseau horaire de votre navigateur partent avec l’id du joueur) et, seulement quand vous cliquez sur le bouton d’envoi du tableau d’espionnage, ce rapport : joueur, coordonnées, ressources, vaisseaux et défenses. Pendant que vous jouez, il envoie aussi à vos équipes chaque système que vous ouvrez dans la galaxie : coordonnées, joueurs, alliances, statut, planètes, lunes, débris, activité et positions vides. Rien d’autre : ni autres rapports, ni vos planètes.\nPTRE et OStats sont des alternatives : si les deux sont connectés, choisissez ci-dessous où va le bouton d’envoi.\nLa connexion reste dans ce navigateur, une par appareil, et n’entre pas dans les sauvegardes.",
+      "OStats Sync (sync.ostats.eu) sammelt die Daten der Teams, die es nutzen.\nIst dieses Spielkonto mit deinem OStats-Konto verbunden, zeigt das Blatt eines Spielers auch die Planeten, die deine Teams gesehen haben, bei jedem Öffnen des Blatts gefragt.\nBeim Verbinden sendet Future den Zugangscode, dein Universum, deinen Nick und deine Spieler-ID an OStats. Danach die ID des Spielers, dessen Blatt du öffnest, fragt nach Zielbrett und Notizen des Teams, wenn du in der OStats-Liste auf «Von OStats holen» klickst (nur lesen), fragt nach den Aktivitätszeiten eines Spielers, wenn du auf seinem Blatt auf «Zeiten» klickst (nur lesen: mit der Spieler-ID gehen der gefragte Tag und die Zeitzone deines Browsers mit), und nur wenn du in der Spionagetabelle auf Senden klickst diesen Bericht: Spieler, Koordinaten, Rohstoffe, Schiffe und Verteidigung. Beim Spielen sendet es deinen Teams auch jedes System, das du in der Galaxie öffnest: Koordinaten, Spieler, Allianzen, Status, Planeten, Monde, Trümmer, Aktivität und leere Positionen. Sonst nichts: keine anderen Berichte, nicht deine Planeten.\nPTRE und OStats sind Alternativen: sind beide verbunden, wähle unten, wohin der Senden-Knopf geht.\nDie Verbindung bleibt in diesem Browser, eine pro Gerät, und kommt nicht in Backups."
     ],
     "osync.account": ["OStats account", "Account OStats", "Compte OStats", "OStats-Konto"],
     "osync.offHint": [
@@ -7237,11 +7819,34 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     ],
     "osync.connecting": ["Connecting…", "Collegamento in corso…", "Connexion…", "Verbinde…"],
     "osync.connected": [
-      "Connected. Planets arrive when you open a player's sheet.",
-      "Collegato. I pianeti arrivano quando apri la scheda di un giocatore.",
-      "Connecté. Les planètes arrivent quand vous ouvrez la fiche d’un joueur.",
-      "Verbunden. Die Planeten kommen, wenn du das Blatt eines Spielers öffnest."
+      "Connected. Planets arrive when you open a player's sheet; the galaxy goes when you open a system.",
+      "Collegato. I pianeti arrivano quando apri la scheda di un giocatore; la galassia parte quando apri un sistema.",
+      "Connecté. Les planètes arrivent quand vous ouvrez la fiche d’un joueur ; la galaxie part quand vous ouvrez un système.",
+      "Verbunden. Die Planeten kommen, wenn du das Blatt eines Spielers öffnest; die Galaxie geht raus, wenn du ein System öffnest."
     ],
+    "osync.galaxy": ["Galaxy to your teams", "Galassia ai tuoi team", "Galaxie vers vos équipes", "Galaxie an deine Teams"],
+    "osync.galaxyHint": [
+      "New: every system you open goes to OStats, never your own planets. You connected OStats before this: confirm just once.",
+      "Novità: ogni sistema che apri va su OStats, mai i tuoi pianeti. Avevi collegato OStats prima: confermi una volta sola.",
+      "Nouveau : chaque système que vous ouvrez va sur OStats, jamais vos planètes. Vous aviez connecté OStats avant : confirmez une seule fois.",
+      "Neu: Jedes System, das du öffnest, geht an OStats, nie deine Planeten. Du hattest OStats schon vorher verbunden: einmal bestätigen genügt."
+    ],
+    "osync.galaxyYes": ["Confirm", "Conferma", "Confirmer", "Bestätigen"],
+    "osync.galaxyDone": [
+      "Done: from now on every system you open in the galaxy is sent.",
+      "Fatto: da ora parte ogni sistema che apri in galassia.",
+      "C’est fait : chaque système ouvert dans la galaxie est envoyé.",
+      "Fertig: Ab jetzt wird jedes System gesendet, das du in der Galaxie öffnest."
+    ],
+    "osync.galaxyLast": ["Last galaxy upload to OStats", "Ultimo invio della galassia a OStats", "Dernier envoi de la galaxie à OStats", "Letzte Galaxie-Sendung an OStats"],
+    "osync.galaxyNone": ["None yet: open a system in the galaxy.", "Ancora nessuno: apri un sistema in galassia.", "Aucun encore : ouvrez un système dans la galaxie.", "Noch keine: öffne ein System in der Galaxie."],
+    "osync.galaxyLine": [
+      "{when} · system {system} · systems sent: {n} · answer in {ms} ms",
+      "{when} · sistema {system} · sistemi inviati: {n} · risposta in {ms} ms",
+      "{when} · système {system} · systèmes envoyés : {n} · réponse en {ms} ms",
+      "{when} · System {system} · gesendete Systeme: {n} · Antwort in {ms} ms"
+    ],
+    "osync.galaxyFailed": ["{when} · system {system} · failed: {message}", "{when} · sistema {system} · non riuscito: {message}", "{when} · système {system} · échec : {message}", "{when} · System {system} · fehlgeschlagen: {message}"],
     "osync.failed": ["Connection failed: {message}", "Collegamento non riuscito: {message}", "Échec de la connexion : {message}", "Verbindung fehlgeschlagen: {message}"],
     "osync.noAccount": ["open the game with your account", "apri il gioco con il tuo account", "ouvrez le jeu avec votre compte", "öffne das Spiel mit deinem Konto"],
     "osync.on": ["Connected", "Collegato", "Connecté", "Verbunden"],
@@ -7606,10 +8211,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     ],
     "orion.rarityLearned": ["Learned from your latest {n} scanner offers.", "Imparata dalle tue ultime {n} offerte dello scanner.", "Appris de vos {n} dernières offres du scanner.", "Gelernt aus deinen letzten {n} Scanner-Angeboten."],
     "orion.gradeHint": [
-      "Grade {g}: worth at least as much per lithium as {p} of the latest {n} offers seen on the scanner. S the best 10%, A up to 30%, B up to 70%, C the rest.",
-      "Classe {g}: rende per litio almeno quanto {p} delle ultime {n} offerte viste nello scanner. S il 10% migliore, A fino al 30%, B fino al 70%, C il resto.",
-      "Classe {g} : rapporte par lithium au moins autant que {p} des {n} dernières offres vues au scanner. S les 10 % meilleures, A jusqu'à 30 %, B jusqu'à 70 %, C le reste.",
-      "Klasse {g}: bringt pro Lithium mindestens so viel wie {p} der letzten {n} Angebote im Scanner. S die besten 10 %, A bis 30 %, B bis 70 %, C der Rest."
+      "Grade {g}: worth at least as much per lithium as {p} of the latest {n} offers seen on the scanner. S+ the best 5%, S up to 10%, A up to 30%, B up to 70%, C the rest.",
+      "Classe {g}: rende per litio almeno quanto {p} delle ultime {n} offerte viste nello scanner. S+ il 5% migliore, S fino al 10%, A fino al 30%, B fino al 70%, C il resto.",
+      "Classe {g} : rapporte par lithium au moins autant que {p} des {n} dernières offres vues au scanner. S+ les 5 % meilleures, S jusqu'à 10 %, A jusqu'à 30 %, B jusqu'à 70 %, C le reste.",
+      "Klasse {g}: bringt pro Lithium mindestens so viel wie {p} der letzten {n} Angebote im Scanner. S+ die besten 5 %, S bis 10 %, A bis 30 %, B bis 70 %, C der Rest."
     ],
     "orion.gradeLearning": [
       "Grade still learning: {n} of {of} offers seen on the scanner.",
@@ -7672,7 +8277,39 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Prêt maintenant, vaisseaux à leur coût de construction : {now} MSU pour {cost} de lithium. Les vagues restantes sont estimées au même rapport MSU/lithium.",
       "Jetzt bereit, Schiffe zum Baupreis: {now} MSU für {cost} Lithium. Die restlichen Wellen werden mit demselben Verhältnis von MSU zu Lithium geschätzt."
     ],
-    "orion.nowMsu": ["≈{v} MSU", 0, 0, 0],
+    "orion.nowMsu": ["{v} MSU", 0, 0, 0],
+    "orion.prizeReady": ["ready", "pronto", "prêt", "bereit"],
+    "orion.prizeMaybe": ["possible", "possibile", 0, "möglich"],
+    "orion.prizeReadyHint": ["Ready to collect", "Pronto da ritirare", "Prêt à récupérer", "Bereit zum Einsammeln"],
+    "orion.prizeMaybeHint": ["Possible rewards", "Ricompense possibili", "Récompenses possibles", "Mögliche Belohnungen"],
+    "orion.stateEst": ["estimate", "stima", "estimée", "Schätzung"],
+    "orion.stateReal": ["real", "vera", "réelle", "echt"],
+    "orion.statePart": ["{n}/{of} real", "{n}/{of} vere", "{n}/{of} réelles", "{n}/{of} echt"],
+    "orion.realAll": [
+      "Real value: {v} MSU for {cost} lithium, from the rewards of every wave.",
+      "Valore vero: {v} MSU per {cost} di litio, dalle ricompense di tutte le ondate.",
+      "Valeur réelle : {v} MSU pour {cost} de lithium, d’après les récompenses de toutes les vagues.",
+      "Echter Wert: {v} MSU für {cost} Lithium, aus den Belohnungen aller Wellen."
+    ],
+    "orion.realPart": [
+      "Real value for {n} waves of {of}: {v} MSU for {cost} lithium. The others are estimated at the same yield.",
+      "Valore vero per {n} ondate su {of}: {v} MSU per {cost} di litio. Le altre sono stimate con la stessa resa.",
+      "Valeur réelle pour {n} vagues sur {of} : {v} MSU pour {cost} de lithium. Les autres sont estimées au même rendement.",
+      "Echter Wert für {n} von {of} Wellen: {v} MSU für {cost} Lithium. Die übrigen sind mit demselben Ertrag geschätzt."
+    ],
+    "orion.cwHint": [
+      "MSU per lithium of these rewards, ships at their build cost. Items, artifacts and experience are not counted.",
+      "MSU per litio di queste ricompense, navi al costo di costruzione. Oggetti, manufatti ed esperienza non sono contati.",
+      "MSU par lithium de ces récompenses, vaisseaux au coût de construction. Objets, artéfacts et expérience ne sont pas comptés.",
+      "MSU pro Lithium dieser Belohnungen, Schiffe zu Baukosten. Gegenstände, Artefakte und Erfahrung zählen nicht mit."
+    ],
+    "orion.cwBlind": [
+      "There is a ship Future does not know yet: the yield cannot be worked out.",
+      "C’è una nave che Future non conosce ancora: la resa non si può calcolare.",
+      "Il y a un vaisseau que Future ne connaît pas encore : le rendement ne peut pas être calculé.",
+      "Ein Schiff darin kennt Future noch nicht: Der Ertrag lässt sich nicht berechnen."
+    ],
+    "orion.cwLow": ["Yields less than the other waves.", "Rende meno delle altre ondate.", "Rapporte moins que les autres vagues.", "Bringt weniger als die anderen Wellen."],
     "card.activity": ["Under way", "In corso", "En cours", "Laufend"],
     "settings.cardGroup": ["Planet card", "Scheda del pianeta", "Fiche de la planète", "Planetenkarte"],
     "settings.card": ["Card on hover", "Scheda al passaggio", "Fiche au survol", "Karte beim Überfahren"],
@@ -8003,7 +8640,118 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "spy.spiedAt": ["Spied at {time} · +15 min at {later} ({age} ago)", "Spiato alle {time} · +15 min alle {later} ({age} fa)", "Espionné à {time} · +15 min à {later} (il y a {age})", "Spioniert um {time} · +15 Min. um {later} (vor {age})"],
     "spy.spiedTime": ["+15 min at {later}", "+15 min alle {later}", "+15 min à {later}", "+15 Min. um {later}"],
     "orion.maxFromScan": ["the best type seen on the scanner", "il tipo migliore visto nello scanner", "le meilleur type vu au scanner", "der beste im Scanner gesehene Typ"],
-    "orion.maxFromPaid": ["from your {n} real claims of this type", "dai tuoi {n} riscatti veri di questo tipo", "d'après tes {n} rachats réels de ce type", "aus deinen {n} echten Einlösungen dieses Typs"]
+    "orion.maxFromPaid": ["from your {n} real claims of this type", "dai tuoi {n} riscatti veri di questo tipo", "d'après tes {n} rachats réels de ce type", "aus deinen {n} echten Einlösungen dieses Typs"],
+    "orion.hc.receive": ["You get", "Ricevi", "Tu reçois", "Du erhältst"],
+    "orion.hc.spend": ["You spend", "Spendi", "Tu dépenses", "Du zahlst"],
+    "orion.hc.total": ["Worth in all", "Vale in tutto", "Vaut en tout", "Wert insgesamt"],
+    "orion.hc.cost": ["Costs", "Costa", "Coûte", "Kostet"],
+    "orion.hc.left": ["left over", "ti restano", "il te reste", "bleiben dir"],
+    "orion.hc.now": ["Known so far", "Già noto", "Déjà connu", "Schon bekannt"],
+    "orion.hc.wait": ["All of them if you launch in", "Tutte se lanci tra", "Toutes si tu lances dans", "Alle, wenn du startest in"],
+    "orion.hc.never": ["production ends first", "la produzione finisce prima", "la production s’arrête avant", "Produktion endet vorher"],
+    "orion.hc.waves": ["Waves you can pay", "Ondate che puoi pagare", "Vagues que tu peux payer", "Bezahlbare Wellen"],
+    "orion.hc.extra": ["Estimated for the other rewards", "Stimati per gli altri premi", "Estimés pour les autres récompenses", "Geschätzt für andere Belohnungen"],
+    "orion.hc.of": ["of {v}", "su {v}", "sur {v}", "von {v}"],
+    "orion.hc.pays": ["Production that pays it", "Produzione per pagarla", "Production pour la payer", "Produktion dafür"],
+    "orion.hc.grade": ["Grade {g}", "Classe {g}", "Classe {g}", "Klasse {g}"],
+    "orion.hc.beaten": ["of the {n} offers seen beaten", "delle {n} offerte viste superate", "des {n} offres vues dépassées", "von {n} Angeboten übertroffen"],
+    "orion.hc.max": ["Highest possible", "Massimo possibile", "Maximum possible", "Höchstwert"],
+    "orion.hc.here": ["· this is at {p}", "· questa è al {p}", "· ici {p}", "· hier {p}"],
+    "orion.hc.fromCard": ["from the card’s resources", "dalle risorse della scheda", "d’après les ressources de la carte", "aus den Rohstoffen der Karte"],
+    "orion.hc.fromPaid": ["from your {n} real claims", "dai tuoi {n} riscatti veri", "de tes {n} vraies récoltes", "aus deinen {n} echten Abholungen"],
+    "orion.hc.atEnd": ["at its end, in {h}", "alla fine, tra {h}", "à la fin, dans {h}", "am Ende, in {h}"],
+    "orion.hc.there": ["Lithium you will have", "Litio che avrai", "Lithium que tu auras", "Lithium dann"],
+    "orion.hc.offers": ["scanner offers", "offerte dello scanner", "offres du scanner", "Scanner-Angebote"],
+    "orion.hc.oneIn": ["1 in {n}", "1 su {n}", "1 sur {n}", "1 von {n}"],
+    "orion.hc.seen": ["Offers you have seen", "Offerte viste da te", "Offres que tu as vues", "Von dir gesehene Angebote"],
+    "orion.hc.full": ["Storage full in", "Deposito pieno tra", "Dépôt plein dans", "Speicher voll in"],
+    "orion.hc.stops": ["Conversion ends in", "Conversione finita tra", "Conversion finie dans", "Umwandlung endet in"],
+    "orion.hc.each": ["at {v} each", "da {v} l’una", "à {v} chacune", "je {v}"],
+    "orion.hc.all": ["the waves you can collect", "le ondate che puoi ritirare", "les vagues à récolter", "die abholbaren Wellen"],
+    "orion.hc.apart": [
+      "Artifacts, experience and items have no MSU value.",
+      "Manufatti, esperienza e oggetti non hanno un valore in MSU.",
+      "Artefacts, expérience et objets n’ont pas de valeur en MSU.",
+      "Artefakte, Erfahrung und Gegenstände haben keinen MSU-Wert."
+    ],
+    "orion.hc.click": ["A click goes to its card.", "Un clic porta alla sua scheda.", "Un clic mène à sa carte.", "Ein Klick führt zu ihrer Karte."],
+    "orion.hc.hold": ["Cargo hold to bring", "Stiva da portare", "Fret à apporter", "Benötigter Laderaum"],
+    "orion.hc.cargoOnly": ["cargo ships only", "solo cargo", "transporteurs seulement", "nur Transporter"],
+    "orion.hc.idle": ["production has stopped", "la produzione è ferma", "la production est arrêtée", "die Produktion steht"],
+    "orion.hc.how": ["How the × is made", "Come nasce la ×", "D’où vient le ×", "So entsteht das ×"],
+    "orion.hc.howType": ["Anomaly type", "Tipo di anomalia", "Type d’anomalie", "Anomalietyp"],
+    "orion.hc.howGeneral": ["{mode} as General", "{mode} con il Generale", "{mode} en Général", "{mode} als General"],
+    "orion.hc.howItem": ["Active amplifier", "Potenziatore attivo", "Amplificateur actif", "Aktiver Verstärker"],
+    "orion.hc.howRest": ["Research and other bonuses", "Ricerche e altri bonus", "Recherches et autres bonus", "Forschung und andere Boni"],
+    "orion.hc.howAll": ["Research, items and other bonuses", "Ricerche, oggetti e altri bonus", "Recherches, objets et autres bonus", "Forschung, Items und andere Boni"],
+    "orion.in.title": ["Insights", "Approfondimenti", "Analyses", "Einblicke"],
+    "orion.in.sub": ["{n} anomaly types, with your bonuses of today", "{n} tipi di anomalia, con i tuoi bonus di oggi", "{n} types d’anomalie, avec tes bonus du jour", "{n} Anomalietypen, mit deinen heutigen Boni"],
+    "orion.in.base": ["Base", 0, 0, "Basis"],
+    "orion.in.typeNote": ["fixed for each type", "fisso per ogni tipo", "fixe pour chaque type", "fest für jeden Typ"],
+    "orion.in.bonus": ["Bonuses", "Bonus", "Bonus", "Boni"],
+    "orion.in.waves": ["Waves", "Ondate", "Vagues", "Wellen"],
+    "orion.in.grades": ["Where each grade starts", "Da dove parte ogni classe", "Où commence chaque classe", "Wo jede Klasse beginnt"],
+    "orion.in.gradesLearning": [
+      "Grades come after 100 offers seen: {n} so far.",
+      "Le classi arrivano dopo 100 offerte viste: ora sono {n}.",
+      "Les classes arrivent après 100 offres vues : {n} pour l’instant.",
+      "Klassen gibt es ab 100 gesehenen Angeboten: bisher {n}."
+    ],
+    "orion.in.trend": ["Your yield over time", "La tua resa nel tempo", "Ton rendement au fil du temps", "Dein Ertrag im Lauf der Zeit"],
+    "orion.in.trendNone": ["It starts with your next claims and scans.", "Nasce con i prossimi riscatti e scansioni.", "Il démarre avec tes prochaines récoltes et analyses.", "Es beginnt mit deinen nächsten Abholungen und Scans."],
+    "orion.in.what": ["Resource amplifier:", "Potenziatore risorse:", "Amplificateur de ressources :", "Ressourcen-Verstärker:"],
+    "orion.in.none": ["None", "Nessuno", "Aucun", "Keiner"],
+    "orion.in.colType": ["Type", "Tipo", 0, "Typ"],
+    "orion.in.colM": ["Mult.", "Molt.", 0, 0],
+    "orion.in.colRarity": ["Rarity", "Rarità", "Rareté", "Seltenheit"],
+    "orion.in.colWaves": ["{mode}, 1 → {n} waves", "{mode}, 1 → {n} ondate", "{mode}, 1 → {n} vagues", "{mode}, 1 → {n} Wellen"],
+    "orion.in.colPaid": ["Claims", "Riscatti", "Récoltes", "Abholungen"],
+    "orion.in.never": ["never seen", "mai vista", "jamais vue", "nie gesehen"],
+    "orion.in.note": [
+      "× = MSU per lithium; level and stars do not change it. Claims: that type’s real yield, at today’s bonuses, and how many times. The resource amplifier does not reach ships.",
+      "× = MSU per litio; livello e stelle non la cambiano. Riscatti: la resa vera di quel tipo, ai bonus di oggi, e quante volte. Il potenziatore risorse non tocca le navi.",
+      "× = MSU par lithium ; niveau et étoiles ne le changent pas. Récoltes : le vrai rendement de ce type, aux bonus du jour, et combien de fois. L’amplificateur de ressources ne touche pas les vaisseaux.",
+      "× = MSU pro Lithium; Stufe und Sterne ändern es nicht. Abholungen: der echte Ertrag dieses Typs mit den heutigen Boni, und wie oft. Der Ressourcen-Verstärker wirkt nicht auf Schiffe."
+    ],
+    "orion.in.active": ["{v} (active)", "{v} (attivo)", "{v} (actif)", "{v} (aktiv)"],
+    "orion.in.unread": [
+      "Open the Overview once: Future reads the active amplifier, and here you can compare it with the others.",
+      "Apri la Panoramica una volta: Future legge il potenziatore attivo e qui puoi confrontarlo con gli altri.",
+      "Ouvre la Vue d’ensemble une fois : Future lit l’amplificateur actif et tu peux le comparer ici aux autres.",
+      "Öffne einmal die Übersicht: Future liest den aktiven Verstärker, und hier kannst du ihn mit den anderen vergleichen."
+    ],
+    "orion.hc.howLab": ["Control centre", "Centro controllo", "Centre de contrôle", "Kontrollzentrum"],
+    "orion.in.bonusItem": ["amplifier", "potenziatore", "amplificateur", "Verstärker"],
+    "orion.in.bonusRest": ["other", "altro", "autres", "Sonstiges"],
+    "orion.tier.best": ["Superb", "Eccezionale", "Superbe", "Spitze"],
+    "orion.in.trendSub": [
+      "The × of a common anomaly (multiplier 13) with one wave, and what changed it.",
+      "La × di un'anomalia comune (moltiplicatore 13) con una ondata, e che cosa l'ha cambiata.",
+      "Le × d'une anomalie courante (multiplicateur 13) avec une vague, et ce qui l'a changé.",
+      "Das × einer häufigen Anomalie (Faktor 13) mit einer Welle, und was es verändert hat."
+    ],
+    "orion.ch.classOn": ["Class: General active", "Classe: Generale attiva", "Classe : Général active", "Klasse: General aktiv"],
+    "orion.ch.classOff": ["Class: General not active", "Classe: Generale non attiva", "Classe : Général inactive", "Klasse: General nicht aktiv"],
+    "orion.ch.class": ["Class changed", "Classe cambiata", "Classe changée", "Klasse gewechselt"],
+    "orion.ch.itemOn": ["Resource amplifier {v} activated", "Potenziatore risorse {v} attivato", "Amplificateur de ressources {v} activé", "Ressourcenverstärker {v} aktiviert"],
+    "orion.ch.itemOff": ["Resource amplifier {v} ended", "Potenziatore risorse {v} finito", "Amplificateur de ressources {v} terminé", "Ressourcenverstärker {v} abgelaufen"],
+    "orion.ch.item": ["Resource amplifier from {from} to {to}", "Potenziatore risorse da {from} a {to}", "Amplificateur de ressources de {from} à {to}", "Ressourcenverstärker von {from} auf {to}"],
+    "orion.ch.lab": ["Control centre: bonus from {from} to {to}", "Centro controllo: bonus da {from} a {to}", "Centre de contrôle : bonus de {from} à {to}", "Kontrollzentrum: Bonus von {from} auf {to}"],
+    "orion.ch.boost": ["Lifeforms: General bonus from {from} to {to}", "Forme di vita: bonus Generale da {from} a {to}", "Formes de vie : bonus Général de {from} à {to}", "Lebensformen: General-Bonus von {from} auf {to}"],
+    "orion.ch.growth": ["Control centre or lifeforms", "Centro controllo o forme di vita", "Centre de contrôle ou formes de vie", "Kontrollzentrum oder Lebensformen"],
+    "orion.ch.scan": ["Scanner from level {from} to {to}", "Scanner dal livello {from} al {to}", "Scanner du niveau {from} au {to}", "Scanner von Stufe {from} auf {to}"],
+    "orion.ch.unknown": ["Cause not known", "Causa non nota", "Cause inconnue", "Ursache nicht bekannt"],
+    "orion.ch.guess": ["likely", "probabile", "probable", "wahrscheinlich"],
+    "orion.ch.same": ["same yield", "resa uguale", "rendement inchangé", "Ertrag gleich"],
+    "orion.ch.more": ["Show {n} more", "Mostra altri {n}", "Afficher {n} de plus", "{n} weitere zeigen"],
+    "settings.lookGroup": ["Orion and expeditions", "Orion e spedizioni", "Orion et expéditions", "Orion und Expeditionen"],
+    "settings.orionLook": ["Orion graphics", "Grafica di Orion", "Affichage d'Orion", "Orion-Anzeige"],
+    "settings.orionLookHint": [
+      "Using another tool for Orion? Future can draw nothing on those pages. The data is still recorded.",
+      "Usi un altro strumento per Orion? Future può non disegnare nulla in quelle pagine. I dati si registrano lo stesso.",
+      "Tu utilises un autre outil pour Orion ? Future peut ne rien afficher sur ces pages. Les données sont enregistrées quand même.",
+      "Nutzt du für Orion ein anderes Tool? Future kann auf diesen Seiten nichts anzeigen. Die Daten werden trotzdem erfasst."
+    ]
   };
 
   // texts:one-language
@@ -8036,6 +8784,122 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       const text = dict[key2] ?? dictionaries.en[key2] ?? key2;
       return text.replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? `{${name}}`));
     };
+  }
+
+  // src/data/bonuses.ts
+  var SPECIES_BONUSES_PATH = "/game/index.php?page=componentOnly&component=externaldataexport&action=speciesBonuses&asJson=1";
+  var LF_BONUS_KEY = "lf.bonuses";
+  var ITEMS_KEY = "items.active";
+  var EXPEDITION_ITEMS = {
+    "83e5d5b5e3e6ba16eb73edd6731a25ed1feff8a1": 0.1,
+    f2f1bf68ded681adf6b45b24a8084b3861a5ce94: 0.15,
+    d831a85f8f53defc3e51b7551401b21fb98c28ad: 0.2,
+    fd38bf4fa0e07377c2a18556424eee14a6700654: 0.25,
+    "7e05baae79bde905f5b2c89bb881d7ff04e8fa73": 0.3,
+    "23c859c9f8b4ea7c562719ac829bfc9799250b33": 0.35,
+    a5ab323cadd8c172957451f8ddd9950f1c101966: 0.4,
+    "6c482898a61fa9ad20e9ce330975f07aa1f76520": 0.15,
+    "335efdb763687e956dfe6a330ceddd32f174d753": 0.2,
+    "75154767d49fc6867c9d7465a095371993377c88": 0.25,
+    b9d9a0d57544363a4ac5531fa01f4b0b17256e24: 0.3,
+    edd5cb7bfed46a64d4351fa6f4ef2076dc305e10: 0.35,
+    "505fa6275e34b816d5059e26632dcaa8c18bde9a": 0.4,
+    "586b20cfd60ef85c6670b62435ca2f44f1071bd8": 0.1,
+    e4b33192361f45f4c61691844d0e8ec95fa5a231: 0.15,
+    "03ece11ef535f5ef49b203ff50a0466fda5a76e2": 0.2,
+    "0049d2538081bea1dc5264a2899a194fe79107f1": 0.25,
+    "5e42748915b5cab0ca7fd8e58e842ae9abb12745": 0.3,
+    "2466f93d624ef96ffcc9e36f8c953699f525a5eb": 0.35,
+    "3876b353a7f99b28520a82df01cd86c31b4cbfe0": 0.4,
+    be998009fff22d7eea987cf974a25cacc06d330c: 0.1,
+    "93eab867affae30157fc660899d9eac7d3b4f971": 0.15,
+    "01c49a959ed989bd1b86abf0526f91ac0b716bfe": 0.2,
+    "4cfd5bef27f891a1608b0d1e595cf8bf8cb144c0": 0.25,
+    "9c069cb845b9225f9bb191f15d4f6abb0e7e144e": 0.3,
+    "1b709fc34003e171528ec345430cbb2e3aa090e5": 0.35,
+    b0f6477d68c9683170cb8d32be2df1177669c5a0: 0.4
+  };
+  function parseSpeciesBonuses(json3, at) {
+    const data = (json3 ?? {}).data;
+    const has = (v) => !!v && typeof v === "object";
+    if (!has(data?.expedition) && !(has(data?.ships) && has(data?.characterclasses))) return null;
+    const num5 = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
+    const value = num5(data.expedition?.ResultBooster?.totalBonus?.ResultBooster);
+    const ships = {};
+    for (const [id, b] of Object.entries(data.ships ?? {})) {
+      if (Number(id) < 200 || Number(id) > 299) continue;
+      const tb = b?.totalBonus ?? {};
+      ships[id] = { weapon: num5(tb.weapon), shield: num5(tb.shield), armor: num5(tb.armor), cargo: num5(tb.cargo), speed: num5(tb.speed), fuel: num5(tb.fuel) };
+    }
+    const classBooster = {};
+    for (const cls of [1, 2, 3]) classBooster[cls] = num5(data.characterclasses?.[String(600 + cls)]?.totalBonus?.characterClass);
+    return { expedition: value > 0 ? value : 0, ships, classBooster, at };
+  }
+  var sessionKey = (store) => `${store.namespace}:lf.hydrated`;
+  async function fetchLfBonuses(deps, reason, now = Date.now()) {
+    const response = await deps.guard.request(SPECIES_BONUSES_PATH, reason);
+    const text = await response.text();
+    let json3;
+    try {
+      json3 = JSON.parse(text);
+    } catch {
+      throw new Error(`speciesBonuses: not JSON (${text.slice(0, 40).trim()})`);
+    }
+    const bonuses = parseSpeciesBonuses(json3, now);
+    if (!bonuses) throw new Error("speciesBonuses: no bonus data in the answer");
+    deps.store.set(LF_BONUS_KEY, bonuses);
+    return bonuses;
+  }
+  async function hydrateLfOncePerSession(deps) {
+    const stored = deps.store.get(LF_BONUS_KEY, null);
+    if (stored && deps.session.getItem(sessionKey(deps.store)) === "1") return stored;
+    deps.session.setItem(sessionKey(deps.store), "1");
+    return fetchLfBonuses(deps, "page-load");
+  }
+  function readActiveItems(doc, now = Date.now()) {
+    const bar = doc.getElementById("buffBar");
+    if (!bar) return null;
+    const uuids = Array.from(bar.querySelectorAll("[data-uuid]")).map((e) => e.dataset.uuid ?? "").filter((u) => /^[0-9a-f]{40}$/.test(u));
+    return { uuids: [...new Set(uuids)], at: now, orion: orionAmplifiers(bar, now) };
+  }
+  function orionAmplifiers(bar, now) {
+    return Array.from(bar.querySelectorAll(".active_items [data-uuid]")).flatMap((e) => {
+      const a = e.querySelector(".active_item, a");
+      const text = `${e.querySelector("img")?.getAttribute("alt") ?? ""} ${a?.title || a?.dataset.tooltipTitle || ""}`.replace(/<[^>]*>/g, " ");
+      const what = orionAmplifier(text.split("|")[0], text);
+      if (!what) return [];
+      const left = Number(e.querySelector(".js_duration")?.textContent?.trim() || 0);
+      return [{ ...what, until: left > 0 ? now + left * 1e3 : Infinity }];
+    });
+  }
+  function orionAmplifier(name, text = name) {
+    const by = Number(/(\d+)\s*%/.exec(text)?.[1] ?? 0) / 100;
+    const kind = /nav[ei]|ship|schiff|vaisseau/i.test(name) ? "ships" : /risors|resourc|ressour/i.test(name) ? "res" : null;
+    return kind && /orion/i.test(name) && by >= 0.05 && by <= 0.5 ? { kind, by } : null;
+  }
+  function itemsFromAccountInfo(json3, now) {
+    const data = json3 ?? {};
+    const lists = [...Object.values(data.planets ?? {}), ...Object.values(data.moons ?? {})].flatMap((b) => Array.isArray(b?.buffs) ? [b.buffs] : []);
+    if (!lists.length) return null;
+    const on2 = /* @__PURE__ */ new Map();
+    for (const b of lists.flat()) {
+      const end = Number(b.effectEnd) || 0;
+      if (typeof b.itemUuid === "string" && (!end || end * 1e3 > now)) on2.set(b.itemUuid, b);
+    }
+    return {
+      uuids: [...on2.keys()],
+      at: now,
+      orion: [...on2.values()].flatMap((b) => {
+        const a = orionAmplifier(String(b.name ?? ""));
+        return a ? [{ ...a, until: Number(b.effectEnd) * 1e3 || Infinity }] : [];
+      })
+    };
+  }
+  function orionItemBoost(items, kind, now = Date.now()) {
+    return (items?.orion ?? []).reduce((sum, i) => sum + (i.kind === kind && (!i.until || i.until > now) ? i.by : 0), 0);
+  }
+  function expeditionItemBoost(items) {
+    return (items?.uuids ?? []).reduce((sum, u) => sum + (EXPEDITION_ITEMS[u] ?? 0), 0);
   }
 
   // src/data/account-info.ts
@@ -8081,10 +8945,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     };
   }
   var SNAPSHOT_KEY = "account.snapshot";
-  var sessionKey = (store) => `${store.namespace}:account.hydrated`;
+  var sessionKey2 = (store) => `${store.namespace}:account.hydrated`;
   async function fetchAccount(deps, reason) {
     const now = deps.now ?? (() => Date.now());
-    deps.session.setItem(sessionKey(deps.store), "1");
+    deps.session.setItem(sessionKey2(deps.store), "1");
     const response = await deps.guard.request(ACCOUNT_INFO_PATH, reason);
     const text = await response.text();
     let json3;
@@ -8096,11 +8960,13 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     const snapshot = parseAccountInfo(json3, now());
     if (!snapshot.bodies.some((b) => b.type === "planet")) throw new Error("accountInfo: no planets in the answer");
     deps.store.set(SNAPSHOT_KEY, snapshot);
+    const items = itemsFromAccountInfo(json3, now());
+    if (items) deps.store.set(ITEMS_KEY, items);
     return snapshot;
   }
   async function hydrateAccountOncePerSession(deps) {
     const stored = deps.store.get(SNAPSHOT_KEY, null);
-    if (deps.session.getItem(sessionKey(deps.store)) === "1") return stored;
+    if (deps.session.getItem(sessionKey2(deps.store)) === "1") return stored;
     return fetchAccount(deps, "page-load");
   }
   function syncAccountOnUserClick(deps) {
@@ -8834,12 +9700,17 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "planetMenu.plan",
     "dock.targets",
     "dock.journalOn",
+    "dock.journal",
     "keys.map",
     "keys.touch",
     "msg.expStyle",
     "msg.fold",
     "spy.view",
     "spy.shared",
+    "spy.highlight",
+    "spy.sendTo",
+    "orion.sort",
+    "orion.look",
     "galaxy.bigDebris",
     "exp.kind",
     "exp.period",
@@ -8852,8 +9723,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   var MARKS_VIEW = "marks.view";
 
   // src/engines/reset.ts
-  var RESET_SETTINGS = [...CARRY_COPY, MARKS_VIEW, SETTINGS_KEY, PROFILES_KEY, "ptre.teamKey", "ptre.auto"];
-  var RESET_STATS = [JOURNAL_KEY, HISTORY_KEY, ARCHIVE_KEY, MULT_KEY];
+  var RESET_SETTINGS = [...CARRY_COPY, MARKS_VIEW, SETTINGS_KEY, PROFILES_KEY, "dash.scrapStore", "ptre.teamKey", "ptre.auto"];
+  var RESET_STATS = [JOURNAL_KEY, HISTORY_KEY, ARCHIVE_KEY, MULT_KEY, UNITS_KEY, LOG_KEY];
   function resetKeys(held2, namespace, kind) {
     const names = new Set((kind === "settings" ? RESET_SETTINGS : RESET_STATS).map((k) => `${namespace}:${k}`));
     return held2.filter((k) => names.has(k));
@@ -9500,96 +10371,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     const day = end.toLocaleDateString(locale, { day: "numeric", month: "short", ...year });
     return at - now > 31 * 864e5 ? day : `${day} ${time}`;
   }
-
-  // src/data/galaxy.ts
-  var KNOWN = ["vacation", "banned", "longinactive", "inactive", "noob", "strong", "honorableTarget", "outlaw", "admin", "active"];
-  var int = (text) => {
-    const digits = (text ?? "").replace(/[^\d]/g, "");
-    return digits ? Number(digits) : null;
-  };
-  function readDebris(container) {
-    const items = [...container?.querySelectorAll(".debris-content") ?? []];
-    if (!items.length) return null;
-    const [metal, crystal, deuterium] = items.map((li) => int(li.textContent) ?? 0);
-    const d = { metal: metal ?? 0, crystal: crystal ?? 0, deuterium: deuterium ?? 0 };
-    return d.metal + d.crystal + d.deuterium > 0 ? d : null;
-  }
-  function statusesOf(cell) {
-    const found = /* @__PURE__ */ new Set();
-    for (const node of cell?.querySelectorAll('[class*="status_abbr_"]') ?? []) {
-      for (const cls of node.classList) {
-        const s = cls.replace("status_abbr_", "");
-        if (cls.startsWith("status_abbr_") && KNOWN.includes(s)) found.add(s);
-      }
-    }
-    if (found.size > 1) found.delete("active");
-    return KNOWN.filter((s) => found.has(s));
-  }
-  function readActivity(cell) {
-    const a = cell?.querySelector(".activity");
-    if (!a) return null;
-    if (a.classList.contains("minute15")) return "*";
-    const min = int(a.textContent);
-    return min !== null && min > 0 ? min : null;
-  }
-  function rowSystem(row3, position) {
-    const own2 = (g, s, p) => g && s && Number(p) === position ? `${Number(g)}:${Number(s)}` : null;
-    const tip = /\[(\d+):(\d+):(\d+)\]/.exec(row3.querySelector(".galaxyTooltip h1")?.textContent ?? "");
-    const byTip = tip && own2(tip[1], tip[2], tip[3]);
-    if (byTip) return byTip;
-    for (const e of row3.querySelectorAll('[onclick*="system"], [onclick*="sendShips("], a[href*="system="]')) {
-      const text = e.getAttribute("onclick") ?? "";
-      const ship = /sendShips\(\s*\d+,\s*(\d+),\s*(\d+),\s*(\d+)/.exec(text);
-      const field = (k) => new RegExp(`['"]?${k}['"]?\\s*:\\s*['"]?(\\d+)`).exec(text)?.[1];
-      const query = new URLSearchParams((e.getAttribute("href") ?? "").split("?")[1] ?? "");
-      const found = (ship && own2(ship[1], ship[2], ship[3])) ?? own2(field("galaxy"), field("system"), field("position")) ?? own2(query.get("galaxy") ?? "", query.get("system") ?? "", query.get("position") ?? "");
-      if (found) return found;
-    }
-    return null;
-  }
-  function tableSystem(doc) {
-    let system = null;
-    for (const row3 of doc.querySelectorAll("#galaxyContent .galaxyRow.ctContentRow")) {
-      const position = int(row3.querySelector(".cellPosition")?.textContent);
-      const one = position ? rowSystem(row3, position) : null;
-      if (one && system && one !== system) return null;
-      system ?? (system = one);
-    }
-    return system;
-  }
-  function readGalaxy(doc) {
-    const content = doc.getElementById("galaxyContent");
-    if (!content) return null;
-    const table = tableSystem(doc)?.split(":").map(Number);
-    const galaxy = table?.[0] ?? int(doc.getElementById("galaxy_input")?.value);
-    const system = table?.[1] ?? int(doc.getElementById("system_input")?.value);
-    if (!galaxy || !system) return null;
-    const rows = [];
-    for (const row3 of content.querySelectorAll(".galaxyRow.ctContentRow")) {
-      const position = int(row3.querySelector(".cellPosition")?.textContent);
-      if (!position) continue;
-      const nameCell = row3.querySelector(".cellPlayerName");
-      const playerSpan = nameCell?.querySelector(".playerName");
-      const rel = playerSpan?.getAttribute("rel") ?? "";
-      const playerName = playerSpan ? [...playerSpan.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim() : "";
-      rows.push({
-        position,
-        row: row3,
-        planetId: int(row3.querySelector("[data-planet-id]")?.getAttribute("data-planet-id")),
-        planetName: row3.querySelector(".cellPlanetName")?.textContent?.trim() ?? "",
-        moonId: int(row3.querySelector("[data-moon-id]")?.getAttribute("data-moon-id")),
-        playerId: rel.startsWith("player") ? int(rel) : null,
-        playerName,
-        statuses: statusesOf(nameCell ?? null),
-        rank: int(nameCell?.querySelector(".rank a")?.textContent),
-        alliance: [...row3.querySelector(".cellAlliance > span")?.childNodes ?? []].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(),
-        debris: readDebris(row3.querySelector(".cellDebris")),
-        activity: { planet: readActivity(row3.querySelector(".cellPlanet")), moon: readActivity(row3.querySelector(".cellMoon")) }
-      });
-    }
-    return { proven: !!table, galaxy, system, rows, deepDebris: readDebris(doc.getElementById("expeditionDebrisSlotDebrisContainer")) };
-  }
-  var debrisTotal = (d) => d.metal + d.crystal + d.deuterium;
 
   // src/data/player-api.ts
   var PLAYER_SCORES_KEY = "galaxy.players";
@@ -10842,7 +11623,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   var VIEW_KEY = "marks.view";
   var BIG_DEBRIS_KEY = "galaxy.bigDebris";
   var BIG_DEBRIS = 1e6;
-  var HOUR2 = 36e5;
+  var HOUR3 = 36e5;
   var SORTS2 = ["fleet", "check", "name", "rank"];
   var last = null;
   var ptreOpen = null;
@@ -11523,7 +12304,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     a.href = fleetHref(coords, type);
     a.title = t(type === 1 ? "marks.fleetPlanet" : "marks.fleetMoon", { coords });
     a.append(icon(doc, type === 1 ? "planet" : "moon", 12));
-    if (!seen3 || seen3.ptre || value === "?" || now - seen3.at > HOUR2) {
+    if (!seen3 || seen3.ptre || value === "?" || now - seen3.at > HOUR3) {
       a.classList.add("unknown");
       a.append(doc.createTextNode("?"));
     } else {
@@ -11536,7 +12317,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     if (!seen3) return el(doc, "span", "age none", "—");
     const ms = now - seen3.at;
     const { n, unit } = ageParts(ms);
-    const el4 = el(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
+    const el4 = el(doc, "span", `age ${ms < HOUR3 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
     el4.title = `${new Date(seen3.at).toLocaleString(locale)}${seen3.ptre ? " · PTRE" : seen3.ostats ? " · OStats" : ""}`;
     return el4;
   }
@@ -11863,7 +12644,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   }
   function askHours(o, id) {
     const key2 = `${id}|${hoursScope}`;
-    if (hoursAnswers.has(key2)) return;
+    const had = hoursAnswers.get(key2);
+    if (had === "loading" || had?.hours) return;
     hoursAnswers.set(key2, "loading");
     void osyncHours({ guard: o.guard, store: o.store, host: o.doc.location.host }, id, hoursScope).catch(() => ({ hours: null, message: "net" })).then((r) => {
       hoursAnswers.set(key2, r);
@@ -12052,6 +12834,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   // src/modules/galaxy/index.ts
   var TARGETS_KEY = "galaxy.targets";
   var ptreSent = /* @__PURE__ */ new WeakMap();
+  var ostatsSent = /* @__PURE__ */ new WeakMap();
   var highlight = "";
   function highlightPosition(coords) {
     highlight = coords;
@@ -12154,6 +12937,15 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const next = recordSystem(o.store.get(POSITIONS_KEY, {}), s.galaxy, s.system, rows, keep, at);
     if (next) o.store.set(POSITIONS_KEY, next);
     sendToPtre(o, s, marks, recent, cards);
+    sendToOstats(o, s, at);
+  }
+  function sendToOstats(o, s, at) {
+    const first2 = s.rows[0]?.row;
+    if (!o.ostats || !first2 || !osyncGalaxyOn(o.store)) return;
+    const sig = JSON.stringify([s.galaxy, s.system, s.rows.map((r) => [r.position, r.playerId, r.planetId, r.moonId, r.activity, r.statuses, r.alliance, r.debris])]);
+    if (ostatsSent.get(first2) === sig) return;
+    ostatsSent.set(first2, sig);
+    void osyncSendGalaxy(o.ostats, s, o.ownPlanetIds, at).catch(() => void 0);
   }
   function sendToPtre(o, s, marks, recent, cards) {
     const first2 = s.rows[0]?.row;
@@ -13520,7 +14312,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
     if (isTrue(hasBought) && (gotItem === void 0 || isTrue(gotItem))) return false;
     return null;
   }
-  var sessionKey2 = (store) => `${store.namespace}:importexport.read`;
+  var sessionKey3 = (store) => `${store.namespace}:importexport.read`;
   var triedKey = (store) => `${store.namespace}:importexport.tried`;
   var IMPORT_EXPORT_REREAD_MS = 10 * 6e4;
   async function fetchImportExport(deps, reason) {
@@ -13541,15 +14333,15 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
     const stored = deps.store.get(IMPORT_EXPORT_KEY, null);
     const now = (deps.now ?? Date.now)();
     const tried = Number(deps.session.getItem(triedKey(deps.store))) || 0;
-    const readThisSession = deps.session.getItem(sessionKey2(deps.store)) === "1";
+    const readThisSession = deps.session.getItem(sessionKey3(deps.store)) === "1";
     const renewed = stored?.available === false && now - Math.max(stored.at, tried) >= IMPORT_EXPORT_REREAD_MS;
     if (readThisSession && !renewed) return stored;
-    deps.session.setItem(sessionKey2(deps.store), "1");
+    deps.session.setItem(sessionKey3(deps.store), "1");
     deps.session.setItem(triedKey(deps.store), String(now));
     return fetchImportExport(deps, "page-load");
   }
   function forgetImportExportRead(store, session) {
-    session.setItem(sessionKey2(store), "0");
+    session.setItem(sessionKey3(store), "0");
   }
 
   // src/modules/merchant/index.ts
@@ -13882,85 +14674,6 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
     };
     read();
     onPageChange(doc, 100, read);
-  }
-
-  // src/data/bonuses.ts
-  var SPECIES_BONUSES_PATH = "/game/index.php?page=componentOnly&component=externaldataexport&action=speciesBonuses&asJson=1";
-  var LF_BONUS_KEY = "lf.bonuses";
-  var ITEMS_KEY = "items.active";
-  var EXPEDITION_ITEMS = {
-    "83e5d5b5e3e6ba16eb73edd6731a25ed1feff8a1": 0.1,
-    f2f1bf68ded681adf6b45b24a8084b3861a5ce94: 0.15,
-    d831a85f8f53defc3e51b7551401b21fb98c28ad: 0.2,
-    fd38bf4fa0e07377c2a18556424eee14a6700654: 0.25,
-    "7e05baae79bde905f5b2c89bb881d7ff04e8fa73": 0.3,
-    "23c859c9f8b4ea7c562719ac829bfc9799250b33": 0.35,
-    a5ab323cadd8c172957451f8ddd9950f1c101966: 0.4,
-    "6c482898a61fa9ad20e9ce330975f07aa1f76520": 0.15,
-    "335efdb763687e956dfe6a330ceddd32f174d753": 0.2,
-    "75154767d49fc6867c9d7465a095371993377c88": 0.25,
-    b9d9a0d57544363a4ac5531fa01f4b0b17256e24: 0.3,
-    edd5cb7bfed46a64d4351fa6f4ef2076dc305e10: 0.35,
-    "505fa6275e34b816d5059e26632dcaa8c18bde9a": 0.4,
-    "586b20cfd60ef85c6670b62435ca2f44f1071bd8": 0.1,
-    e4b33192361f45f4c61691844d0e8ec95fa5a231: 0.15,
-    "03ece11ef535f5ef49b203ff50a0466fda5a76e2": 0.2,
-    "0049d2538081bea1dc5264a2899a194fe79107f1": 0.25,
-    "5e42748915b5cab0ca7fd8e58e842ae9abb12745": 0.3,
-    "2466f93d624ef96ffcc9e36f8c953699f525a5eb": 0.35,
-    "3876b353a7f99b28520a82df01cd86c31b4cbfe0": 0.4,
-    be998009fff22d7eea987cf974a25cacc06d330c: 0.1,
-    "93eab867affae30157fc660899d9eac7d3b4f971": 0.15,
-    "01c49a959ed989bd1b86abf0526f91ac0b716bfe": 0.2,
-    "4cfd5bef27f891a1608b0d1e595cf8bf8cb144c0": 0.25,
-    "9c069cb845b9225f9bb191f15d4f6abb0e7e144e": 0.3,
-    "1b709fc34003e171528ec345430cbb2e3aa090e5": 0.35,
-    b0f6477d68c9683170cb8d32be2df1177669c5a0: 0.4
-  };
-  function parseSpeciesBonuses(json3, at) {
-    const data = (json3 ?? {}).data;
-    if (!data?.expedition || typeof data.expedition !== "object") return null;
-    const num5 = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
-    const value = num5(data.expedition.ResultBooster?.totalBonus?.ResultBooster);
-    const ships = {};
-    for (const [id, b] of Object.entries(data.ships ?? {})) {
-      if (Number(id) < 200 || Number(id) > 299) continue;
-      const tb = b?.totalBonus ?? {};
-      ships[id] = { weapon: num5(tb.weapon), shield: num5(tb.shield), armor: num5(tb.armor), cargo: num5(tb.cargo), speed: num5(tb.speed), fuel: num5(tb.fuel) };
-    }
-    const classBooster = {};
-    for (const cls of [1, 2, 3]) classBooster[cls] = num5(data.characterclasses?.[String(600 + cls)]?.totalBonus?.characterClass);
-    return { expedition: value > 0 ? value : 0, ships, classBooster, at };
-  }
-  var sessionKey3 = (store) => `${store.namespace}:lf.hydrated`;
-  async function fetchLfBonuses(deps, reason, now = Date.now()) {
-    const response = await deps.guard.request(SPECIES_BONUSES_PATH, reason);
-    const text = await response.text();
-    let json3;
-    try {
-      json3 = JSON.parse(text);
-    } catch {
-      throw new Error(`speciesBonuses: not JSON (${text.slice(0, 40).trim()})`);
-    }
-    const bonuses = parseSpeciesBonuses(json3, now);
-    if (!bonuses) throw new Error("speciesBonuses: no expedition data in the answer");
-    deps.store.set(LF_BONUS_KEY, bonuses);
-    return bonuses;
-  }
-  async function hydrateLfOncePerSession(deps) {
-    const stored = deps.store.get(LF_BONUS_KEY, null);
-    if (stored && deps.session.getItem(sessionKey3(deps.store)) === "1") return stored;
-    deps.session.setItem(sessionKey3(deps.store), "1");
-    return fetchLfBonuses(deps, "page-load");
-  }
-  function readActiveItems(doc, now = Date.now()) {
-    const bar = doc.getElementById("buffBar");
-    if (!bar) return null;
-    const uuids = Array.from(bar.querySelectorAll("[data-uuid]")).map((e) => e.dataset.uuid ?? "").filter((u) => /^[0-9a-f]{40}$/.test(u));
-    return { uuids: [...new Set(uuids)], at: now };
-  }
-  function expeditionItemBoost(items) {
-    return (items?.uuids ?? []).reduce((sum, u) => sum + (EXPEDITION_ITEMS[u] ?? 0), 0);
   }
 
   // src/engines/reminders.ts
@@ -15253,17 +15966,20 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
     const view2 = { ...DEFAULT_VIEW, ...o.store.get(VIEW_KEY2, {}) };
     if (!COLS.includes(view2.sort)) view2.sort = "loot";
     view2.cols = columnOrder(view2.cols);
-    const prefs = [o.store.get(SPY_SHARED_KEY, true), o.store.get(SIM_KEY, "osims"), [...expanded], sendTarget(o.store, o.spy), [...ptreState], Object.keys(o.store.get(PTRE_SENT_KEY, {})).length, Object.keys(o.store.get(OSYNC_SENT_KEY, {})).length, o.store.get(SPY_HIGHLIGHT_KEY, null)];
+    const prefs = [o.store.get(SPY_SHARED_KEY, true), o.store.get(SIM_KEY, "osims"), [...expanded], sendTarget(o.store, o.spy), o.store.get(SPY_HIGHLIGHT_KEY, null)];
     const raids = [...raidsByPlace(o.store.get(EVENTS_KEY, null)?.list ?? [], o.now?.() ?? Date.now())];
     const sig = JSON.stringify([Object.values(board).map((e) => e.id), view2, prefs, raids, Math.floor((o.now?.() ?? Date.now()) / 6e4)]);
-    if (old && old.dataset.sig === sig && old.nextElementSibling === anchor) return;
+    const sent = sentCount(o.store);
+    if (old && old.dataset.sig === sig && old.dataset.sent === sent && old.nextElementSibling === anchor) return;
     const focus = doc.activeElement?.closest(`#${SPY_PANEL_ID}`) ? doc.activeElement.dataset.focus : void 0;
     const panel2 = renderPanel(o, board, view2);
     panel2.dataset.sig = sig;
+    panel2.dataset.sent = sent;
     if (old) old.remove();
     anchor.before(panel2);
     if (focus) panel2.querySelector(`[data-focus="${focus}"]`)?.focus();
   }
+  var sentCount = (store) => [PTRE_SENT_KEY, OSYNC_SENT_KEY].map((k) => Object.keys(store.get(k, {})).length).join();
   function renderPanel(o, board, view2) {
     const { doc, store, t, locale, spy } = o;
     const now = o.now?.() ?? Date.now();
@@ -15292,6 +16008,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
       return b;
     };
     const ships = store.get(SHIPS_INFO_KEY, {});
+    const sentMarks = {};
     const clockAt = (at) => {
       const d = new Date(at);
       const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -15425,6 +16142,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
     const list = el4("div", "fut-sp-list");
     list.setAttribute("role", "rowgroup");
     rows.forEach((r, index) => {
+      var _a;
       const e = r.entry;
       const [g, s, p] = e.coords.split(":");
       const raid = raids.get(`${e.coords}|${e.moon ? "m" : "p"}`);
@@ -15532,14 +16250,26 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
       const send2 = sendTo === "ptre" && e.apiKey && spy.ptre ? { id: e.apiKey, sentKey: PTRE_SENT_KEY, go: () => spy.ptre(e.apiKey), p: "ptre" } : sendTo === "ostats" && e.id && spy.ostats ? { id: e.id, sentKey: OSYNC_SENT_KEY, go: () => spy.ostats(e), p: "osync" } : null;
       if (send2) {
         const stateKey = `${sendTo}:${send2.id}`;
-        const sent = store.get(send2.sentKey, {})[send2.id];
-        const state = ptreState.get(stateKey);
-        const label = state?.busy ? t(`${send2.p}.saving`) : state?.error ? t(`${send2.p}.saveFailed`, { message: state.error }) : sent ? t(`${send2.p}.saved`) : t(`${send2.p}.save`);
-        const b = iconButton3(`fut-sp-ptre${sent && !state?.error ? " ok" : ""}${state?.error ? " bad" : ""}`, sent && !state?.error ? "check" : "upload", label, () => {
+        const focusKey = `ptre-${e.id}`;
+        const paint = (b2, sent) => {
+          const state = ptreState.get(stateKey);
+          const done = sent && !state?.error;
+          const label = state?.busy ? t(`${send2.p}.saving`) : state?.error ? t(`${send2.p}.saveFailed`, { message: state.error }) : sent ? t(`${send2.p}.saved`) : t(`${send2.p}.save`);
+          b2.classList.toggle("ok", done);
+          b2.classList.toggle("bad", !!state?.error);
+          b2.title = label;
+          b2.setAttribute("aria-label", label);
+          b2.replaceChildren(icon(doc, done ? "check" : "upload", 16));
+          if (state?.busy) b2.setAttribute("aria-busy", "true");
+          else b2.removeAttribute("aria-busy");
+        };
+        const isSent = () => !!store.get(send2.sentKey, {})[send2.id];
+        const b = iconButton3("fut-sp-ptre", "upload", "", () => {
           if (ptreState.get(stateKey)?.busy) return;
           ptreState.set(stateKey, { busy: true, error: "" });
-          mountSpyPanel(o);
-          void send2.go().then((r2) => {
+          const answer = send2.go();
+          paint(b, isSent());
+          void answer.then((r2) => {
             if (r2.ok) {
               ptreState.delete(stateKey);
               if (sendTo === "ptre") {
@@ -15547,11 +16277,15 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
                 store.set(PTRE_SENT_KEY, Object.fromEntries(Object.entries(all3).sort((a, b2) => a[1] - b2[1]).slice(-PTRE_SENT_MAX)));
               }
             } else ptreState.set(stateKey, { busy: false, error: r2.message === "no-key" ? t("ptre.noKey") : r2.message === "no-token" ? t("osync.noToken") : r2.message === "server" ? t("ptre.noServer") : r2.message || "?" });
-            mountSpyPanel(o);
+            const panel3 = doc.getElementById(SPY_PANEL_ID);
+            const now2 = [...panel3?.querySelectorAll(".fut-sp-ptre") ?? []].find((x) => x.dataset.focus === focusKey);
+            if (!panel3 || !now2) return;
+            paint(now2, isSent());
+            panel3.dataset.sent = sentCount(store);
           });
         });
-        b.dataset.focus = `ptre-${e.id}`;
-        if (state?.busy) b.setAttribute("aria-busy", "true");
+        paint(b, !!(sentMarks[_a = send2.sentKey] ?? (sentMarks[_a] = store.get(send2.sentKey, {})))[send2.id]);
+        b.dataset.focus = focusKey;
         acts.append(b);
       }
       acts.append(iconButton3("fut-sp-del", "trash", t(e.shared ? "spy.removeShared" : "spy.remove"), () => {
@@ -15561,10 +16295,10 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
         store.set(SPY_BOARD_KEY, b);
         deleteReportInGame(doc, e.id);
         expanded.delete(e.id);
-        const near = rows[index + 1] ?? rows[index - 1];
+        const near2 = rows[index + 1] ?? rows[index - 1];
         mountSpyPanel(o);
         const panel3 = doc.getElementById(SPY_PANEL_ID);
-        (panel3?.querySelector(near ? `[data-focus="del-${near.entry.id}"]` : '[data-focus="title"]') ?? panel3?.querySelector('[data-focus="title"]'))?.focus();
+        (panel3?.querySelector(near2 ? `[data-focus="del-${near2.entry.id}"]` : '[data-focus="title"]') ?? panel3?.querySelector('[data-focus="title"]'))?.focus();
       }));
       acts.lastElementChild.setAttribute("data-focus", `del-${e.id}`);
       const n = el4("div", "fut-sp-c fut-sp-n", String(index + 1));
@@ -15729,9 +16463,9 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   var FOREIGN_MS = 3 * 864e5;
   var FOREIGN_CHECK_MS = 4e3;
   var FOREIGN_NAME = /ogame-?tracker|ogt[-_]|ogk[-_]|ogi[-_]|ogl[-_]|oginfinity|ogame-?infinity/i;
-  function foreignTool(msg) {
+  function foreignTool(msg, mine = '[class*="fut-"]') {
     for (const el4 of Array.from(msg.querySelectorAll("*"))) {
-      const ours2 = el4.closest('[class*="fut-"]');
+      const ours2 = el4.closest(mine);
       if (ours2 && ours2 !== msg && msg.contains(ours2)) continue;
       if (el4.shadowRoot) return true;
       if (Array.from(el4.attributes).some((a) => a.name.startsWith("data-v-"))) return true;
@@ -16330,6 +17064,2128 @@ ${key2}`;
     return redraw;
   }
 
+  // src/data/orion.ts
+  var isOrionPage = (doc) => /component=orion\b/.test(doc.location?.search ?? "") || !!doc.querySelector("#orioncomponent");
+  var parseNumber = (text) => parseInt(String(text ?? "").replace(/[^\d]/g, ""), 10) || 0;
+  var clean2 = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
+  var coordsText = (text) => /\d+:\d+:\d+/.exec(String(text ?? ""))?.[0] ?? "";
+  function durationHours(text) {
+    const part = (re) => parseInt(re.exec(String(text ?? ""))?.[1] ?? "0", 10);
+    return part(/(\d+)\s*[dg]\b/) * 24 + part(/(\d+)\s*[ho]\b/) + part(/(\d+)\s*m\b/) / 60 + part(/(\d+)\s*s\b/) / 3600;
+  }
+  function parseGameDate(text) {
+    const m = /(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(text ?? ""));
+    return m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] ?? 0)).getTime() : 0;
+  }
+  function scriptValue(doc, ...res) {
+    for (const s of Array.from(doc.querySelectorAll("#orionContent script, #orioncomponent script, #orionMission script"))) {
+      for (const re of res) {
+        const m = re.exec(s.textContent ?? "");
+        if (m) return m[1];
+      }
+    }
+    return null;
+  }
+  function lithiumPerHour(doc, win2) {
+    const value = Number(win2?.lithiumProduction);
+    if (value > 0) return value;
+    return Number(scriptValue(doc, /lithiumProduction\s*=\s*([\d.]+)/, /lithiumPerHour\s*:\s*([\d.]+)/)) || 0;
+  }
+  function lithiumNow(doc) {
+    const el4 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
+    if (!el4) return null;
+    return parseNumber(el4.textContent) || Math.floor(Number(el4.getAttribute("data-value")) || 0);
+  }
+  function depletionHours(doc) {
+    const v = scriptValue(doc, /lithiumDepletionSeconds\s*=\s*(\d+)/, /depletionSeconds\s*:\s*(\d+)/);
+    return v !== null && Number(v) > 0 ? Number(v) / 3600 : Infinity;
+  }
+  function storageCap(doc) {
+    const v = Number(scriptValue(doc, /lithiumStorageCapacity\s*=\s*(\d+)/, /lithiumStorageCapacity\s*:\s*(\d+)/));
+    return v > 0 ? v : Infinity;
+  }
+  function scanCost(doc) {
+    const el4 = doc.querySelector("#scanCostValue");
+    return el4 ? parseNumber(el4.getAttribute("data-tooltip-title")) || parseNumber(el4.textContent) : 0;
+  }
+  var isLithium = (line) => !!line.querySelector("lithium-icon") || /^\s*lit(h)?i/i.test(line.querySelector(".rewardName")?.textContent ?? "");
+  var KNOWN_WORDS = {
+    artifacts: ["Manufatti", "Artefacts", "Artifacts", "Artefakte", "Artefactos", "Artefakty"],
+    experience: ["Esperienza delle Forme di vita", "Lifeform Experience", "Lifeform experience", "Lebensform-Erfahrung", "Expérience des formes de vie"]
+  };
+  function rewardWords(win2) {
+    const loca = win2?.scannerLoca ?? {};
+    return {
+      artifacts: [loca.LOCA_ALL_LIFEFORM_ARTIFACTS, ...KNOWN_WORDS.artifacts].filter((w) => !!w),
+      experience: [loca.LOCA_ORION_REWARD_TYPE_SPECIES_EXPERIENCE, ...KNOWN_WORDS.experience].filter((w) => !!w)
+    };
+  }
+  function parseSpan(text) {
+    const [a, b] = String(text ?? "").replace(/\u00a0/g, " ").split(/\s*[–—-]\s*/);
+    const min = parseNumber(a);
+    return { min, max: b === void 0 ? min : parseNumber(b) || min };
+  }
+  var kindOf = (line, name, words) => {
+    const icon2 = line.querySelector('technology-icon, [class*="artifact" i], [class*="experience" i]');
+    if (icon2?.classList.contains("randomShips")) return "ships";
+    const n = name.toLowerCase();
+    if (words.artifacts.some((w) => w.toLowerCase() === n) || /artifact/i.test(icon2?.className ?? "")) return "artifacts";
+    if (words.experience.some((w) => w.toLowerCase() === n) || /experience/i.test(icon2?.className ?? "")) return "experience";
+    return null;
+  };
+  function readRewards(box, selector, words = KNOWN_WORDS) {
+    const r = { metal: 0, crystal: 0, deuterium: 0, lithium: 0, other: [] };
+    const rest = [];
+    for (const line of Array.from(box.querySelectorAll(selector))) {
+      if (line.classList.contains("rewardLineEmpty")) continue;
+      const icon2 = line.querySelector("resource-icon");
+      const type = icon2 ? ["metal", "crystal", "deuterium"].find((k) => icon2.classList.contains(k)) : void 0;
+      const amount = clean2(line.querySelector(".rewardAmount")?.textContent);
+      const name = clean2(line.querySelector(".rewardName")?.textContent);
+      if (type) r[type] += parseNumber(amount);
+      else if (isLithium(line)) r.lithium += parseNumber(amount);
+      else {
+        const text = clean2(`${name} ${amount}`) || clean2(line.textContent);
+        if (text) r.other.push(text);
+        const kind = kindOf(line, name, words);
+        if (kind) {
+          const span = parseSpan(line.querySelector(".rewardAmount")?.textContent);
+          r[kind] = { min: (r[kind]?.min ?? 0) + span.min, max: (r[kind]?.max ?? 0) + span.max };
+        } else if (text) rest.push(text);
+      }
+    }
+    if (r.ships || r.artifacts || r.experience) r.rest = rest;
+    return r;
+  }
+  function isCombat(type, win2) {
+    const words = [win2?.scannerLoca?.LOCA_ALL_COMBAT, "Battaglia", "Combat", "Kampf", "Combate", "Walka"].filter(Boolean).map((w) => w.toLowerCase());
+    const t = clean2(type).toLowerCase();
+    return !!t && words.some((w) => t.split(/\s*\/\s*/).includes(w));
+  }
+  function modeOf(card) {
+    for (const el4 of Array.from(card.querySelectorAll("span, div"))) {
+      const t = clean2(el4.textContent);
+      if ((t === "PvP" || t === "PvE") && !el4.children.length) return t;
+    }
+    return "";
+  }
+  var SCAN_CARD = ".scannerResultCard";
+  function readScanCard(card, words) {
+    const row3 = card.querySelector(".scannerResultRow:not(.header)");
+    const cells = row3 ? Array.from(row3.querySelectorAll(":scope > .cell")) : [];
+    const costCell = cells.find((c) => c.querySelector("lithium-icon"));
+    return {
+      coords: coordsText(row3?.querySelector("a")?.textContent),
+      name: clean2(card.querySelector(".scannerResultName")?.textContent),
+      cost: parseNumber(costCell?.getAttribute("data-tooltip-title") || costCell?.getAttribute("title")),
+      rewards: readRewards(card, ".scannerResultRewardsList .rewardLine", words),
+      hours: durationHours(cells[2]?.textContent),
+      waves: parseNumber(cells[3]?.textContent),
+      level: parseNumber(cells[0]?.textContent),
+      stars: card.querySelectorAll('img[src*="star"]').length,
+      mode: modeOf(card),
+      type: clean2(cells[5]?.textContent)
+    };
+  }
+  var MISSION_CARD = ".anomalyMission";
+  function readMissionCard(card, words) {
+    const labels2 = card.querySelectorAll(".missionRouteLabels .routeLabelCell");
+    const coords = coordsText(labels2[labels2.length === 1 ? 0 : 1]?.querySelector(".nodeCoords")?.textContent) || coordsText(card.querySelector(".missionDetailsTable .cell:nth-child(3) span:last-child")?.textContent);
+    const [incoming, total2] = (/(\d+)\s*\/\s*(\d+)/.exec(clean2(card.querySelector(".nodeWave")?.textContent)) ?? []).slice(1).map(Number);
+    const tags = Array.from(card.querySelectorAll(".missionDetailsSubtitle .titleTypeIcon")).map((x) => clean2(x.textContent));
+    return {
+      id: card.getAttribute("data-space-object-id") ?? "",
+      name: clean2(card.querySelector(".missionNameText")?.textContent) || clean2(card.querySelector(".missionNameCompact")?.textContent) || coords,
+      coords,
+      // Under way the cost is on the collect button; a completed mission writes it under its rewards
+      // (.missionCompletedCost, "Costi in Litio: 37.166.059", s284-it 2026-12-09) and its button has none.
+      cost: parseNumber((card.querySelector(".collectRewards .btnSub")?.textContent ?? "").split(":").pop()) || parseNumber((card.querySelector(".missionCompletedCost")?.textContent ?? "").split(":").pop()),
+      rewards: readRewards(card, ".rewardsCell .rewardLine", words),
+      totalCost: (() => {
+        const cell = Array.from(card.querySelectorAll(".missionDetailsTable .cell")).find((c) => c.querySelector("lithium-icon"));
+        return parseNumber(cell?.querySelector("[data-tooltip-title]")?.getAttribute("data-tooltip-title") || cell?.getAttribute("data-tooltip-title")) || parseNumber(cell?.textContent);
+      })(),
+      possible: readRewards(card, ".possibleRewardsCell .rewardLine", words),
+      incoming: incoming || 0,
+      total: total2 || 0,
+      seconds: Number(card.querySelector('[id^="despawn_"]')?.getAttribute("data-seconds")) || 0,
+      level: parseNumber(card.querySelector(".missionLevel")?.textContent),
+      stars: card.querySelectorAll(".missionDifficultyStars img").length,
+      mode: tags[0] || (card.classList.contains("pvp") ? "PvP" : card.classList.contains("pve") ? "PvE" : ""),
+      kind: tags.slice(1).join(" / "),
+      spawnedAt: parseGameDate(card.querySelector(".spawnedCell")?.textContent)
+    };
+  }
+  var COLLECT_DIALOG = ".orionCollectRewards";
+  function readCollectDialog(dialog) {
+    const rows = Array.from(dialog.querySelectorAll(dialog.querySelector(".collectWaveRow.affordable") ? ".collectWaveRow.affordable" : ".collectWaveRow"));
+    const rewards = dialog.querySelector(".collectWaveRow.affordable .cwRewards .rewardLine") ? readRewards(dialog, ".collectWaveRow.affordable .cwRewards .rewardLine") : readRewards(dialog, ".collectSummaryRewards .rewardLine");
+    const cost = parseNumber(dialog.querySelector(".collectTotalValue")?.textContent) || rows.reduce((s, r) => s + parseNumber((r.querySelector(".cwCost")?.textContent ?? "").split(":").pop()), 0);
+    return {
+      id: dialog.getAttribute("data-space-object-id") ?? "",
+      waves: rows.map((r) => parseNumber(r.querySelector(".cwWave")?.textContent)).filter(Boolean),
+      rewards,
+      cost
+    };
+  }
+  function readCollectRow(row3) {
+    return {
+      cost: parseNumber((row3.querySelector(".cwCost")?.textContent ?? "").split(":").pop()),
+      rewards: readRewards(row3, ".cwRewards .rewardLine"),
+      payable: row3.classList.contains("affordable")
+    };
+  }
+  var isDisabled = (el4) => !!(el4.disabled || el4.classList.contains("disabled") || el4.getAttribute("aria-disabled") === "true");
+  var WAVE_SIM = ".waveSimButton";
+  var WAVE_API = ".waveApiButton";
+  function readWaveFleet(apiButton2) {
+    const tip = apiButton2.getAttribute("data-tooltip-title") ?? apiButton2.getAttribute("title") ?? "";
+    const raw = /value='([^']*)'/.exec(tip)?.[1] ?? /value="([^"]*)"/.exec(tip)?.[1];
+    if (!raw) return null;
+    try {
+      const decoded = raw.replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+      const data = JSON.parse(decoded);
+      return data && typeof data.coords === "string" ? data : null;
+    } catch {
+      return null;
+    }
+  }
+  function readMissionWaves(card) {
+    return Array.from(card.querySelectorAll(WAVE_API)).map((b) => readWaveFleet(b));
+  }
+
+  // src/modules/orion/insights.ts
+  var ID2 = "fut-orion-insights";
+  var CSS6 = `
+:host { --panel-w: 820px; }
+.t-best, .t-top { --t: var(--accent); } .t-good { --t: var(--ok); } .t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--muted)); } .t-poor { --t: var(--muted); }
+.how { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
+.how .kpi .value { font-size: 22px; line-height: 26px; }
+.two { display: grid; gap: 10px; }
+.scale { display: flex; gap: 2px; margin-bottom: 4px; }
+.scale i { display: grid; place-items: center; height: 20px; background: var(--t); color: var(--bg); font: normal var(--fut-t-display-weight, 600) 14px/20px var(--display); }
+.scale .t-top { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
+.scale .t-best { grid-auto-flow: column; justify-content: center; gap: 4px; } .scale .t-best::before { content: ""; width: 11px; height: 11px; background: currentColor; clip-path: ${STAR}; }
+.v.t-top .g { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
+.cuts { position: relative; height: 16px; font-size: 12px; color: var(--text-2); }
+.cuts span { position: absolute; transform: translateX(-50%); }
+.plot { position: relative; margin: 14px 6px 6px; }
+svg.trend { display: block; width: 100%; height: 72px; overflow: visible; }
+.dot { position: absolute; display: grid; place-items: center; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--k); }
+.dot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--k); box-shadow: 0 0 0 3px var(--bg); transition: transform 140ms ease-out; }
+.dot.many::before { width: 14px; height: 14px; }
+.dot.on::before { transform: scale(1.35); }
+.k-class { --k: var(--accent); } .k-item { --k: var(--ok); } .k-lab, .k-boost, .k-growth { --k: var(--link); } .k-scan, .k-none { --k: var(--muted); }
+.why { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; margin: 8px 0 0; padding: 0; list-style: none; }
+.why li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 3px 6px 3px 2px; border-top: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); }
+.why li.on { background: var(--raised); }
+.why .ic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--k); background: color-mix(in srgb, var(--k) 16%, transparent); }
+.why .tx { display: grid; min-width: 0; color: var(--text); } .why small { color: var(--muted); font-size: 12px; }
+.why .up { text-align: right; } .why .up b { display: block; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/18px var(--display); color: var(--text); }
+.why .up.plus b { color: var(--ok); } .why .up.minus b { color: var(--bad); }
+.more { justify-self: start; min-height: 32px; padding: 0 10px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: inherit; cursor: pointer; }
+:is(.dot, .more):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .dot::before { transition: none; } }
+.trend path { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+.what { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.what > span { margin-right: 4px; }
+.what button, .cols button { font: inherit; cursor: pointer; border: 0; color: var(--text-2); background: none; }
+.what button { height: 30px; padding: 0 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); }
+.what button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.row { display: grid; grid-template-columns: minmax(0, 1.5fr) 44px 112px minmax(0, 1fr) minmax(0, 1fr) 96px; align-items: center; gap: 4px 12px; min-height: 40px; padding: 4px 2px; border-top: 1px solid var(--line); }
+.row b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/18px var(--display); color: var(--t, var(--text)); }
+.row small { font-size: 12px; color: var(--muted); }
+.row .n { color: var(--text); overflow-wrap: anywhere; }
+.cols { border: 0; min-height: 30px; color: var(--muted); font-size: 12px; }
+.cols button { padding: 4px 0; text-align: left; color: var(--muted); }
+.cols button[aria-pressed="true"] { color: var(--accent); }
+.v { display: grid; gap: 3px; min-width: 0; }
+.v .g { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 6px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font: var(--fut-t-display-weight, 600) 13px/17px var(--display); }
+.v .bar { position: relative; height: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--line); overflow: hidden; }
+.v .bar i { position: absolute; inset: 0 auto 0 0; background: var(--t, var(--muted)); } .v .bar i + i { opacity: 0.45; }
+.pips { display: inline-flex; gap: 3px; margin-right: 8px; color: var(--muted); } .pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.5; } .pips i.on { background: currentColor; opacity: 1; }
+.pips.uncommon { color: var(--link); } .pips.rare, .pips.veryRare { color: var(--accent); }
+.lb { display: none; }
+@media (hover: hover) and (pointer: fine) { .what button:hover, .cols button:hover { color: var(--text); } .what button[aria-pressed="true"]:hover { color: var(--on-accent); } }
+:is(.what, .cols) button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@container (max-width: 640px) {
+  .how { grid-template-columns: 1fr 1fr; } .why { grid-template-columns: minmax(0, 1fr); }
+  .what button { height: 40px; }
+  .row { grid-template-columns: 1fr 1fr; padding: 10px 2px; }
+  .row .n { grid-column: 1 / -1; font-weight: 700; }
+  .row .v { align-content: start; }
+  .cols { grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px 18px; } .cols > span { display: none; } .cols button { min-height: 40px; }
+  .lb { display: inline; margin-right: 5px; }
+}
+`;
+  var onKey = null;
+  function closeInsights(doc) {
+    doc.getElementById(ID2)?.remove();
+    if (onKey) doc.removeEventListener("keydown", onKey);
+    onKey = null;
+  }
+  function openInsights(f, back) {
+    const { doc, t, locale, ratio } = f;
+    closeInsights(doc);
+    const h4 = (tag, cls = "", text) => el(doc, tag, cls, text);
+    const pct = (x2, digits = 0) => `+${x2.toLocaleString(locale, { style: "percent", maximumFractionDigits: digits })}`;
+    const host = h4("div");
+    host.id = ID2;
+    host.lang = locale;
+    const root = host.attachShadow({ mode: "open" });
+    const style = h4("style");
+    style.textContent = WINDOW_SHEET + CSS6;
+    const backdrop = h4("div", "backdrop");
+    const panel2 = h4("section", "panel");
+    panel2.setAttribute("role", "dialog");
+    panel2.setAttribute("aria-modal", "true");
+    panel2.setAttribute("aria-label", t("orion.in.title"));
+    backdrop.append(panel2);
+    root.append(style, backdrop);
+    const close = () => {
+      closeInsights(doc);
+      back?.();
+    };
+    onKey = (e) => {
+      if (e.key === "Escape") close();
+    };
+    doc.addEventListener("keydown", onKey);
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) close();
+    });
+    const head2 = h4("header", "head");
+    const titles = h4("div", "titles");
+    titles.append(h4("h2", "", t("orion.in.title")), h4("span", "sub", t("orion.in.sub", { n: f.rows.length })));
+    const x = h4("button", "close");
+    x.type = "button";
+    x.setAttribute("aria-label", t("dash.close"));
+    x.append(icon(doc, "close", 16));
+    x.addEventListener("click", close);
+    head2.append(titles, x);
+    const how = h4("div", "how");
+    const tile2 = (label, value, note) => {
+      const k = h4("div", "kpi");
+      k.append(h4("span", "label", label), h4("span", "value", value), h4("span", "note", note));
+      how.append(k);
+    };
+    const { pvp, pve } = f.parts;
+    const p = pvp ?? pve;
+    const ms = f.rows.flatMap((r) => r.m ? [r.m] : []);
+    tile2(t("orion.in.base"), BASE_YIELD.toLocaleString(locale), t("orion.unitX"));
+    tile2(t("orion.in.colType"), ms.length ? `×${Math.min(...ms)}–${Math.max(...ms)}` : "—", t("orion.in.typeNote"));
+    tile2(f.general ? t("orion.hc.howGeneral", { mode: pvp ? "PvP" : "PvE" }) : pvp ? "PvP" : "PvE", p ? `×${ratio(p.modeX)}` : "—", pvp && pve ? `PvE ×${ratio(pve.modeX)}` : "");
+    tile2(t("orion.in.bonus"), p ? pct(p.bonus) : "—", p && (p.item || p.lab) ? [[p.item, "orion.in.bonusItem"], [p.lab, "orion.hc.howLab"], [p.bonus - p.item - p.lab, "orion.in.bonusRest"]].flatMap(([v, k]) => Number(v) > 0.01 ? [`${pct(Number(v))} ${t(String(k))}`] : []).join(", ") : t("orion.hc.howAll"));
+    tile2(t("orion.in.waves"), pct(waveBonus(MAX_WAVES) - 1, 1), t("orion.wavesK", { n: MAX_WAVES }));
+    const share = (x2) => x2.toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
+    const causeText = ({ cause, from, to }) => {
+      if (cause === "class") return t(to === 2 ? "orion.ch.classOn" : from === 2 ? "orion.ch.classOff" : "orion.ch.class");
+      if (cause === "item") return t(!from ? "orion.ch.itemOn" : !to ? "orion.ch.itemOff" : "orion.ch.item", { v: pct(to || from), from: pct(from), to: pct(to) });
+      if (cause === "scan") return t("orion.ch.scan", { from, to });
+      return t(`orion.ch.${cause}`, { from: share(from), to: share(to) });
+    };
+    const two = h4("div", "two");
+    const gradeCard = h4("div", "card");
+    gradeCard.append(h4("h3", "", t("orion.in.grades")));
+    const cuts = f.grades.cuts;
+    if (cuts) {
+      const scale = h4("div", "scale");
+      for (const { g, tier, w } of GRADES) {
+        const i = h4("i", `t-${tier}`, g);
+        i.style.width = `${w}%`;
+        scale.append(i);
+      }
+      const marks = h4("div", "cuts");
+      for (const [v, beaten] of [[cuts.B, 0.3], [cuts.A, 0.7], [cuts.S, 0.9], [cuts["S+"], 0.95]]) {
+        const s = h4("span", "", `×${ratio(v)}`);
+        s.style.left = `${gradeSpot(beaten)}%`;
+        marks.append(s);
+      }
+      gradeCard.append(scale, marks);
+    } else gradeCard.append(h4("p", "hint", t("orion.in.gradesLearning", { n: f.grades.n })));
+    const trend = h4("div", "card");
+    trend.append(h4("h3", "", t("orion.in.trend")), h4("p", "hint", t("orion.in.trendSub")));
+    const pts = f.story.pvp ?? f.story.pve ?? [];
+    if (pts.length > 1) {
+      const ys = pts.map((q2) => q2[1]);
+      const [lo, hi, from, to] = [Math.min(...ys), Math.max(...ys), pts[0][0], pts.at(-1)[0]];
+      const px = (at) => ((at - from) / Math.max(1, to - from) * 100).toFixed(2);
+      const py = (u) => (44 - (u - lo) / Math.max(1e-9, hi - lo) * 40).toFixed(2);
+      const d = pts.map((q2, i) => i ? `H${px(q2[0])}V${py(q2[1])}` : `M0 ${py(q2[1])}`).join("");
+      const svg3 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg3.setAttribute("class", "trend");
+      svg3.setAttribute("viewBox", "0 0 100 48");
+      svg3.setAttribute("preserveAspectRatio", "none");
+      svg3.setAttribute("role", "img");
+      const day = (at) => new Date(at).toLocaleDateString(locale, { day: "numeric", month: "short" });
+      svg3.setAttribute("aria-label", `${day(from)} ×${ratio(ys[0] * 13)}, ${day(to)} ×${ratio(ys.at(-1) * 13)}`);
+      const path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", d);
+      svg3.append(path);
+      const ends = h4("div", "ends");
+      ends.append(h4("span", "", `${day(from)} · ×${ratio(ys[0] * 13)}`), h4("span", "", `${day(to)} · ×${ratio(ys.at(-1) * 13)}`));
+      const plot = h4("div", "plot");
+      plot.append(svg3);
+      trend.append(plot, ends);
+      const list = h4("ul", "why");
+      const all2 = [...f.changes].reverse();
+      const kindOf2 = (c) => c.causes.length ? c.causes[0].cause : "none";
+      const rows = all2.map((c) => {
+        const li = h4("li", `k-${kindOf2(c)}`);
+        const ic = h4("span", "ic");
+        ic.append(icon(doc, { class: "user", item: "up", lab: "sliders", boost: "alien", growth: "chart", scan: "target", none: "help" }[kindOf2(c)], 15));
+        const tx = h4("span", "tx");
+        const when = new Date(c.at).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+        tx.append(h4("span", "", c.causes.length ? c.causes.map(causeText).join(", ") : t("orion.ch.unknown")), h4("small", "", c.causes.length && !c.sure ? `${when} · ${t("orion.ch.guess")}` : when));
+        const up = h4("span", `up${c.from === null || c.to === null ? "" : c.to > c.from ? " plus" : " minus"}`);
+        if (c.from !== null && c.to !== null) up.append(h4("b", "", (c.to / c.from - 1).toLocaleString(locale, { style: "percent", maximumFractionDigits: 0, signDisplay: "always" })), h4("small", "", `×${ratio(c.from * 13)} → ×${ratio(c.to * 13)}`));
+        else up.append(h4("small", "", t("orion.ch.same")));
+        li.append(ic, tx, up);
+        return li;
+      });
+      const FIRST = 8;
+      list.append(...rows.slice(0, FIRST));
+      const showAll = () => {
+        list.append(...rows.slice(FIRST));
+        more?.remove();
+      };
+      const more = rows.length > FIRST ? h4("button", "more", t("orion.ch.more", { n: rows.length - FIRST })) : null;
+      if (more) {
+        more.type = "button";
+        more.addEventListener("click", showAll);
+      }
+      const dots = [];
+      all2.forEach((c, i) => {
+        if (c.to === null) return;
+        const [x2, y] = [Number(px(c.at)), Number(py(c.to))];
+        const near2 = dots.find((q2) => Math.abs(q2.x - x2) < 3);
+        if (near2) near2.of.push(i);
+        else dots.push({ x: x2, y, of: [i] });
+      });
+      for (const q2 of dots) {
+        const kinds = new Set(q2.of.map((i) => kindOf2(all2[i])));
+        const b = h4("button", `dot k-${kindOf2(all2[q2.of[0]])}${q2.of.length > 1 ? " many" : ""}${kinds.size > 1 ? " mixed" : ""}`);
+        b.type = "button";
+        b.style.left = `${q2.x}%`;
+        b.style.top = `${q2.y / 48 * 100}%`;
+        b.setAttribute("aria-label", q2.of.map((i) => rows[i].textContent).join(". "));
+        const light = (on2) => {
+          b.classList.toggle("on", on2);
+          for (const i of q2.of) rows[i].classList.toggle("on", on2);
+        };
+        for (const [ev, on2] of [["mouseenter", true], ["mouseleave", false], ["focus", true], ["blur", false]]) b.addEventListener(ev, () => light(on2));
+        b.addEventListener("click", () => {
+          if (q2.of.some((i) => i >= FIRST)) showAll();
+          light(true);
+          rows[q2.of[0]].scrollIntoView({ block: "nearest" });
+        });
+        for (const i of q2.of) for (const [ev, on2] of [["mouseenter", true], ["mouseleave", false]]) rows[i].addEventListener(ev, () => b.classList.toggle("on", on2));
+        plot.append(b);
+      }
+      if (rows.length) trend.append(list);
+      if (more) trend.append(more);
+    } else trend.append(h4("p", "hint", t("orion.in.trendNone")));
+    two.append(gradeCard, trend);
+    const table = h4("div", "card");
+    let amp = f.item ?? 0;
+    let by = "value";
+    const kOf = (k, mode) => {
+      const q2 = f.parts[mode];
+      return f.item === null || !q2 ? k : k * (1 + q2.bonus - q2.item + amp) / (1 + q2.bonus);
+    };
+    const draw = () => {
+      table.replaceChildren();
+      if (p && f.item === null) table.append(h4("p", "hint", t("orion.in.unread")));
+      else if (p) {
+        const what = h4("div", "what");
+        what.append(h4("span", "", t("orion.in.what")));
+        for (const a of [0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4]) {
+          const name = a ? pct(a) : t("orion.in.none");
+          const b = h4("button", "", a && a === f.item ? t("orion.in.active", { v: name }) : name);
+          b.type = "button";
+          b.setAttribute("aria-pressed", String(a === amp));
+          b.addEventListener("click", () => {
+            amp = a;
+            draw();
+            table.querySelector('.what [aria-pressed="true"]')?.focus();
+          });
+          what.append(b);
+        }
+        table.append(what);
+      }
+      const cols = h4("div", "row cols");
+      const sort = (id, label) => {
+        const b = h4("button", "", `${label}${by === id ? " ▾" : ""}`);
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(by === id));
+        b.addEventListener("click", () => {
+          by = id;
+          draw();
+          table.querySelector('.cols [aria-pressed="true"]')?.focus();
+        });
+        return b;
+      };
+      cols.append(h4("span", "", t("orion.in.colType")), sort("value", t("orion.in.colM")), sort("rarity", t("orion.in.colRarity")), h4("span", "", t("orion.in.colWaves", { mode: "PvE", n: MAX_WAVES })), h4("span", "", t("orion.in.colWaves", { mode: "PvP", n: MAX_WAVES })), sort("paid", t("orion.in.colPaid")));
+      table.append(cols);
+      const top = Math.max(1, ...f.rows.flatMap((r) => [r.pve ? kOf(r.pve, "pve") : 0, r.pvp ? kOf(r.pvp, "pvp") : 0])) * waveBonus(MAX_WAVES);
+      const cell = (k, mode) => {
+        const v = h4("span", "v");
+        const line = h4("span");
+        line.append(h4("small", "lb", mode === "pvp" ? "PvP" : "PvE"));
+        v.append(line);
+        if (!k) {
+          line.append(h4("small", "", t("orion.in.never")));
+          return v;
+        }
+        const now = kOf(k, mode);
+        const g = f.grades.of(now)?.grade;
+        if (g) {
+          v.classList.add(`t-${gradeTier(g)}`);
+          line.append(h4("span", "g", g));
+        }
+        line.append(h4("b", "", `×${ratio(now)}`), h4("small", "", ` → ${ratio(now * waveBonus(MAX_WAVES))}`));
+        const bar = h4("span", "bar");
+        const [one, ten] = [h4("i"), h4("i")];
+        one.style.width = `${now / top * 100}%`;
+        ten.style.left = one.style.width;
+        ten.style.width = `${now * (waveBonus(MAX_WAVES) - 1) / top * 100}%`;
+        bar.append(one, ten);
+        v.append(bar);
+        return v;
+      };
+      const rar = (r) => f.rarity.of(r.name);
+      const worth = (r) => r.m ?? 0;
+      const rows = [...f.rows].sort((a, b) => (by === "rarity" ? (rar(b)?.oneIn ?? 0) - (rar(a)?.oneIn ?? 0) : by === "paid" ? (b.paid?.n ?? 0) - (a.paid?.n ?? 0) : 0) || worth(b) - worth(a) || a.name.localeCompare(b.name, locale));
+      for (const r of rows) {
+        const row3 = h4("div", "row");
+        const m = h4("span");
+        m.append(h4("small", "lb", t("orion.in.colM")), h4("b", "", r.m ? String(r.m) : "—"));
+        const rare = h4("span");
+        const q2 = rar(r);
+        if (q2) {
+          const pips = h4("span", `pips ${q2.tier}`);
+          for (let i = 1; i <= 4; i++) pips.append(h4("i", i <= pipsOf(q2.tier) ? "on" : ""));
+          rare.append(pips, h4("b", "", `1/${q2.oneIn}`));
+          rare.title = `${t(`orion.rarity.${q2.tier}`)}: ${t("orion.hc.oneIn", { n: q2.oneIn })}`;
+        }
+        const paid = h4("span");
+        paid.append(h4("small", "lb", t("orion.in.colPaid")));
+        if (r.paid) paid.append(h4("b", "", `×${ratio(r.paid.k)}`), h4("small", "", ` · ${r.paid.n}`));
+        else paid.append(h4("small", "", "—"));
+        row3.append(h4("span", "n", r.name), m, rare, cell(r.pve, "pve"), cell(r.pvp, "pvp"), paid);
+        table.append(row3);
+      }
+      table.append(h4("p", "hint", t("orion.in.note")));
+    };
+    draw();
+    panel2.append(head2, how, two, table);
+    doc.body.append(host);
+    followViewport(doc, backdrop, "cover");
+    x.focus();
+  }
+
+  // src/modules/orion/hover.ts
+  var HOVER_CSS = `
+.fut-hc { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint("tile", 10)}; --line: ${tint("tile", 14)};
+  position: fixed; left: 0; top: 0; z-index: 2147483646; box-sizing: border-box; display: grid; gap: 9px; width: 300px; padding: 12px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--raised);
+  box-shadow: 0 0 0 1px var(--line), 0 12px 32px ${tint("shade", 60)}; color: var(--txt); font: 12px/16px Verdana, Arial, Helvetica, sans-serif; font-variant-numeric: tabular-nums; text-align: left; pointer-events: none; transform-origin: 0 0; }
+.fut-hc * { box-sizing: border-box; }
+.fut-hc b { font: var(--fut-t-display-weight, 600) 15px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--hi); white-space: nowrap; }
+.fut-hc small { font-size: 11px; line-height: 14px; color: var(--mute); }
+.fut-hc svg, .fut-hc lithium-icon { flex: none; }
+.fut-hc .hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fut-hc .hd > span:first-child { min-width: 0; color: var(--hi); font-weight: 700; overflow-wrap: anywhere; }
+.fut-hc .hd > small { flex: none; max-width: 72%; text-align: right; }
+.fut-hc .hd b { flex: none; font-size: 26px; line-height: 26px; color: var(--t, var(--hi)); }
+.fut-hc .bar { display: flex; gap: 2px; height: 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
+.fut-hc .bar i { flex: none; min-width: 2px; height: 100%; background: var(--k, var(--mute)); }
+.fut-hc .ok { --k: var(--ok); } .fut-hc .li { --k: var(--link); } .fut-hc .bad { --k: var(--warn); } .fut-hc .tier { --k: var(--t); } .fut-hc .dim { --k: var(--mute); }
+.fut-hc .rows { display: grid; grid-template-columns: 18px max-content minmax(40px, 1fr) max-content; align-items: center; gap: 5px 8px; }
+.fut-hc .rows.two { grid-template-columns: max-content max-content minmax(40px, 1fr); }
+.fut-hc .rows > small:last-child, .fut-hc .rows > .pc { text-align: right; }
+.fut-hc :is(.rows, .foot) .on { color: var(--hi); font-weight: 700; }
+.fut-hc .nm { display: grid; gap: 2px; min-width: 0; } .fut-hc .nm small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fut-hc .nm .bar { height: 5px; }
+.fut-hc .foot { display: grid; gap: 6px; padding-top: 9px; border-top: 1px solid var(--line); }
+.fut-hc .ln { display: flex; align-items: center; gap: 7px; }
+.fut-hc .ln > .r { margin-left: auto; text-align: right; }
+.fut-hc .dot { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--k); color: var(--bg); }
+.fut-hc .grades { position: relative; display: flex; gap: 2px; padding-top: 10px; }
+.fut-hc .grades i { display: grid; place-items: center; height: 16px; background: var(--t); color: var(--bg); font: normal var(--fut-t-display-weight, 600) 13px/16px var(--display); }
+.fut-hc .grades i:first-child { border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); } .fut-hc .grades i:nth-child(5) { border-radius: 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0; }
+.fut-hc .grades .fut-or-t-top { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
+.fut-hc .grades .fut-or-t-best { grid-auto-flow: column; justify-content: center; gap: 3px; } .fut-hc .grades .fut-or-t-best::before { content: ""; width: 9px; height: 9px; background: currentColor; clip-path: ${STAR}; }
+.fut-hc .grades u { position: absolute; top: 0; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid var(--hi); border-bottom: 0; }
+.fut-hc .dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; }
+.fut-hc .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--tile); } .fut-hc .dots i:first-child { background: currentColor; }
+`;
+  function hoverCards(o) {
+    const { doc, t, fmt, ratio, pct, int: int4, hoursText: hoursText2 } = o;
+    const frame = (tier = "") => el(doc, "div", `fut-hc${tier ? ` fut-or-t-${tier}` : ""}`);
+    const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    const share = (v) => v > 0 && v < 5e-3 ? `<${pct(0.01)}` : pct(v);
+    const about = (n, est) => `${est ? "≈" : ""}${fmt(n)}`;
+    const bar = (cls, ...shares) => {
+      const x = el(doc, "span", `bar ${cls}`);
+      for (const s of shares) {
+        const [k, v] = Array.isArray(s) ? s : ["", s];
+        if (!(v > 0)) continue;
+        const i = el(doc, "i", k);
+        i.style.width = `${Math.min(100, v * 100)}%`;
+        x.append(i);
+      }
+      return x;
+    };
+    const head2 = (title, side, big = "") => {
+      const x = el(doc, "div", "hd");
+      x.append(big ? el(doc, "b", "", big) : el(doc, "span", "", title), el(doc, "small", "", side));
+      return x;
+    };
+    const line = (label, value, note = "", mark2 = null) => {
+      const x = el(doc, "div", "ln");
+      if (mark2) x.append(mark2);
+      x.append(el(doc, "span", "", cap1(label)));
+      const r = el(doc, "span", "r");
+      if (value) r.append(el(doc, "b", "", value));
+      if (note) r.append(el(doc, "small", "", `${value ? " " : ""}${note}`));
+      x.append(r);
+      return x;
+    };
+    const dot = (good) => {
+      const x = el(doc, "span", `dot ${good ? "ok" : "bad"}`);
+      x.append(icon(doc, good ? "check" : "warn", 11));
+      return x;
+    };
+    const foot = (...lines) => {
+      const x = el(doc, "div", "foot");
+      x.append(...lines.filter((n) => n !== null));
+      return x;
+    };
+    const prodNote = (hours) => hours === null ? "" : `· ${t("orion.prodHours", { h: hoursText2(hours) })}`;
+    const prizeRows = (prizes) => {
+      const x = el(doc, "div", "rows");
+      const all2 = prizes.reduce((s, p) => s + p.msu, 0);
+      const top = Math.max(...prizes.map((p) => p.msu));
+      for (const p of prizes) {
+        const mid = el(doc, "span", "nm");
+        if (p.kind !== "metal" && p.kind !== "crystal" && p.kind !== "deuterium") mid.append(el(doc, "small", "", cap1(o.prizeName(p))));
+        if (p.msu > 0) mid.append(bar(`k-${p.kind}`, p.msu / top));
+        x.append(o.prizePic(p), el(doc, "b", "", o.prizeAmount(p)), mid, el(doc, "small", "pc", p.msu > 0 ? share(p.msu / all2) : ""));
+      }
+      return x;
+    };
+    const against = (get, spend, msu4, cost) => {
+      const x = el(doc, "div", "rows two");
+      const top = Math.max(msu4, cost, 1);
+      x.append(el(doc, "small", "", t("orion.hc.receive")), el(doc, "b", "", get), bar("tier", msu4 / top), el(doc, "small", "", t("orion.hc.spend")), el(doc, "b", "", spend), bar("li", cost / top));
+      return x;
+    };
+    const waitLine = (plan2, idle) => line(t("orion.hc.wait"), plan2.wait === null ? "" : hoursText2(plan2.wait), plan2.wait === null ? t(idle ? "orion.hc.idle" : "orion.hc.never") : "");
+    const goLines = (plan2, cost, idle) => {
+      const all2 = plan2.covered >= plan2.waves;
+      return all2 ? [line(t("orion.goYes"), fmt(plan2.free - cost), t("orion.hc.left"), dot(true))] : [line(t("orion.hc.waves"), `${plan2.covered}/${plan2.waves}`, "", dot(false)), waitLine(plan2, idle)];
+    };
+    return {
+      /** What it gives, what it costs, whether it can be launched. */
+      offer(f) {
+        const x = frame();
+        x.append(head2(f.name, f.sub));
+        if (f.prizes.length) x.append(prizeRows(f.prizes));
+        x.append(foot(
+          f.msu ? line(t("orion.hc.total"), about(f.msu, f.about), "MSU") : null,
+          f.own ? line(f.own.label, f.own.value) : null,
+          f.known ? line(t("orion.hc.now"), fmt(f.known.msu), t("orion.nowCost", { v: fmt(f.known.cost) })) : null,
+          f.cost ? line(t("orion.hc.cost"), fmt(f.cost), prodNote(f.hours), o.lithiumIcon()) : null,
+          ...f.plan ? goLines(f.plan, f.cost, f.hours === null) : [],
+          f.prizes.some((p) => !p.msu && p.kind !== "lithium" && p.kind !== "ships" && p.kind !== "ship") ? el(doc, "small", "", t("orion.hc.apart")) : null,
+          f.prizes.some((p) => !p.msu && p.kind === "ships") ? el(doc, "small", "", t("orion.blindHint")) : null,
+          f.link ? el(doc, "small", "", t("orion.hc.click")) : null
+        ));
+        return x;
+      },
+      /** The ×: what comes back for what is spent, and how good that is. */
+      value(f) {
+        const x = frame(f.tier);
+        const net = f.cost - f.back;
+        x.append(head2("", f.source, f.free ? t("orion.freeWord") : `${f.about ? "≈" : ""}×${ratio(f.x)}`), against(about(f.msu, f.about), fmt(Math.max(0, net)), f.msu, Math.max(0, net)));
+        const more = foot(
+          f.extra ? line(t("orion.hc.extra"), `≈${fmt(f.extra)}`) : null,
+          f.back ? line(t("orion.lithiumBack"), fmt(f.back), t("orion.hc.of", { v: fmt(f.cost) })) : null,
+          f.hours !== null && !f.free ? line(t("orion.hc.pays"), hoursText2(f.hours), "", o.lithiumIcon()) : null,
+          f.perHour ? line(t("orion.sort.hour"), about(f.perHour, true)) : null
+        );
+        if (f.how) {
+          const w = f.how;
+          const plus = (n) => `+${n.toLocaleString(o.locale, { style: "percent", maximumFractionDigits: 1 })}`;
+          x.append(foot(
+            el(doc, "span", "on", t("orion.hc.how")),
+            line(t("orion.hc.howType"), `×${ratio(BASE_YIELD * w.m)}`, `${w.m} × ${BASE_YIELD.toLocaleString(o.locale)}`),
+            line(w.general ? t("orion.hc.howGeneral", { mode: w.mode }) : w.mode, `×${ratio(w.modeX)}`),
+            w.item ? line(t("orion.hc.howItem"), plus(w.item)) : null,
+            w.lab ? line(t("orion.hc.howLab"), plus(w.lab)) : null,
+            w.bonus - w.item - w.lab > 0.01 ? line(t(w.item || w.lab ? "orion.hc.howRest" : "orion.hc.howAll"), plus(w.bonus - w.item - w.lab)) : null,
+            w.waves > 1 ? line(t("orion.wavesK", { n: w.waves }), plus(waveBonus(w.waves) - 1)) : null
+          ));
+        }
+        if (f.grade) {
+          const g = el(doc, "div", "grades");
+          for (const { g: k, tier, w } of GRADES) {
+            const i = el(doc, "i", `fut-or-t-${tier}`, k);
+            i.style.width = `${w}%`;
+            g.append(i);
+          }
+          const u = el(doc, "u");
+          u.style.left = `${Math.min(98, Math.max(2, gradeSpot(1 - f.grade.better)))}%`;
+          g.append(u);
+          more.append(line(t("orion.hc.grade", { g: f.grade.grade }), pct(1 - f.grade.better), t("orion.hc.beaten", { n: int4(f.grade.n) })), g);
+        }
+        if (f.max) more.append(line(t("orion.hc.max"), `×${ratio(f.max.x)}`, t("orion.hc.here", { p: pct(f.max.share) })), bar("tier", f.max.share), el(doc, "small", "", `«${f.max.name}», ${t("orion.wavesK", { n: f.max.waves })}: ${f.max.from}`));
+        if (more.childElementCount) x.append(more);
+        return x;
+      },
+      /** The lithium at the mission's end: what is held, what this one takes, what is left. */
+      launch(plan2, cost, hours, back, idle) {
+        const all2 = plan2.covered >= plan2.waves;
+        const x = frame();
+        const end = plan2.free + plan2.reserved;
+        const top = Math.max(end, cost, 1);
+        x.append(head2(t(all2 ? "orion.goYes" : "orion.goNo"), t("orion.hc.atEnd", { h: hoursText2(hours) })));
+        const waves = el(doc, "span", "bar ok");
+        for (let i = 0; i < Math.min(plan2.waves, 12); i++) {
+          const seg = el(doc, "i", i < plan2.covered ? "" : "dim");
+          seg.style.flex = "1";
+          if (i >= plan2.covered) seg.style.opacity = "0.3";
+          waves.append(seg);
+        }
+        x.append(line(t("orion.hc.waves"), `${plan2.covered}/${plan2.waves}`, "", dot(all2)), waves);
+        const rows = el(doc, "div", "rows two");
+        const row3 = (label, v, cls) => rows.append(el(doc, "small", "", label), el(doc, "b", "", fmt(v)), bar(cls, Math.max(0, v) / top));
+        row3(t("orion.hc.there"), end, "li");
+        if (plan2.reserved > 0) row3(t("orion.kHeld"), plan2.reserved, "dim");
+        row3(t("orion.hc.cost"), cost, all2 ? "ok" : "bad");
+        const f = foot(all2 ? line(t("orion.hc.left"), fmt(plan2.free - cost)) : waitLine(plan2, idle), back ? el(doc, "small", "", t("orion.planOwnBack", { v: fmt(back) })) : null);
+        for (const r of plan2.due.slice(0, 4)) f.append(line(r.name, fmt(r.cost), o.endsIn(r)));
+        if (plan2.due.length > 4) f.append(el(doc, "small", "", `+${plan2.due.length - 4}`));
+        x.append(rows, f);
+        return x;
+      },
+      /** One offer in how many: as many dots, one lit. */
+      rarity(f) {
+        const x = frame();
+        const top = head2("", t("orion.hc.offers"), t("orion.hc.oneIn", { n: int4(f.oneIn) }));
+        x.append(line(cap1(t(`orion.rarity.${f.tier}`)), ""), top);
+        x.firstElementChild.firstElementChild.className = `on fut-or-rar-${f.tier}`;
+        if (f.oneIn >= 2 && f.oneIn <= 200) {
+          const dots = el(doc, "div", `dots fut-or-rar-${f.tier}`);
+          for (let i = 0; i < Math.round(f.oneIn); i++) dots.append(el(doc, "i"));
+          x.append(dots);
+        }
+        x.append(foot(
+          line(t("orion.hc.seen"), int4(f.own), f.of ? t("orion.hc.of", { v: int4(f.of) }) : ""),
+          f.of ? bar("ok", f.own / f.of) : null,
+          f.few ? el(doc, "small", "", t("orion.rarityFew")) : null,
+          f.credit ? el(doc, "small", "", f.credit) : null
+        ));
+        return x;
+      },
+      /** The lithium: what there is, what is promised, what is free, and how it grows. */
+      tank(f) {
+        const x = frame();
+        const cap = Number.isFinite(f.l.cap) && f.l.cap > 0 ? f.l.cap : 0;
+        x.append(head2("", `${t("orion.kFree")} ${t("orion.kFreeSub")}`, fmt(f.free)));
+        if (cap) x.append(bar("", ["dim", Math.min(f.toPay, f.l.now) / cap], [f.free < 0 ? "bad" : "ok", Math.min(Math.abs(f.free), cap) / cap]));
+        const full = cap && f.l.perHour > 0 && f.l.now < cap ? hoursText2((cap - f.l.now) / f.l.perHour) : "";
+        x.append(foot(
+          line(t("orion.kBar"), fmt(f.l.now), cap ? `/ ${fmt(cap)}` : ""),
+          f.held ? line(t("orion.kHeld"), fmt(f.toPay), `· ${f.held}`) : null,
+          f.l.perHour > 0 ? line(t("orion.kProd"), `+${fmt(f.l.perHour)}`) : el(doc, "small", "", t(cap && f.l.now >= cap ? "orion.prodFull" : "orion.prodStopped")),
+          full ? line(t("orion.hc.full"), full) : null,
+          f.l.perHour > 0 && Number.isFinite(f.l.stopsIn) ? line(t("orion.hc.stops"), hoursText2(f.l.stopsIn)) : null,
+          f.scans ? line(t("orion.kScans"), String(f.scans.count), t("orion.hc.each", { v: fmt(f.scans.cost) })) : null
+        ));
+        return x;
+      },
+      /** The waves of the collect window side by side: which pays best. `at`: the one it opens on, -1 their sum. */
+      waves(list, at, sum) {
+        const x = frame("good");
+        const word = (c) => c.free ? t("orion.freeWord") : `×${ratio(c.x)}`;
+        x.append(head2("", at < 0 ? t("orion.hc.all") : t("orion.waveN", { n: list[at].n }), word(sum)), against(fmt(sum.msu), fmt(sum.cost), sum.msu, sum.cost));
+        if (list.length > 1) {
+          const rows = el(doc, "div", "rows two");
+          const top = Math.max(...list.filter((c) => !c.free).map((c) => c.x), 0);
+          list.forEach((c, i) => rows.append(el(doc, "small", i === at ? "on" : "", t("orion.waveN", { n: c.n })), el(doc, "b", "", word(c)), bar(c.free || c.x >= top * 0.95 ? "ok" : "dim", c.free || !top ? 1 : c.x / top)));
+          x.append(foot(rows));
+        }
+        x.append(el(doc, "small", "", t("orion.hc.apart")));
+        return x;
+      },
+      /** The fleets a delivery must match, wave by wave, and the ships it takes. */
+      cargo(list, ships) {
+        const x = frame();
+        const top = Math.max(...list.map((w) => w.cap));
+        x.append(head2(t("orion.hc.hold"), t("orion.hc.cargoOnly")));
+        const rows = el(doc, "div", "rows two");
+        for (const w of list) rows.append(el(doc, "small", w.cap === top ? "on" : "", t("orion.waveN", { n: w.n })), el(doc, "b", "", fmt(w.cap)), bar(w.cap === top ? "bad" : "dim", w.cap / top));
+        x.append(rows, foot(...ships.map((s) => line(s.name, s.n))));
+        return x;
+      }
+    };
+  }
+
+  // src/modules/orion/index.ts
+  var ORION_LOOK_KEY = "orion.look";
+  var OURS = ".fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-sim";
+  var STYLE_ID4 = "fut-orion-style";
+  var CSS7 = `${HOVER_CSS}
+.fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-card, .fut-or-sim, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint("tile", 10)}; --line: ${tint("tile", 14)}; }
+.fut-or-x, .fut-or-box, .fut-or-sum { box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left; }
+.fut-or-x *, .fut-or-box *, .fut-or-sum * { box-sizing: border-box; }
+.fut-or-tag .fut-or-val b, .fut-or-pill b, .fut-or-k b, .fut-or-free b, .fut-or-board b, .fut-or-pay, .fut-or-sum .fut-or-val b, .fut-or-g {
+  font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); }
+.fut-or-t-best, .fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
+.fut-or-t-good { --t: var(--ok); }
+.fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--mute)); }
+.fut-or-t-poor { --t: var(--mute); }
+.fut-or-t-none { --t: var(--dim); }
+.fut-or-tag, .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 20%, var(--bg)); --ring: color-mix(in srgb, var(--t) 60%, transparent); }
+.fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 42%, var(--bg)); }
+.fut-or-tag.fut-or-t-best { --fill: color-mix(in srgb, var(--t) 34%, var(--bg)); box-shadow: inset 0 0 0 2px var(--t); }
+.fut-or-tag.fut-or-t-best .fut-or-val b { color: var(--hi); }
+
+.fut-or-titled { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, max-content) minmax(16px, 1fr) auto; align-items: center; row-gap: 2px; padding-left: 10px; }
+.missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1 / 3; }
+.missionDetailsTitle.fut-or-titled > .missionNameText { grid-column: 1; grid-row: 1; }
+.missionDetailsTitle.fut-or-titled > .missionNameEdit { grid-column: 2; grid-row: 1; justify-self: start; }
+.missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 3; grid-row: 1 / span 2; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionNameText { white-space: normal; overflow-wrap: anywhere; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionDetailsSubtitle { flex-wrap: wrap; justify-content: flex-start; gap: 2px 6px; margin: 0; white-space: nowrap; }
+.fut-or-tagbox, .fut-or-tagbox * { text-shadow: none !important; }
+.fut-or-tagbox { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 3px 0; }
+.fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
+.fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--t); }
+.fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font-size: 15px; line-height: 20px; text-align: center; }
+.fut-or-tag.fut-or-t-best::before { display: none; }
+.fut-or-tag .fut-or-g-Sp { align-self: stretch; display: inline-flex; align-items: center; gap: 4px; height: auto; margin: 0 2px 0 0; padding: 0 8px 0 7px; border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); font-size: 18px; }
+.fut-or-g-Sp::before { content: ""; flex: none; width: 12px; height: 12px; background: currentColor; clip-path: ${STAR}; }
+.fut-or-tag .fut-or-g-S { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
+.fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
+.fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; color: var(--t); }
+.fut-or-t-none .fut-or-val b, .fut-or-t-poor .fut-or-val b { color: var(--hi); }
+.fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 400 10px/12px Verdana, Arial, sans-serif; }
+.fut-or-tag .fut-or-val small { color: var(--mute); }
+.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; color: var(--t); }
+.fut-or-prize { display: flex; align-items: center; gap: 9px; height: 40px; max-width: 179px; margin-left: 10px; }
+.anomalyMission.expanded .fut-or-prize { display: none; }
+:is(.fut-or-prize, .fut-hc) .pic { --k: var(--mute); position: relative; flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--k) 18%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); color: var(--k); }
+:is(.fut-or-prize, .fut-hc) .pic img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+:is(.fut-or-prize, .fut-hc) .pic > svg { width: 64%; height: 64%; }
+:is(.fut-or-prize, .fut-hc) .k-metal { --k: ${RES_COLORS.metal}; } :is(.fut-or-prize, .fut-hc) .k-crystal { --k: ${RES_COLORS.crystal}; } :is(.fut-or-prize, .fut-hc) .k-deuterium { --k: ${RES_COLORS.deuterium}; }
+:is(.fut-or-prize, .fut-hc) .k-artifacts { --k: var(--warn); } :is(.fut-or-prize, .fut-hc) .k-experience { --k: ${RARITY_COLORS[0]}; } :is(.fut-or-prize, .fut-hc) .k-ships, :is(.fut-or-prize, .fut-hc) .k-ship { --k: var(--hi); }
+:is(.fut-or-prize, .fut-hc) .pic.big { width: 38px; height: 38px; border-radius: calc(9px * var(--fut-t-round, 1)); }
+.fut-or-prize .mark { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); color: var(--txt); }
+.fut-or-prize.ready .pic { box-shadow: 0 0 0 1.5px var(--ok); }
+.fut-or-prize.ready .mark { background: var(--ok); color: var(--bg); }
+.fut-or-prize .txt { display: grid; gap: 2px; min-width: 0; }
+.fut-or-prize b { font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--txt); white-space: nowrap; }
+.fut-or-prize .top { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.fut-or-prize .top b { font-size: 19px; line-height: 19px; color: var(--hi); }
+.fut-or-prize .top b.long { font-size: 16px; }
+.fut-or-prize .top small { font-size: 12px; line-height: 14px; color: var(--mute); }
+.fut-or-prize.ready .top small { color: var(--ok); }
+.fut-or-prize .more { display: flex; align-items: center; gap: 3px; }
+.fut-or-prize .more b + .pic, .fut-or-prize .more b + .n { margin-left: 2px; }
+.fut-or-prize .more .n { padding: 0 5px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); }
+@media (hover: hover) and (pointer: fine) { :is(.fut-or-prize, .fut-hc) .pic.big { transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1); } .fut-or-prize:hover .pic.big { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { :is(.fut-or-prize, .fut-hc) .pic.big { transition: none; } .fut-or-prize:hover .pic.big { transform: none; } }
+.fut-or-tag .fut-or-val .fut-or-about { margin-right: -5px; font: 400 15px/1 Verdana, Arial, sans-serif; color: var(--mute); }
+.fut-or-tag .fut-or-val small .fut-or-state.real { color: var(--ok); }
+.collectWaveRow.fut-or-cwrow { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
+.fut-or-cwrow > .cwWave { grid-area: 1 / 1 / 3 / 2; }
+.fut-or-cwrow > .cwRewards { grid-area: 1 / 2 / 3 / 3; }
+.fut-or-cwrow > .cwCost { grid-area: 1 / 3; align-self: end; }
+.fut-or-cwrow > .fut-or-cw { grid-area: 2 / 3; align-self: start; }
+.fut-or-cw { flex: none; display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+.fut-or-cw b { font: var(--fut-t-display-weight, 600) 17px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--hi); }
+.fut-or-cw small { font-size: 10px; color: var(--mute); }
+.fut-or-cw.low b { color: var(--warn); }
+.fut-or-pay lithium-icon { flex: none; }
+@media (pointer: coarse) { .anomalyMission .fut-or-tag .fut-or-val .fut-or-about { display: none; } }
+@media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word, .fut-or-state) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
+.fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed var(--ring); color: var(--hi); font-size: 17px; }
+.fut-or-pips { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 32px; padding: 0 9px; border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, currentColor 14%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); color: var(--mute); cursor: default; }
+.fut-or-gems { display: inline-flex; gap: 4px; }
+.fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.5; }
+.fut-or-pips i.on { background: currentColor; opacity: 1; }
+.fut-or-pips small { font: 700 10px/11px Verdana, Arial, sans-serif; white-space: nowrap; }
+${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(" ")}
+.fut-or-tagbox.fut-or-waved { position: relative; padding: 0 0 6px; }
+.fut-or-waves { position: absolute; left: 0; right: 0; bottom: -6px; display: flex; gap: 3px; padding: 4px 0; }
+.fut-or-waves i { flex: 1; height: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: ${tint("tile", 30)}; }
+.fut-or-waves i.done { background: var(--mute); }
+.fut-or-waves i.now { background: var(--accent); }
+.fut-or-pips.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-rar.fut-or-rank.none { color: var(--dim); }
+
+.fut-or-worth { display: grid; flex: 0 0 auto; box-sizing: border-box; width: 206px; grid-template-columns: auto auto 1fr; grid-auto-rows: 18px; align-content: center; align-items: center; column-gap: 4px; padding: 1px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); font: 11px/18px Verdana, Arial, sans-serif; white-space: nowrap; }
+.fut-or-worth .fut-or-total, .fut-or-worth .fut-or-hour { display: contents; }
+.fut-or-worth .fut-or-total b { justify-self: end; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/18px var(--display); font-variant-numeric: tabular-nums; }
+.fut-or-worth .fut-or-hour b { grid-column: 1; }
+.fut-or-worth .fut-or-hour.fut-or-rank b { box-shadow: inset 0 -2px 0 var(--accent); }
+.fut-or-worth .fut-or-of { grid-column: 1 / -1; }
+.fut-or-worth .fut-or-go { grid-column: 3; grid-row: 1 / span 2; justify-self: end; margin-left: 10px; }
+.anomalyMission .fut-or-worth { width: 212px; }
+#orioncomponent .anomalyMission.fut-or-card .possibleRewardsList { justify-content: flex-start; }
+.fut-or-pills { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
+.fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
+.fut-or-pill.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-pill.fut-or-rank.none { box-shadow: none; color: var(--dim); }
+.fut-or-pill.fut-or-cargo svg { color: var(--mute); }
+.fut-or-now { display: flex; margin: 4px 0 0; justify-content: flex-start; }
+.fut-or-go { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; line-height: 12px; }
+.fut-or-go strong { color: var(--hi); font-weight: 700; }
+.fut-or-dot { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ok); color: var(--bg); flex: none; }
+.fut-or-go.short .fut-or-dot { background: var(--warn); color: var(--bg); }
+.fut-or-go.short strong { color: var(--warn); }
+html:not([data-fut-or-hidden]) .fut-or-clamp { display: -webkit-box !important; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden !important; }
+html[data-fut-or-hidden] .fut-or-x { display: none !important; }
+
+.fut-or-box { margin: 6px 0 10px; padding: 10px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
+.fut-or-head { display: flex; align-items: center; gap: 10px; }
+.fut-or-free { display: inline-flex; align-items: baseline; gap: 6px; flex: none; color: var(--mute); }
+.fut-or-free b { font-size: 28px; line-height: 1; color: var(--ok); }
+.fut-or-free.neg b { color: var(--neg); }
+.fut-or-tank, .fut-or-grow { flex: 1 1 auto; min-width: 48px; }
+.fut-or-tank { display: flex; height: 10px; border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.fut-or-tank i { display: block; height: 100%; }
+.fut-or-tank .held { background: var(--dim); } .fut-or-tank .free { background: var(--ok); } .fut-or-tank .neg { background: var(--neg); }
+.fut-or-tools { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.fut-or-tool, .fut-or-fold { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 9px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; cursor: pointer;
+  transition: transform 160ms var(--ease-out), box-shadow 140ms ease; }
+.fut-or-fold { width: 26px; padding: 0; }
+.fut-or-tool[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
+.fut-or-fold[aria-pressed="false"] { color: var(--mute); }
+@media (hover: hover) and (pointer: fine) { .fut-or-tool:hover, .fut-or-fold:hover { box-shadow: inset 0 0 0 1px ${tint("tile", 55)}; } .fut-or-tool[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--accent); } }
+.fut-or-tool:active, .fut-or-fold:active { transform: scale(0.96); }
+.fut-or-tool:focus-visible, .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse) { .fut-or-tool, .fut-or-fold, .fut-or-sort select { height: 40px; } .fut-or-fold { width: 40px; } }
+.fut-or-tool, .fut-or-fold, .fut-or-brow, .fut-or-sort select, .fut-or-sw { -webkit-tap-highlight-color: transparent; }
+.fut-or-sort { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
+.fut-or-sort select { height: 26px; padding: 0 6px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: inherit; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { box-shadow: inset 0 0 0 1px ${tint("tile", 55)}; } }
+.fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fut-or-kline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; }
+.fut-or-k { display: inline-flex; align-items: center; color: var(--mute); white-space: pre; }
+.fut-or-k svg { margin-right: 4px; color: var(--dim); }
+.fut-or-k .fut-or-ring { margin-right: 5px; }
+.fut-or-k b { font-size: 15px; line-height: 1; color: var(--hi); }
+.fut-or-k.warn, .fut-or-k.warn b, .fut-or-k.warn svg { color: var(--warn); }
+.fut-or-ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--mute) calc(var(--p) * 360deg), ${tint("tile", 25)} 0); -webkit-mask: radial-gradient(circle 4px, transparent 98%, black); mask: radial-gradient(circle 4px, transparent 98%, black); }
+.fut-or-box.folded .fut-or-free b { font-size: 20px; }
+.fut-or-board { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
+.fut-or-brow { display: grid; grid-template-columns: 18px minmax(0, 1fr) 80px 196px 78px 16px; align-items: center; column-gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
+  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .fut-or-brow:hover { background: var(--hover); } }
+.fut-or-brow:active { background: var(--hover); transform: scale(0.99); }
+.fut-or-brow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fut-or-brow .rk { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/1 var(--display); color: var(--dim); text-align: center; }
+.fut-or-brow:first-child .rk { color: var(--accent); }
+.fut-or-brow .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
+.fut-or-brow .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
+.fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
+.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--t); }
+.fut-or-brow .bar i[hidden] { display: none; }
+.fut-or-brow .bar b { position: relative; padding-left: 9px; font-size: 15px; line-height: 1; color: var(--t); }
+.fut-or-brow .bar b svg { margin-right: 4px; vertical-align: -1px; }
+.fut-or-brow .bar b em { margin-left: 2px; font: 400 10px/1 Verdana, Arial, sans-serif; }
+.fut-or-brow .bar small { position: relative; margin-left: auto; padding: 0 7px 0 6px; font-size: 11px; line-height: 1; color: var(--hi); }
+.fut-or-t-none .bar b, .fut-or-t-poor .bar b { color: var(--hi); }
+.fut-or-brow .bar.hour i { min-width: 66px; }
+.fut-or-brow.hour { grid-template-columns: 18px minmax(0, 1fr) 116px 196px 78px 16px; }
+.fut-or-brow .bar.none b { color: var(--mute); }
+.fut-or-brow .rw { display: flex; align-items: center; gap: 9px; min-width: 0; white-space: nowrap; }
+.fut-or-brow .rw b { font-size: 14px; line-height: 16px; }
+.fut-or-brow .rw .n { flex: none; padding: 0 6px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); }
+.fut-or-brow .rw .slim { display: none; }
+.fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
+
+.fut-or-brow .go { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
+.fut-or-brow .go:not(:empty) { background: var(--ok); color: var(--bg); }
+.fut-or-brow .go.short { background: var(--warn); color: var(--bg); }
+.fut-or-m { --dot: ${RES_COLORS.metal}; } .fut-or-c { --dot: ${RES_COLORS.crystal}; } .fut-or-d { --dot: ${RES_COLORS.deuterium}; } .fut-or-li { --dot: var(--accent-hi); }
+.fut-or-ships { --dot: var(--hi); } .fut-or-artifacts { --dot: ${OUTCOME_COLORS.artefact}; } .fut-or-experience { --dot: ${OUTCOME_COLORS.lifeform}; }
+.fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
+.fut-or-chip.neg { color: var(--neg); }
+.fut-or-chip.fut-or-note { font-weight: 400; color: var(--mute); white-space: normal; }
+.fut-or-chip svg { flex: none; }
+.fut-or-chip small { margin-left: 2px; font-size: 11px; font-weight: 400; color: var(--mute); }
+.fut-or-k .held { width: 10px; height: 10px; margin-right: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--dim); }
+.fut-or-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
+.fut-or-row.fut-or-sw { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); text-align: left;
+  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
+.fut-or-row:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (hover: hover) and (pointer: fine) { .fut-or-row.fut-or-sw:hover { background: var(--hover); } }
+.fut-or-row.fut-or-sw:active { transform: scale(0.99); }
+.fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
+.fut-or-row .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
+.fut-or-row .n .over { color: var(--warn); }
+.fut-or-row .v { display: inline-flex; align-items: center; gap: 4px; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1 var(--display); white-space: nowrap; }
+.fut-or-row .v.partial { color: var(--warn); }
+.fut-or-row.off { background: transparent; box-shadow: inset 0 0 0 1px ${tint("tile", 12)}; }
+.fut-or-row.off .n { color: var(--mute); }
+.fut-or-row.off .v { color: var(--mute); text-decoration: line-through; }
+.fut-or-row.off .v svg { opacity: 0.5; }
+.fut-or-sw { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--txt); font: inherit; cursor: pointer; }
+.fut-or-sw i { position: relative; width: 26px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: #3A4756; flex: none; transition: background-color 140ms ease; }
+.fut-or-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--txt); transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
+.fut-or-sw[aria-checked="true"] i { background: var(--accent); }
+.fut-or-sw[aria-checked="true"] i::after { transform: translateX(12px); background: var(--bg); }
+.fut-or-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
+@media (hover: hover) and (pointer: fine) { .fut-or-sw:hover i { background: #4A5768; } .fut-or-sw[aria-checked="true"]:hover i { background: var(--accent); } }
+.fut-or-sum { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 10px; padding: 8px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
+.fut-or-sum .fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.fut-or-sum .fut-or-cap { color: var(--hi); font-weight: 700; }
+.fut-or-sum .fut-or-val { display: inline-flex; align-items: baseline; gap: 6px; }
+.fut-or-sum .fut-or-val b { font-size: 20px; line-height: 1; color: var(--hi); }
+.fut-or-sum .fut-or-val small { color: var(--mute); }
+.fut-or-sum .fut-or-risk { margin-left: auto; color: var(--warn); }
+.fut-or-sum .fut-or-off { color: var(--mute); }
+.fut-or-sum .fut-or-off:not(.fut-or-risk ~ *) { margin-left: auto; }
+.fut-or-sum > .fut-or-chips { padding-top: 6px; border-top: 1px solid var(--line); }
+.fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .fut-or-sim:hover { color: var(--text); } }
+.scannerResultCard.fut-or-card .scannerResultTable { display: grid !important; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr) max-content !important; column-gap: 6px !important; row-gap: 0 !important; }
+.scannerResultCard.fut-or-card .scannerResultRow { display: contents !important; }
+.scannerResultCard.fut-or-card .scannerResultRow > .cell { display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 4px !important; min-width: 0 !important; margin: 0 !important; background: var(--tile) !important; text-align: left !important; white-space: nowrap !important; }
+.scannerResultCard.fut-or-card .scannerResultRow.header > .cell { padding: 6px 9px 1px !important; border-radius: calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0 0 !important; color: var(--mute) !important; font: 400 10px/13px Verdana, Arial, sans-serif !important; }
+.scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell { padding: 2px 9px 7px !important; border-radius: 0 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) !important; color: var(--hi) !important; font: 700 13px/17px Verdana, Arial, sans-serif !important; font-variant-numeric: tabular-nums !important; }
+.scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell a { color: var(--link, ${themed("link")}) !important; text-decoration: none !important; }
+@media (hover: hover) and (pointer: fine) { .scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell a:hover { color: var(--hi) !important; text-decoration: underline !important; } }
+.scannerResultCard.fut-or-card .scannerResultRow .headerLabelWithInfo { display: inline-flex !important; align-items: center !important; gap: 3px !important; }
+.anomalyMission.fut-or-card .missionDetailsRow > .cell { align-items: flex-start !important; justify-content: flex-start !important; padding: 6px 9px 7px !important; border-radius: calc(4px * var(--fut-t-round, 1)) !important; background: var(--tile) !important; text-align: left !important; color: var(--hi) !important; font-weight: 700 !important; font-variant-numeric: tabular-nums !important; }
+.anomalyMission.fut-or-card .missionDetailsRow > .cell .cellLabel { margin: 0 0 4px !important; color: var(--mute) !important; font: 400 10px/13px Verdana, Arial, sans-serif !important; text-align: left !important; }
+.anomalyMission.fut-or-card .missionDetailsRow > .cell.briefingCell, .anomalyMission.fut-or-card .missionDetailsRow > .cell.possibleRewardsCell { font-weight: 400 !important; }
+.fut-or-warn { margin: 6px 0; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg, var(--bad)) 16%, var(--raised)); box-shadow: inset 0 0 0 1px var(--bad); color: #FFD7D2; font: 12px/16px Verdana, Arial, sans-serif; }
+.fut-or-warn b { color: ${themed("glare")}; }
+@media (max-width: 640px) {
+  .fut-or-head { flex-wrap: wrap; } .fut-or-tools { margin-left: auto; }
+  .fut-or-brow, .fut-or-brow.hour { grid-template-columns: 14px minmax(0, 1fr) 72px max-content 16px; column-gap: 7px; } .fut-or-brow .pay, .fut-or-brow .bar.hour small { display: none; }
+  .fut-or-brow .rw { gap: 5px; justify-content: flex-end; } .fut-or-brow .rw > :not(:first-child) { display: none; } .fut-or-brow .rw > .slim { display: block; }
+  .fut-or-rows { grid-template-columns: minmax(0, 1fr); }
+}
+`;
+  var hoursText = (hours) => {
+    const minutes = Math.round(hours * 60);
+    if (minutes >= 24 * 60) return `${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h`;
+    return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+  };
+  var isShown = (el4) => el4.isConnected && el4.getClientRects().length > 0;
+  function watchOrion(o) {
+    const { doc, store, t, locale } = o;
+    const win2 = pageWindow();
+    const fmt = (n) => formatUnits(n, locale);
+    const ratio = (x) => x < 100 ? x.toLocaleString(locale, { maximumFractionDigits: 1 }) : fmt(x);
+    const pct = (x) => x.toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
+    const words = rewardWords(win2);
+    const sortBy = () => sortOf(store.get(SORT_KEY, "lithium"));
+    const spanText = (x) => x.min === x.max ? fmt(x.min) : `${fmt(x.min)}–${fmt(x.max)}`;
+    const KIND_ICON = { ships: "fleet", artifacts: "star", experience: "chart" };
+    const rich = (key2, vars) => {
+      const span = el(doc, "span");
+      const text = t(key2, Object.fromEntries(Object.keys(vars).map((k) => [k, `\0${k}\0`])));
+      text.split("\0").forEach((part, i) => {
+        if (i % 2) span.append(part === "held" ? String(vars[part] ?? "") : el(doc, "b", "", String(vars[part] ?? "")));
+        else if (part) span.append(part);
+      });
+      return span;
+    };
+    const lithiumIcon = () => {
+      const i = doc.createElement("lithium-icon");
+      i.setAttribute("sq16", "");
+      i.setAttribute("icon-blue", "");
+      return i;
+    };
+    const svg3 = (html) => {
+      const s = el(doc, "span");
+      s.innerHTML = html;
+      return s.firstElementChild ?? s;
+    };
+    let quiet2 = false;
+    let foreign = false;
+    let looked = -1;
+    const silent = () => {
+      const look = store.get(ORION_LOOK_KEY, "always");
+      if (look !== "auto") return look === "never";
+      if (foreign) return true;
+      const roots = Array.from(doc.querySelectorAll("#scannerResultHolder, .orionTabContentWrapper.anomalyMissions"));
+      const size = roots.reduce((n, r) => n + r.getElementsByTagName("*").length, 0);
+      if (size !== looked) foreign = roots.some((r) => foreignTool(r, OURS));
+      looked = size;
+      return foreign;
+    };
+    const strip = () => {
+      doc.getElementById(STYLE_ID4)?.remove();
+      closeInsights(doc);
+      doc.documentElement.removeAttribute("data-fut-or-hidden");
+      doc.querySelectorAll(OURS).forEach((n) => n.remove());
+      doc.querySelectorAll('[class*="fut-or-"]').forEach((n) => n.classList.remove(...Array.from(n.classList).filter((c) => c.startsWith("fut-or-"))));
+      doc.querySelectorAll("[data-fut-sim]").forEach((n) => {
+        n.style.display = "";
+        n.removeAttribute("data-fut-sim");
+      });
+      doc.querySelectorAll(".collectWaveRow[data-fut-or]").forEach((n) => n.removeAttribute("data-fut-or"));
+    };
+    const dress = () => {
+      if (doc.getElementById(STYLE_ID4)) return;
+      const style = el(doc, "style");
+      style.id = STYLE_ID4;
+      style.textContent = CSS7;
+      doc.head.append(style);
+    };
+    const loadLedger = () => store.get(LEDGER_KEY, {});
+    const loadIgnored = () => store.get(IGNORED_KEY, {});
+    const loadArch = () => loadArchive(store.get(ARCHIVE_KEY, null));
+    const live = () => {
+      const p = pruneLedger(loadLedger(), Date.now());
+      if (p.changed) store.set(LEDGER_KEY, p.ledger);
+      return counted(p.ledger, loadIgnored());
+    };
+    const lithium = () => {
+      const now = lithiumNow(doc);
+      return now === null ? null : { now, perHour: lithiumPerHour(doc, win2), stopsIn: depletionHours(doc), cap: storageCap(doc) };
+    };
+    const CSS_ESCAPE = (s) => s.replace(/["\\]/g, "");
+    let lastPrint = null;
+    const syncMissions = () => {
+      const tab2 = doc.querySelector("#orionMission, .orionTabContentWrapper.anomalyMissions");
+      if (!tab2) return;
+      tab2.setAttribute("data-fut-or-synced", "1");
+      const read = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c));
+      const pending3 = store.get(PENDING_KEY, {});
+      const print = read.map((m) => `${m.id}:${m.cost}:${cardValue(m.rewards)}:${m.incoming}/${m.total}`).join("#");
+      const listed = read.map((m) => m.coords).filter(Boolean).sort().join("|");
+      const heldNow = Object.values(loadLedger()).filter((r) => r.source === "mission").map((r) => r.coords).sort().join("|");
+      if (print === lastPrint && listed === heldNow && !Object.keys(pending3).length) return;
+      lastPrint = print;
+      const now = Date.now();
+      const ledger = syncLedger(loadLedger(), read.map((m) => ({ ...m, lithium: m.rewards.lithium })), now);
+      store.set(LEDGER_KEY, ledger);
+      const ignored = loadIgnored();
+      if (Object.keys(ignored).some((c) => !ledger[c])) store.set(IGNORED_KEY, Object.fromEntries(Object.keys(ignored).filter((c) => ledger[c]).map((c) => [c, true])));
+      let archive = syncArchive(loadArch(), read.filter((m) => m.id).map((m) => ({ id: m.id, name: m.name, coords: m.coords, level: m.level, stars: m.stars, mode: m.mode, kind: m.kind, spawnedAt: m.spawnedAt, wave: m.incoming, waves: m.total })), now);
+      const states = new Map(read.filter((m) => m.id).map((m) => [m.id, { cost: m.cost, value: cardValue(m.rewards), rewards: m.rewards }]));
+      const s = settle(pending3, archive, states, (id) => !!doc.querySelector(`${COLLECT_DIALOG}[data-space-object-id="${CSS_ESCAPE(id)}"]`), now);
+      archive = s.archive;
+      if (s.changed) store.set(PENDING_KEY, s.pending);
+      store.set(ARCHIVE_KEY, archive);
+    };
+    const discovered = /* @__PURE__ */ new Map();
+    const DISCOVER_TTL = 15e3;
+    doc.addEventListener(
+      "click",
+      (e) => {
+        const target = e.target;
+        const card = target?.closest?.(SCAN_CARD);
+        if (!card || !target?.closest(".discoverButton")) return;
+        const c = readScanCard(card);
+        if (!c.coords || !c.cost) return;
+        discovered.set(c.coords, { coords: c.coords, name: c.name || c.coords, cost: c.cost, lithium: c.rewards.lithium, msu: msu(c.rewards), endAt: Date.now() + c.hours * 36e5, source: "scanner", at: Date.now() });
+      },
+      true
+    );
+    const commitDiscovered = () => {
+      if (!discovered.size) return;
+      const onScreen = new Set(Array.from(doc.querySelectorAll(SCAN_CARD)).filter(isShown).map((c) => readScanCard(c).coords));
+      const ledger = { ...loadLedger() };
+      let changed = false;
+      for (const [coords, r] of [...discovered]) {
+        if (!onScreen.has(coords)) {
+          if (ledger[coords]?.source !== "mission") ledger[coords] = r;
+          discovered.delete(coords);
+          changed = true;
+        } else if (Date.now() - r.at > DISCOVER_TTL) discovered.delete(coords);
+      }
+      if (changed) store.set(LEDGER_KEY, ledger);
+    };
+    let dialogSeen = 0;
+    const addPending = (id, p) => store.set(PENDING_KEY, { ...store.get(PENDING_KEY, {}), [id]: p });
+    const cardOf = (id) => doc.querySelector(`${MISSION_CARD}[data-space-object-id="${CSS_ESCAPE(id)}"]`);
+    doc.addEventListener(
+      "click",
+      (e) => {
+        const target = e.target;
+        if (target?.closest?.(COLLECT_DIALOG) || target?.closest?.(".ui-dialog")?.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
+        const confirm = target?.closest?.(".orionCollectConfirm");
+        const dialog = confirm?.closest(COLLECT_DIALOG);
+        if (confirm && dialog && !isDisabled(confirm)) {
+          const d = readCollectDialog(dialog);
+          if (!d.id) return;
+          const el4 = cardOf(d.id);
+          const m2 = el4 ? readMissionCard(el4) : null;
+          addPending(d.id, { at: Date.now(), via: "dialog", cost: d.cost, rewards: d.rewards, before: m2?.rewards ?? null, cardCost: m2?.cost ?? 0, cardValue: m2 ? cardValue(m2.rewards) : 0, wave: d.waves.length ? Math.max(...d.waves) : m2?.incoming ?? 0, waves: d.waves.length });
+          return;
+        }
+        const button4 = target?.closest?.(".collectRewards");
+        const card = button4?.closest(MISSION_CARD);
+        if (!button4 || !card || isDisabled(button4)) return;
+        const m = readMissionCard(card);
+        if (!m.id) return;
+        const at = Date.now();
+        const p = { at, via: "card", cost: m.cost, rewards: m.rewards, before: m.rewards, cardCost: m.cost, cardValue: cardValue(m.rewards), wave: m.incoming, waves: 0 };
+        setTimeout(() => {
+          if (!doc.querySelector(COLLECT_DIALOG) && dialogSeen < at) addPending(m.id, p);
+        }, 1500);
+      },
+      true
+    );
+    const countSwitch = (coords, name) => {
+      const on2 = !loadIgnored()[coords];
+      const b = el(doc, "button", "fut-or-row fut-or-sw");
+      b.type = "button";
+      b.setAttribute("role", "switch");
+      b.setAttribute("aria-checked", String(on2));
+      b.title = t("orion.toggleHint");
+      b.append(el(doc, "i"));
+      b.setAttribute("aria-label", `${t("orion.countSwitch")}: ${name} [${coords}]`);
+      b.dataset.coords = coords;
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        const ignored = { ...loadIgnored() };
+        if (ignored[coords]) delete ignored[coords];
+        else ignored[coords] = true;
+        store.set(IGNORED_KEY, ignored);
+        b.setAttribute("aria-checked", String(!ignored[coords]));
+        setTimeout(() => {
+          redraw();
+          doc.querySelector(`.fut-or-sw[data-coords="${CSS_ESCAPE(coords)}"]`)?.focus();
+        }, 140);
+      });
+      return b;
+    };
+    const chip2 = (cls, icon2, amount, label, name) => {
+      const x = el(doc, "span", `fut-or-chip ${cls}`);
+      if (icon2) x.append(icon2);
+      x.append(amount);
+      if (name) x.append(el(doc, "small", "", name));
+      x.title = label;
+      return x;
+    };
+    const rewardChips = (r) => {
+      const out = [];
+      for (const [k, cls] of [["metal", "fut-or-m"], ["crystal", "fut-or-c"], ["deuterium", "fut-or-d"]])
+        if (r[k]) out.push(chip2(cls, svg3(resIconSvg(k, 12)), fmt(r[k]), t(`msg.res.${k}`)));
+      for (const k of REWARD_KINDS) {
+        const x = r[k];
+        if (x && x.max) out.push(chip2(`fut-or-${k}`, icon(doc, KIND_ICON[k], 12), spanText(x), t(`orion.kind.${k}`), t(`orion.kind.${k}`)));
+      }
+      if (r.lithium) out.push(chip2("fut-or-li", lithiumIcon(), `+${fmt(r.lithium)}`, t("orion.lithiumBack")));
+      const rest = r.rest ?? (REWARD_KINDS.some((k) => r[k]) ? [] : r.other);
+      if (rest.length) out.push(chip2("fut-or-note", null, rest.join(", "), t("orion.notCountedHint")));
+      return out;
+    };
+    const prizeAmount = (p) => p.span.max ? spanText(p.span) : "";
+    const textWidth = (text, digit) => [...text].reduce((w, c) => w + (/[.,]/.test(c) ? digit / 2 : c === "M" ? digit * 1.3 : digit), 0);
+    const BOARD_ROOM = 196 + 9;
+    const prizeChip = (p) => {
+      const res = p.kind === "metal" || p.kind === "crystal" || p.kind === "deuterium" ? p.kind : null;
+      const cls = res ? `fut-or-${res[0]}` : p.kind === "lithium" ? "fut-or-li" : p.kind === "ship" ? "fut-or-ships" : `fut-or-${p.kind}`;
+      const pic = res ? svg3(resIconSvg(res, 12)) : p.kind === "lithium" ? lithiumIcon() : icon(doc, p.kind === "other" ? "crate" : p.kind === "ship" ? "fleet" : KIND_ICON[p.kind], 12);
+      const x = el(doc, "span", `fut-or-chip ${cls}`);
+      x.append(pic, el(doc, "b", "", prizeAmount(p)));
+      return x;
+    };
+    const boardBox = (rows) => {
+      const wrap = el(doc, "div", "fut-or-board");
+      const by = sortBy();
+      const own2 = by !== "lithium" && by !== "rarity";
+      const figure3 = (r) => !own2 ? r.x : r.free && by !== "hour" ? null : r.metric;
+      const max = Math.max(0, ...rows.map((r) => figure3(r) ?? 0));
+      rows.forEach((r, i) => {
+        const row3 = el(doc, "button", `fut-or-brow fut-or-t-${r.tier}${by === "hour" ? " hour" : ""}`);
+        row3.type = "button";
+        row3.append(el(doc, "span", "rk", String(i + 1)));
+        const n = el(doc, "span", "n", r.name);
+        const sub = el(doc, "small", "", [`${r.stars ? `${r.stars}★` : ""}${r.mode ? ` ${r.mode}` : ""}`.trim(), r.waves > 1 ? t("orion.wavesK", { n: r.waves }) : ""].filter(Boolean).join(" · "));
+        if (r.rarity) sub.append(sub.textContent ? " · " : "", el(doc, "span", `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
+        sub.append(sub.textContent ? " · " : "", `[${r.coords}]`);
+        n.append(sub);
+        const bar = el(doc, "span", "bar");
+        const fill = el(doc, "i");
+        const f = figure3(r);
+        bar.classList.toggle("hour", by === "hour");
+        if (own2 && r.metric === null) bar.classList.add("none");
+        fill.style.width = `${f !== null && max ? Math.max(6, f / max * 100) : 0}%`;
+        if (f === null || !max) fill.hidden = true;
+        const perLithium = r.value.querySelector("b")?.textContent ?? "";
+        const main2 = el(doc, "b", "", perLithium);
+        if (own2) {
+          const perM = by !== "hour" && f !== null && f < 1;
+          main2.textContent = r.metric === null ? "–" : f === null ? perLithium : by === "hour" ? t("orion.perHourShort", { v: fmt(f) }) : perM ? fmt(f * 1e6) : `×${ratio(f)}`;
+          if (perM) main2.append(el(doc, "em", "", "/1M"));
+          if (by !== "hour" && f !== null) main2.prepend(by === "metal" || by === "crystal" || by === "deuterium" ? svg3(resIconSvg(by, 11)) : icon(doc, KIND_ICON[by], 11));
+        }
+        bar.append(fill, main2);
+        if (by === "hour" && r.x !== null) bar.append(el(doc, "small", "", perLithium));
+        const rw = el(doc, "span", "rw");
+        const prizes = [...r.offer.prizes].sort((a, b) => Number(b.kind === by) - Number(a.kind === by));
+        let room = BOARD_ROOM;
+        let fit = 0;
+        for (const p of prizes) {
+          const need = 12 + 4 + textWidth(prizeAmount(p), 7) + 9;
+          if (need > room - (fit + 1 < prizes.length ? 30 : 0)) break;
+          room -= need;
+          fit++;
+          rw.append(prizeChip(p));
+        }
+        if (fit < prizes.length) rw.append(el(doc, "span", "n", `+${prizes.length - fit}`));
+        if (prizes.length > 1) rw.append(el(doc, "span", "n slim", `+${prizes.length - 1}`));
+        const pay = el(doc, "span", "pay");
+        if (r.hours !== null) pay.append(lithiumIcon(), hoursText(r.hours));
+        const go = el(doc, "span", `go${r.go === false ? " short" : ""}`);
+        if (r.go !== null) {
+          go.append(icon(doc, r.go ? "check" : "warn", 11));
+          go.title = t(r.go ? "orion.goYes" : "orion.goNo");
+          go.setAttribute("role", "img");
+          go.setAttribute("aria-label", go.title);
+        }
+        row3.append(n, bar, rw, pay, go);
+        const figures2 = own2 ? [`${t(`orion.sort.${by}`)}: ${main2.textContent}`, `${t("orion.sort.lithium")}: ${perLithium}`] : [];
+        row3.title = [`${r.name} [${r.coords}]`, ...figures2, ...prizes.map((p) => prizeAmount(p) ? `${prizeName(p)}: ${prizeAmount(p)}` : prizeName(p)), t("orion.boardGo")].join("\n");
+        explain(row3, () => cardsOf.offer({ ...r.offer, own: own2 ? { label: t(`orion.sort.${by}`), value: main2.textContent ?? "" } : null, link: true }));
+        if (r.worth) explain(bar, () => cardsOf.value(r.worth));
+        row3.addEventListener("click", (e) => {
+          e.preventDefault();
+          const still = doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          r.card.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+          r.card.animate?.([{ boxShadow: `0 0 0 2px ${themed("accent")}` }, { boxShadow: "0 0 0 2px transparent" }], { duration: 1200, easing: "ease-out", delay: still ? 0 : 250 });
+        });
+        wrap.append(row3);
+      });
+      return wrap;
+    };
+    const isGeneral = () => doc.querySelector('meta[name="ogame-player-characterclass-id"]')?.getAttribute("content") === "2";
+    const partsOf = (units3, mode) => yieldParts(
+      units3[mode.trim().toLowerCase()]?.at(-1)?.[1],
+      mode,
+      isGeneral(),
+      booster(),
+      orionItemBoost(store.get(ITEMS_KEY, null), "res"),
+      lab(LAB_RES) ?? 0
+    );
+    const booster = () => store.get(LF_BONUS_KEY, null)?.classBooster?.["2"] ?? 0;
+    const lab = (ids) => labBonus(store.get(SNAPSHOT_KEY, null)?.bodies ?? [], ids);
+    const followGame = () => {
+      const items = store.get(ITEMS_KEY, null);
+      const lf = store.get(LF_BONUS_KEY, null);
+      const res = lab(LAB_RES);
+      if (res === null || !items?.orion || !lf?.classBooster) return;
+      const expected = expectedUnits(isGeneral(), booster(), res + orionItemBoost(items, "res"));
+      const since = knownSince([lf.at, items.at, store.get(SNAPSHOT_KEY, null).fetchedAt], items.orion.map((i) => i.until), Date.now());
+      const units3 = store.get(UNITS_KEY, {});
+      const next = followBonuses(store.get(MULT_KEY, {}), units3, unitStory(units3, loadArch(), Date.now()), expected, since);
+      if (!next) return;
+      store.set(MULT_KEY, next.mults);
+      store.set(UNITS_KEY, next.units);
+    };
+    const shipRate = (units3, mode) => {
+      const p = partsOf(units3, mode);
+      return p ? SHIP_RATE * (1 + p.bonus - p.item - p.lab + (p.lab ? lab(LAB_SHIPS) ?? 0 : 0) + orionItemBoost(store.get(ITEMS_KEY, null), "ships")) / (1 + p.bonus) : SHIP_RATE;
+    };
+    const insightFacts = () => {
+      followGame();
+      const mults = store.get(MULT_KEY, {});
+      const units3 = store.get(UNITS_KEY, {});
+      const offers = store.get(OFFERS_KEY, {});
+      const story = unitStory(units3, loadArch(), Date.now());
+      const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
+      const met = new Set([...Object.keys(mults), ...Object.keys(rates)].map((k) => k.slice(0, k.lastIndexOf("|"))).concat(Object.values(offers).map((x) => x[0])));
+      const it = locale.startsWith("it");
+      const names = new Set([...met].filter((n) => !TYPE_NAMES.some((all2) => all2.includes(n))));
+      for (const all2 of TYPE_NAMES) {
+        const here = all2.filter((n) => met.has(n));
+        const name = it ? here[0] ?? all2[0] : here.at(-1);
+        if (name) names.add(name);
+      }
+      const uOf = (mode) => story[mode]?.at(-1)?.[1];
+      const rows = [...names].map((name) => {
+        const known = typeM(name);
+        const k = (mode) => {
+          const u2 = uOf(mode);
+          return known && u2 ? known * u2 : mults[multKey(name, mode)] ?? null;
+        };
+        const pvp = k("pvp");
+        const u = uOf("pvp");
+        return { name, m: known ?? (pvp && u ? Math.round(pvp / u) : null), pve: k("pve"), pvp, paid: rates[multKey(name, "pvp")] ?? rates[multKey(name, "pve")] ?? null };
+      });
+      const items = store.get(ITEMS_KEY, null);
+      const labNow = lab(LAB_RES);
+      const today = labNow !== null && items?.orion ? { general: isGeneral(), boost: booster(), lab: labNow, item: orionItemBoost(items, "res") } : null;
+      const trend = story.pvp?.length ? "pvp" : "pve";
+      return {
+        changes: yieldChanges(story[trend] ?? [], trend, today, store.get(LOG_KEY, {})),
+        doc,
+        t,
+        locale,
+        ratio,
+        rows,
+        rarity: rarityModel(offers),
+        grades: gradeModel(offers, (at) => toToday(story, story.pvp?.length ? "pvp" : "pve", at)),
+        parts: { pve: partsOf(story, "pve"), pvp: partsOf(story, "pvp") },
+        general: isGeneral(),
+        story,
+        item: ((x) => x?.orion ? orionItemBoost(x, "res") : null)(store.get(ITEMS_KEY, null))
+      };
+    };
+    const extraOf = (mults, name, mode, cost, waves, r) => r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
+    const sure = (mults, units3, name, mode) => !!typeM(name) && !!mults[multKey(name, mode)] && !!units3[mode.trim().toLowerCase()]?.length;
+    const prizeName = (p) => p.kind === "ship" ? shipName(p.id, store.get(SHIPS_INFO_KEY, {}), t) : p.kind === "other" ? p.name : p.kind === "lithium" ? t("orion.lithiumBack") : t(p.kind === "metal" || p.kind === "crystal" || p.kind === "deuterium" ? `msg.res.${p.kind}` : `orion.kind.${p.kind}`);
+    const prizePic = (p, big) => {
+      const x = el(doc, "span", `pic k-${p.kind}${big ? " big" : ""}`);
+      const size = big ? 24 : 12;
+      if (p.kind === "ship") {
+        const img = shipIcon(doc, p.id, prizeName(p), "ship");
+        img.removeAttribute("title");
+        img.setAttribute("alt", "");
+        x.append(img);
+      } else if (p.kind === "lithium") x.append(lithiumIcon());
+      else if (p.kind === "other") x.append(icon(doc, "crate", size));
+      else if (p.kind === "metal" || p.kind === "crystal" || p.kind === "deuterium") x.append(svg3(resIconSvg(p.kind, size)));
+      else x.append(icon(doc, KIND_ICON[p.kind], size));
+      return x;
+    };
+    const cardsOf = hoverCards({ locale, doc, t, fmt, ratio, pct, int: (n) => groupInt(n, locale), hoursText, lithiumIcon, prizeName, prizeAmount, prizePic: (p) => prizePic(p, false), endsIn: (r) => endsIn(r) });
+    const PRIZE_ROOM = 132;
+    const prizeWidth = (text) => 18 + 3 + 5 + textWidth(text, 6);
+    const prizeBox = (list, ready, facts) => {
+      const amount = prizeAmount;
+      const x = el(doc, "span", `fut-or-x fut-or-prize${ready ? " ready" : ""}`);
+      const word = t(ready ? "orion.prizeReady" : "orion.prizeMaybe");
+      const main2 = prizePic(list[0], true);
+      const mark2 = el(doc, "span", "mark");
+      mark2.append(icon(doc, ready ? "check" : "clock", 11));
+      main2.append(mark2);
+      const txt = el(doc, "span", "txt");
+      const top = el(doc, "span", "top");
+      if (amount(list[0])) top.append(el(doc, "b", amount(list[0]).length > 8 ? "long" : "", amount(list[0])));
+      top.append(el(doc, "small", "", word));
+      txt.append(top);
+      const others = list.slice(1);
+      if (others.length) {
+        const more = el(doc, "span", "more");
+        let room = PRIZE_ROOM;
+        let shown3 = 0;
+        for (const p of others) {
+          const need = prizeWidth(amount(p));
+          if (need > room - (shown3 + 1 < others.length ? 24 : 0)) break;
+          room -= need;
+          shown3++;
+          more.append(prizePic(p, false), el(doc, "b", "", amount(p)));
+        }
+        if (shown3 < others.length) more.append(el(doc, "span", "n", `+${others.length - shown3}`));
+        txt.append(more);
+      }
+      x.append(main2, txt);
+      x.title = [`${t(ready ? "orion.prizeReadyHint" : "orion.prizeMaybeHint")}:`, ...list.map((p) => `${prizeName(p)}${amount(p) ? ` ${amount(p)}` : ""}`)].join("\n");
+      explain(x, () => cardsOf.offer(facts));
+      x.setAttribute("role", "img");
+      x.setAttribute("aria-label", x.title.replace(/\n/g, ", ").replace(":,", ":"));
+      return x;
+    };
+    const strangers = (box, selector, shipOf) => Array.from(box.querySelectorAll(selector)).some((x) => x.querySelector("technology-icon") && !shipOf(`${x.querySelector(".rewardName")?.textContent ?? ""} ${x.querySelector(".rewardAmount")?.textContent ?? ""}`.replace(/\s+/g, " ").trim()));
+    const realOf = (card, m, shipOf, claimed, mults, units3) => {
+      const ready = m.cost && !strangers(card, ".rewardsCell .rewardLine", shipOf) ? fromWaves(m.rewards, m.cost, m.cost, shipOf) : null;
+      if (m.cost && !ready) return null;
+      const past = m.totalCost ? claimed[m.id] : void 0;
+      return realValue(
+        [...ready ? [{ msu: ready.now, cost: m.cost, res: msu(m.rewards) }] : [], ...past ? [past] : []],
+        m.totalCost || m.cost,
+        m.total,
+        (cost, res) => restValue(m.possible, extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible)?.budget ?? null, shipRate(units3, m.mode), m.totalCost, cost, res)
+      );
+    };
+    const dressDialog = () => {
+      const rows = Array.from(doc.querySelectorAll(`${COLLECT_DIALOG} .collectWaveRow:not([data-fut-or])`));
+      if (!rows.length) return;
+      const shipOf = matcher(store, locale, t);
+      const dialog = rows[0].closest(COLLECT_DIALOG);
+      dialog.querySelectorAll(".fut-or-cw").forEach((n) => n.remove());
+      const read = Array.from(dialog.querySelectorAll(".collectWaveRow")).map((row3) => {
+        row3.setAttribute("data-fut-or", "");
+        const { cost, rewards, payable } = readCollectRow(row3);
+        const blind = strangers(row3, ".cwRewards .rewardLine", shipOf);
+        const value = blind || !cost ? 0 : fromWaves(rewards, cost, cost, shipOf)?.now ?? 0;
+        return { row: row3, cost, lithium: rewards.lithium, value, payable, blind };
+      });
+      const cell = (cost, lithium2, value, blind) => {
+        const p = profit(cost, { ...noRewards(), metal: value, lithium: lithium2 }, 0);
+        const x = el(doc, "span", "fut-or-x fut-or-cw");
+        x.append(el(doc, "b", "", blind ? "×?" : p.free ? t("orion.freeWord") : `×${ratio(p.index)}`));
+        if (!blind) x.append(el(doc, "small", "", t("orion.nowMsu", { v: fmt(value) })));
+        x.title = blind ? t("orion.cwBlind") : t("orion.cwHint");
+        return { x, index: p.index, free: p.free };
+      };
+      const known = read.filter((r) => r.cost && (r.value || r.blind));
+      const cells = known.map((r) => ({ r, ...cell(r.cost, r.lithium, r.value, r.blind) }));
+      const best = Math.max(...cells.filter((c) => !c.r.blind).map((c) => c.index));
+      const shown3 = cells.filter((c) => !c.r.blind).map((c) => ({ row: c.r.row, n: Number(/\d+/.exec(c.r.row.querySelector(".cwWave")?.textContent ?? "")?.[0]) || read.indexOf(c.r) + 1, x: c.index, free: c.free }));
+      for (const c of cells) {
+        if (!c.r.blind && c.index < best * 0.95) {
+          c.x.classList.add("low");
+          c.x.title = `${t("orion.cwLow")}
+${c.x.title}`;
+        }
+        if (!c.r.blind) explain(c.x, () => cardsOf.waves(shown3, shown3.findIndex((w) => w.row === c.r.row), { msu: c.r.value, cost: c.r.cost - c.r.lithium, x: c.index, free: c.free }));
+        c.r.row.classList.add("fut-or-cwrow");
+        c.r.row.append(c.x);
+      }
+      const taken = known.filter((r) => r.payable);
+      const add = (k) => taken.reduce((s, r) => s + r[k], 0);
+      if (taken.length) {
+        const blind = taken.some((r) => r.blind);
+        const all2 = cell(add("cost"), add("lithium"), add("value"), blind);
+        if (!blind) explain(all2.x, () => cardsOf.waves(shown3, -1, { msu: add("value"), cost: add("cost") - add("lithium"), x: all2.index, free: all2.free }));
+        dialog.querySelector(".collectSummary")?.append(all2.x);
+      }
+    };
+    const endsIn = (r) => r.endAt <= Date.now() ? t("orion.over") : t("orion.endsIn", { h: hoursText((r.endAt - Date.now()) / 36e5) });
+    const recordText = (r) => `${r.name} [${r.coords}] ${fmt(r.cost)}${r.partial ? ` (${t("orion.soFar")})` : ""}${r.lithium ? ` −${fmt(r.lithium)} ${t("orion.back")}` : ""}, ${endsIn(r)}`;
+    const fingerprint = (card, rewards) => `${card.querySelector(".collectRewards .btnSub")?.textContent ?? ""}|${card.querySelector(".scannerResultRow:not(.header)")?.textContent ?? ""}|${card.querySelector(".nodeWave")?.textContent ?? ""}|${Array.from(card.querySelectorAll(rewards)).map((l) => l.textContent).join("|")}`.replace(/\s+/g, " ");
+    const KINDS2 = [
+      { card: SCAN_CARD, rewards: ".scannerResultRewardsList .rewardLine", after: ".scannerResultTable", scanner: true },
+      { card: MISSION_CARD, rewards: ".rewardsCell .rewardLine", after: ".missionActionBar", scanner: false }
+    ];
+    let rendered = [];
+    let board = [];
+    const renderKind = (kind, l, records2) => {
+      const perHour = l?.perHour ?? 0;
+      followGame();
+      let mults = store.get(MULT_KEY, {});
+      let units3 = store.get(UNITS_KEY, {});
+      const learned = kind.scanner ? learnYields(mults, units3, Array.from(doc.querySelectorAll(kind.card), (c) => readScanCard(c)), Date.now()) : null;
+      if (learned) {
+        ({ mults, units: units3 } = learned);
+        store.set(MULT_KEY, mults);
+        store.set(UNITS_KEY, units3);
+      }
+      const story = unitStory(units3, loadArch(), Date.now());
+      const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
+      const claimed = kind.scanner ? {} : claimedValues(loadArch(), Date.now());
+      const best = maxRatio(trustedMults(mults, rates));
+      const bestReal = best ? rates[multKey(best.name, best.mode)] : void 0;
+      let offers = store.get(OFFERS_KEY, {});
+      let fresh = false;
+      let rarity = null;
+      let grades = null;
+      const shipOf = kind.scanner ? null : matcher(store, locale, t);
+      const scored = [];
+      const boardRows = [];
+      for (const shownCard of Array.from(doc.querySelectorAll(kind.card))) {
+        shownCard.setAttribute("data-fut-or", fingerprint(shownCard, kind.rewards));
+        const card = quiet2 ? shownCard.cloneNode(true) : shownCard;
+        card.querySelectorAll(".fut-or-x").forEach((n) => n.remove());
+        const s = kind.scanner ? readScanCard(card, words) : null;
+        const m = kind.scanner ? null : readMissionCard(card, words);
+        card.classList.add("fut-or-card");
+        const data = s ?? m;
+        const whole = m && m.totalCost ? { cost: m.totalCost, rewards: m.possible } : { cost: data.cost, rewards: data.rewards };
+        const waves = s ? s.waves : m?.total ?? 0;
+        const typeKey = multKey(data.name, data.mode);
+        const real = whole.rewards.other.length && !sure(mults, units3, data.name, data.mode) && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : void 0;
+        const est = real ? null : extraOf(mults, s?.name ?? m?.name ?? "", s?.mode ?? m?.mode ?? "", whole.cost, waves, whole.rewards);
+        const rate = shipRate(units3, data.mode);
+        const extraMsu = est ? est.extra * rate : 0;
+        const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
+        const guess = !real && ready && whole.rewards.other.length && !est ? ready : null;
+        const known = m && shipOf ? realOf(card, m, shipOf, claimed, mults, units3) : null;
+        const seen3 = known ? { now: known.msu, whole: known.whole } : guess;
+        const paid = known ? void 0 : real ?? (!est && !seen3 && whole.rewards.other.length ? rates[typeKey] : void 0);
+        const blind = !!whole.cost && !est && !seen3 && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
+        const p = seen3 || paid ? profit(whole.cost, { ...noRewards(), metal: seen3 ? seen3.whole : paid.k * whole.cost * waveBonus(waves), lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
+        const combat = isCombat(s ? s.type : m?.kind ?? "", win2);
+        if (s && s.coords && s.name) {
+          const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...p.index >= 0 && !blind ? { x: p.index } : {} }], Date.now());
+          if (noted) {
+            offers = noted;
+            fresh = true;
+            rarity = null;
+            grades = null;
+          }
+        }
+        rarity ?? (rarity = rarityModel(offers));
+        grades ?? (grades = gradeModel(offers, (at) => toToday(story, story.pvp?.length ? "pvp" : "pve", at)));
+        const by = sortBy();
+        const rar = rarity.of(data.name);
+        const metric = rankMetric(by, p, whole.rewards, rar?.oneIn ?? null, s?.hours ?? 0);
+        const part = (tag2, cls, text) => el(doc, tag2, `fut-or-x ${cls}`, text);
+        const g = whole.cost && !blind ? p.free ? { grade: "S+", better: 0 } : grades.of(p.index) : null;
+        const share = best && whole.cost && !p.free && !blind && p.index <= best.x ? p.index / best.x : null;
+        const tier = p.free ? "free" : g ? gradeTier(g.grade) : share !== null ? shareTier(share) : "none";
+        const tag = part("span", `fut-or-tag fut-or-t-${tier}`);
+        const val = el(doc, "span", "fut-or-val");
+        const tip = [];
+        const about = m ? !known?.all : !!whole.rewards.other.length;
+        if (!whole.cost) {
+          const waiting = !!m && !msu(whole.rewards);
+          val.append(el(doc, "b", "", waiting ? "—" : `≈${fmt(p.msu)}`), el(doc, "small", "", waiting ? t("orion.waitingShort") : t("orion.msuNoCost")));
+        } else if (p.free) {
+          val.append(el(doc, "b", "", t("orion.freeWord")), el(doc, "small", "", t("orion.freeHint")));
+        } else if (blind) {
+          val.append(el(doc, "b", "", "×?"), el(doc, "small", "", t("orion.unitX")));
+          tip.push(t("orion.blindHint"));
+        } else {
+          if (about) val.append(el(doc, "i", "fut-or-about", "≈"));
+          val.append(el(doc, "b", "", `×${ratio(p.index)}`));
+          const words2 = el(doc, "small");
+          if (tier !== "none") words2.append(el(doc, "span", "fut-or-word", t(`orion.tier.${tier}`)));
+          if (m) words2.append(el(doc, "span", `fut-or-state${known?.all ? " real" : ""}`, !known ? t("orion.stateEst") : known.all ? t("orion.stateReal") : t("orion.statePart", { n: known.waves, of: known.total })));
+          else words2.append(el(doc, "span", "", t("orion.unitX")));
+          val.append(words2);
+        }
+        if (g && !p.free) {
+          const badge = el(doc, "span", `fut-or-g fut-or-g-${g.grade.replace("+", "p")}`, g.grade);
+          badge.title = t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) });
+          tag.append(badge);
+        }
+        tag.append(val);
+        if (whole.cost && !p.free && perHour > 0) {
+          const pay = el(doc, "span", "fut-or-pay");
+          pay.append(lithiumIcon(), hoursText(p.hours));
+          pay.title = t("orion.redeemHours", { h: hoursText(p.hours) });
+          tag.append(pay);
+        }
+        if (known && !p.free) tip.push(t(known.all ? "orion.realAll" : "orion.realPart", { n: known.waves, of: known.total, v: fmt(known.msu), cost: fmt(known.cost) }));
+        const extraNote = est && !known ? t("orion.extraHint", { budget: fmt(est.budget), extra: fmt(est.extra), rate: Math.round(rate * 100) }) : "";
+        const perMission = s && s.hours > 0 && p.msu ? t("orion.perMissionHour", { v: fmt(p.msu / s.hours) }) : "";
+        if (!blind) tip.push(`${paid ? `${t("orion.paidHint", { n: paid.n })}
+` : ""}${t("orion.rewards", { v: fmt(p.msu) })}${extraMsu && !known ? ` (${t("orion.withExtra", { v: fmt(extraMsu) })})` : ""}${whole.rewards.lithium ? ` · ${t("orion.paidBack", { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ""}${m ? ` · ${t("orion.wholeMission")}` : ""}`);
+        if (perMission) tip.push(perMission);
+        if (best && share !== null) {
+          const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2].toUpperCase()}` : "";
+          const from = bestReal && bestReal.n >= TRUST_CLAIMS ? t("orion.maxFromPaid", { n: bestReal.n }) : t("orion.maxFromScan");
+          tip.push(t("orion.maxHint", { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(share), from }));
+          tag.style.setProperty("--share", String(share));
+        }
+        if (g && !p.free) tip.push(t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }));
+        tag.title = tip.join("\n");
+        const extraShown = extraMsu && !known ? extraMsu : 0;
+        const worthFacts = blind || !whole.cost ? null : {
+          tier,
+          x: p.index,
+          free: p.free,
+          msu: p.msu,
+          about,
+          extra: extraShown,
+          cost: whole.cost,
+          back: whole.rewards.lithium,
+          source: m ? t(!known ? "orion.stateEst" : known.all ? "orion.stateReal" : "orion.statePart", { n: known?.waves ?? 0, of: known?.total ?? 0 }) : paid ? t("orion.hc.fromPaid", { n: paid.n }) : t(about ? "orion.stateEst" : "orion.hc.fromCard"),
+          hours: perHour > 0 ? p.hours : null,
+          perHour: s && s.hours > 0 && p.msu ? p.msu / s.hours : null,
+          grade: g && !p.free ? { ...g, n: grades.n } : null,
+          max: best && share !== null ? { x: best.x, name: best.name, waves: MAX_WAVES, share, from: bestReal && bestReal.n >= TRUST_CLAIMS ? t("orion.maxFromPaid", { n: bestReal.n }) : t("orion.maxFromScan") } : null
+        };
+        const m1 = typeM(data.name);
+        const parts = worthFacts && m1 ? partsOf(units3, data.mode) : null;
+        if (worthFacts && m1 && parts) worthFacts.how = { m: m1, mode: data.mode, general: isGeneral(), ...parts, waves };
+        if (worthFacts) explain(tag, () => cardsOf.value(worthFacts));
+        const plan2 = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records2, s.coords, Date.now()) : null;
+        const offerFacts = {
+          name: data.name,
+          sub: data.coords ? `[${data.coords}]` : "",
+          prizes: prizesOf(whole.rewards, shipOf ?? (() => null), Math.max(0, p.msu - msu(whole.rewards))),
+          msu: blind ? 0 : p.msu,
+          about,
+          cost: whole.cost,
+          back: whole.rewards.lithium,
+          hours: perHour > 0 && !p.free ? p.hours : null,
+          plan: plan2,
+          known: m && known && !known.all ? known : null
+        };
+        tag.setAttribute("role", "img");
+        tag.setAttribute("aria-label", [g && !p.free ? g.grade : "", val.textContent, tag.querySelector(".fut-or-pay")?.textContent, ...tip].filter(Boolean).join(". "));
+        const title = card.querySelector(kind.scanner ? ".scannerResultTitle" : ".missionDetailsTitle, .missionCompletedHeader") ?? card;
+        const tagbox = part("span", "fut-or-tagbox");
+        if (m && m.total > 1 && m.incoming > 0) {
+          const bar = el(doc, "span", "fut-or-waves");
+          for (let i = 1; i <= Math.min(m.total, 12); i++) bar.append(el(doc, "i", i < m.incoming ? "done" : i === m.incoming ? "now" : ""));
+          const label = t("orion.waveOf", { n: m.incoming, of: m.total });
+          bar.setAttribute("role", "img");
+          bar.setAttribute("aria-label", label);
+          bar.title = label;
+          tagbox.classList.add("fut-or-waved");
+          tagbox.append(bar);
+        }
+        const rank = by === "rarity" ? " fut-or-rank" : "";
+        if (rar) {
+          const x = part("span", `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
+          const on2 = pipsOf(rar.tier);
+          const gems = el(doc, "span", "fut-or-gems");
+          for (let i = 1; i <= RARITY_TIERS.length; i++) gems.append(el(doc, "i", i <= on2 ? "on" : ""));
+          x.append(gems, el(doc, "small", "", t(`orion.rarity.${rar.tier}`)));
+          const label = t("orion.rarity", { tier: t(`orion.rarity.${rar.tier}`), n: on2, of: RARITY_TIERS.length });
+          x.setAttribute("role", "img");
+          x.setAttribute("aria-label", label);
+          x.title = [
+            label,
+            t("orion.rarityHint", { n: groupInt(rar.oneIn, locale) }),
+            // Learned from this player's scanner; until enough offers, the source's shares fill in (and are credited).
+            rarity.seeded ? t("orion.rarityLearning", { n: groupInt(rarity.own, locale), of: groupInt(LEARN_OFFERS, locale) }) : t("orion.rarityLearned", { n: groupInt(rarity.own, locale) }),
+            on2 >= 3 && rar.count < 3 ? t("orion.rarityFew") : "",
+            rarity.seeded ? `${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : ""
+          ].filter(Boolean).join("\n");
+          const r = rar;
+          const model = rarity;
+          explain(x, () => cardsOf.rarity({ tier: r.tier, oneIn: r.oneIn, own: model.own, of: model.seeded ? LEARN_OFFERS : null, few: on2 >= 3 && r.count < 3, credit: model.seeded ? `${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : "" }));
+          tagbox.append(x);
+        } else if (rank) tagbox.append(Object.assign(el(doc, "span", "fut-or-rar fut-or-rank none", t("orion.rarityUnknown")), { title: t("orion.rarityUnknownHint") }));
+        title.classList.add("fut-or-titled");
+        tagbox.append(tag);
+        title.append(tagbox);
+        const brief = card.querySelector(".scannerResultBriefingText, .briefingCell .briefingText");
+        if (brief) {
+          brief.classList.add("fut-or-clamp");
+          brief.title = (brief.textContent ?? "").trim();
+        }
+        const worth = part("span", "fut-or-worth");
+        const pills = part("span", "fut-or-pills");
+        const pill = (key2, vars, cls = "", hint = "") => {
+          const x = rich(key2, vars);
+          x.className = `fut-or-pill${cls ? ` ${cls}` : ""}`;
+          if (hint) x.title = hint;
+          pills.append(x);
+          return x;
+        };
+        if (whole.cost && (p.msu || blind) && !card.querySelector(".missionCompleted")) {
+          const projected = !!m && about;
+          const total2 = rich("orion.msuShort", { v: blind ? "?" : fmt(p.msu) });
+          total2.className = "fut-or-total";
+          if (known?.all) total2.firstChild.remove();
+          else total2.querySelector("b").prepend(total2.firstChild);
+          total2.title = blind ? t("orion.blindHint") : [m ? "" : t("orion.msuWhole", { v: fmt(p.msu) }), projected && seen3 ? t("orion.fromWavesHint", { now: fmt(seen3.now), cost: fmt(known?.cost ?? m.cost) }) : "", est && !known ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n");
+          if (perMission && !blind) {
+            const hour = rich("orion.perHourShort", { v: fmt(p.msu / s.hours) });
+            hour.className = `fut-or-hour${by === "hour" ? " fut-or-rank" : ""}`;
+            hour.title = perMission;
+            total2.append(hour);
+          }
+          if (m) total2.append(el(doc, "span", "fut-or-of", ` ${t(projected ? "orion.ofMissionEst" : "orion.ofMission")}`));
+          explain(worth, () => cardsOf.offer(offerFacts));
+          worth.append(total2);
+        } else if (est && !known) pill("orion.extraShort", { v: fmt(extraMsu) }, "", extraNote);
+        if (by !== "lithium" && by !== "rarity" && by !== "hour" && !p.free) {
+          const kindName = t(`orion.kind.${by}`);
+          const big = metric !== null && metric >= 1;
+          pill(metric === null ? "orion.rankNone" : big ? "orion.rankPer" : "orion.rankPerM", { v: metric === null ? "" : big ? `×${ratio(metric)}` : fmt(metric * 1e6), kind: kindName }, `fut-or-rank${metric === null ? " none" : ""}`);
+        }
+        if (plan2 && s) {
+          const all2 = plan2.covered >= plan2.waves;
+          const go = el(doc, "span", `fut-or-go${all2 ? "" : " short"}`);
+          go.append(el(doc, "i", "fut-or-dot"));
+          go.firstElementChild.append(icon(doc, all2 ? "check" : "warn", 11));
+          go.append(el(doc, "strong", "", all2 ? t("orion.goYes") : t("orion.wavesK", { n: `${plan2.covered}/${plan2.waves}` })));
+          const held2 = plan2.reserved > 0 ? t("orion.held", { v: fmt(plan2.reserved), n: plan2.due.length }) : "";
+          go.title = [
+            // plan.free is the lithium there to pay it: what is left is that less the redemption (#419).
+            all2 ? t("orion.planAll", { free: fmt(plan2.free - s.cost), held: held2 }) : `${t("orion.planSome", { held: held2, covered: plan2.covered, waves: plan2.waves })}. ${plan2.wait === null ? t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves }) : t("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) })}`,
+            `${t("orion.planTitle", { h: hoursText(s.hours) })}${plan2.due.length ? `
+  ${plan2.due.map(recordText).join("\n  ")}` : ` ${t("orion.planNone")}`}`,
+            s.rewards.lithium ? t("orion.planOwnBack", { v: fmt(s.rewards.lithium) }) : ""
+          ].filter(Boolean).join("\n");
+          explain(go, () => cardsOf.launch(plan2, s.cost, s.hours, s.rewards.lithium, perHour <= 0));
+          worth.append(go);
+        }
+        if (m) {
+          const nowCell = card.querySelector(".rewardsCell");
+          if (nowCell && (m.cost || msu(m.rewards) || m.rewards.lithium)) {
+            const now = part("span", "fut-or-pills fut-or-now");
+            const x = el(doc, "span", "fut-or-pill");
+            if (ready) x.append(el(doc, "b", "", t("orion.nowMsu", { v: fmt(ready.now) })));
+            if (m.cost) x.append(el(doc, "span", "", `${ready ? " " : ""}${t("orion.nowCost", { v: fmt(m.cost) })}`));
+            const loose = m.rewards.rest ?? (REWARD_KINDS.some((k) => m.rewards[k]?.max) ? [] : m.rewards.other.filter((o2) => !shipOf?.(o2)));
+            if (loose.length) x.title = `${t("orion.notCountedHint")}: ${loose.join(", ")}`;
+            if (x.childNodes.length) {
+              now.append(x);
+              nowCell.append(now);
+            }
+          }
+          const side = card.querySelector(".missionActionBar .actionLeft");
+          if (side && shipOf && !side.childElementCount) {
+            const waiting = prizesOf(m.rewards, shipOf);
+            const prizes = waiting.length ? waiting : prizesOf(m.possible, shipOf, Math.max(0, p.msu - msu(m.possible)));
+            const now = waiting.length ? fromWaves(m.rewards, m.cost, m.cost, shipOf)?.now ?? msu(m.rewards) : 0;
+            if (prizes.length) side.append(prizeBox(prizes, !!waiting.length, waiting.length ? { name: t("orion.prizeReadyHint"), sub: data.name, prizes, msu: strangers(card, ".rewardsCell .rewardLine", shipOf) ? 0 : now, about: false, cost: m.cost, back: m.rewards.lithium, hours: null } : { ...offerFacts, name: t("orion.prizeMaybeHint"), sub: data.name }));
+          }
+          if (!combat) {
+            const waves2 = readMissionWaves(card).map((w, i) => ({ n: m.incoming + i, cap: w ? fleetCapacity(w.ships) : 0 })).filter((w) => w.cap > 0);
+            if (waves2.length) {
+              const top = waves2.reduce((a, b) => b.cap > a.cap ? b : a);
+              const ships = store.get(SHIPS_INFO_KEY, {});
+              const per = (id) => ships[String(id)]?.capacity || BASE_CARGO[id];
+              const x = pill("orion.cargoShort", { cap: fmt(top.cap), wave: String(top.n), lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }, "fut-or-cargo");
+              x.prepend(icon(doc, "deliver", 13));
+              x.title = `${t("orion.cargoNeed", { cap: fmt(top.cap), wave: top.n, lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }).replace(/<\/?b>/g, "")}
+${t("orion.cargoHint")}
+${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")}`;
+              explain(x, () => cardsOf.cargo(waves2, [203, 202].map((id) => ({ name: shipName(id, ships, t), n: shipsFor(top.cap, per(id)).toLocaleString(locale) }))));
+            }
+          }
+        }
+        if (pills.childNodes.length) (card.querySelector(".scannerResultRewardsList, .possibleRewardsList") ?? card.querySelector(kind.after) ?? card).append(pills);
+        if (worth.childNodes.length) {
+          const button4 = card.querySelector(".scannerResultButtonContainer");
+          const text = card.querySelector(".scannerResultBriefing, .briefingCell");
+          if (button4) button4.before(worth);
+          else (text ?? card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(worth);
+        }
+        boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, offer: offerFacts, worth: worthFacts, go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
+        scored.push({ card: shownCard, index: p.index, metric });
+      }
+      if (fresh) store.set(OFFERS_KEY, offers);
+      scored.sort(byRank);
+      if (!quiet2) for (const { card } of scored) card.parentElement?.append(card);
+      const shown3 = scored.filter((x) => isShown(x.card));
+      if (kind.scanner) board = scored.filter((x) => isShown(x.card)).map((x) => boardRows.find((r) => r.card === x.card)).filter(Boolean);
+      return shown3.map((x) => x.card);
+    };
+    const sortControl = (scanner) => {
+      const label = el(doc, "label", "fut-or-sort");
+      label.append(el(doc, "span", "", t("orion.sortLabel")));
+      const select = el(doc, "select");
+      const current3 = sortBy();
+      for (const by of SORTS) {
+        if (by === "hour" && !scanner) continue;
+        const opt = el(doc, "option", "", t(`orion.sort.${by}`));
+        opt.value = by;
+        opt.selected = by === current3;
+        select.append(opt);
+      }
+      select.title = t("orion.sortHint");
+      select.addEventListener("change", () => {
+        store.set(SORT_KEY, sortOf(select.value));
+        redraw();
+        doc.querySelector(".fut-or-sort select")?.focus();
+      });
+      select.addEventListener("blur", () => {
+        if (!deferred) return;
+        deferred = false;
+        redraw();
+      });
+      label.append(select);
+      return label;
+    };
+    const missionsBox = (perHour) => {
+      const cards = /* @__PURE__ */ new Map();
+      const all2 = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => {
+        const m = readMissionCard(c, words);
+        cards.set(m, c);
+        return m;
+      }).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
+      const ignored = loadIgnored();
+      const read = all2.filter((m) => !ignored[m.coords]);
+      const off = all2.length - read.length;
+      if (!read.length) return null;
+      const units3 = store.get(UNITS_KEY, {});
+      const story = unitStory(units3, loadArch(), Date.now());
+      const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
+      const mults = store.get(MULT_KEY, {});
+      const shipOf = matcher(store, locale, t);
+      const claimed = claimedValues(loadArch(), Date.now());
+      const sum = missionsTotal(read.map((m) => {
+        const known = m.totalCost ? realOf(cards.get(m), m, shipOf, claimed, mults, units3) : null;
+        if (known) return { rewards: m.possible, cost: m.totalCost, extra: known.whole - msu(m.possible) };
+        const real = rates[multKey(m.name, m.mode)];
+        if (m.possible.other.length && !sure(mults, units3, m.name, m.mode) && real && real.n >= TRUST_CLAIMS) {
+          const whole2 = real.k * m.totalCost * waveBonus(m.total);
+          return { rewards: m.possible, cost: m.totalCost, extra: Math.max(0, whole2 - msu(m.possible)) };
+        }
+        const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
+        const seen3 = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
+        const paid = est || seen3 ? void 0 : rates[multKey(m.name, m.mode)];
+        const whole = seen3 ? seen3.whole : paid ? paid.k * m.totalCost * waveBonus(m.total) : -1;
+        return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? est ? est.extra * shipRate(units3, m.mode) : whole >= 0 ? Math.max(0, whole - msu(m.possible)) : null : 0 };
+      }));
+      const box = el(doc, "div", "fut-or fut-or-sum");
+      const top = el(doc, "div", "fut-or-top");
+      top.append(el(doc, "span", "fut-or-cap", t("orion.sumTitle", { n: sum.count })));
+      const val = el(doc, "div", "fut-or-val");
+      val.append(el(doc, "b", "", `≈${fmt(sum.msu + sum.extraMsu)}`), el(doc, "small", "", t("orion.sumMsu")));
+      val.title = [
+        t("orion.sumHint"),
+        sum.extraMsu ? t("orion.sumExtra", { v: fmt(sum.extraMsu) }) : "",
+        sum.artifacts.max || sum.experience.max ? t("orion.sumApart") : ""
+      ].filter(Boolean).join("\n");
+      const totals2 = { ...noRewards(), metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] };
+      const net = profit(sum.cost, { ...noRewards(), lithium: sum.lithium }, perHour);
+      const sumCard = () => cardsOf.offer({ name: t("orion.sumTitle", { n: sum.count }), sub: sum.unvalued ? t("orion.sumUnvalued", { n: sum.unvalued }) : "", prizes: prizesOf(totals2, shipOf, sum.extraMsu), msu: sum.msu + sum.extraMsu, about: true, cost: sum.cost, back: sum.lithium, hours: perHour > 0 && !net.free ? net.hours : null });
+      explain(val, sumCard);
+      top.append(val);
+      if (sum.unvalued) {
+        const x = el(doc, "span", "fut-or-risk", t("orion.sumUnvalued", { n: sum.unvalued }));
+        x.title = t("orion.sumUnvaluedHint");
+        top.append(x);
+      }
+      if (off) {
+        const x = el(doc, "span", "fut-or-off", t(off === 1 ? "orion.sumOffOne" : "orion.sumOff", { n: off }));
+        x.title = t("orion.sumOffHint");
+        top.append(x);
+      }
+      box.append(top);
+      const chips = el(doc, "div", "fut-or-chips");
+      explain(chips, sumCard);
+      chips.append(...rewardChips({ metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, other: [], ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] }));
+      if (sum.cost) {
+        const cost = chip2("fut-or-li neg", lithiumIcon(), `−${fmt(sum.cost)}`, t("orion.redeemCost"));
+        const p = profit(sum.cost, { ...noRewards(), lithium: sum.lithium }, perHour);
+        if (!p.free && perHour > 0) {
+          cost.append(el(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
+          cost.title = `${t("orion.redeemCost")}
+${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
+        }
+        chips.append(cost);
+      }
+      if (chips.childNodes.length) box.append(chips);
+      return box;
+    };
+    let lastScanCost = null;
+    const renderBox = (l, records2) => {
+      doc.querySelectorAll(".fut-or-box, .fut-or-warn, .fut-or-sum").forEach((n) => n.remove());
+      lastScanCost = scanCost(doc);
+      if (quiet2) return;
+      const scanner = doc.querySelector("#scannerResultHolder") ?? doc.querySelector(SCAN_CARD)?.parentElement ?? null;
+      const missions = doc.querySelector(".orionTabContentWrapper.anomalyMissions");
+      const holder = scanner ?? missions;
+      if (!holder || !l) return;
+      const sorted = [...records2].sort((a, b) => a.endAt - b.endAt);
+      const scans = scanner ? scansPossible(l, sorted, scanCost(doc), Date.now()) : null;
+      const folded = store.get(FOLD_KEY, false);
+      const box = el(doc, "div", `fut-or-box${folded ? " folded" : ""}`);
+      doc.documentElement.toggleAttribute("data-fut-or-hidden", folded);
+      const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
+      const free = scans?.free ?? freeLithium(l, sorted, Date.now());
+      const head2 = el(doc, "div", "fut-or-head");
+      head2.append(lithiumIcon());
+      const freeK = el(doc, "span", `fut-or-free${free < 0 ? " neg" : ""}`);
+      freeK.append(el(doc, "b", "", fmt(free)), el(doc, "span", "", t("orion.kFree")));
+      freeK.title = `${t("orion.kFree")}: ${t("orion.kFreeSub")}`;
+      const tankCard = () => cardsOf.tank({ l, free, toPay, held: sorted.length ? t(`orion.kHeldSub${sorted.length === 1 ? "One" : ""}`, { n: sorted.length }) : "", scans });
+      explain(freeK, tankCard);
+      head2.append(freeK);
+      if (Number.isFinite(l.cap) && l.cap > 0) {
+        const bar = el(doc, "span", "fut-or-tank");
+        const seg = (cls, v) => {
+          if (v <= 0) return;
+          const i = el(doc, "i", cls);
+          i.style.width = `${Math.max(1.5, Math.min(100, v / l.cap * 100))}%`;
+          bar.append(i);
+        };
+        seg("held", Math.min(toPay, l.now));
+        seg(free < 0 ? "neg" : "free", free < 0 ? Math.min(-free, l.cap) : free);
+        bar.setAttribute("role", "img");
+        bar.setAttribute("aria-label", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`);
+        bar.title = [`${t("orion.kFree")}: ${fmt(free)}`, sorted.length ? `${t("orion.kHeld")}: ${fmt(toPay)}` : "", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`].filter(Boolean).join("\n");
+        explain(bar, tankCard);
+        head2.append(bar);
+      } else head2.append(el(doc, "span", "fut-or-grow"));
+      const tools = el(doc, "span", "fut-or-tools");
+      const boardOn = !!scanner && !folded && store.get(BOARD_KEY, false);
+      if (scanner && !folded) {
+        const b = el(doc, "button", "fut-or-tool fut-or-board-btn");
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(boardOn));
+        b.title = t("orion.boardHint");
+        b.append(icon(doc, "chart", 14), t("orion.board"));
+        b.addEventListener("click", (e) => {
+          e.preventDefault();
+          store.set(BOARD_KEY, !boardOn);
+          redraw();
+          doc.querySelector(".fut-or-board-btn")?.focus();
+        });
+        tools.append(b);
+      }
+      if (!folded) {
+        const b = el(doc, "button", "fut-or-tool fut-or-insights-btn");
+        b.type = "button";
+        b.append(icon(doc, "star", 14), t("orion.in.title"));
+        b.addEventListener("click", (e) => {
+          e.preventDefault();
+          openInsights(insightFacts(), () => doc.querySelector(".fut-or-insights-btn")?.focus());
+        });
+        tools.append(b);
+      }
+      const fold2 = el(doc, "button", "fut-or-fold");
+      fold2.type = "button";
+      fold2.title = t(folded ? "orion.showData" : "orion.hideData");
+      fold2.setAttribute("aria-label", t("orion.dataToggle"));
+      fold2.setAttribute("aria-pressed", String(!folded));
+      fold2.append(icon(doc, folded ? "eyeOff" : "eye", 16));
+      fold2.addEventListener("click", (e) => {
+        e.preventDefault();
+        store.set(FOLD_KEY, !folded);
+        redraw();
+        doc.querySelector(".fut-or-fold")?.focus();
+      });
+      tools.append(sortControl(!!scanner), fold2);
+      head2.append(tools);
+      box.append(head2);
+      const panel2 = doc.querySelector("#scannerPanelGroup");
+      if (scans && scans.count === 0 && sorted.length && panel2) {
+        const warn = el(doc, "div", "fut-or-warn");
+        warn.append(rich(scans.free < 0 ? "orion.warnShort" : "orion.warnFree", { v: fmt(-scans.free), free: fmt(scans.free), cost: fmt(scans.cost) }));
+        panel2.after(warn);
+      }
+      lastScanCost = scanCost(doc);
+      if (folded) {
+        holder.before(box);
+        return;
+      }
+      const kline = el(doc, "div", "fut-or-kline");
+      const k = (cls, key2, vars, hint, ico) => {
+        const x = el(doc, "span", `fut-or-k${cls ? ` ${cls}` : ""}`);
+        if (ico) x.append(icon(doc, ico, 13));
+        t(key2, { ...vars, v: "\0" }).split("\0").forEach((part, i) => {
+          if (i) x.append(el(doc, "b", "", String(vars.v)));
+          if (part) x.append(part);
+        });
+        x.title = hint;
+        if (cls !== "learn") explain(x, tankCard);
+        kline.append(x);
+        return x;
+      };
+      if (l.perHour > 0) {
+        k("", "orion.prod", { v: fmt(l.perHour) }, t("orion.kProd"));
+        if (Number.isFinite(l.stopsIn)) k("", "orion.stopsInK", { v: hoursText(l.stopsIn) }, t("orion.stopsIn", { h: hoursText(l.stopsIn) }), "clock");
+        if (Number.isFinite(l.cap) && l.now < l.cap) k("", "orion.fullInK", { v: hoursText((l.cap - l.now) / l.perHour) }, t("orion.fullIn", { h: hoursText((l.cap - l.now) / l.perHour) }), "clock");
+      } else k("warn", Number.isFinite(l.cap) && l.now >= l.cap ? "orion.prodFull" : "orion.prodStopped", { v: "" }, "", "warn");
+      if (scans) k(scans.count ? "" : "warn", "orion.lnScans", { v: String(scans.count), cost: fmt(scans.cost) }, t("orion.kScans"));
+      const one = sorted.length === 1 ? "One" : "";
+      const heldK = sorted.length ? k("", `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t("orion.kHeld")}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`) : null;
+      if (sorted.length && !(Number.isFinite(l.cap) && l.cap > 0)) k("", "orion.lnBar", { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : "" }, t("orion.kBar"));
+      const learnt = gradeModel(store.get(OFFERS_KEY, {})).n;
+      if (scanner && learnt < LEARN_GRADE) {
+        const x = k("learn", "orion.lnLearn", { v: `${learnt}/${LEARN_GRADE}` }, t("orion.gradeLearning", { n: learnt, of: LEARN_GRADE }));
+        const ring2 = el(doc, "span", "fut-or-ring");
+        ring2.style.setProperty("--p", String(learnt / LEARN_GRADE));
+        x.prepend(ring2);
+      }
+      if (scanner && heldK) {
+        heldK.prepend(el(doc, "i", "held"));
+        kline.append(heldK);
+      }
+      box.append(kline);
+      const all2 = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
+      const ignored = loadIgnored();
+      if (all2.length) {
+        const rows = el(doc, "div", "fut-or-rows");
+        for (const r of all2) {
+          const off = !!ignored[r.coords];
+          const row3 = countSwitch(r.coords, r.name);
+          row3.classList.toggle("off", off);
+          const n = el(doc, "span", "n", r.name);
+          const sub = el(doc, "small", "", `[${r.coords}] · `);
+          sub.append(el(doc, "span", !off && r.endAt <= Date.now() ? "over" : "", off ? t("orion.excluded") : endsIn(r)));
+          n.append(sub);
+          const v = el(doc, "span", `v${r.partial ? " partial" : ""}`, fmt(r.cost));
+          v.append(lithiumIcon());
+          v.title = r.partial ? t("orion.partial") : `${t("orion.totalCost", { v: fmt(r.cost) })}${r.lithium ? ` · ${fmt(r.lithium)} ${t("orion.back")}` : ""}`;
+          row3.append(n, v);
+          rows.append(row3);
+        }
+        box.append(rows);
+      }
+      if (boardOn && board.length) box.append(boardBox(board));
+      holder.before(box);
+      if (!scanner && missions) {
+        const sum = missionsBox(l.perHour);
+        if (sum) box.after(sum);
+      }
+    };
+    const placeSimButtons = () => {
+      for (const game of Array.from(doc.querySelectorAll(`${WAVE_SIM}:not([data-fut-sim])`))) {
+        const api = game.parentElement?.querySelector(WAVE_API) ?? game.closest("tr, .row, div")?.querySelector(WAVE_API);
+        const wave = api ? readWaveFleet(api) : null;
+        game.setAttribute("data-fut-sim", "1");
+        if (!wave) continue;
+        const tool = o.sim.tool();
+        const b = el(doc, "button", "custom_btn fut-or-sim");
+        b.append(icon(doc, "play", 16));
+        b.type = "button";
+        b.title = t("orion.simOpen", { tool: SIM_TOOLS[tool].name });
+        b.setAttribute("aria-label", b.title);
+        b.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const url = prefillLink(o.sim.tool(), o.sim.lang, waveSimPrefill(o.sim.server, wave, o.sim.player()));
+          doc.defaultView?.open(url, "_blank", "noopener");
+        });
+        game.style.display = "none";
+        game.after(b);
+      }
+    };
+    const render = () => {
+      quiet2 = silent();
+      if (quiet2) strip();
+      else {
+        dress();
+        placeSimButtons();
+        dressDialog();
+      }
+      syncMissions();
+      commitDiscovered();
+      const l = lithium();
+      const records2 = live();
+      rendered = KINDS2.flatMap((k) => renderKind(k, l, records2));
+      renderBox(l, records2);
+    };
+    const outOfDate = () => {
+      if (silent() !== quiet2) return true;
+      if (!quiet2 && doc.querySelector(`${WAVE_SIM}:not([data-fut-sim])`)) return true;
+      if (doc.querySelector("#orionMission:not([data-fut-or-synced]), .orionTabContentWrapper.anomalyMissions:not([data-fut-or-synced])")) return true;
+      if (!quiet2 && (doc.querySelector("#scannerResultHolder") || doc.querySelector(".orionTabContentWrapper.anomalyMissions")) && !doc.querySelector(".fut-or-box") && lithiumNow(doc) !== null) return true;
+      if (doc.querySelector("#scannerResultHolder") && scanCost(doc) !== lastScanCost) return true;
+      if (Object.keys(store.get(PENDING_KEY, {})).length || discovered.size) return true;
+      const shown3 = [];
+      for (const k of KINDS2)
+        for (const card of Array.from(doc.querySelectorAll(k.card))) {
+          if (card.getAttribute("data-fut-or") !== fingerprint(card, k.rewards)) return true;
+          if (isShown(card)) shown3.push(card);
+        }
+      return shown3.length !== rendered.length || shown3.some((c) => !rendered.includes(c));
+    };
+    let scheduled = false;
+    let deferred = false;
+    const watch = () => observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "hidden"] });
+    const redraw = () => {
+      observer.disconnect();
+      try {
+        if (doc.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
+        render();
+      } finally {
+        watch();
+      }
+    };
+    const observer = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      (typeof requestAnimationFrame === "function" ? requestAnimationFrame : (cb) => setTimeout(cb, 16))(() => {
+        scheduled = false;
+        if (doc.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
+        if (!quiet2 && doc.querySelector(`${COLLECT_DIALOG} .collectWaveRow:not([data-fut-or])`)) {
+          observer.disconnect();
+          try {
+            dressDialog();
+          } finally {
+            watch();
+          }
+        }
+        if (!outOfDate()) return;
+        if (doc.activeElement?.closest?.(".fut-or-sort")) deferred = true;
+        else redraw();
+      });
+    });
+    redraw();
+    return redraw;
+  }
+
   // src/modules/planet-menu/prefs.ts
   var CARD_MODES = ["future", "game", "off"];
   var CARD_PARTS = ["activity", "mines", "facilities", "lifeform", "links"];
@@ -16606,6 +19462,48 @@ ${SUMMARY_CSS}
 .fut-totals .fut-msu .fut-tnum { font-size: 15px; }
 .fut-totals .fut-msu .fut-tnum:last-child { color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); }
 
+`;
+  var CARD_CSS2 = `
+.fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
+  max-height: calc((100vh - 8px) / var(--fut-zoom, 1)); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px ${tint("shade", 60)};
+  color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
+  animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
+@keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }
+@keyframes fut-pc-fade { from { opacity: 0; } }
+.fut-pcard.fut-pc-instant { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fut-pcard { animation-name: fut-pc-fade; } .fut-pcard.fut-pc-instant { animation: none; } }
+.fut-pcard a { color: var(--link); text-decoration: none; }
+.fut-pcard a:hover, .fut-pcard a:focus-visible { color: var(--text); text-decoration: underline; outline: none; }
+.fut-pc-head { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; background: var(--band); }
+.fut-pc-pic { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.fut-pcard-moon .fut-pc-pic { width: 30px; height: 30px; margin: 4px 7px; }
+.fut-pc-who { display: flex; flex-direction: column; min-width: 0; }
+.fut-pc-who b { font: var(--fut-t-display-weight, 600) 15px/18px var(--display); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fut-pc-co { font: 400 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--on-band); }
+.fut-pc-fact { font-size: 11px; line-height: 15px; color: var(--label); }
+.fut-pcard a.fut-pc-lf { color: var(--q-lfbuilding); }
+.fut-pc-sec { padding: 6px 10px 7px; background: var(--surface); }
+.fut-pc-h { display: block; margin-bottom: 3px; font: var(--fut-t-display-weight, 600) 11px/14px var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--label); }
+.fut-pcard a.fut-pc-h { color: var(--label); }
+.fut-pcard a.fut-pc-h::after { content: " ›"; }
+.fut-pc-act { margin: 0; padding: 0; list-style: none; }
+.fut-pc-act li { padding: 1px 0; color: var(--text-2); }
+.fut-pc-act li.fut-pc-bad { color: var(--bad); font-weight: 600; }
+.fut-pc-act li.fut-pc-warn { color: var(--warn); }
+.fut-pc-mines { display: flex; gap: 14px; font: var(--fut-t-display-weight, 600) 16px/20px var(--display); font-variant-numeric: tabular-nums; }
+.fut-pc-mines span { display: inline-flex; align-items: center; gap: 4px; }
+.fut-pc-metal { color: var(--m); } .fut-pc-crystal { color: var(--c); } .fut-pc-deuterium { color: var(--d); }
+.fut-pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 12px; margin-top: 2px; }
+.fut-pc-lv { display: flex; gap: 6px; justify-content: space-between; min-width: 0; font-size: 11px; line-height: 15px; }
+.fut-pc-lv .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label); }
+.fut-pc-lv b { font: var(--fut-t-display-weight, 600) 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+.fut-pc-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.fut-pcard a.fut-pc-a { display: block; padding: 5px 4px; background: var(--surface); text-align: center; font-size: 11px; line-height: 14px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out); }
+.fut-pcard a.fut-pc-a:active { transform: scale(0.97); }
+.fut-pcard a.fut-pc-a:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
+.fut-pcard a.fut-pc-a:last-child:nth-child(3n+2) { grid-column: span 2; }
+.fut-pcard a.fut-pc-a:hover, .fut-pcard a.fut-pc-a:focus-visible { background: var(--hover); text-decoration: none; box-shadow: inset 0 -2px 0 var(--accent); }
 `;
   var PLANET_MENU_CSS = `
 #planetbarcomponent, .fut-totals, .fut-plan-tip, .fut-pcard { ${WINDOW_TOKENS} }
@@ -16892,47 +19790,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 .fut-plan-tip .fut-pt-res span { display: inline-flex; align-items: center; gap: 3px; }
 .fut-plan-tip .fut-pt-metal { color: var(--m); } .fut-plan-tip .fut-pt-crystal { color: var(--c); } .fut-plan-tip .fut-pt-deuterium { color: var(--d); }
 
-.fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
-  max-height: calc((100vh - 8px) / var(--fut-zoom, 1)); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px ${tint("shade", 60)};
-  color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
-  animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
-@keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }
-@keyframes fut-pc-fade { from { opacity: 0; } }
-.fut-pcard.fut-pc-instant { animation: none; }
-@media (prefers-reduced-motion: reduce) { .fut-pcard { animation-name: fut-pc-fade; } .fut-pcard.fut-pc-instant { animation: none; } }
-.fut-pcard a { color: var(--link); text-decoration: none; }
-.fut-pcard a:hover, .fut-pcard a:focus-visible { color: var(--text); text-decoration: underline; outline: none; }
-.fut-pc-head { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; background: var(--band); }
-.fut-pc-pic { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
-.fut-pcard-moon .fut-pc-pic { width: 30px; height: 30px; margin: 4px 7px; }
-.fut-pc-who { display: flex; flex-direction: column; min-width: 0; }
-.fut-pc-who b { font: var(--fut-t-display-weight, 600) 15px/18px var(--display); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fut-pc-co { font: 400 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--on-band); }
-.fut-pc-fact { font-size: 11px; line-height: 15px; color: var(--label); }
-.fut-pcard a.fut-pc-lf { color: var(--q-lfbuilding); }
-.fut-pc-sec { padding: 6px 10px 7px; background: var(--surface); }
-.fut-pc-h { display: block; margin-bottom: 3px; font: var(--fut-t-display-weight, 600) 11px/14px var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--label); }
-.fut-pcard a.fut-pc-h { color: var(--label); }
-.fut-pcard a.fut-pc-h::after { content: " ›"; }
-.fut-pc-act { margin: 0; padding: 0; list-style: none; }
-.fut-pc-act li { padding: 1px 0; color: var(--text-2); }
-.fut-pc-act li.fut-pc-bad { color: var(--bad); font-weight: 600; }
-.fut-pc-act li.fut-pc-warn { color: var(--warn); }
-.fut-pc-mines { display: flex; gap: 14px; font: var(--fut-t-display-weight, 600) 16px/20px var(--display); font-variant-numeric: tabular-nums; }
-.fut-pc-mines span { display: inline-flex; align-items: center; gap: 4px; }
-.fut-pc-metal { color: var(--m); } .fut-pc-crystal { color: var(--c); } .fut-pc-deuterium { color: var(--d); }
-.fut-pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 12px; margin-top: 2px; }
-.fut-pc-lv { display: flex; gap: 6px; justify-content: space-between; min-width: 0; font-size: 11px; line-height: 15px; }
-.fut-pc-lv .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label); }
-.fut-pc-lv b { font: var(--fut-t-display-weight, 600) 12px/15px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
-.fut-pc-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
-.fut-pcard a.fut-pc-a { display: block; padding: 5px 4px; background: var(--surface); text-align: center; font-size: 11px; line-height: 14px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out); }
-.fut-pcard a.fut-pc-a:active { transform: scale(0.97); }
-.fut-pcard a.fut-pc-a:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
-.fut-pcard a.fut-pc-a:last-child:nth-child(3n+2) { grid-column: span 2; }
-.fut-pcard a.fut-pc-a:hover, .fut-pcard a.fut-pc-a:focus-visible { background: var(--hover); text-decoration: none; box-shadow: inset 0 -2px 0 var(--accent); }
-`;
+${CARD_CSS2}`;
 
   // src/engines/planner.ts
   var PLAN_KEY = "planner";
@@ -17054,10 +19912,10 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     return list.filter((s) => (plan2[String(s.target)]?.length ?? 0) > 0 && s.arriveAt > seenAtOf(s.target));
   }
   var norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  function pruneByQueues(plan2, queues) {
+  function pruneByQueues(plan2, queues2) {
     let changed = false;
     const started = [];
-    for (const [body, items] of Object.entries(queues)) for (const q2 of items) if (q2.level > 0 && q2.name) started.push({ body, name: norm(q2.name), level: q2.level });
+    for (const [body, items] of Object.entries(queues2)) for (const q2 of items) if (q2.level > 0 && q2.name) started.push({ body, name: norm(q2.name), level: q2.level });
     const next = {};
     for (const [key2, list] of Object.entries(plan2)) {
       const kept = list.filter((item) => {
@@ -17247,7 +20105,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
     for (const s of sent) out[String(s.id)] = Math.max(0, (out[String(s.id)] ?? 0) - (Number(s.number) || 0));
     return out;
   }
-  function bodyRows(snapshot, entries, now, queues = null) {
+  function bodyRows(snapshot, entries, now, queues2 = null) {
     if (!snapshot) return [];
     const byId = new Map(snapshot.bodies.map((b) => [b.id, b]));
     const rows = [];
@@ -17275,7 +20133,7 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
           hoursToFull: { metal: toFull("metal"), crystal: toFull("crystal"), deuterium: toFull("deuterium") },
           ageMinutes: Math.max(0, Math.floor((now - body.resourcesAt) / 6e4)),
           mines: { metal: body.levels["1"] ?? 0, crystal: body.levels["2"] ?? 0, deuterium: body.levels["3"] ?? 0 },
-          idle: type !== "planet" ? null : queues ? !activeItems(queues.bodies[String(body.id)], now).some((i) => i.kind === "building" || i.kind === "lfbuilding") : !entry.construction.planet
+          idle: type !== "planet" ? null : queues2 ? !activeItems(queues2.bodies[String(body.id)], now).some((i) => i.kind === "building" || i.kind === "lfbuilding") : !entry.construction.planet
         });
       }
     }
@@ -17827,6 +20685,7 @@ ${TONED.split(", ").map((x) => `${x} .ico`).join(", ")} { color: var(--tone); }
 .fut-fask-b:hover { color: ${themed("glare")}; border-color: var(--accent); }
 .fut-fask-b:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .fut-frow:has(> .fut-fread > .tip:not(:empty)) > .fut-fround { opacity: 0; }
+.fut-fread > .tip:not(:empty) + .fut-finfo { opacity: 0; }
 .fut-fread .tip b { color: var(--hi); }
 .fut-fread .tip:empty { display: none; }
 .fut-finfo { color: var(--mute); }
@@ -18790,7 +21649,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   }
 
   // src/modules/fleet/index.ts
-  var STYLE_ID4 = "fut-fleet-style";
+  var STYLE_ID5 = "fut-fleet-style";
   var pageState = /* @__PURE__ */ new WeakMap();
   var REPEATABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave", "plan"];
   var SKIPPABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave"];
@@ -19684,9 +22543,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   }
   function renderFleetTools(o) {
     const { doc, t } = o;
-    if (!doc.getElementById(STYLE_ID4)) {
+    if (!doc.getElementById(STYLE_ID5)) {
       const style = el(doc, "style");
-      style.id = STYLE_ID4;
+      style.id = STYLE_ID5;
       style.textContent = FLEET_CSS;
       doc.head.append(style);
     }
@@ -20414,11 +23273,11 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   var SETTINGS_ID = "fut-settings-window";
   var TAB_KEY = "settings.tab";
   var AREAS = [
-    ["planets", ["menu"]],
+    ["planets", ["menu", "look"]],
     ["fleet", ["fleet", "expedition", "fleetsave", "bodies"]],
-    ["mail", ["mail", "galaxy"]],
+    ["mail", ["mail", "journal", "galaxy"]],
     ["commands", ["keys", "guide"]],
-    ["account", ["look", "team", "sync", "data"]]
+    ["account", ["team", "sync", "data"]]
   ];
   var SECTIONS = AREAS.flatMap(([, list]) => list);
   var fold = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -20427,7 +23286,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return fold(query).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
   }
   var OLD_TABS = { ptre: "team", ostats: "team" };
-  var CSS6 = `
+  var CSS8 = `
 :host { --panel-w: 880px; }
 .panel { height: min(760px, calc(100vh - 80px)); gap: 0; padding: 0; }
 @media (pointer: coarse) { .backdrop[style*="scale"] .panel { height: 100%; min-height: 0; } }
@@ -20473,7 +23332,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   .search { order: 5; flex: 1 0 100%; height: 38px; font-size: 15px; }
 }
 .look .hint { margin: 0 0 10px; }
-.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .theme { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: 12px/1.35 var(--body); text-align: left; cursor: pointer; }
 .theme { transition: transform 140ms var(--ease-out); }
 .theme:active { transform: scale(0.98); }
@@ -20512,6 +23371,8 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
 .seg:last-child { border-radius: 0 calc(13px * var(--fut-t-round, 1)) calc(13px * var(--fut-t-round, 1)) 0; }
 .seg + .seg { border-left: 0; }
 .seg:only-child { border-radius: calc(13px * var(--fut-t-round, 1)); }
+.seg:not([aria-pressed]) { border-radius: calc(13px * var(--fut-t-round, 1)); }
+.control > * + .seg:not([aria-pressed]) { margin-left: 6px; border-left: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) { .seg:hover { color: var(--text); } }
 a.seg { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 a.seg .fut-ico { color: var(--bad); }
@@ -20556,19 +23417,22 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-fold .bad { color: var(--warn); }
 .fut-fold a { color: var(--accent); }
 .row + .fut-fold { margin-top: -2px; padding-left: 12px; }
-.fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
+.fut-ptre-key { align-self: center; margin-right: 4px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 input.field.fut-sync-code { width: 250px; font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
 .fut-sync-shown { margin-right: 0; white-space: nowrap; user-select: all; -webkit-user-select: all; }
 .row .control:has(> .fut-sync-shown), .row .control:has(> .fut-sync-code) { flex-wrap: wrap; align-items: center; gap: 6px; }
-.row .control:has(> .fut-sync-shown) > .seg, .row .control:has(> .fut-sync-code) > .seg { border-left: 1px solid var(--line); border-radius: calc(13px * var(--fut-t-round, 1)); }
+.row .control:has(> .fut-sync-shown) > .seg, .row .control:has(> .fut-sync-code) > .seg { margin-left: 0; border-left: 1px solid var(--line); border-radius: calc(13px * var(--fut-t-round, 1)); }
 .field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px var(--body); }
 input.field { width: 190px; }
+.row .control .bpick-btn { height: 26px; min-width: 0; width: 190px; box-sizing: border-box; border-color: var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); font-size: 12px; }
+.row .control .bpick-btn b.none { margin-right: auto; }
 .secret { -webkit-text-security: disc; }
 @media (hover: hover) and (pointer: fine) { .field:hover { border-color: var(--line-hover); } }
 .group { display: flex; align-items: center; gap: 7px; margin: 12px 0 6px; padding: 0 2px; color: var(--text); font-size: 12px; font-weight: 700; }
 .group:first-child { margin-top: 8px; }
 .group .gi { display: inline-flex; color: var(--accent); }
 .switch { display: inline-flex; align-items: center; height: 28px; padding: 0 2px; border: 0; background: none; cursor: pointer; }
+.switch:disabled { opacity: 0.45; cursor: not-allowed; }
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: calc(9px * var(--fut-t-round, 1)); }
 .keygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
 .keygrid + .row { margin-top: 12px; }
@@ -20582,8 +23446,13 @@ input.field { width: 190px; }
 .shot:not(:disabled):active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .shot:not(:disabled):active { transform: none; } }
 @media (hover: hover) and (pointer: fine) { .shot:not(:disabled):hover { color: var(--text); border-color: var(--line-hover); } .shot[aria-pressed="true"]:hover { border-color: var(--accent); } }
-.sum-preview { box-sizing: border-box; display: flex; justify-content: center; padding: 6px 12px 12px; background: var(--raised); }
-.sum-preview .fut-totals { width: 225px; margin: 0; }
+.row.with-pic { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto 1fr; }
+.row.with-pic > .control { grid-column: 1; grid-row: 3; justify-self: start; justify-content: flex-start; margin-top: 8px; }
+.row.with-pic > .calc { grid-column: 1; grid-row: 4; align-self: start; margin-top: 8px; font-size: 11px; line-height: 1.4; }
+.row.with-pic > .pic { grid-column: 2; grid-row: 1 / span 4; align-self: center; }
+.pic .fut-totals { width: 225px; margin: 0; }
+.pic .fut-pcard { max-width: 100%; }
+.pic .fut-pcard { position: static; zoom: 1; max-height: none; animation: none; box-shadow: none; outline: 1px solid var(--line); outline-offset: -1px; }
 .keyrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px 6px 10px;
   border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); }
 .keyrow .g, .keyrow .g span { display: inline-flex; color: var(--accent); }
@@ -20600,7 +23469,7 @@ input.field { width: 190px; }
 .mini[hidden] { display: inline-block; visibility: hidden; }
 .fut-done { align-items: center; gap: 6px; color: var(--ok); font: var(--fut-t-display-weight, 600) 12px var(--display); }
 .fut-step-done .name { color: var(--muted); }
-@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } .row .control:has(.calc) { align-items: flex-start; } .row .control > .seg { padding: 0 8px; } .fut-sync-shown { flex: 1 0 100%; } input.field.fut-sync-code { flex: 1 1 100%; width: auto; } }
+@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } .row .control:has(.calc) { align-items: flex-start; } .row .control { max-width: 100%; } .row .control > .seg { flex: 0 1 auto; min-width: 0; height: auto; min-height: 26px; padding: 2px 8px; line-height: 1.15; white-space: normal; } .fut-sync-shown { flex: 1 0 100%; } input.field.fut-sync-code { flex: 1 1 100%; width: auto; } .row.with-pic > :is(.control, .calc, .pic) { grid-column: 1; grid-row: auto; } .row.with-pic > .pic { justify-self: center; margin-top: 10px; } }
 `;
   var keyHandler = null;
   function closeSettings(doc) {
@@ -20632,7 +23501,7 @@ input.field { width: 190px; }
       return input;
     };
     const style = el4("style");
-    style.textContent = WINDOW_SHEET + CSS6 + (o.rules ? RULES_CSS : "");
+    style.textContent = WINDOW_SHEET + CSS8 + (o.rules ? RULES_CSS : "");
     const backdrop = el4("div", "backdrop");
     const panel2 = el4("div", "panel");
     panel2.setAttribute("role", "dialog");
@@ -20653,6 +23522,10 @@ input.field { width: 190px; }
     let savePanel = null;
     let menu = { ...o.menu.settings };
     let status = "";
+    const readAgain = () => {
+      menu = { ...o.menu.settings };
+      rulesPanel = savePanel = null;
+    };
     let diagOpen = false;
     let osyncStatus = "";
     const fold2 = (summary, open2 = false, cls = "") => {
@@ -20717,13 +23590,14 @@ input.field { width: 190px; }
       control.querySelector(".switch")?.setAttribute("aria-label", name);
       return r;
     };
-    const yesNo = (v, onPick) => {
+    const yesNo = (v, onPick, disabled = false) => {
       const box = el4("span", "control");
       const b = el4("button", "switch");
       b.type = "button";
       b.setAttribute("role", "switch");
       b.setAttribute("aria-checked", String(v));
       b.title = t(v ? "settings.on" : "settings.off");
+      b.disabled = disabled;
       b.append(el4("i", "sw-track"));
       b.addEventListener("click", () => {
         onPick(!v);
@@ -20854,6 +23728,7 @@ input.field { width: 190px; }
         button4(t("settings.resetYes"), () => {
           resetAsk = null;
           status = reset(kind);
+          readAgain();
           draw();
         }, "confirm");
         button4(t("settings.resetNo"), () => {
@@ -21071,6 +23946,18 @@ input.field { width: 190px; }
         });
         box.append(el4("span", "fut-ptre-key", t("osync.on")), drop);
         rows.push(row3(t("osync.account"), t("osync.onHint"), box));
+        if (!store.get(OSYNC_GALAXY_OK, false)) {
+          const yes = el4("button", "seg", t("osync.galaxyYes"));
+          yes.type = "button";
+          yes.addEventListener("click", () => {
+            store.set(OSYNC_GALAXY_OK, true);
+            osyncStatus = t("osync.galaxyDone");
+            draw();
+          });
+          const yesBox = el4("span", "control");
+          yesBox.append(yes);
+          rows.push(row3(t("osync.galaxy"), t("osync.galaxyHint"), yesBox));
+        }
         rows.push(row3(t("osync.sendTo"), t("osync.sendToHint"), choice([["ptre", "PTRE"], ["ostats", "OStats"]], store.get(SPY_SEND_KEY, "ptre") === "ostats" ? "ostats" : "ptre", (v) => {
           store.set(SPY_SEND_KEY, v);
           o.onMailChange?.();
@@ -21110,6 +23997,13 @@ input.field { width: 190px; }
       st.setAttribute("role", "status");
       rows.push(st);
       if (connected) {
+        if (store.get(OSYNC_GALAXY_OK, false)) {
+          const last2 = store.get(OSYNC_GALAXY_LAST, null);
+          const line = el4("div", "notes fut-ptre-errors");
+          const when = last2 && new Date(last2.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+          line.append(el4("b", "", t("osync.galaxyLast")), el4("p", "", !last2 ? t("osync.galaxyNone") : last2.status >= 200 && last2.status < 300 ? t("osync.galaxyLine", { when, system: last2.system, n: last2.systems, ms: last2.took }) : t("osync.galaxyFailed", { when, system: last2.system, message: [last2.status ? `HTTP ${last2.status}` : "", last2.message].filter(Boolean).join(" · ") || "?" })));
+          rows.push(line);
+        }
         const diag = fold2(t("osync.diag"));
         const lastPull = store.get(OSYNC_LAST_KEY, null);
         const box2 = el4("div", "notes fut-ptre-errors");
@@ -21320,17 +24214,30 @@ input.field { width: 190px; }
           });
           partsBox.append(b);
         }
-        const flagRow = (f) => row3(t(f.label), t(`${f.label}Hint`), yesNo(isOn(menu, f.flag), (v) => setMenu({ [f.flag]: v })));
-        const summaryPreview = () => {
-          const live = doc.querySelector(".fut-totals");
-          if (!live || !isOn(menu, "showTotals")) return [];
-          const box = el4("div", "sum-preview");
+        const flagRow = (f) => row3(t(f.label), t(`${f.label}Hint`), yesNo(isOn(menu, f.flag), (v) => setMenu({ [f.flag]: v }), f.flag === "totalsTop" && !isOn(menu, "showTotals")));
+        const withPic = (r, css, what) => {
+          const box = el4("div", "pic");
           box.inert = true;
           box.setAttribute("aria-hidden", "true");
           const style2 = el4("style");
-          style2.textContent = TOTALS_CSS;
-          box.append(style2, live.cloneNode(true));
-          return [box];
+          style2.textContent = css;
+          box.append(style2, what);
+          r.classList.add("with-pic");
+          r.append(box);
+          return r;
+        };
+        const cardRow = () => {
+          const r = row3(t("settings.cardParts"), t("settings.cardPartsHint"), partsBox);
+          const card = mode === "future" ? o.cardPreview?.(parts) : null;
+          if (!card) return r;
+          card.removeAttribute("id");
+          if (parts.includes("activity") && !card.querySelector(".fut-pc-act")) r.append(el4("small", "calc", t("settings.cardIdle")));
+          return withPic(r, CARD_CSS2, card);
+        };
+        const summaryRow = () => {
+          const r = row3(t("settings.summary"), t("settings.summaryHint"), choice(SUMMARY_VIEWS.map((v) => [v, t(`settings.summary.${v}`)]), menu.summary ?? "bar", (v) => setMenu({ summary: v }), !isOn(menu, "showTotals")));
+          const live = doc.querySelector(".fut-totals");
+          return live && isOn(menu, "showTotals") ? withPic(r, TOTALS_CSS, live.cloneNode(true)) : r;
         };
         body.append(
           group(t("settings.readingGroup"), icon(doc, "eye", 16)),
@@ -21338,25 +24245,21 @@ input.field { width: 190px; }
           ...MENU_FLAGS.filter((f) => f.group === "reading").map(flagRow),
           group(t("settings.cardGroup"), icon(doc, "planet", 16)),
           row3(t("settings.card"), t("settings.cardHint"), choice(CARD_MODES.map((m) => [m, t(`settings.card.${m}`)]), mode, (v) => setMenu({ card: v }))),
-          row3(t("settings.cardParts"), t("settings.cardPartsHint"), partsBox),
+          cardRow(),
           group(t("settings.rowsGroup"), icon(doc, "sliders", 16)),
           ...MENU_FLAGS.filter((f) => f.group === "rows").map(flagRow),
           group(t("settings.totalsGroup"), icon(doc, "chart", 16)),
           ...MENU_FLAGS.filter((f) => f.group === "totals").map(flagRow),
-          row3(t("settings.summary"), t("settings.summaryHint"), choice(SUMMARY_VIEWS.map((v) => [v, t(`settings.summary.${v}`)]), menu.summary ?? "bar", (v) => setMenu({ summary: v }), !isOn(menu, "showTotals"))),
-          ...summaryPreview(),
+          summaryRow(),
           row3(t("settings.totalView"), t("settings.totalViewHint"), choice([["msu", "MSU 3:2:1"], ["sum", "1:1:1"]], menu.totalView ?? "msu", (v) => setMenu({ totalView: v }), !isOn(menu, "showTotals")))
         );
+      } else if (s === "journal") {
         const dock = dockJournal(store.get(DOCK_JOURNAL_KEY, null));
         const setDock = (next) => {
           store.set(DOCK_JOURNAL_KEY, { ...dock, ...next });
           o.onDockChange?.();
         };
         const journalOn = store.get(DOCK_JOURNAL_ON_KEY, true);
-        const setPlace = (key2, v) => {
-          store.set(key2, v);
-          o.onDockChange?.();
-        };
         const sources = el4("span", "control chips");
         sources.setAttribute("role", "group");
         for (const k of SOURCES) {
@@ -21399,8 +24302,10 @@ input.field { width: 190px; }
         }
         body.append(
           group(t("settings.dockGroup"), icon(doc, "chart", 16)),
-          row3(t("settings.dockTargets"), t("settings.dockTargetsHint"), choice(DOCK_TARGETS.map((v) => [v, t(`settings.dockTargets.${v}`)]), dockTargets(store.get(DOCK_TARGETS_KEY, "top")), (v) => setPlace(DOCK_TARGETS_KEY, v))),
-          row3(t("settings.dockJournal"), t("settings.dockJournalHint"), yesNo(journalOn, (v) => setPlace(DOCK_JOURNAL_ON_KEY, v))),
+          row3(t("settings.dockJournal"), t("settings.dockJournalHint"), yesNo(journalOn, (v) => {
+            store.set(DOCK_JOURNAL_ON_KEY, v);
+            o.onDockChange?.();
+          })),
           row3(t("settings.dockShow"), t("settings.dockShowHint"), shows),
           row3(t("settings.dockSources"), t("settings.dockSourcesHint"), sources)
         );
@@ -21431,10 +24336,9 @@ input.field { width: 190px; }
         };
         const tools = Object.entries(SIM_TOOLS).map(([k, v]) => [k, v.name]);
         const hlRow = (metric) => {
-          const all2 = highlights(store.get(SPY_HIGHLIGHT_KEY, null));
-          const tiers = all2[metric];
+          const tiers = highlights(store.get(SPY_HIGHLIGHT_KEY, null))[metric].map((x) => ({ ...x }));
           const save = (next) => {
-            set2(SPY_HIGHLIGHT_KEY, { ...all2, [metric]: next });
+            set2(SPY_HIGHLIGHT_KEY, { ...highlights(store.get(SPY_HIGHLIGHT_KEY, null)), [metric]: next });
             draw();
           };
           const add = el4("button", "seg", t("settings.hl.add"));
@@ -21460,12 +24364,11 @@ input.field { width: 190px; }
             input.addEventListener("change", () => {
               const n = parseAmount(input.value);
               if (n > 0) {
-                status = "";
-                save(tiers.map((x, j) => j === i ? { ...x, min: n } : x));
-              } else {
-                status = t("settings.hl.bad");
-                draw();
+                tier.min = n;
+                set2(SPY_HIGHLIGHT_KEY, { ...highlights(store.get(SPY_HIGHLIGHT_KEY, null)), [metric]: tiers });
               }
+              input.value = formatUnits(tier.min, uiLang);
+              hlStatus.textContent = n > 0 ? "" : t("settings.hl.bad");
             });
             const sw = el4("span", "swatches");
             sw.setAttribute("role", "group");
@@ -21497,15 +24400,6 @@ input.field { width: 190px; }
         body.append(
           group(t("settings.msgGroup"), icon(doc, "note", 16)),
           row3(t("settings.fold"), t("settings.foldHint"), yesNo(store.get(FOLD_KEY2, true), (v) => set2(FOLD_KEY2, v))),
-          row3(
-            t("settings.expStyle"),
-            t("settings.expStyleHint"),
-            choice(
-              ["auto", "always", "never"].map((k) => [k, t(`settings.expStyle.${k}`)]),
-              store.get(EXP_STYLE_KEY, "auto"),
-              (v) => set2(EXP_STYLE_KEY, v)
-            )
-          ),
           group(t("spy.title"), icon(doc, "eye", 16)),
           row3(t("settings.sim"), t("settings.simHint"), choice(tools, simTool(store.get(SIM_KEY, "osims")), (v) => set2(SIM_KEY, v))),
           row3(t("settings.shared"), t("settings.sharedHint"), yesNo(store.get(SPY_SHARED_KEY, true), (v) => set2(SPY_SHARED_KEY, v))),
@@ -21524,13 +24418,20 @@ input.field { width: 190px; }
         input.addEventListener("change", () => {
           const n = parseAmount(input.value);
           if (n > 0) store.set(BIG_DEBRIS_KEY, n);
-          status = n > 0 ? t("settings.bigDebrisSaved", { n: n.toLocaleString(uiLang) }) : t("settings.bigDebrisBad");
-          draw();
+          input.value = formatUnits(store.get(BIG_DEBRIS_KEY, BIG_DEBRIS), uiLang);
+          st.textContent = n > 0 ? t("settings.bigDebrisSaved", { n: n.toLocaleString(uiLang) }) : t("settings.bigDebrisBad");
         });
         box.append(input);
         const st = el4("div", "status", status);
         st.setAttribute("role", "status");
-        body.append(row3(t("settings.bigDebris"), t("settings.bigDebrisHint"), box), st);
+        body.append(
+          row3(t("settings.dockTargets"), t("settings.dockTargetsHint"), choice(DOCK_TARGETS.map((v) => [v, t(`settings.dockTargets.${v}`)]), dockTargets(store.get(DOCK_TARGETS_KEY, "top")), (v) => {
+            store.set(DOCK_TARGETS_KEY, v);
+            o.onDockChange?.();
+          })),
+          row3(t("settings.bigDebris"), t("settings.bigDebrisHint"), box),
+          st
+        );
       } else if (s === "fleet" || s === "expedition") {
         body.append(...fleetRows(s));
       } else if (s === "bodies" && o.rules) {
@@ -21550,7 +24451,21 @@ input.field { width: 190px; }
       } else if (s === "guide" && o.guide) {
         body.append(...o.guide(draw));
       } else if (s === "look" && o.theme) {
-        body.append(themeCards(o.theme));
+        const looks = (key2, now, done) => choice(
+          ["auto", "always", "never"].map((k) => [k, t(`settings.expStyle.${k}`)]),
+          now,
+          (v) => {
+            store.set(key2, v);
+            done?.();
+          }
+        );
+        body.append(
+          themeCards(o.theme),
+          // Side by side with another tool: who draws, Future or the other (the figures are kept anyway).
+          group(t("settings.lookGroup"), icon(doc, "orbit", 16)),
+          row3(t("settings.orionLook"), t("settings.orionLookHint"), looks(ORION_LOOK_KEY, store.get(ORION_LOOK_KEY, "always"), o.onOrionChange)),
+          row3(t("settings.expStyle"), t("settings.expStyleHint"), looks(EXP_STYLE_KEY, store.get(EXP_STYLE_KEY, "auto"), o.onMailChange))
+        );
       } else {
         if (o.backup) {
           const { onExport, onImport, onImportStats } = o.backup;
@@ -21566,6 +24481,7 @@ input.field { width: 190px; }
             file.text().then((text) => {
               const done = joining && onImportStats ? onImportStats(text) : onImport(text);
               status = typeof done === "string" ? done : t("settings.backupRestored", { n: done });
+              readAgain();
             }).catch(() => {
               status = t("settings.backupBad");
             }).finally(draw);
@@ -21730,7 +24646,9 @@ input.field { width: 190px; }
       }
       return out.length ? out : [el4("p", "empty", t("settings.searchNone"))];
     };
+    const FOCUSABLE = "button, input, select, summary, a[href]";
     const draw = () => {
+      const at = root.activeElement && page.contains(root.activeElement) ? [...page.querySelectorAll(FOCUSABLE)].indexOf(root.activeElement) : -1;
       const query = search.value.trim();
       const title = el4("div", "pagehead");
       const back = el4("button", "back");
@@ -21746,6 +24664,7 @@ input.field { width: 190px; }
       page.replaceChildren(title);
       if (query) page.append(...results(query));
       else fill(section3, page);
+      if (at >= 0) page.querySelectorAll(FOCUSABLE)[at]?.focus({ preventScroll: true });
       nav.replaceChildren();
       for (const [area, list] of AREAS) {
         const shown3 = list.filter((s) => sections.includes(s));
@@ -22141,7 +25060,7 @@ input.field { width: 190px; }
     }
     return grid2.childElementCount ? grid2 : null;
   }
-  function buildCard(doc, d, x) {
+  function buildCard2(doc, d, x) {
     const card = el2(doc, "div", `fut-pcard${d.moon ? " fut-pcard-moon" : ""}`);
     card.id = CARD_ID2;
     card.setAttribute("role", "group");
@@ -22306,7 +25225,7 @@ input.field { width: 190px; }
     }
     if (on2) delete link.dataset.futNoTip;
   }
-  var STYLE_ID5 = "fut-planet-menu-style";
+  var STYLE_ID6 = "fut-planet-menu-style";
   var ICONS2 = {
     journal: '<path d="M5 3.5h11a3 3 0 0 1 3 3V20.5H8a3 3 0 0 1-3-3z" fill="none" stroke-width="2"/><path d="M5 17.5a3 3 0 0 1 3-3h11" fill="none" stroke-width="2"/><path stroke="none" d="M9.5 6.5l1 2.2 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3L6.2 9l2.3-.3z"/>',
     planner: '<path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke-width="2.2"/><path stroke="none" d="M3 4.5h3v3H3zM3 10.5h3v3H3zM3 16.5h3v3H3z"/>',
@@ -22563,7 +25482,7 @@ input.field { width: 190px; }
     });
     return b;
   }
-  function placeTip(doc, tip, anchor) {
+  function placeTip2(doc, tip, anchor) {
     const box = anchor.getBoundingClientRect();
     const zoom = menuZoom(doc);
     const w = tip.offsetWidth * zoom;
@@ -22614,7 +25533,7 @@ input.field { width: 190px; }
     }
     tip.append(head2, title, list, status);
     doc.body.append(tip);
-    placeTip(doc, tip, anchor);
+    placeTip2(doc, tip, anchor);
   }
   function clearPlanetMenu(doc) {
     closeCard(doc);
@@ -22760,7 +25679,7 @@ input.field { width: 190px; }
     for (const line of lines) list.append(el3(doc, "li", "", line));
     tip.append(head2, list);
     doc.body.append(tip);
-    placeTip(doc, tip, anchor);
+    placeTip2(doc, tip, anchor);
     const close = (e) => {
       doc.removeEventListener("click", close, true);
       if (!anchor.contains(e.target)) tip.remove();
@@ -22899,8 +25818,7 @@ input.field { width: 190px; }
     }
     return lines;
   }
-  function cardBuilder(o, byId) {
-    const parts = o.settings.cardParts ?? CARD_PARTS;
+  function cardBuilder(o, byId, parts = o.settings.cardParts ?? CARD_PARTS) {
     const techName2 = o.techName ?? ((id) => String(id));
     return (link) => {
       const entry = o.entries.find((e) => e.planetLink === link || e.moonLink === link);
@@ -22910,8 +25828,18 @@ input.field { width: 190px; }
       const body = id ? byId.get(id) : void 0;
       const pic = link.querySelector(moon ? "img.icon-moon" : "img.planetPic");
       const name = (moon ? pic?.getAttribute("alt") || body?.name : entry.name) || entry.name;
-      return buildCard(o.doc, { moon, name, coords: entry.coords, pic, game: gameCardOf(link), body, activity: activityOf2(entry, moon, o) }, { t: o.t, techName: techName2, parts });
+      return buildCard2(o.doc, { moon, name, coords: entry.coords, pic, game: gameCardOf(link), body, activity: activityOf2(entry, moon, o) }, { t: o.t, techName: techName2, parts });
     };
+  }
+  var lastCards = null;
+  function cardPreview(parts) {
+    if (!lastCards) return null;
+    const { o, byId } = lastCards;
+    const busy = (e) => activityOf2(e, false, o).length > 0;
+    const planets = o.entries.filter((e) => e.planetLink);
+    const here = planets.find((e) => e.current) ?? planets[0];
+    const entry = here && !busy(here) ? planets.find(busy) ?? here : here;
+    return entry?.planetLink ? cardBuilder(o, byId, parts)(entry.planetLink) : null;
   }
   var drawn2 = /* @__PURE__ */ new WeakMap();
   var minute = (at) => Math.floor(at / 6e4);
@@ -22944,9 +25872,9 @@ input.field { width: 190px; }
     const looks = looksOf(o);
     if (drawn2.get(doc) === looks && doc.querySelector(".fut-toolbar") && o.entries.every((e) => e.element.classList.contains("fut-row"))) return;
     drawn2.set(doc, looks);
-    if (!doc.getElementById(STYLE_ID5)) {
+    if (!doc.getElementById(STYLE_ID6)) {
       const style = el3(doc, "style", "");
-      style.id = STYLE_ID5;
+      style.id = STYLE_ID6;
       style.textContent = PLANET_MENU_CSS;
       doc.head.append(style);
     }
@@ -22959,6 +25887,7 @@ input.field { width: 190px; }
     doc.getElementById("planetbarcomponent")?.classList.toggle("fut-contrast", isOn(o.settings, "contrast"));
     list.classList.add("fut-menu");
     const byId = new Map((o.snapshot?.bodies ?? []).map((b) => [b.id, b]));
+    lastCards = { o, byId };
     const view2 = { fleet: o.settings.showFleet === true, t: o.t };
     list.style.removeProperty("--fut-row-h");
     const cardMode = o.settings.card ?? "future";
@@ -24316,8 +27245,8 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
     const groups = ctx.bodies.map((body) => ({ body, items: activeItems(o.queues?.bodies[String(body.id)], o.now).sort((a, b) => a.end - b.end) })).filter((g) => g.items.length).sort((a, b) => a.items[0].end - b.items[0].end);
     if (groups.length) {
       const hoursLeft = (i) => (i.end - o.now) / 36e5;
-      const near = groups.flatMap((g) => g.items.map(hoursLeft)).filter((v) => v <= 48);
-      const span = near.length ? Math.max(12, Math.ceil(Math.max(...near) / 12) * 12) : 48;
+      const near2 = groups.flatMap((g) => g.items.map(hoursLeft)).filter((v) => v <= 48);
+      const span = near2.length ? Math.max(12, Math.ceil(Math.max(...near2) / 12) * 12) : 48;
       const qs = section2(left, t("dash.queuesTitle"), o.bell ? t("dash.queuesHint") : void 0);
       qs.classList.add("queues");
       qs.querySelector("h3")?.append(h2("small", "q-scale", t("dash.queuesScale", { h: span })));
@@ -24892,8 +27821,9 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
       facScope = k;
     });
     if (scope === "orion") {
-      s.append(bodyMatrix(ctx, withSeenLevels(planets, ctx.o.seenLevels ?? {}, ORION_FACILITIES), ORION_FACILITIES, { foot: "avg" }));
-      s.append(h2("p", "hint", t("dash.orionNote")));
+      const seen3 = withSeenLevels(planets, ctx.o.seenLevels ?? {}, ORION_FACILITIES);
+      s.append(bodyMatrix(ctx, seen3, ORION_FACILITIES, { foot: "avg" }));
+      if (seen3.some((b) => ORION_FACILITIES.some((id) => b.levels[id] === void 0))) s.append(h2("p", "hint", t("dash.orionNote")));
     } else s.append(scope === "moon" ? bodyMatrix(ctx, moons, MOON_FACILITIES, { foot: "avg" }) : bodyMatrix(ctx, planets, PLANET_FACILITIES, { foot: "avg" }));
   }
   function lifeformsTab(parent, ctx) {
@@ -25330,7 +28260,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
       if (age.textContent !== text) age.textContent = text;
     };
   }
-  var CSS7 = `
+  var CSS9 = `
 .fut-fsim { ${WINDOW_TOKENS} }
 .fut-fsim { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 6px; padding: 4px 8px;
   border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text);
@@ -25343,7 +28273,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
     if (!doc.getElementById("fut-fsim-style")) {
       const style = doc.createElement("style");
       style.id = "fut-fsim-style";
-      style.textContent = CSS7;
+      style.textContent = CSS9;
       doc.head.append(style);
     }
     const clock2 = phalanxClock(o);
@@ -26386,6 +29316,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     );
     let lastRoot = null;
     const check = () => {
+      if (o.quiet?.()) return;
       const details = readTechDetails(doc);
       if (!details) return;
       if (details.root === lastRoot && details.root.querySelector(".fut-tp")) return;
@@ -27665,7 +30596,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
   // src/modules/highscore/index.ts
   var ptreSeen = /* @__PURE__ */ new WeakMap();
   var isHighscorePage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "highscore";
-  var CSS8 = `
+  var CSS10 = `
 #ranks, #fut-hs-top { ${WINDOW_TOKENS} }
 #ranks { --fut-up: var(--ok); --fut-down: #E57B70; --fut-mute: var(--muted); --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
 #fut-hs-top { --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
@@ -27748,7 +30679,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
     if (!o.doc.getElementById("fut-hs-style")) {
       const style = o.doc.createElement("style");
       style.id = "fut-hs-style";
-      style.textContent = CSS8;
+      style.textContent = CSS10;
       o.doc.head.append(style);
     }
     decorateHighscore(o);
@@ -27965,7 +30896,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
     b.addEventListener("click", say);
     return b;
   }
-  var CSS9 = `
+  var CSS11 = `
 .fut-move-end { float: left; margin-left: 4px; line-height: 17px; color: #9FB4C8; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 .fut-move-obell { float: left; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin: 0 4px; padding: 0; box-sizing: border-box;
   border: 1px solid #263142; border-radius: calc(4px * var(--fut-t-round, 1)); background: #0F141B; color: #9AA3AE; cursor: pointer; }
@@ -27979,7 +30910,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
     if (!doc.getElementById("fut-move-style")) {
       const style = doc.createElement("style");
       style.id = "fut-move-style";
-      style.textContent = CSS9;
+      style.textContent = CSS11;
       doc.head.append(style);
     }
     const end = move.end - o.offset;
@@ -27990,1160 +30921,6 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
     countdown.after(label);
     const r = moveReminder(o.planetId, move, o.name, t, Date.now() + o.offset);
     if (r) label.after(moveBell(doc, o.store, t, r, "fut-move-obell"));
-  }
-
-  // src/data/orion.ts
-  var isOrionPage = (doc) => /component=orion\b/.test(doc.location?.search ?? "") || !!doc.querySelector("#orioncomponent");
-  var parseNumber = (text) => parseInt(String(text ?? "").replace(/[^\d]/g, ""), 10) || 0;
-  var clean2 = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
-  var coordsText = (text) => /\d+:\d+:\d+/.exec(String(text ?? ""))?.[0] ?? "";
-  function durationHours(text) {
-    const part = (re) => parseInt(re.exec(String(text ?? ""))?.[1] ?? "0", 10);
-    return part(/(\d+)\s*[dg]\b/) * 24 + part(/(\d+)\s*[ho]\b/) + part(/(\d+)\s*m\b/) / 60 + part(/(\d+)\s*s\b/) / 3600;
-  }
-  function parseGameDate(text) {
-    const m = /(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(text ?? ""));
-    return m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] ?? 0)).getTime() : 0;
-  }
-  function scriptValue(doc, ...res) {
-    for (const s of Array.from(doc.querySelectorAll("#orionContent script, #orioncomponent script, #orionMission script"))) {
-      for (const re of res) {
-        const m = re.exec(s.textContent ?? "");
-        if (m) return m[1];
-      }
-    }
-    return null;
-  }
-  function lithiumPerHour(doc, win2) {
-    const value = Number(win2?.lithiumProduction);
-    if (value > 0) return value;
-    return Number(scriptValue(doc, /lithiumProduction\s*=\s*([\d.]+)/, /lithiumPerHour\s*:\s*([\d.]+)/)) || 0;
-  }
-  function lithiumNow(doc) {
-    const el4 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
-    if (!el4) return null;
-    return parseNumber(el4.textContent) || Math.floor(Number(el4.getAttribute("data-value")) || 0);
-  }
-  function depletionHours(doc) {
-    const v = scriptValue(doc, /lithiumDepletionSeconds\s*=\s*(\d+)/, /depletionSeconds\s*:\s*(\d+)/);
-    return v !== null && Number(v) > 0 ? Number(v) / 3600 : Infinity;
-  }
-  function storageCap(doc) {
-    const v = Number(scriptValue(doc, /lithiumStorageCapacity\s*=\s*(\d+)/, /lithiumStorageCapacity\s*:\s*(\d+)/));
-    return v > 0 ? v : Infinity;
-  }
-  function scanCost(doc) {
-    const el4 = doc.querySelector("#scanCostValue");
-    return el4 ? parseNumber(el4.getAttribute("data-tooltip-title")) || parseNumber(el4.textContent) : 0;
-  }
-  var isLithium = (line) => !!line.querySelector("lithium-icon") || /^\s*lit(h)?i/i.test(line.querySelector(".rewardName")?.textContent ?? "");
-  var KNOWN_WORDS = {
-    artifacts: ["Manufatti", "Artefacts", "Artifacts", "Artefakte", "Artefactos", "Artefakty"],
-    experience: ["Esperienza delle Forme di vita", "Lifeform Experience", "Lifeform experience", "Lebensform-Erfahrung", "Expérience des formes de vie"]
-  };
-  function rewardWords(win2) {
-    const loca = win2?.scannerLoca ?? {};
-    return {
-      artifacts: [loca.LOCA_ALL_LIFEFORM_ARTIFACTS, ...KNOWN_WORDS.artifacts].filter((w) => !!w),
-      experience: [loca.LOCA_ORION_REWARD_TYPE_SPECIES_EXPERIENCE, ...KNOWN_WORDS.experience].filter((w) => !!w)
-    };
-  }
-  function parseSpan(text) {
-    const [a, b] = String(text ?? "").replace(/\u00a0/g, " ").split(/\s*[–—-]\s*/);
-    const min = parseNumber(a);
-    return { min, max: b === void 0 ? min : parseNumber(b) || min };
-  }
-  var kindOf = (line, name, words) => {
-    const icon2 = line.querySelector('technology-icon, [class*="artifact" i], [class*="experience" i]');
-    if (icon2?.classList.contains("randomShips")) return "ships";
-    const n = name.toLowerCase();
-    if (words.artifacts.some((w) => w.toLowerCase() === n) || /artifact/i.test(icon2?.className ?? "")) return "artifacts";
-    if (words.experience.some((w) => w.toLowerCase() === n) || /experience/i.test(icon2?.className ?? "")) return "experience";
-    return null;
-  };
-  function readRewards(box, selector, words = KNOWN_WORDS) {
-    const r = { metal: 0, crystal: 0, deuterium: 0, lithium: 0, other: [] };
-    const rest = [];
-    for (const line of Array.from(box.querySelectorAll(selector))) {
-      if (line.classList.contains("rewardLineEmpty")) continue;
-      const icon2 = line.querySelector("resource-icon");
-      const type = icon2 ? ["metal", "crystal", "deuterium"].find((k) => icon2.classList.contains(k)) : void 0;
-      const amount = clean2(line.querySelector(".rewardAmount")?.textContent);
-      const name = clean2(line.querySelector(".rewardName")?.textContent);
-      if (type) r[type] += parseNumber(amount);
-      else if (isLithium(line)) r.lithium += parseNumber(amount);
-      else {
-        const text = clean2(`${name} ${amount}`) || clean2(line.textContent);
-        if (text) r.other.push(text);
-        const kind = kindOf(line, name, words);
-        if (kind) {
-          const span = parseSpan(line.querySelector(".rewardAmount")?.textContent);
-          r[kind] = { min: (r[kind]?.min ?? 0) + span.min, max: (r[kind]?.max ?? 0) + span.max };
-        } else if (text) rest.push(text);
-      }
-    }
-    if (r.ships || r.artifacts || r.experience) r.rest = rest;
-    return r;
-  }
-  function isCombat(type, win2) {
-    const words = [win2?.scannerLoca?.LOCA_ALL_COMBAT, "Battaglia", "Combat", "Kampf", "Combate", "Walka"].filter(Boolean).map((w) => w.toLowerCase());
-    const t = clean2(type).toLowerCase();
-    return !!t && words.some((w) => t.split(/\s*\/\s*/).includes(w));
-  }
-  function modeOf(card) {
-    for (const el4 of Array.from(card.querySelectorAll("span, div"))) {
-      const t = clean2(el4.textContent);
-      if ((t === "PvP" || t === "PvE") && !el4.children.length) return t;
-    }
-    return "";
-  }
-  var SCAN_CARD = ".scannerResultCard";
-  function readScanCard(card, words) {
-    const row3 = card.querySelector(".scannerResultRow:not(.header)");
-    const cells = row3 ? Array.from(row3.querySelectorAll(":scope > .cell")) : [];
-    const costCell = cells.find((c) => c.querySelector("lithium-icon"));
-    return {
-      coords: coordsText(row3?.querySelector("a")?.textContent),
-      name: clean2(card.querySelector(".scannerResultName")?.textContent),
-      cost: parseNumber(costCell?.getAttribute("data-tooltip-title") || costCell?.getAttribute("title")),
-      rewards: readRewards(card, ".scannerResultRewardsList .rewardLine", words),
-      hours: durationHours(cells[2]?.textContent),
-      waves: parseNumber(cells[3]?.textContent),
-      level: parseNumber(cells[0]?.textContent),
-      stars: card.querySelectorAll('img[src*="star"]').length,
-      mode: modeOf(card),
-      type: clean2(cells[5]?.textContent)
-    };
-  }
-  var MISSION_CARD = ".anomalyMission";
-  function readMissionCard(card, words) {
-    const labels2 = card.querySelectorAll(".missionRouteLabels .routeLabelCell");
-    const coords = coordsText(labels2[labels2.length === 1 ? 0 : 1]?.querySelector(".nodeCoords")?.textContent) || coordsText(card.querySelector(".missionDetailsTable .cell:nth-child(3) span:last-child")?.textContent);
-    const [incoming, total2] = (/(\d+)\s*\/\s*(\d+)/.exec(clean2(card.querySelector(".nodeWave")?.textContent)) ?? []).slice(1).map(Number);
-    const tags = Array.from(card.querySelectorAll(".missionDetailsSubtitle .titleTypeIcon")).map((x) => clean2(x.textContent));
-    return {
-      id: card.getAttribute("data-space-object-id") ?? "",
-      name: clean2(card.querySelector(".missionNameText")?.textContent) || clean2(card.querySelector(".missionNameCompact")?.textContent) || coords,
-      coords,
-      // Under way the cost is on the collect button; a completed mission writes it under its rewards
-      // (.missionCompletedCost, "Costi in Litio: 37.166.059", s284-it 2026-12-09) and its button has none.
-      cost: parseNumber((card.querySelector(".collectRewards .btnSub")?.textContent ?? "").split(":").pop()) || parseNumber((card.querySelector(".missionCompletedCost")?.textContent ?? "").split(":").pop()),
-      rewards: readRewards(card, ".rewardsCell .rewardLine", words),
-      totalCost: (() => {
-        const cell = Array.from(card.querySelectorAll(".missionDetailsTable .cell")).find((c) => c.querySelector("lithium-icon"));
-        return parseNumber(cell?.querySelector("[data-tooltip-title]")?.getAttribute("data-tooltip-title") || cell?.getAttribute("data-tooltip-title")) || parseNumber(cell?.textContent);
-      })(),
-      possible: readRewards(card, ".possibleRewardsCell .rewardLine", words),
-      incoming: incoming || 0,
-      total: total2 || 0,
-      seconds: Number(card.querySelector('[id^="despawn_"]')?.getAttribute("data-seconds")) || 0,
-      level: parseNumber(card.querySelector(".missionLevel")?.textContent),
-      stars: card.querySelectorAll(".missionDifficultyStars img").length,
-      mode: tags[0] || (card.classList.contains("pvp") ? "PvP" : card.classList.contains("pve") ? "PvE" : ""),
-      kind: tags.slice(1).join(" / "),
-      spawnedAt: parseGameDate(card.querySelector(".spawnedCell")?.textContent)
-    };
-  }
-  var COLLECT_DIALOG = ".orionCollectRewards";
-  function readCollectDialog(dialog) {
-    const rows = Array.from(dialog.querySelectorAll(dialog.querySelector(".collectWaveRow.affordable") ? ".collectWaveRow.affordable" : ".collectWaveRow"));
-    const rewards = dialog.querySelector(".collectWaveRow.affordable .cwRewards .rewardLine") ? readRewards(dialog, ".collectWaveRow.affordable .cwRewards .rewardLine") : readRewards(dialog, ".collectSummaryRewards .rewardLine");
-    const cost = parseNumber(dialog.querySelector(".collectTotalValue")?.textContent) || rows.reduce((s, r) => s + parseNumber((r.querySelector(".cwCost")?.textContent ?? "").split(":").pop()), 0);
-    return {
-      id: dialog.getAttribute("data-space-object-id") ?? "",
-      waves: rows.map((r) => parseNumber(r.querySelector(".cwWave")?.textContent)).filter(Boolean),
-      rewards,
-      cost
-    };
-  }
-  var isDisabled = (el4) => !!(el4.disabled || el4.classList.contains("disabled") || el4.getAttribute("aria-disabled") === "true");
-  var WAVE_SIM = ".waveSimButton";
-  var WAVE_API = ".waveApiButton";
-  function readWaveFleet(apiButton2) {
-    const tip = apiButton2.getAttribute("data-tooltip-title") ?? apiButton2.getAttribute("title") ?? "";
-    const raw = /value='([^']*)'/.exec(tip)?.[1] ?? /value="([^"]*)"/.exec(tip)?.[1];
-    if (!raw) return null;
-    try {
-      const decoded = raw.replace(/&quot;/g, '"').replace(/&amp;/g, "&");
-      const data = JSON.parse(decoded);
-      return data && typeof data.coords === "string" ? data : null;
-    } catch {
-      return null;
-    }
-  }
-  function readMissionWaves(card) {
-    return Array.from(card.querySelectorAll(WAVE_API)).map((b) => readWaveFleet(b));
-  }
-
-  // src/modules/orion/index.ts
-  var STYLE_ID6 = "fut-orion-style";
-  var CSS10 = `
-.fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-card, .fut-or-sim, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint("tile", 10)}; --line: ${tint("tile", 14)}; }
-.fut-or-x, .fut-or-box, .fut-or-sum { box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left; }
-.fut-or-x *, .fut-or-box *, .fut-or-sum * { box-sizing: border-box; }
-.fut-or-tag .fut-or-val b, .fut-or-pill b, .fut-or-k b, .fut-or-free b, .fut-or-board b, .fut-or-pay, .fut-or-sum .fut-or-val b, .fut-or-g {
-  font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); }
-.fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
-.fut-or-t-good { --t: var(--ok); }
-.fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--mute)); }
-.fut-or-t-poor { --t: var(--mute); }
-.fut-or-t-none { --t: var(--dim); }
-.fut-or-tag, .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 20%, var(--bg)); --ring: color-mix(in srgb, var(--t) 60%, transparent); }
-.fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 42%, var(--bg)); }
-
-.fut-or-titled { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 8px; }
-#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, max-content) minmax(16px, 1fr) auto; align-items: center; row-gap: 2px; padding-left: 10px; }
-.missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1 / 3; }
-.missionDetailsTitle.fut-or-titled > .missionNameText { grid-column: 1; grid-row: 1; }
-.missionDetailsTitle.fut-or-titled > .missionNameEdit { grid-column: 2; grid-row: 1; justify-self: start; }
-.missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 3; grid-row: 1 / span 2; }
-#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionNameText { white-space: normal; overflow-wrap: anywhere; }
-#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionDetailsSubtitle { flex-wrap: wrap; justify-content: flex-start; gap: 2px 6px; margin: 0; white-space: nowrap; }
-.fut-or-tagbox, .fut-or-tagbox * { text-shadow: none !important; }
-.fut-or-tagbox { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 3px 0; }
-.fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
-.fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--t); }
-.fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font-size: 15px; line-height: 20px; text-align: center; }
-.fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
-.fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; color: var(--t); }
-.fut-or-t-none .fut-or-val b, .fut-or-t-poor .fut-or-val b { color: var(--hi); }
-.fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 400 10px/12px Verdana, Arial, sans-serif; }
-.fut-or-tag .fut-or-val small { color: var(--mute); }
-.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; color: var(--t); }
-.fut-or-pay lithium-icon { flex: none; }
-@media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
-.fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed var(--ring); color: var(--hi); font-size: 17px; }
-.fut-or-pips { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 32px; padding: 0 9px; border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, currentColor 14%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); color: var(--mute); cursor: default; }
-.fut-or-gems { display: inline-flex; gap: 4px; }
-.fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.5; }
-.fut-or-pips i.on { background: currentColor; opacity: 1; }
-.fut-or-pips small { font: 700 10px/11px Verdana, Arial, sans-serif; white-space: nowrap; }
-${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(" ")}
-.fut-or-tagbox.fut-or-waved { position: relative; padding: 0 0 6px; }
-.fut-or-waves { position: absolute; left: 0; right: 0; bottom: -6px; display: flex; gap: 3px; padding: 4px 0; }
-.fut-or-waves i { flex: 1; height: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: ${tint("tile", 30)}; }
-.fut-or-waves i.done { background: var(--mute); }
-.fut-or-waves i.now { background: var(--accent); }
-.fut-or-pips.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
-.fut-or-rar.fut-or-rank.none { color: var(--dim); }
-
-.fut-or-worth { display: grid; flex: 0 0 auto; box-sizing: border-box; width: 206px; grid-template-columns: auto auto 1fr; grid-auto-rows: 18px; align-content: center; align-items: center; column-gap: 4px; padding: 1px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); font: 11px/18px Verdana, Arial, sans-serif; white-space: nowrap; }
-.fut-or-worth .fut-or-total, .fut-or-worth .fut-or-hour { display: contents; }
-.fut-or-worth .fut-or-total b { justify-self: end; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/18px var(--display); font-variant-numeric: tabular-nums; }
-.fut-or-worth .fut-or-hour b { grid-column: 1; }
-.fut-or-worth .fut-or-hour.fut-or-rank b { box-shadow: inset 0 -2px 0 var(--accent); }
-.fut-or-worth .fut-or-of { grid-column: 1 / -1; }
-.fut-or-worth .fut-or-go { grid-column: 3; grid-row: 1 / span 2; justify-self: end; margin-left: 10px; }
-.anomalyMission .fut-or-worth { width: 212px; }
-#orioncomponent .anomalyMission.fut-or-card .possibleRewardsList { justify-content: flex-start; }
-.fut-or-pills { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
-.fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
-.fut-or-pill.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
-.fut-or-pill.fut-or-rank.none { box-shadow: none; color: var(--dim); }
-.fut-or-pill.fut-or-cargo svg { color: var(--mute); }
-.fut-or-now { display: flex; margin: 4px 0 0; justify-content: flex-start; }
-.fut-or-go { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; line-height: 12px; }
-.fut-or-go strong { color: var(--hi); font-weight: 700; }
-.fut-or-dot { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ok); color: var(--bg); flex: none; }
-.fut-or-go.short .fut-or-dot { background: var(--warn); color: var(--bg); }
-.fut-or-go.short strong { color: var(--warn); }
-html:not([data-fut-or-hidden]) .fut-or-clamp { display: -webkit-box !important; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden !important; }
-html[data-fut-or-hidden] .fut-or-x { display: none !important; }
-
-.fut-or-box { margin: 6px 0 10px; padding: 10px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
-.fut-or-head { display: flex; align-items: center; gap: 10px; }
-.fut-or-free { display: inline-flex; align-items: baseline; gap: 6px; flex: none; color: var(--mute); }
-.fut-or-free b { font-size: 28px; line-height: 1; color: var(--ok); }
-.fut-or-free.neg b { color: var(--neg); }
-.fut-or-tank, .fut-or-grow { flex: 1 1 auto; min-width: 48px; }
-.fut-or-tank { display: flex; height: 10px; border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
-.fut-or-tank i { display: block; height: 100%; }
-.fut-or-tank .held { background: var(--dim); } .fut-or-tank .free { background: var(--ok); } .fut-or-tank .neg { background: var(--neg); }
-.fut-or-tools { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-.fut-or-tool, .fut-or-fold { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 9px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; cursor: pointer;
-  transition: transform 160ms var(--ease-out), box-shadow 140ms ease; }
-.fut-or-fold { width: 26px; padding: 0; }
-.fut-or-tool[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
-.fut-or-fold[aria-pressed="false"] { color: var(--mute); }
-@media (hover: hover) and (pointer: fine) { .fut-or-tool:hover, .fut-or-fold:hover { box-shadow: inset 0 0 0 1px ${tint("tile", 55)}; } .fut-or-tool[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--accent); } }
-.fut-or-tool:active, .fut-or-fold:active { transform: scale(0.96); }
-.fut-or-tool:focus-visible, .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-@media (pointer: coarse) { .fut-or-tool, .fut-or-fold, .fut-or-sort select { height: 40px; } .fut-or-fold { width: 40px; } }
-.fut-or-tool, .fut-or-fold, .fut-or-brow, .fut-or-sort select, .fut-or-sw { -webkit-tap-highlight-color: transparent; }
-.fut-or-sort { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
-.fut-or-sort select { height: 26px; padding: 0 6px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: inherit; cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { box-shadow: inset 0 0 0 1px ${tint("tile", 55)}; } }
-.fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fut-or-kline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; }
-.fut-or-k { display: inline-flex; align-items: center; color: var(--mute); white-space: pre; }
-.fut-or-k svg { margin-right: 4px; color: var(--dim); }
-.fut-or-k .fut-or-ring { margin-right: 5px; }
-.fut-or-k b { font-size: 15px; line-height: 1; color: var(--hi); }
-.fut-or-k.warn, .fut-or-k.warn b, .fut-or-k.warn svg { color: var(--warn); }
-.fut-or-ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--mute) calc(var(--p) * 360deg), ${tint("tile", 25)} 0); -webkit-mask: radial-gradient(circle 4px, transparent 98%, black); mask: radial-gradient(circle 4px, transparent 98%, black); }
-.fut-or-box.folded .fut-or-free b { font-size: 20px; }
-.fut-or-board { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
-.fut-or-brow { display: grid; grid-template-columns: 18px minmax(150px, 1.5fr) minmax(80px, 0.9fr) minmax(0, 1.1fr) max-content 16px; align-items: center; column-gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
-  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
-@media (hover: hover) and (pointer: fine) { .fut-or-brow:hover { background: var(--hover); } }
-.fut-or-brow:active { background: var(--hover); transform: scale(0.99); }
-.fut-or-brow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fut-or-brow .rk { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/1 var(--display); color: var(--dim); text-align: center; }
-.fut-or-brow:first-child .rk { color: var(--accent); }
-.fut-or-brow .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
-.fut-or-brow .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
-.fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
-.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--t); }
-.fut-or-brow .bar i[hidden] { display: none; }
-.fut-or-brow .bar b { position: relative; padding-left: 9px; font-size: 15px; line-height: 1; color: var(--t); }
-.fut-or-brow .bar b svg { margin-right: 4px; vertical-align: -1px; }
-.fut-or-brow .bar b em { margin-left: 2px; font: 400 10px/1 Verdana, Arial, sans-serif; }
-.fut-or-brow .bar small { position: relative; margin-left: auto; padding: 0 7px 0 6px; font-size: 11px; line-height: 1; color: var(--hi); }
-.fut-or-t-none .bar b, .fut-or-t-poor .bar b { color: var(--hi); }
-.fut-or-brow .bar.hour i { min-width: 66px; }
-.fut-or-brow .bar.none b { color: var(--mute); }
-.fut-or-brow .rw { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
-.fut-or-brow .rw small { display: none; }
-.fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
-
-.fut-or-brow .go { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
-.fut-or-brow .go:not(:empty) { background: var(--ok); color: var(--bg); }
-.fut-or-brow .go.short { background: var(--warn); color: var(--bg); }
-.fut-or-m { --dot: ${RES_COLORS.metal}; } .fut-or-c { --dot: ${RES_COLORS.crystal}; } .fut-or-d { --dot: ${RES_COLORS.deuterium}; } .fut-or-li { --dot: var(--accent-hi); }
-.fut-or-ships { --dot: var(--hi); } .fut-or-artifacts { --dot: ${OUTCOME_COLORS.artefact}; } .fut-or-experience { --dot: ${OUTCOME_COLORS.lifeform}; }
-.fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
-.fut-or-chip.neg { color: var(--neg); }
-.fut-or-chip.fut-or-note { font-weight: 400; color: var(--mute); white-space: normal; }
-.fut-or-chip svg { flex: none; }
-.fut-or-chip small { margin-left: 2px; font-size: 11px; font-weight: 400; color: var(--mute); }
-.fut-or-k .held { width: 10px; height: 10px; margin-right: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--dim); }
-.fut-or-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
-.fut-or-row.fut-or-sw { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); text-align: left;
-  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
-.fut-or-row:last-child:nth-child(odd) { grid-column: 1 / -1; }
-@media (hover: hover) and (pointer: fine) { .fut-or-row.fut-or-sw:hover { background: var(--hover); } }
-.fut-or-row.fut-or-sw:active { transform: scale(0.99); }
-.fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
-.fut-or-row .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
-.fut-or-row .n .over { color: var(--warn); }
-.fut-or-row .v { display: inline-flex; align-items: center; gap: 4px; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1 var(--display); white-space: nowrap; }
-.fut-or-row .v.partial { color: var(--warn); }
-.fut-or-row.off { background: transparent; box-shadow: inset 0 0 0 1px ${tint("tile", 12)}; }
-.fut-or-row.off .n { color: var(--mute); }
-.fut-or-row.off .v { color: var(--mute); text-decoration: line-through; }
-.fut-or-row.off .v svg { opacity: 0.5; }
-.fut-or-sw { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--txt); font: inherit; cursor: pointer; }
-.fut-or-sw i { position: relative; width: 26px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: #3A4756; flex: none; transition: background-color 140ms ease; }
-.fut-or-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--txt); transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
-.fut-or-sw[aria-checked="true"] i { background: var(--accent); }
-.fut-or-sw[aria-checked="true"] i::after { transform: translateX(12px); background: var(--bg); }
-.fut-or-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
-@media (hover: hover) and (pointer: fine) { .fut-or-sw:hover i { background: #4A5768; } .fut-or-sw[aria-checked="true"]:hover i { background: var(--accent); } }
-.fut-or-sum { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 10px; padding: 8px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
-.fut-or-sum .fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.fut-or-sum .fut-or-cap { color: var(--hi); font-weight: 700; }
-.fut-or-sum .fut-or-val { display: inline-flex; align-items: baseline; gap: 6px; }
-.fut-or-sum .fut-or-val b { font-size: 20px; line-height: 1; color: var(--hi); }
-.fut-or-sum .fut-or-val small { color: var(--mute); }
-.fut-or-sum .fut-or-risk { margin-left: auto; color: var(--warn); }
-.fut-or-sum .fut-or-off { color: var(--mute); }
-.fut-or-sum .fut-or-off:not(.fut-or-risk ~ *) { margin-left: auto; }
-.fut-or-sum > .fut-or-chips { padding-top: 6px; border-top: 1px solid var(--line); }
-.fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
-@media (hover: hover) and (pointer: fine) { .fut-or-sim:hover { color: var(--text); } }
-.scannerResultCard.fut-or-card .scannerResultTable { display: grid !important; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr) max-content !important; column-gap: 6px !important; row-gap: 0 !important; }
-.scannerResultCard.fut-or-card .scannerResultRow { display: contents !important; }
-.scannerResultCard.fut-or-card .scannerResultRow > .cell { display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 4px !important; min-width: 0 !important; margin: 0 !important; background: var(--tile) !important; text-align: left !important; white-space: nowrap !important; }
-.scannerResultCard.fut-or-card .scannerResultRow.header > .cell { padding: 6px 9px 1px !important; border-radius: calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0 0 !important; color: var(--mute) !important; font: 400 10px/13px Verdana, Arial, sans-serif !important; }
-.scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell { padding: 2px 9px 7px !important; border-radius: 0 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) !important; color: var(--hi) !important; font: 700 13px/17px Verdana, Arial, sans-serif !important; font-variant-numeric: tabular-nums !important; }
-.scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell a { color: var(--link, ${themed("link")}) !important; text-decoration: none !important; }
-@media (hover: hover) and (pointer: fine) { .scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell a:hover { color: var(--hi) !important; text-decoration: underline !important; } }
-.scannerResultCard.fut-or-card .scannerResultRow .headerLabelWithInfo { display: inline-flex !important; align-items: center !important; gap: 3px !important; }
-.anomalyMission.fut-or-card .missionDetailsRow > .cell { align-items: flex-start !important; justify-content: flex-start !important; padding: 6px 9px 7px !important; border-radius: calc(4px * var(--fut-t-round, 1)) !important; background: var(--tile) !important; text-align: left !important; color: var(--hi) !important; font-weight: 700 !important; font-variant-numeric: tabular-nums !important; }
-.anomalyMission.fut-or-card .missionDetailsRow > .cell .cellLabel { margin: 0 0 4px !important; color: var(--mute) !important; font: 400 10px/13px Verdana, Arial, sans-serif !important; text-align: left !important; }
-.anomalyMission.fut-or-card .missionDetailsRow > .cell.briefingCell, .anomalyMission.fut-or-card .missionDetailsRow > .cell.possibleRewardsCell { font-weight: 400 !important; }
-.fut-or-warn { margin: 6px 0; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg, var(--bad)) 16%, var(--raised)); box-shadow: inset 0 0 0 1px var(--bad); color: #FFD7D2; font: 12px/16px Verdana, Arial, sans-serif; }
-.fut-or-warn b { color: ${themed("glare")}; }
-@media (max-width: 640px) {
-  .fut-or-head { flex-wrap: wrap; } .fut-or-tools { margin-left: auto; }
-  .fut-or-brow { grid-template-columns: 18px minmax(0, 1fr) minmax(70px, 0.8fr) 16px; } .fut-or-brow .rw, .fut-or-brow .pay { display: none; }
-  .fut-or-rows { grid-template-columns: minmax(0, 1fr); }
-}
-`;
-  var GRADE_TIER = { S: "top", A: "good", B: "fair", C: "poor" };
-  var hoursText = (hours) => {
-    const minutes = Math.round(hours * 60);
-    if (minutes >= 24 * 60) return `${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h`;
-    return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-  };
-  var isShown = (el4) => el4.isConnected && el4.getClientRects().length > 0;
-  function watchOrion(o) {
-    const { doc, store, t, locale } = o;
-    const win2 = pageWindow();
-    const fmt = (n) => formatUnits(n, locale);
-    const ratio = (x) => x < 100 ? x.toLocaleString(locale, { maximumFractionDigits: 1 }) : fmt(x);
-    const pct = (x) => x.toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
-    const words = rewardWords(win2);
-    const sortBy = () => sortOf(store.get(SORT_KEY, "lithium"));
-    const spanText = (x) => x.min === x.max ? fmt(x.min) : `${fmt(x.min)}–${fmt(x.max)}`;
-    const KIND_ICON = { ships: "fleet", artifacts: "star", experience: "chart" };
-    const rich = (key2, vars) => {
-      const span = el(doc, "span");
-      const text = t(key2, Object.fromEntries(Object.keys(vars).map((k) => [k, `\0${k}\0`])));
-      text.split("\0").forEach((part, i) => {
-        if (i % 2) span.append(part === "held" ? String(vars[part] ?? "") : el(doc, "b", "", String(vars[part] ?? "")));
-        else if (part) span.append(part);
-      });
-      return span;
-    };
-    const lithiumIcon = () => {
-      const i = doc.createElement("lithium-icon");
-      i.setAttribute("sq16", "");
-      i.setAttribute("icon-blue", "");
-      return i;
-    };
-    const svg3 = (html) => {
-      const s = el(doc, "span");
-      s.innerHTML = html;
-      return s.firstElementChild ?? s;
-    };
-    if (!doc.getElementById(STYLE_ID6)) {
-      const style = el(doc, "style");
-      style.id = STYLE_ID6;
-      style.textContent = CSS10;
-      doc.head.append(style);
-    }
-    const loadLedger = () => store.get(LEDGER_KEY, {});
-    const loadIgnored = () => store.get(IGNORED_KEY, {});
-    const loadArch = () => loadArchive(store.get(ARCHIVE_KEY, null));
-    const live = () => {
-      const p = pruneLedger(loadLedger(), Date.now());
-      if (p.changed) store.set(LEDGER_KEY, p.ledger);
-      return counted(p.ledger, loadIgnored());
-    };
-    const lithium = () => {
-      const now = lithiumNow(doc);
-      return now === null ? null : { now, perHour: lithiumPerHour(doc, win2), stopsIn: depletionHours(doc), cap: storageCap(doc) };
-    };
-    const CSS_ESCAPE = (s) => s.replace(/["\\]/g, "");
-    let lastPrint = null;
-    const syncMissions = () => {
-      const tab2 = doc.querySelector("#orionMission, .orionTabContentWrapper.anomalyMissions");
-      if (!tab2) return;
-      tab2.setAttribute("data-fut-or-synced", "1");
-      const read = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c));
-      const pending3 = store.get(PENDING_KEY, {});
-      const print = read.map((m) => `${m.id}:${m.cost}:${cardValue(m.rewards)}:${m.incoming}/${m.total}`).join("#");
-      const listed = read.map((m) => m.coords).filter(Boolean).sort().join("|");
-      const heldNow = Object.values(loadLedger()).filter((r) => r.source === "mission").map((r) => r.coords).sort().join("|");
-      if (print === lastPrint && listed === heldNow && !Object.keys(pending3).length) return;
-      lastPrint = print;
-      const now = Date.now();
-      const ledger = syncLedger(loadLedger(), read.map((m) => ({ ...m, lithium: m.rewards.lithium })), now);
-      store.set(LEDGER_KEY, ledger);
-      const ignored = loadIgnored();
-      if (Object.keys(ignored).some((c) => !ledger[c])) store.set(IGNORED_KEY, Object.fromEntries(Object.keys(ignored).filter((c) => ledger[c]).map((c) => [c, true])));
-      let archive = syncArchive(loadArch(), read.filter((m) => m.id).map((m) => ({ id: m.id, name: m.name, coords: m.coords, level: m.level, stars: m.stars, mode: m.mode, kind: m.kind, spawnedAt: m.spawnedAt, wave: m.incoming, waves: m.total })), now);
-      const states = new Map(read.filter((m) => m.id).map((m) => [m.id, { cost: m.cost, value: cardValue(m.rewards), rewards: m.rewards }]));
-      const s = settle(pending3, archive, states, (id) => !!doc.querySelector(`${COLLECT_DIALOG}[data-space-object-id="${CSS_ESCAPE(id)}"]`), now);
-      archive = s.archive;
-      if (s.changed) store.set(PENDING_KEY, s.pending);
-      store.set(ARCHIVE_KEY, archive);
-    };
-    const discovered = /* @__PURE__ */ new Map();
-    const DISCOVER_TTL = 15e3;
-    doc.addEventListener(
-      "click",
-      (e) => {
-        const target = e.target;
-        const card = target?.closest?.(SCAN_CARD);
-        if (!card || !target?.closest(".discoverButton")) return;
-        const c = readScanCard(card);
-        if (!c.coords || !c.cost) return;
-        discovered.set(c.coords, { coords: c.coords, name: c.name || c.coords, cost: c.cost, lithium: c.rewards.lithium, msu: msu(c.rewards), endAt: Date.now() + c.hours * 36e5, source: "scanner", at: Date.now() });
-      },
-      true
-    );
-    const commitDiscovered = () => {
-      if (!discovered.size) return;
-      const onScreen = new Set(Array.from(doc.querySelectorAll(SCAN_CARD)).filter(isShown).map((c) => readScanCard(c).coords));
-      const ledger = { ...loadLedger() };
-      let changed = false;
-      for (const [coords, r] of [...discovered]) {
-        if (!onScreen.has(coords)) {
-          if (ledger[coords]?.source !== "mission") ledger[coords] = r;
-          discovered.delete(coords);
-          changed = true;
-        } else if (Date.now() - r.at > DISCOVER_TTL) discovered.delete(coords);
-      }
-      if (changed) store.set(LEDGER_KEY, ledger);
-    };
-    let dialogSeen = 0;
-    const addPending = (id, p) => store.set(PENDING_KEY, { ...store.get(PENDING_KEY, {}), [id]: p });
-    const cardOf = (id) => doc.querySelector(`${MISSION_CARD}[data-space-object-id="${CSS_ESCAPE(id)}"]`);
-    doc.addEventListener(
-      "click",
-      (e) => {
-        const target = e.target;
-        if (target?.closest?.(COLLECT_DIALOG) || target?.closest?.(".ui-dialog")?.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
-        const confirm = target?.closest?.(".orionCollectConfirm");
-        const dialog = confirm?.closest(COLLECT_DIALOG);
-        if (confirm && dialog && !isDisabled(confirm)) {
-          const d = readCollectDialog(dialog);
-          if (!d.id) return;
-          const el4 = cardOf(d.id);
-          const m2 = el4 ? readMissionCard(el4) : null;
-          addPending(d.id, { at: Date.now(), via: "dialog", cost: d.cost, rewards: d.rewards, before: m2?.rewards ?? null, cardCost: m2?.cost ?? 0, cardValue: m2 ? cardValue(m2.rewards) : 0, wave: d.waves.length ? Math.max(...d.waves) : m2?.incoming ?? 0, waves: d.waves.length });
-          return;
-        }
-        const button4 = target?.closest?.(".collectRewards");
-        const card = button4?.closest(MISSION_CARD);
-        if (!button4 || !card || isDisabled(button4)) return;
-        const m = readMissionCard(card);
-        if (!m.id) return;
-        const at = Date.now();
-        const p = { at, via: "card", cost: m.cost, rewards: m.rewards, before: m.rewards, cardCost: m.cost, cardValue: cardValue(m.rewards), wave: m.incoming, waves: 0 };
-        setTimeout(() => {
-          if (!doc.querySelector(COLLECT_DIALOG) && dialogSeen < at) addPending(m.id, p);
-        }, 1500);
-      },
-      true
-    );
-    const countSwitch = (coords, name) => {
-      const on2 = !loadIgnored()[coords];
-      const b = el(doc, "button", "fut-or-row fut-or-sw");
-      b.type = "button";
-      b.setAttribute("role", "switch");
-      b.setAttribute("aria-checked", String(on2));
-      b.title = t("orion.toggleHint");
-      b.append(el(doc, "i"));
-      b.setAttribute("aria-label", `${t("orion.countSwitch")}: ${name} [${coords}]`);
-      b.dataset.coords = coords;
-      b.addEventListener("click", (e) => {
-        e.preventDefault();
-        const ignored = { ...loadIgnored() };
-        if (ignored[coords]) delete ignored[coords];
-        else ignored[coords] = true;
-        store.set(IGNORED_KEY, ignored);
-        b.setAttribute("aria-checked", String(!ignored[coords]));
-        setTimeout(() => {
-          redraw();
-          doc.querySelector(`.fut-or-sw[data-coords="${CSS_ESCAPE(coords)}"]`)?.focus();
-        }, 140);
-      });
-      return b;
-    };
-    const chip2 = (cls, icon2, amount, label, name) => {
-      const x = el(doc, "span", `fut-or-chip ${cls}`);
-      if (icon2) x.append(icon2);
-      x.append(amount);
-      if (name) x.append(el(doc, "small", "", name));
-      x.title = label;
-      return x;
-    };
-    const rewardChips = (r) => {
-      const out = [];
-      for (const [k, cls] of [["metal", "fut-or-m"], ["crystal", "fut-or-c"], ["deuterium", "fut-or-d"]])
-        if (r[k]) out.push(chip2(cls, svg3(resIconSvg(k, 12)), fmt(r[k]), t(`msg.res.${k}`)));
-      for (const k of REWARD_KINDS) {
-        const x = r[k];
-        if (x && x.max) out.push(chip2(`fut-or-${k}`, icon(doc, KIND_ICON[k], 12), spanText(x), t(`orion.kind.${k}`), t(`orion.kind.${k}`)));
-      }
-      if (r.lithium) out.push(chip2("fut-or-li", lithiumIcon(), `+${fmt(r.lithium)}`, t("orion.lithiumBack")));
-      const rest = r.rest ?? (REWARD_KINDS.some((k) => r[k]) ? [] : r.other);
-      if (rest.length) out.push(chip2("fut-or-note", null, rest.join(", "), t("orion.notCountedHint")));
-      return out;
-    };
-    const boardBox = (rows) => {
-      const wrap = el(doc, "div", "fut-or-board");
-      const by = sortBy();
-      const own2 = by !== "lithium" && by !== "rarity";
-      const figure3 = (r) => !own2 ? r.x : r.free && by !== "hour" ? null : r.metric;
-      const max = Math.max(0, ...rows.map((r) => figure3(r) ?? 0));
-      rows.forEach((r, i) => {
-        const row3 = el(doc, "button", `fut-or-brow fut-or-t-${r.tier}`);
-        row3.type = "button";
-        row3.append(el(doc, "span", "rk", String(i + 1)));
-        const n = el(doc, "span", "n", r.name);
-        const sub = el(doc, "small", "", [`${r.stars ? `${r.stars}★` : ""}${r.mode ? ` ${r.mode}` : ""}`.trim(), `[${r.coords}]`, r.waves > 1 ? t("orion.wavesK", { n: r.waves }) : ""].filter(Boolean).join(" · "));
-        if (r.rarity) sub.append(" · ", el(doc, "span", `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
-        n.append(sub);
-        const bar = el(doc, "span", "bar");
-        const fill = el(doc, "i");
-        const f = figure3(r);
-        bar.classList.toggle("hour", by === "hour");
-        if (own2 && r.metric === null) bar.classList.add("none");
-        fill.style.width = `${f !== null && max ? Math.max(6, f / max * 100) : 0}%`;
-        if (f === null || !max) fill.hidden = true;
-        const perLithium = r.value.querySelector("b")?.textContent ?? "";
-        const main2 = el(doc, "b", "", perLithium);
-        if (own2) {
-          const perM = by !== "hour" && f !== null && f < 1;
-          main2.textContent = r.metric === null ? "–" : f === null ? perLithium : by === "hour" ? t("orion.perHourShort", { v: fmt(f) }) : perM ? fmt(f * 1e6) : `×${ratio(f)}`;
-          if (perM) main2.append(el(doc, "em", "", "/1M"));
-          if (by !== "hour" && f !== null) main2.prepend(by === "metal" || by === "crystal" || by === "deuterium" ? svg3(resIconSvg(by, 11)) : icon(doc, KIND_ICON[by], 11));
-        }
-        bar.append(fill, main2);
-        if (by === "hour" && r.x !== null) bar.append(el(doc, "small", "", perLithium));
-        const rw = el(doc, "span", "rw");
-        rw.append(...rewardChips(r.rewards));
-        const pay = el(doc, "span", "pay");
-        if (r.hours !== null) pay.append(lithiumIcon(), hoursText(r.hours));
-        const go = el(doc, "span", `go${r.go === false ? " short" : ""}`);
-        if (r.go !== null) {
-          go.append(icon(doc, r.go ? "check" : "warn", 11));
-          go.title = t(r.go ? "orion.goYes" : "orion.goNo");
-          go.setAttribute("role", "img");
-          go.setAttribute("aria-label", go.title);
-        }
-        row3.append(n, bar, rw, pay, go);
-        const amount = (c) => (c.textContent ?? "").replace(c.querySelector("small")?.textContent ?? "", "");
-        const figures2 = own2 ? [`${t(`orion.sort.${by}`)}: ${main2.textContent}`, `${t("orion.sort.lithium")}: ${perLithium}`] : [];
-        row3.title = [...figures2, ...[...rw.children].map((c) => `${c.title}: ${amount(c)}`), t("orion.boardGo")].join("\n");
-        row3.addEventListener("click", (e) => {
-          e.preventDefault();
-          const still = doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          r.card.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
-          r.card.animate?.([{ boxShadow: `0 0 0 2px ${themed("accent")}` }, { boxShadow: "0 0 0 2px transparent" }], { duration: 1200, easing: "ease-out", delay: still ? 0 : 250 });
-        });
-        wrap.append(row3);
-      });
-      return wrap;
-    };
-    const extraOf = (mults, name, mode, cost, waves, r) => r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
-    const endsIn = (r) => r.endAt <= Date.now() ? t("orion.over") : t("orion.endsIn", { h: hoursText((r.endAt - Date.now()) / 36e5) });
-    const recordText = (r) => `${r.name} [${r.coords}] ${fmt(r.cost)}${r.partial ? ` (${t("orion.soFar")})` : ""}${r.lithium ? ` −${fmt(r.lithium)} ${t("orion.back")}` : ""}, ${endsIn(r)}`;
-    const fingerprint = (card, rewards) => `${card.querySelector(".collectRewards .btnSub")?.textContent ?? ""}|${card.querySelector(".scannerResultRow:not(.header)")?.textContent ?? ""}|${card.querySelector(".nodeWave")?.textContent ?? ""}|${Array.from(card.querySelectorAll(rewards)).map((l) => l.textContent).join("|")}`.replace(/\s+/g, " ");
-    const KINDS2 = [
-      { card: SCAN_CARD, rewards: ".scannerResultRewardsList .rewardLine", after: ".scannerResultTable", scanner: true },
-      { card: MISSION_CARD, rewards: ".rewardsCell .rewardLine", after: ".missionActionBar", scanner: false }
-    ];
-    let rendered = [];
-    let board = [];
-    const renderKind = (kind, l, records2) => {
-      const perHour = l?.perHour ?? 0;
-      const mults = { ...store.get(MULT_KEY, {}) };
-      let learned = false;
-      if (kind.scanner) for (const c of Array.from(doc.querySelectorAll(kind.card))) {
-        const x = readScanCard(c);
-        if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
-      }
-      if (learned) store.set(MULT_KEY, mults);
-      const rates = paidRates(loadArch(), Date.now());
-      const best = maxRatio(trustedMults(mults, rates));
-      const bestReal = best ? rates[multKey(best.name, best.mode)] : void 0;
-      let offers = store.get(OFFERS_KEY, {});
-      let fresh = false;
-      let rarity = null;
-      let grades = null;
-      const shipOf = kind.scanner ? null : matcher(store, locale, t);
-      const scored = [];
-      const boardRows = [];
-      for (const card of Array.from(doc.querySelectorAll(kind.card))) {
-        card.setAttribute("data-fut-or", fingerprint(card, kind.rewards));
-        card.querySelectorAll(".fut-or-x").forEach((n) => n.remove());
-        const s = kind.scanner ? readScanCard(card, words) : null;
-        const m = kind.scanner ? null : readMissionCard(card, words);
-        card.classList.add("fut-or-card");
-        const data = s ?? m;
-        const whole = m && m.totalCost ? { cost: m.totalCost, rewards: m.possible } : { cost: data.cost, rewards: data.rewards };
-        const waves = s ? s.waves : m?.total ?? 0;
-        const typeKey = multKey(data.name, data.mode);
-        const real = whole.rewards.other.length && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : void 0;
-        const est = real ? null : extraOf(mults, s?.name ?? m?.name ?? "", s?.mode ?? m?.mode ?? "", whole.cost, waves, whole.rewards);
-        const extraMsu = est ? est.extra * SHIP_RATE : 0;
-        const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
-        const seen3 = !real && ready && whole.rewards.other.length && !est ? ready : null;
-        const paid = real ?? (!est && !seen3 && whole.rewards.other.length ? rates[typeKey] : void 0);
-        const blind = !!whole.cost && !est && !seen3 && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
-        const p = seen3 || paid ? profit(whole.cost, { ...noRewards(), metal: seen3 ? seen3.whole : paid.k * whole.cost * waveBonus(waves), lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
-        const combat = isCombat(s ? s.type : m?.kind ?? "", win2);
-        if (s && s.coords && s.name) {
-          const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...p.index >= 0 && !blind ? { x: p.index } : {} }], Date.now());
-          if (noted) {
-            offers = noted;
-            fresh = true;
-            rarity = null;
-            grades = null;
-          }
-        }
-        rarity ?? (rarity = rarityModel(offers));
-        grades ?? (grades = gradeModel(offers));
-        const by = sortBy();
-        const rar = rarity.of(data.name);
-        const metric = rankMetric(by, p, whole.rewards, rar?.oneIn ?? null, s?.hours ?? 0);
-        const part = (tag2, cls, text) => el(doc, tag2, `fut-or-x ${cls}`, text);
-        const g = whole.cost && !blind ? p.free ? { grade: "S", better: 0 } : grades.of(p.index) : null;
-        const share = best && whole.cost && !p.free && !blind && p.index <= best.x ? p.index / best.x : null;
-        const tier = p.free ? "free" : g ? GRADE_TIER[g.grade] : share !== null ? shareTier(share) : "none";
-        const tag = part("span", `fut-or-tag fut-or-t-${tier}`);
-        const val = el(doc, "span", "fut-or-val");
-        const tip = [];
-        if (!whole.cost) {
-          const waiting = !!m && !msu(whole.rewards);
-          val.append(el(doc, "b", "", waiting ? "—" : `≈${fmt(p.msu)}`), el(doc, "small", "", waiting ? t("orion.waitingShort") : t("orion.msuNoCost")));
-        } else if (p.free) {
-          val.append(el(doc, "b", "", t("orion.freeWord")), el(doc, "small", "", t("orion.freeHint")));
-        } else if (blind) {
-          val.append(el(doc, "b", "", "×?"), el(doc, "small", "", t("orion.unitX")));
-          tip.push(t("orion.blindHint"));
-        } else {
-          val.append(el(doc, "b", "", `×${ratio(p.index)}`));
-          const words2 = el(doc, "small");
-          if (tier !== "none") words2.append(el(doc, "span", "fut-or-word", t(`orion.tier.${tier}`)));
-          words2.append(el(doc, "span", "", t("orion.unitX")));
-          val.append(words2);
-        }
-        if (g && !p.free) {
-          const badge = el(doc, "span", `fut-or-g fut-or-g-${g.grade}`, g.grade);
-          badge.title = t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) });
-          tag.append(badge);
-        }
-        tag.append(val);
-        if (whole.cost && !p.free && perHour > 0) {
-          const pay = el(doc, "span", "fut-or-pay");
-          pay.append(lithiumIcon(), hoursText(p.hours));
-          pay.title = t("orion.redeemHours", { h: hoursText(p.hours) });
-          tag.append(pay);
-        }
-        const extraNote = est ? t("orion.extraHint", { budget: fmt(est.budget), extra: fmt(est.extra), rate: SHIP_RATE * 100 }) : "";
-        const perMission = s && s.hours > 0 && p.msu ? t("orion.perMissionHour", { v: fmt(p.msu / s.hours) }) : "";
-        if (!blind) tip.push(`${paid ? `${t("orion.paidHint", { n: paid.n })}
-` : ""}${t("orion.rewards", { v: fmt(p.msu) })}${extraMsu ? ` (${t("orion.withExtra", { v: fmt(extraMsu) })})` : ""}${whole.rewards.lithium ? ` · ${t("orion.paidBack", { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ""}${m ? ` · ${t("orion.wholeMission")}` : ""}`);
-        if (perMission) tip.push(perMission);
-        if (best && share !== null) {
-          const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2].toUpperCase()}` : "";
-          const from = bestReal && bestReal.n >= TRUST_CLAIMS ? t("orion.maxFromPaid", { n: bestReal.n }) : t("orion.maxFromScan");
-          tip.push(t("orion.maxHint", { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(share), from }));
-          tag.style.setProperty("--share", String(share));
-        }
-        if (g && !p.free) tip.push(t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }));
-        tag.title = tip.join("\n");
-        tag.setAttribute("role", "img");
-        tag.setAttribute("aria-label", [g && !p.free ? g.grade : "", val.textContent, tag.querySelector(".fut-or-pay")?.textContent, ...tip].filter(Boolean).join(". "));
-        const title = card.querySelector(kind.scanner ? ".scannerResultTitle" : ".missionDetailsTitle, .missionCompletedHeader") ?? card;
-        const tagbox = part("span", "fut-or-tagbox");
-        if (m && m.total > 1 && m.incoming > 0) {
-          const bar = el(doc, "span", "fut-or-waves");
-          for (let i = 1; i <= Math.min(m.total, 12); i++) bar.append(el(doc, "i", i < m.incoming ? "done" : i === m.incoming ? "now" : ""));
-          const label = t("orion.waveOf", { n: m.incoming, of: m.total });
-          bar.setAttribute("role", "img");
-          bar.setAttribute("aria-label", label);
-          bar.title = label;
-          tagbox.classList.add("fut-or-waved");
-          tagbox.append(bar);
-        }
-        const rank = by === "rarity" ? " fut-or-rank" : "";
-        if (rar) {
-          const x = part("span", `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
-          const on2 = pipsOf(rar.tier);
-          const gems = el(doc, "span", "fut-or-gems");
-          for (let i = 1; i <= RARITY_TIERS.length; i++) gems.append(el(doc, "i", i <= on2 ? "on" : ""));
-          x.append(gems, el(doc, "small", "", t(`orion.rarity.${rar.tier}`)));
-          const label = t("orion.rarity", { tier: t(`orion.rarity.${rar.tier}`), n: on2, of: RARITY_TIERS.length });
-          x.setAttribute("role", "img");
-          x.setAttribute("aria-label", label);
-          x.title = [
-            label,
-            t("orion.rarityHint", { n: groupInt(rar.oneIn, locale) }),
-            // Learned from this player's scanner; until enough offers, the source's shares fill in (and are credited).
-            rarity.seeded ? t("orion.rarityLearning", { n: groupInt(rarity.own, locale), of: groupInt(LEARN_OFFERS, locale) }) : t("orion.rarityLearned", { n: groupInt(rarity.own, locale) }),
-            on2 >= 3 && rar.count < 3 ? t("orion.rarityFew") : "",
-            rarity.seeded ? `${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : ""
-          ].filter(Boolean).join("\n");
-          tagbox.append(x);
-        } else if (rank) tagbox.append(Object.assign(el(doc, "span", "fut-or-rar fut-or-rank none", t("orion.rarityUnknown")), { title: t("orion.rarityUnknownHint") }));
-        title.classList.add("fut-or-titled");
-        tagbox.append(tag);
-        title.append(tagbox);
-        const brief = card.querySelector(".scannerResultBriefingText, .briefingCell .briefingText");
-        if (brief) {
-          brief.classList.add("fut-or-clamp");
-          brief.title = (brief.textContent ?? "").trim();
-        }
-        const worth = part("span", "fut-or-worth");
-        const pills = part("span", "fut-or-pills");
-        const pill = (key2, vars, cls = "", hint = "") => {
-          const x = rich(key2, vars);
-          x.className = `fut-or-pill${cls ? ` ${cls}` : ""}`;
-          if (hint) x.title = hint;
-          pills.append(x);
-          return x;
-        };
-        if (whole.cost && (p.msu || blind)) {
-          const projected = !!seen3 && !!m && whole.cost > m.cost;
-          const total2 = rich("orion.msuShort", { v: blind ? "?" : fmt(p.msu) });
-          total2.className = "fut-or-total";
-          total2.querySelector("b").prepend(total2.firstChild);
-          total2.title = blind ? t("orion.blindHint") : [m ? "" : t("orion.msuWhole", { v: fmt(p.msu) }), projected ? t("orion.fromWavesHint", { now: fmt(seen3.now), cost: fmt(m.cost) }) : "", est ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n");
-          if (perMission && !blind) {
-            const hour = rich("orion.perHourShort", { v: fmt(p.msu / s.hours) });
-            hour.className = `fut-or-hour${by === "hour" ? " fut-or-rank" : ""}`;
-            hour.title = perMission;
-            total2.append(hour);
-          }
-          if (m) total2.append(el(doc, "span", "fut-or-of", ` ${t(projected ? "orion.ofMissionEst" : "orion.ofMission")}`));
-          worth.append(total2);
-        } else if (est) pill("orion.extraShort", { v: fmt(extraMsu) }, "", extraNote);
-        if (by !== "lithium" && by !== "rarity" && by !== "hour" && !p.free) {
-          const kindName = t(`orion.kind.${by}`);
-          const big = metric !== null && metric >= 1;
-          pill(metric === null ? "orion.rankNone" : big ? "orion.rankPer" : "orion.rankPerM", { v: metric === null ? "" : big ? `×${ratio(metric)}` : fmt(metric * 1e6), kind: kindName }, `fut-or-rank${metric === null ? " none" : ""}`);
-        }
-        const plan2 = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records2, s.coords, Date.now()) : null;
-        if (plan2 && s) {
-          const all2 = plan2.covered >= plan2.waves;
-          const go = el(doc, "span", `fut-or-go${all2 ? "" : " short"}`);
-          go.append(el(doc, "i", "fut-or-dot"));
-          go.firstElementChild.append(icon(doc, all2 ? "check" : "warn", 11));
-          go.append(el(doc, "strong", "", all2 ? t("orion.goYes") : t("orion.wavesK", { n: `${plan2.covered}/${plan2.waves}` })));
-          const held2 = plan2.reserved > 0 ? t("orion.held", { v: fmt(plan2.reserved), n: plan2.due.length }) : "";
-          go.title = [
-            // plan.free is the lithium there to pay it: what is left is that less the redemption (#419).
-            all2 ? t("orion.planAll", { free: fmt(plan2.free - s.cost), held: held2 }) : `${t("orion.planSome", { held: held2, covered: plan2.covered, waves: plan2.waves })}. ${plan2.wait === null ? t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves }) : t("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) })}`,
-            `${t("orion.planTitle", { h: hoursText(s.hours) })}${plan2.due.length ? `
-  ${plan2.due.map(recordText).join("\n  ")}` : ` ${t("orion.planNone")}`}`,
-            s.rewards.lithium ? t("orion.planOwnBack", { v: fmt(s.rewards.lithium) }) : ""
-          ].filter(Boolean).join("\n");
-          worth.append(go);
-        }
-        if (m) {
-          const nowCell = card.querySelector(".rewardsCell");
-          if (nowCell && (m.cost || msu(m.rewards) || m.rewards.lithium)) {
-            const now = part("span", "fut-or-pills fut-or-now");
-            const x = el(doc, "span", "fut-or-pill");
-            if (ready) x.append(el(doc, "b", "", t("orion.nowMsu", { v: fmt(ready.now) })));
-            if (m.cost) x.append(el(doc, "span", "", `${ready ? " " : ""}${t("orion.nowCost", { v: fmt(m.cost) })}`));
-            const loose = m.rewards.rest ?? (REWARD_KINDS.some((k) => m.rewards[k]?.max) ? [] : m.rewards.other.filter((o2) => !shipOf?.(o2)));
-            if (loose.length) x.title = `${t("orion.notCountedHint")}: ${loose.join(", ")}`;
-            if (x.childNodes.length) {
-              now.append(x);
-              nowCell.append(now);
-            }
-          }
-          if (!combat) {
-            const waves2 = readMissionWaves(card).map((w, i) => ({ n: m.incoming + i, cap: w ? fleetCapacity(w.ships) : 0 })).filter((w) => w.cap > 0);
-            if (waves2.length) {
-              const top = waves2.reduce((a, b) => b.cap > a.cap ? b : a);
-              const ships = store.get(SHIPS_INFO_KEY, {});
-              const per = (id) => ships[String(id)]?.capacity || BASE_CARGO[id];
-              const x = pill("orion.cargoShort", { cap: fmt(top.cap), wave: String(top.n), lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }, "fut-or-cargo");
-              x.prepend(icon(doc, "deliver", 13));
-              x.title = `${t("orion.cargoNeed", { cap: fmt(top.cap), wave: top.n, lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }).replace(/<\/?b>/g, "")}
-${t("orion.cargoHint")}
-${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")}`;
-            }
-          }
-        }
-        if (pills.childNodes.length) (card.querySelector(".scannerResultRewardsList, .possibleRewardsList") ?? card.querySelector(kind.after) ?? card).append(pills);
-        if (worth.childNodes.length) {
-          const button4 = card.querySelector(".scannerResultButtonContainer");
-          const text = card.querySelector(".scannerResultBriefing, .briefingCell");
-          if (button4) button4.before(worth);
-          else (text ?? card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(worth);
-        }
-        boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
-        scored.push({ card, index: p.index, metric });
-      }
-      if (fresh) store.set(OFFERS_KEY, offers);
-      scored.sort(byRank);
-      for (const { card } of scored) card.parentElement?.append(card);
-      const shown3 = scored.filter((x) => isShown(x.card));
-      if (kind.scanner) board = scored.filter((x) => isShown(x.card)).map((x) => boardRows.find((r) => r.card === x.card)).filter(Boolean);
-      return shown3.map((x) => x.card);
-    };
-    const sortControl = (scanner) => {
-      const label = el(doc, "label", "fut-or-sort");
-      label.append(el(doc, "span", "", t("orion.sortLabel")));
-      const select = el(doc, "select");
-      const current3 = sortBy();
-      for (const by of SORTS) {
-        if (by === "hour" && !scanner) continue;
-        const opt = el(doc, "option", "", t(`orion.sort.${by}`));
-        opt.value = by;
-        opt.selected = by === current3;
-        select.append(opt);
-      }
-      select.title = t("orion.sortHint");
-      select.addEventListener("change", () => {
-        store.set(SORT_KEY, sortOf(select.value));
-        redraw();
-        doc.querySelector(".fut-or-sort select")?.focus();
-      });
-      select.addEventListener("blur", () => {
-        if (!deferred) return;
-        deferred = false;
-        redraw();
-      });
-      label.append(select);
-      return label;
-    };
-    const missionsBox = (perHour) => {
-      const all2 = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c, words)).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
-      const ignored = loadIgnored();
-      const read = all2.filter((m) => !ignored[m.coords]);
-      const off = all2.length - read.length;
-      if (!read.length) return null;
-      const rates = paidRates(loadArch(), Date.now());
-      const mults = store.get(MULT_KEY, {});
-      const shipOf = matcher(store, locale, t);
-      const sum = missionsTotal(read.map((m) => {
-        const real = rates[multKey(m.name, m.mode)];
-        if (m.possible.other.length && real && real.n >= TRUST_CLAIMS) {
-          const whole2 = real.k * m.totalCost * waveBonus(m.total);
-          return { rewards: m.possible, cost: m.totalCost, extra: Math.max(0, whole2 - msu(m.possible)) };
-        }
-        const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
-        const seen3 = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
-        const paid = est || seen3 ? void 0 : rates[multKey(m.name, m.mode)];
-        const whole = seen3 ? seen3.whole : paid ? paid.k * m.totalCost * waveBonus(m.total) : -1;
-        return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? est ? est.extra * SHIP_RATE : whole >= 0 ? Math.max(0, whole - msu(m.possible)) : null : 0 };
-      }));
-      const box = el(doc, "div", "fut-or fut-or-sum");
-      const top = el(doc, "div", "fut-or-top");
-      top.append(el(doc, "span", "fut-or-cap", t("orion.sumTitle", { n: sum.count })));
-      const val = el(doc, "div", "fut-or-val");
-      val.append(el(doc, "b", "", `≈${fmt(sum.msu + sum.extraMsu)}`), el(doc, "small", "", t("orion.sumMsu")));
-      val.title = [
-        t("orion.sumHint"),
-        sum.extraMsu ? t("orion.sumExtra", { v: fmt(sum.extraMsu) }) : "",
-        sum.artifacts.max || sum.experience.max ? t("orion.sumApart") : ""
-      ].filter(Boolean).join("\n");
-      top.append(val);
-      if (sum.unvalued) {
-        const x = el(doc, "span", "fut-or-risk", t("orion.sumUnvalued", { n: sum.unvalued }));
-        x.title = t("orion.sumUnvaluedHint");
-        top.append(x);
-      }
-      if (off) {
-        const x = el(doc, "span", "fut-or-off", t(off === 1 ? "orion.sumOffOne" : "orion.sumOff", { n: off }));
-        x.title = t("orion.sumOffHint");
-        top.append(x);
-      }
-      box.append(top);
-      const chips = el(doc, "div", "fut-or-chips");
-      chips.append(...rewardChips({ metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, other: [], ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] }));
-      if (sum.cost) {
-        const cost = chip2("fut-or-li neg", lithiumIcon(), `−${fmt(sum.cost)}`, t("orion.redeemCost"));
-        const p = profit(sum.cost, { ...noRewards(), lithium: sum.lithium }, perHour);
-        if (!p.free && perHour > 0) {
-          cost.append(el(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
-          cost.title = `${t("orion.redeemCost")}
-${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
-        }
-        chips.append(cost);
-      }
-      if (chips.childNodes.length) box.append(chips);
-      return box;
-    };
-    let lastScanCost = null;
-    const renderBox = (l, records2) => {
-      doc.querySelectorAll(".fut-or-box, .fut-or-warn, .fut-or-sum").forEach((n) => n.remove());
-      const scanner = doc.querySelector("#scannerResultHolder") ?? doc.querySelector(SCAN_CARD)?.parentElement ?? null;
-      const missions = doc.querySelector(".orionTabContentWrapper.anomalyMissions");
-      const holder = scanner ?? missions;
-      if (!holder || !l) return;
-      const sorted = [...records2].sort((a, b) => a.endAt - b.endAt);
-      const scans = scanner ? scansPossible(l, sorted, scanCost(doc), Date.now()) : null;
-      const folded = store.get(FOLD_KEY, false);
-      const box = el(doc, "div", `fut-or-box${folded ? " folded" : ""}`);
-      doc.documentElement.toggleAttribute("data-fut-or-hidden", folded);
-      const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
-      const free = scans?.free ?? freeLithium(l, sorted, Date.now());
-      const head2 = el(doc, "div", "fut-or-head");
-      head2.append(lithiumIcon());
-      const freeK = el(doc, "span", `fut-or-free${free < 0 ? " neg" : ""}`);
-      freeK.append(el(doc, "b", "", fmt(free)), el(doc, "span", "", t("orion.kFree")));
-      freeK.title = `${t("orion.kFree")}: ${t("orion.kFreeSub")}`;
-      head2.append(freeK);
-      if (Number.isFinite(l.cap) && l.cap > 0) {
-        const bar = el(doc, "span", "fut-or-tank");
-        const seg = (cls, v) => {
-          if (v <= 0) return;
-          const i = el(doc, "i", cls);
-          i.style.width = `${Math.max(1.5, Math.min(100, v / l.cap * 100))}%`;
-          bar.append(i);
-        };
-        seg("held", Math.min(toPay, l.now));
-        seg(free < 0 ? "neg" : "free", free < 0 ? Math.min(-free, l.cap) : free);
-        bar.setAttribute("role", "img");
-        bar.setAttribute("aria-label", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`);
-        bar.title = [`${t("orion.kFree")}: ${fmt(free)}`, sorted.length ? `${t("orion.kHeld")}: ${fmt(toPay)}` : "", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`].filter(Boolean).join("\n");
-        head2.append(bar);
-      } else head2.append(el(doc, "span", "fut-or-grow"));
-      const tools = el(doc, "span", "fut-or-tools");
-      const boardOn = !!scanner && !folded && store.get(BOARD_KEY, false);
-      if (scanner && !folded) {
-        const b = el(doc, "button", "fut-or-tool fut-or-board-btn");
-        b.type = "button";
-        b.setAttribute("aria-pressed", String(boardOn));
-        b.title = t("orion.boardHint");
-        b.append(icon(doc, "chart", 14), t("orion.board"));
-        b.addEventListener("click", (e) => {
-          e.preventDefault();
-          store.set(BOARD_KEY, !boardOn);
-          redraw();
-          doc.querySelector(".fut-or-board-btn")?.focus();
-        });
-        tools.append(b);
-      }
-      const fold2 = el(doc, "button", "fut-or-fold");
-      fold2.type = "button";
-      fold2.title = t(folded ? "orion.showData" : "orion.hideData");
-      fold2.setAttribute("aria-label", t("orion.dataToggle"));
-      fold2.setAttribute("aria-pressed", String(!folded));
-      fold2.append(icon(doc, folded ? "eyeOff" : "eye", 16));
-      fold2.addEventListener("click", (e) => {
-        e.preventDefault();
-        store.set(FOLD_KEY, !folded);
-        redraw();
-        doc.querySelector(".fut-or-fold")?.focus();
-      });
-      tools.append(sortControl(!!scanner), fold2);
-      head2.append(tools);
-      box.append(head2);
-      const panel2 = doc.querySelector("#scannerPanelGroup");
-      if (scans && scans.count === 0 && sorted.length && panel2) {
-        const warn = el(doc, "div", "fut-or-warn");
-        warn.append(rich(scans.free < 0 ? "orion.warnShort" : "orion.warnFree", { v: fmt(-scans.free), free: fmt(scans.free), cost: fmt(scans.cost) }));
-        panel2.after(warn);
-      }
-      lastScanCost = scanCost(doc);
-      if (folded) {
-        holder.before(box);
-        return;
-      }
-      const kline = el(doc, "div", "fut-or-kline");
-      const k = (cls, key2, vars, hint, ico) => {
-        const x = el(doc, "span", `fut-or-k${cls ? ` ${cls}` : ""}`);
-        if (ico) x.append(icon(doc, ico, 13));
-        t(key2, { ...vars, v: "\0" }).split("\0").forEach((part, i) => {
-          if (i) x.append(el(doc, "b", "", String(vars.v)));
-          if (part) x.append(part);
-        });
-        x.title = hint;
-        kline.append(x);
-        return x;
-      };
-      if (l.perHour > 0) {
-        k("", "orion.prod", { v: fmt(l.perHour) }, t("orion.kProd"));
-        if (Number.isFinite(l.stopsIn)) k("", "orion.stopsInK", { v: hoursText(l.stopsIn) }, t("orion.stopsIn", { h: hoursText(l.stopsIn) }), "clock");
-        if (Number.isFinite(l.cap) && l.now < l.cap) k("", "orion.fullInK", { v: hoursText((l.cap - l.now) / l.perHour) }, t("orion.fullIn", { h: hoursText((l.cap - l.now) / l.perHour) }), "clock");
-      } else k("warn", Number.isFinite(l.cap) && l.now >= l.cap ? "orion.prodFull" : "orion.prodStopped", { v: "" }, "", "warn");
-      if (scans) k(scans.count ? "" : "warn", "orion.lnScans", { v: String(scans.count), cost: fmt(scans.cost) }, t("orion.kScans"));
-      const one = sorted.length === 1 ? "One" : "";
-      const heldK = sorted.length ? k("", `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t("orion.kHeld")}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`) : null;
-      if (sorted.length && !(Number.isFinite(l.cap) && l.cap > 0)) k("", "orion.lnBar", { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : "" }, t("orion.kBar"));
-      const learnt = gradeModel(store.get(OFFERS_KEY, {})).n;
-      if (scanner && learnt < LEARN_GRADE) {
-        const x = k("learn", "orion.lnLearn", { v: `${learnt}/${LEARN_GRADE}` }, t("orion.gradeLearning", { n: learnt, of: LEARN_GRADE }));
-        const ring2 = el(doc, "span", "fut-or-ring");
-        ring2.style.setProperty("--p", String(learnt / LEARN_GRADE));
-        x.prepend(ring2);
-      }
-      if (scanner && heldK) {
-        heldK.prepend(el(doc, "i", "held"));
-        kline.append(heldK);
-      }
-      box.append(kline);
-      const all2 = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
-      const ignored = loadIgnored();
-      if (all2.length) {
-        const rows = el(doc, "div", "fut-or-rows");
-        for (const r of all2) {
-          const off = !!ignored[r.coords];
-          const row3 = countSwitch(r.coords, r.name);
-          row3.classList.toggle("off", off);
-          const n = el(doc, "span", "n", r.name);
-          const sub = el(doc, "small", "", `[${r.coords}] · `);
-          sub.append(el(doc, "span", !off && r.endAt <= Date.now() ? "over" : "", off ? t("orion.excluded") : endsIn(r)));
-          n.append(sub);
-          const v = el(doc, "span", `v${r.partial ? " partial" : ""}`, fmt(r.cost));
-          v.append(lithiumIcon());
-          v.title = r.partial ? t("orion.partial") : `${t("orion.totalCost", { v: fmt(r.cost) })}${r.lithium ? ` · ${fmt(r.lithium)} ${t("orion.back")}` : ""}`;
-          row3.append(n, v);
-          rows.append(row3);
-        }
-        box.append(rows);
-      }
-      if (boardOn && board.length) box.append(boardBox(board));
-      holder.before(box);
-      if (!scanner && missions) {
-        const sum = missionsBox(l.perHour);
-        if (sum) box.after(sum);
-      }
-    };
-    const placeSimButtons = () => {
-      for (const game of Array.from(doc.querySelectorAll(`${WAVE_SIM}:not([data-fut-sim])`))) {
-        const api = game.parentElement?.querySelector(WAVE_API) ?? game.closest("tr, .row, div")?.querySelector(WAVE_API);
-        const wave = api ? readWaveFleet(api) : null;
-        game.setAttribute("data-fut-sim", "1");
-        if (!wave) continue;
-        const tool = o.sim.tool();
-        const b = el(doc, "button", "custom_btn fut-or-sim");
-        b.append(icon(doc, "play", 16));
-        b.type = "button";
-        b.title = t("orion.simOpen", { tool: SIM_TOOLS[tool].name });
-        b.setAttribute("aria-label", b.title);
-        b.addEventListener("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const url = prefillLink(o.sim.tool(), o.sim.lang, waveSimPrefill(o.sim.server, wave, o.sim.player()));
-          doc.defaultView?.open(url, "_blank", "noopener");
-        });
-        game.style.display = "none";
-        game.after(b);
-      }
-    };
-    const render = () => {
-      placeSimButtons();
-      syncMissions();
-      commitDiscovered();
-      const l = lithium();
-      const records2 = live();
-      rendered = KINDS2.flatMap((k) => renderKind(k, l, records2));
-      renderBox(l, records2);
-    };
-    const outOfDate = () => {
-      if (doc.querySelector(`${WAVE_SIM}:not([data-fut-sim])`)) return true;
-      if (doc.querySelector("#orionMission:not([data-fut-or-synced]), .orionTabContentWrapper.anomalyMissions:not([data-fut-or-synced])")) return true;
-      if ((doc.querySelector("#scannerResultHolder") || doc.querySelector(".orionTabContentWrapper.anomalyMissions")) && !doc.querySelector(".fut-or-box") && lithiumNow(doc) !== null) return true;
-      if (doc.querySelector("#scannerResultHolder") && scanCost(doc) !== lastScanCost) return true;
-      if (Object.keys(store.get(PENDING_KEY, {})).length || discovered.size) return true;
-      const shown3 = [];
-      for (const k of KINDS2)
-        for (const card of Array.from(doc.querySelectorAll(k.card))) {
-          if (card.getAttribute("data-fut-or") !== fingerprint(card, k.rewards)) return true;
-          if (isShown(card)) shown3.push(card);
-        }
-      return shown3.length !== rendered.length || shown3.some((c) => !rendered.includes(c));
-    };
-    let scheduled = false;
-    let deferred = false;
-    const watch = () => observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "hidden"] });
-    const redraw = () => {
-      observer.disconnect();
-      try {
-        if (doc.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
-        render();
-      } finally {
-        watch();
-      }
-    };
-    const observer = new MutationObserver(() => {
-      if (scheduled) return;
-      scheduled = true;
-      (typeof requestAnimationFrame === "function" ? requestAnimationFrame : (cb) => setTimeout(cb, 16))(() => {
-        scheduled = false;
-        if (doc.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
-        if (!outOfDate()) return;
-        if (doc.activeElement?.closest?.(".fut-or-sort")) deferred = true;
-        else redraw();
-      });
-    });
-    redraw();
   }
 
   // src/assets/fonts/barlow-semi-condensed-400.woff2
@@ -29188,6 +30965,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     const query = new URLSearchParams(location.search);
     attachErrors(shared, { page: query.get("component") ?? query.get("page") ?? "", version: opened2.version });
     window.addEventListener("pagehide", () => flushErrors());
+    window.addEventListener("beforeunload", () => leavingPage());
     const saved = shared.get(THEME_KEY, "plancia");
     let theme = isThemeId(saved) ? saved : "plancia";
     applyTheme(document, theme);
@@ -29218,7 +30996,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     });
     window.addEventListener("beforeunload", () => saver.saveNow());
     const bodyIds = readPlanetList(document).flatMap((e) => [e.planetId, e.moonId]).filter((id) => id !== null);
-    let queues = store.get(QUEUES_KEY, null);
+    let queues2 = store.get(QUEUES_KEY, null);
     const serverOffset = clockOffset(document, Date.now());
     const seenMove = readPlanetMove(document);
     const moves = recordPlanetMove(store.get(PLANET_MOVES_KEY, {}), seenMove, Date.now() + serverOffset);
@@ -29253,10 +31031,10 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         if (lf.status === "rejected") recordError("load.lifeforms", lf.reason);
         if (account.status === "fulfilled") snapshot = account.value;
         else recordError("load.account", account.reason);
-        if (queue.status === "fulfilled") queues = queue.value;
+        if (queue.status === "fulfilled") queues2 = queue.value;
         else recordError("load.queues", queue.reason);
       };
-      if (snapshot && queues) bootLate = boot.then(landed);
+      if (snapshot && queues2) bootLate = boot.then(landed);
       else landed(await boot);
     } finally {
       endSyncPass = syncDue(gm, Date.now()) ? guard.openSyncPass() : null;
@@ -29270,10 +31048,10 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     pageResources();
     if (bodyId) store.set(VISITED_KEY, markVisited(store.get(VISITED_KEY, {}), bodyId, Date.now()));
     const pruneQueued = () => {
-      if (!queues) return;
-      const pruned = pruneByQueues(store.get(PLAN_KEY, {}), queues.bodies);
+      if (!queues2) return;
+      const pruned = pruneByQueues(store.get(PLAN_KEY, {}), queues2.bodies);
       if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
-      const released = releaseQueued(store.get(QUEUED_KEY, {}), { queues });
+      const released = releaseQueued(store.get(QUEUED_KEY, {}), { queues: queues2 });
       if (released.changed) store.set(QUEUED_KEY, released.queued);
     };
     pruneQueued();
@@ -29353,16 +31131,27 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       return gap ? gap.metal + gap.crystal * 1.5 + gap.deuterium * 3 : null;
     };
     let refreshInbox = null;
+    let refreshOrion = null;
     let refreshSpyTable = null;
     let refreshFleet = null;
     let menuCtx = { colonies: "" };
+    const settingsAgain = () => {
+      settings = loadMenuSettings(store);
+      draw();
+      drawDock?.();
+      refreshInbox?.();
+      refreshOrion?.();
+      refreshFleet?.();
+    };
     const openFutureSettings = (section3) => {
       openSettings({
         doc: document,
         store,
         t,
         menu: {
-          settings,
+          get settings() {
+            return settings;
+          },
           onChange: (next) => {
             settings = next;
             saveMenuSettings(store, next);
@@ -29370,6 +31159,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           }
         },
         onDockChange: () => drawDock?.(),
+        cardPreview,
         dockPreviews: () => journalPreviews?.() ?? null,
         theme: {
           current: theme,
@@ -29389,7 +31179,11 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
               json3 = JSON.parse(text);
             } catch {
             }
-            if (!isOglightDb(json3)) return importBackup(gm, text, mergeStored);
+            if (!isOglightDb(json3)) {
+              const n = importBackup(gm, text, mergeStored);
+              settingsAgain();
+              return n;
+            }
             const out = convertOglight(json3, loadMarks(store.get(MARKS_KEY, null)), store.get(POSITIONS_KEY, {}), Date.now());
             store.set(MARKS_KEY, out.marks);
             store.set(POSITIONS_KEY, out.positions);
@@ -29401,10 +31195,12 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         reset: (kind) => {
           if (kind === "stats") for (const key2 of RESET_STATS) noteErased(store, key2, Date.now());
           for (const key2 of resetKeys(gm.keys(), namespace, kind)) gm.delete(key2);
+          settingsAgain();
           return t(`settings.resetDone.${kind}`);
         },
         notes: [menuCtx.colonies, snapshot ? t("toolbar.lastSync", { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }) : ""].filter(Boolean),
         onMailChange: () => refreshInbox?.(),
+        onOrionChange: () => refreshOrion?.(),
         sync: {
           state: () => loadSyncState(gm),
           start: (picked2) => startSync({ guard, kv: gm, open: openAccount }, picked2),
@@ -29475,7 +31271,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           reminder: moveReminder(v.planetId, v.move, v.name, t, Date.now() + serverOffset)
         })),
         moveBell: (r) => moveBell(document, store, t, r, "fut-bell"),
-        queues,
+        queues: queues2,
         names: techNames,
         lfSlots,
         lfLevels: store.get(LF_LEVELS_KEY, null),
@@ -29550,7 +31346,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         doc: document,
         entries,
         snapshot,
-        queues,
+        queues: queues2,
         visits: store.get(VISITED_KEY, {}),
         flying: flyingTotal(store.get(FLIGHTS_KEY, null), Date.now()),
         events: eventsByBody(store.get(EVENTS_KEY, null)?.list ?? [], Date.now(), ownPlaces(entries)),
@@ -29582,7 +31378,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
               fetchImportExport({ guard, store }, "user-sync").then((state) => markMerchant(document, state)),
               syncEventsOnUserClick(eventDeps)
             ]);
-            if (queue.status === "fulfilled") queues = queue.value;
+            if (queue.status === "fulfilled") queues2 = queue.value;
             if (account.status === "rejected") {
               recordError("sync.account", account.reason);
               return false;
@@ -29626,6 +31422,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     });
     if (currentId) safely("tech", () => {
       const techOptions = {
+        quiet: () => isOrionPage(document) && store.get(ORION_LOOK_KEY, "always") === "never",
         doc: document,
         store,
         bodyId: currentId,
@@ -29761,25 +31558,46 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         recordError("orion.import", error);
       }
     }
-    if (isOrionPage(document)) safely("orion", () => watchOrion({
-      doc: document,
-      store,
-      t,
-      locale,
-      // The waves' simulator links: the player's side as for the inbox reports (research from the last sync).
-      sim: {
-        server: pageMeta("ogame-universe").split(".")[0] ?? "",
-        lang: pageMeta("ogame-ui-language") || pageMeta("ogame-language"),
-        tool: () => simTool(store.get(SIM_KEY, "osims")),
-        player: () => ({
-          coords: "0:0:0",
-          researches: snapshot?.researches ?? {},
-          classId: Number(pageMeta("ogame-player-characterclass-id")) || 0,
-          allianceClass: Number(pageMeta("ogame-allianceclass-id")) || 0,
-          lf: store.get(LF_BONUS_KEY, null) ?? void 0
-        })
+    safely("orion-log", () => {
+      const now = Date.now();
+      const read = [];
+      const cls = Number(pageMeta("ogame-player-characterclass-id"));
+      if (cls) read.push(["cls", now, cls]);
+      const active = store.get(ITEMS_KEY, null);
+      for (const [field, kind] of [["res", "res"], ["ships", "ships"]]) {
+        if (!active?.orion) continue;
+        for (const at of [active.at, ...active.orion.flatMap((i) => i.kind === kind && i.until && i.until <= now ? [i.until] : [])]) read.push([field, at, orionItemBoost(active, kind, at)]);
       }
-    }));
+      const lf = store.get(LF_BONUS_KEY, null);
+      if (lf?.classBooster) read.push(["boost", lf.at, lf.classBooster["2"] ?? 0]);
+      const lab = snapshot ? labBonus(snapshot.bodies, LAB_RES) : null;
+      if (snapshot && lab !== null) read.push(["lab", snapshot.fetchedAt, lab]);
+      const scan = Math.max(0, ...(snapshot?.bodies ?? []).map((b) => b.levels["45"] ?? 0));
+      if (snapshot && scan) read.push(["scan", snapshot.fetchedAt, scan]);
+      const log = noteAccount(store.get(LOG_KEY, {}), read);
+      if (log) store.set(LOG_KEY, log);
+    });
+    if (isOrionPage(document)) safely("orion", () => {
+      refreshOrion = watchOrion({
+        doc: document,
+        store,
+        t,
+        locale,
+        // The waves' simulator links: the player's side as for the inbox reports (research from the last sync).
+        sim: {
+          server: pageMeta("ogame-universe").split(".")[0] ?? "",
+          lang: pageMeta("ogame-ui-language") || pageMeta("ogame-language"),
+          tool: () => simTool(store.get(SIM_KEY, "osims")),
+          player: () => ({
+            coords: "0:0:0",
+            researches: snapshot?.researches ?? {},
+            classId: Number(pageMeta("ogame-player-characterclass-id")) || 0,
+            allianceClass: Number(pageMeta("ogame-allianceclass-id")) || 0,
+            lf: store.get(LF_BONUS_KEY, null) ?? void 0
+          })
+        }
+      });
+    });
     safely("fleet-sim", () => {
       const units3 = [...SHIPS, ...DEFENCES];
       watchFleetSim({
@@ -29859,7 +31677,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     });
     if (isGalaxyPage(document)) safely("galaxy", () => {
       const ownPlanetIds = new Set(readPlanetList(document).flatMap((e) => e.planetId ? [e.planetId] : []));
-      watchGalaxy({ doc: document, store, guard, ownPlanetIds, locale, t, ptre: ptreDeps, onSystem: galaxyDrawn, onPlayer: (id) => openSide(side, { player: id }) });
+      watchGalaxy({ doc: document, store, guard, ownPlanetIds, locale, t, ptre: ptreDeps, ostats: { guard, store, host: location.host }, onSystem: galaxyDrawn, onPlayer: (id) => openSide(side, { player: id }) });
       const arrow = (key2) => () => document.querySelector(`#galaxycomponent .galaxy_icons[onclick*="'${key2}'"]`)?.click();
       registerActions(document, store, t, { "galaxy.left": arrow("ArrowLeft"), "galaxy.right": arrow("ArrowRight"), "galaxy.down": arrow("ArrowDown"), "galaxy.up": arrow("ArrowUp") });
     });
@@ -29892,6 +31710,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     if (root.hasAttribute("data-future")) return;
     root.setAttribute("data-future", "");
     watchTapTips(document);
+    watchHoverCards(document);
     void bootstrap().catch((error) => recordError("boot", error));
   };
   if (document.readyState === "loading") {

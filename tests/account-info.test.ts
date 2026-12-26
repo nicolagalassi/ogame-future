@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NetworkGuard } from '../src/core/guard';
 import { MemoryStore, Store } from '../src/core/storage';
 import { hydrateAccountOncePerSession, parseAccountInfo } from '../src/data/account-info';
+import { itemsFromAccountInfo } from '../src/data/bonuses';
 
 const sample = {
   planets: {
@@ -39,6 +40,18 @@ describe('parseAccountInfo', () => {
 
   it('survives an empty or broken response', () => {
     expect(parseAccountInfo(null, 0).bodies).toEqual([]);
+  });
+});
+
+describe('the active items in accountInfo', () => {
+  it('lists each once, leaves out the ended ones and reads the Orion amplifier with its end', () => {
+    const buff = (itemUuid: string, name: string, effectEnd: number) => ({ itemUuid, name, effectEnd });
+    const on = [buff('a', 'Potenziatore risorse Orion Epico +35%', 200), buff('b', 'Slot flotte Oro', 300), buff('c', 'Computer delle anomalie Oro (100 % – 140 %)', 50)];
+    const got = itemsFromAccountInfo({ planets: { 1: { buffs: on }, 2: { buffs: on } }, moons: { 3: { buffs: [] } } }, 100_000)!;
+    expect(got.uuids).toEqual(['a', 'b']);
+    expect(got.orion).toEqual([{ kind: 'res', by: 0.35, until: 200_000 }]);
+    // An answer that does not list them says nothing about them.
+    expect(itemsFromAccountInfo(sample, 0)).toBeNull();
   });
 });
 

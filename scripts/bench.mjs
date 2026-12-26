@@ -10,6 +10,7 @@
 //                                                 pays all, some or no waves, each order, language, theme and device: measured
 //                                                 (nothing cut, overlapping or out of the card, value always in one place)
 //     --lang it|en|fr|de   --shots-only  (cards) one language; the screenshots without the measure
+//   node scripts/bench.mjs windows <dir>          Orion's small windows, opened in place and at the four corners: inside the screen, nothing cut
 //   node scripts/bench.mjs news <dir>             the inbox's «Future» tab against the game's messages: every theme and language, measured and shot
 //   node scripts/bench.mjs menu <dir>             the planet menu on made-up accounts: every switch, 1 to 20 planets, figures from 0 to
 //                                                 the widest, every theme and language, measured and shot
@@ -445,9 +446,101 @@ function inspect() {
     }));
     heights.push([card.querySelectorAll('.scannerResultRewardsList .rewardLine, .possibleRewardsList .rewardLine').length, Math.round(card.offsetHeight)]);
   }
+  // The ranking board: each reward whole or counted in «+n», every row of one height.
+  const rows = [...document.querySelectorAll('.fut-or-brow')];
+  const tall = new Set(rows.map((r) => Math.round(r.offsetHeight)));
+  if (tall.size > 1) faults.push(`board rows of several heights: ${[...tall].join(' ')}`);
+  if (new Set(rows.map((r) => Math.round(r.querySelector('.bar').getBoundingClientRect().left))).size > 1) faults.push('board bars not in one column');
+  rows.forEach((row, i) => {
+    const seen = (x) => x.getBoundingClientRect().width > 0;
+    const rw = row.querySelector('.rw');
+    const zone = rw.getBoundingClientRect();
+    const chips = [...rw.children].filter(seen);
+    const name = `board row ${i + 1}`;
+    for (const c of chips) {
+      const y = c.getBoundingClientRect();
+      if (y.left < zone.left - 0.5 || y.right > zone.right + 0.5 || y.top < zone.top - 0.5 || y.bottom > zone.bottom + 0.5) faults.push(`${name}: cut: reward «${c.textContent}»`);
+    }
+    const more = chips.filter((c) => c.matches('.n')).reduce((s, c) => s + Number(c.textContent), 0);
+    const all = cards[i].querySelectorAll('.scannerResultRewardsList .rewardLine').length;
+    const shown = chips.filter((c) => !c.matches('.n')).length;
+    if (shown + more !== all) faults.push(`${name}: ${shown} rewards and «+${more}» of ${all}`);
+    for (const c of row.querySelectorAll('.bar b, .bar small, .pay')) {
+      const y = c.getBoundingClientRect();
+      const z = (c.closest('.bar') ?? row).getBoundingClientRect();
+      if (y.width && (y.right > z.right + 0.5 || y.left < z.left - 0.5)) faults.push(`${name}: cut: «${c.textContent}»`);
+    }
+  });
+  if (rows.length) heights.push(['board', Math.max(...tall)]);
   for (const k of ['rarity', 'verdict', 'unit']) if (shapes.has(`${k} shown`) && shapes.has(`${k} hidden`)) faults.push(`the ${k}'s words on some cards only`);
   if (places.size > 1) faults.push(`value not in one place: ${[...places].join(' ')}`);
   return { cards: cards.length, faults, heights };
+}
+
+/** In the page: opens every small window of Orion (core/hover-card) with its part at each edge of the screen. */
+async function inspectWindows(phone) {
+  const faults = [];
+  const kinds = {};
+  let seen = 0;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // The made-up list has not the game's id: marked as already read, or Future would read it again at every change.
+  document.querySelector('.orionTabContentWrapper')?.setAttribute('data-fut-or-synced', '1');
+  const query = () => [...document.querySelectorAll('.fut-or-brow, .fut-or-brow .bar, .fut-or-tag, .fut-or-rar, .fut-or-worth, .fut-or-go, .fut-or-prize, .fut-or-free, .fut-or-tank, .fut-or-sum .fut-or-val, .fut-or-chips, .fut-or-cargo, .fut-or-cw')].filter((x) => x.getBoundingClientRect().width);
+  const count = query().length;
+  let redraws = 0;
+  let parts = query();
+  for (let i = 0; i < count; i++) {
+    // Future redraws when the game's page changes: the same part, drawn again.
+    if (!parts[i]?.isConnected) { parts = query(); redraws++; }
+    const at = parts[i];
+    const kind = at.classList[at.classList[0] === 'fut-or-x' ? 1 : 0];
+    if (phone && at.closest('button')) continue;
+    // Many offers alike: the edges on the first three of a kind, the place it is in on all.
+    kinds[kind] = (kinds[kind] ?? 0) + 1;
+    for (const edge of kinds[kind] <= 3 ? ['', 'left:0;top:0', 'right:0;top:0', 'left:0;bottom:0', 'right:0;bottom:0'] : ['']) {
+      const style = at.getAttribute('style');
+      if (edge) at.style.cssText += `;position:fixed!important;margin:0;z-index:9;${edge}`;
+      else at.scrollIntoView({ block: 'center' });
+      // A scroll closes the windows: let the one just made pass.
+      await wait(40);
+      const title = at.getAttribute('title');
+      if (phone) (at.getAttribute('title') ? at : at.querySelector('[title]') ?? at).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+      else at.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      if (!phone) await wait(175);
+      const card = document.querySelector('.fut-hc');
+      const name = `window of ${kind}${edge ? ` at ${edge}` : ''}`;
+      if (!at.isConnected) break;
+      if (!card) faults.push(`${name}: not open`);
+      else {
+        seen++;
+        card.getAnimations().forEach((a) => a.finish());
+        const r = card.getBoundingClientRect();
+        const v = window.visualViewport;
+        const y = at.getBoundingClientRect();
+        if (r.left < v.offsetLeft - 0.5 || r.top < v.offsetTop - 0.5 || r.right > v.offsetLeft + v.width + 0.5 || r.bottom > v.offsetTop + v.height + 0.5) faults.push(`${name}: out of the screen`);
+        if (Math.min(r.right, y.right) - Math.max(r.left, y.left) > 1 && Math.min(r.bottom, y.bottom) - Math.max(r.top, y.top) > 1) faults.push(`${name}: over what it explains`);
+        if (!phone && at.getAttribute('title')) faults.push(`${name}: the plain title is still there`);
+        const k = r.width / card.offsetWidth;
+        const inner = [...card.querySelectorAll('b, small, .ln > span, .hd > span, .grades i')].filter((e) => e.textContent && !e.querySelector('b, small'));
+        const boxes = inner.map((e) => [e, e.getBoundingClientRect()]);
+        for (const [e, q] of boxes) {
+          if (q.right > r.right - 6 * k || q.left < r.left + 6 * k) faults.push(`${name}: out of it: «${e.textContent.slice(0, 40)}»`);
+          if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.closest('.nm')) faults.push(`${name}: cut: «${e.textContent.slice(0, 40)}»`);
+        }
+        boxes.forEach(([a, p], i) => boxes.slice(i + 1).forEach(([b, q]) => {
+          if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) faults.push(`${name}: «${a.textContent.slice(0, 20)}» over «${b.textContent.slice(0, 20)}»`);
+        }));
+        if (/undefined|NaN|orion\./.test(card.textContent)) faults.push(`${name}: «${card.textContent.slice(0, 90)}»`);
+      }
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      if (phone) document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+      if (at.getAttribute('title') !== title) faults.push(`${name}: its title did not come back`);
+      if (style === null) at.removeAttribute('style');
+      else at.setAttribute('style', style);
+    }
+  }
+  if (redraws > 3) faults.push(`redrawn ${redraws} times`);
+  return { seen, faults, kinds, redraws };
 }
 
 // ─── main ────────────────────────────────────────────────────────────────────────────────────────
@@ -752,9 +845,10 @@ if (cmd === 'run') {
         await b.load(900);
         const make = page === 'scanner' ? scanCard : missionCard;
         const show = (set) => b.eval(`(${fill})(${JSON.stringify(set.map((c, i) => make({ ...c, lang: lg, n: i + 1 })).join('\n'))}, ${JSON.stringify(page)})`);
+        await b.eval(`document.querySelector('.fut-or-board-btn[aria-pressed=false]')?.click()`);
         await show(small);
         await sleep(500);
-        await b.eval(`document.querySelector('.fut-or-card').scrollIntoView()`);
+        await b.eval(`(document.querySelector('.fut-or-board') ?? document.querySelector('.fut-or-card')).scrollIntoView()`);
         const { data } = await b.send('Page.captureScreenshot', { format: 'png' });
         await writeFile(join(dir, `${page}-${d}-${lg}-${theme}.png`), Buffer.from(data, 'base64'));
         if (shotsOnly) continue;
@@ -778,6 +872,37 @@ if (cmd === 'run') {
   // The same fault on several cards once: a sample of each.
   for (const f of [...new Map(found.map((x) => [x.replace(/^(\S+ \S+ \S+) \S+ \S+ card \S+/, '$1'), x])).values()].slice(0, 40)) console.log(f);
   console.log([...seen.tall].sort().map(([k, v]) => `${k}: ${v}`).join('\n'));
+  process.exitCode = found.length ? 1 : 0;
+} else if (cmd === 'windows') {
+  // Orion's small windows (hover, tap), each opened where it is and at the four corners of the screen.
+  const dir = resolve(args[0]);
+  await mkdir(dir, { recursive: true });
+  const found = [];
+  let seen = 0;
+  const jobs = (o.theme ? [o.theme] : ['plancia', 'rame', 'nebula', 'neon']).flatMap((theme) => (device ? [device] : ['pc', 'phone']).map((d) => ({ theme, d })));
+  await Promise.all(jobs.map(async ({ theme, d }) => {
+    const b = await replay({ ...o, theme, device: d, still: true, verdana: true });
+    try {
+      for (const lg of lang ? [lang] : LANGS) for (const page of ['scanner', 'orion']) {
+        await b.open(page, (html) => html.replace(/(<meta name="ogame-(?:ui-)?language" content=")\w+/g, `$1${lg}`));
+        await b.load(900);
+        await b.eval(`document.querySelector('.fut-or-board-btn[aria-pressed=false]')?.click()`);
+        const make = page === 'scanner' ? scanCard : missionCard;
+        const set = [{ rewards: 3, cost: 12_773_000, stars: 5 }, { rewards: MOST, long: true, cost: 260_000_000, name: 'Difendere', stars: 2 }, { rewards: [5], cost: 9_900_000_000, name: 'Consegna: Metallo', delivery: true, stars: 1 }, { rewards: [0, 5, 6], cost: 4_100_000, name: 'Risorsa: Cristallo', stars: 3 }];
+        await b.eval(`(${fill})(${JSON.stringify(set.map((c, i) => make({ ...c, lang: lg, n: i + 1 })).join('\n'))}, ${JSON.stringify(page)})`);
+        await sleep(500);
+        // The boxes on a folded mission too.
+        const got = await b.eval(`(${inspectWindows})(${d === 'phone'})`);
+        seen += got.seen;
+        for (const f of got.faults) found.push(`${page} ${d} ${lg} ${theme} ${f}`);
+        if (lg === 'it' && theme === jobs[0].theme) console.log(page, d, JSON.stringify(got.kinds), `redraws ${got.redraws}`);
+      }
+    } finally {
+      await b.close();
+    }
+  }));
+  console.log(`${seen} windows opened, ${found.length} faults`);
+  for (const f of [...new Map(found.map((x) => [x.replace(/^(\S+ \S+) \S+ \S+/, '$1').replace(/ at [^:]+:[^:]+:?\d*/, ''), x])).values()].slice(0, 40)) console.log(f);
   process.exitCode = found.length ? 1 : 0;
 } else if (cmd === 'news') {
   // The inbox's «Future» tab beside the game's messages: the same ground, title and date, nothing cut, nothing sideways.

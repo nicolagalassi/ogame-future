@@ -11,7 +11,11 @@
  *   timers. A player's hours of activity only on the click on the sheet's «Hours» (the ids of the player's teams on
  *   this universe first, kept an hour; the player's id, the day asked and the browser's time zone go with it). And one upload, by hand: the spy table's send button sends that one report to the player's teams,
  *   as OStatsSync's own «Send to OStatsSync» button does (PTRE and OStats are alternatives, Nicola 2026-12-05).
- *   Nothing else is uploaded: no galaxy, no other reports, not the player's own planets.
+ * - Each system the game draws in the galaxy goes to the player's teams (Nicola, 2026-12-25: no switch, as part of
+ *   the connection), never the player's own planets. Only with OSYNC_GALAXY_OK: set by connecting, whose text says it;
+ *   a connection made before 1.45.0 was told «no galaxy», so there it waits for one click in Settings › Team. No
+ *   timers, no call to the game: what the player opened, already drawn.
+ *   Nothing else is uploaded: no other reports, not the player's own planets.
  * - The token is the player's, one per device: kept in this browser, out of backups (core/backup SECRETS),
  *   sent only in the Authorization header to sync.ostats.eu, never logged.
  * - Future sends no `client` name: the contract's list holds other tools' names and Future does not borrow one.
@@ -21,6 +25,7 @@
 import { OSTATS_SYNC_BASE, type NetworkGuard } from '../core/guard';
 import type { Store } from '../core/storage';
 import type { OsyncTarget } from '../engines/marks';
+import { debrisTotal, type Activity, type GalaxySystem } from './galaxy';
 import type { SeenActivity } from '../engines/positions';
 import type { PtrePlanet } from '../engines/ptre-galaxy';
 import type { SpyEntry } from '../engines/raids';
@@ -93,6 +98,8 @@ export async function osyncConnect(deps: OsyncDeps, code: string, account: Osync
     const token = data?.token ?? data?.access_token;
     if (!res.ok || typeof token !== 'string' || !token) return { ok: false, message: messageOf(data?.message) || `HTTP ${res.status}` };
     deps.store.set(OSYNC_TOKEN_KEY, token);
+    // The text above the connection says the galaxy goes too.
+    deps.store.set(OSYNC_GALAXY_OK, true);
     // Which game account this device is: OStats ties the planets and the teams to it.
     await deps.guard
       .request(`${OSTATS_SYNC_BASE}me/game-identity`, 'user-sync', {
@@ -113,6 +120,8 @@ export async function osyncDisconnect(deps: OsyncDeps): Promise<void> {
   deps.store.delete(OSYNC_TOKEN_KEY);
   deps.store.delete(OSYNC_PLANETS_AT_KEY);
   deps.store.delete(OSYNC_TEAMS_KEY);
+  deps.store.delete(OSYNC_GALAXY_OK);
+  deps.store.delete(OSYNC_GALAXY_LAST);
   if (token) await deps.guard.request(`${OSTATS_SYNC_BASE}auth/userscript/self`, 'user-sync', { method: 'DELETE', headers: authed(token) }).catch(() => null);
 }
 
@@ -384,8 +393,9 @@ export async function osyncHours(deps: OsyncDeps & { timeZone?: string }, player
     let out: OsyncHours | null = null;
     let failed = '';
     const looks = new Set<string>();
-    for (const team of teams) {
-      const r = await get(`${OSTATS_SYNC_BASE}userscript/intel/teams/${team}/players/${playerId}/activity-matrix?${params}`);
+    // All the teams at once: one after the other, three teams took three waits.
+    const answers = await Promise.all(teams.map((team) => get(`${OSTATS_SYNC_BASE}userscript/intel/teams/${team}/players/${playerId}/activity-matrix?${params}`)));
+    for (const r of answers) {
       const one = r.status === 200 ? parseOsyncMatrix(r.data, looks) : null;
       if (r.status === 401) return { hours: null, message: 'no-token' };
       if (!one) {
@@ -460,5 +470,125 @@ export async function osyncSendSpy(deps: OsyncDeps, e: SpyEntry): Promise<{ ok: 
     return { ok: true, message: '' };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/* ---------- The systems the player opens in the galaxy ---------- */
+
+/** The player accepted that the galaxy goes to OStats (see the COMPLIANCE note above). */
+export const OSYNC_GALAXY_OK = 'ostatsSync.galaxyOk';
+export const osyncGalaxyOn = (store: Store): boolean => osyncConnected(store) && store.get<boolean>(OSYNC_GALAXY_OK, false);
+
+/** What became of the last upload, for Settings › Team. */
+export const OSYNC_GALAXY_LAST = 'ostatsSync.galaxyLast';
+export interface OsyncGalaxyLast {
+  at: number;
+  /** The newest system of the upload, "g:s", and how many went with it. */
+  system: string;
+  systems: number;
+  /** HTTP status (0 = no answer) and how long OStats took to answer (ms). */
+  status: number;
+  took: number;
+  message: string;
+}
+
+/** OStats takes 500 events a call; a system is at most 15. */
+const SYSTEMS_PER_CALL = 33;
+/** Systems kept while OStats does not answer (the oldest go first). */
+const SYSTEMS_WAITING = 99;
+
+const minutesOf = (a: Activity): number => (a === '*' ? 0 : a ?? 60);
+
+/**
+ * One drawn system as OStats' galaxy events, in the shape its own script sends: every position, the empty ones too
+ * (the team sees a planet that went). Left out: the player's own planets, and the game's administrators.
+ */
+export function galaxyEvents(universe: string, s: Pick<GalaxySystem, 'galaxy' | 'system' | 'rows'>, own: ReadonlySet<number>, at: number): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  for (const r of s.rows) {
+    if (r.position < 1 || r.position > 15 || r.statuses.includes('admin')) continue;
+    const base = { universe_code: universe, timestamp_iso: new Date(at).toISOString(), coordinates: `${s.galaxy}:${s.system}:${r.position}` };
+    if (!r.planetId && !r.playerId) {
+      out.push({ ...base, player_id: 0 });
+      continue;
+    }
+    // The game names no owner on the player's own planets: neither theirs nor empty, never sent.
+    if (!r.planetId || !r.playerId || own.has(r.planetId)) continue;
+    out.push({
+      ...base,
+      player_id: r.playerId,
+      player_name: r.playerName,
+      ...(r.alliance ? { alliance_tag: r.alliance } : {}),
+      ...(r.planetName ? { planet_name: r.planetName } : {}),
+      has_moon: !!r.moonId,
+      ...(r.debris ? { debris: { total: debrisTotal(r.debris) } } : {}),
+      player_status: r.statuses.map((x) => `status_abbr_${x}`).sort().join(' '),
+      player_status_known: true,
+      activity_min: minutesOf(r.activity.planet),
+      ...(r.moonId ? { moon_activity_min: minutesOf(r.activity.moon) } : {}),
+    });
+  }
+  return out;
+}
+
+interface GalaxyQueue {
+  busy: boolean;
+  /** System → its events: a system opened again replaces its older reading. */
+  waiting: Map<string, Record<string, unknown>[]>;
+}
+const queues = new WeakMap<Store, GalaxyQueue>();
+
+/**
+ * Sends a system just drawn, at once. While a call is under way the next systems wait and go together in the one
+ * after it: scrolling fast makes few calls, never a timer. What OStats could not take (no answer, too many calls, its
+ * own error) goes with the next system the player opens; what it refuses is dropped.
+ */
+export async function osyncSendGalaxy(deps: OsyncDeps, s: Pick<GalaxySystem, 'galaxy' | 'system' | 'rows'>, own: ReadonlySet<number>, at: number): Promise<void> {
+  const { store, guard } = deps;
+  const universe = osyncUniverse(deps.host);
+  if (!universe || !guard.canReachOstatsSync || !osyncGalaxyOn(store)) return;
+  const events = galaxyEvents(universe, s, own, at);
+  if (!events.length) return;
+  const q = queues.get(store) ?? { busy: false, waiting: new Map() };
+  queues.set(store, q);
+  const system = `${s.galaxy}:${s.system}`;
+  q.waiting.delete(system);
+  q.waiting.set(system, events);
+  while (q.waiting.size > SYSTEMS_WAITING) q.waiting.delete(q.waiting.keys().next().value!);
+  if (q.busy) return;
+  q.busy = true;
+  try {
+    while (q.waiting.size && osyncGalaxyOn(store)) {
+      // The newest first: what is on screen never waits behind what an outage left.
+      const batch = [...q.waiting].slice(-SYSTEMS_PER_CALL);
+      for (const [k] of batch) q.waiting.delete(k);
+      const from = performance.now();
+      let status = 0;
+      let message = '';
+      try {
+        const res = await guard.request(`${OSTATS_SYNC_BASE}ingest/galaxy-scan`, 'user-browse', {
+          method: 'POST',
+          headers: authed(store.get<string>(OSYNC_TOKEN_KEY, ''), JSON_TYPE),
+          body: JSON.stringify({ universe_code: universe, events: batch.flatMap(([, e]) => e) }),
+        });
+        status = res.status;
+        if (!res.ok) message = messageOf(((await res.json().catch(() => null)) as { message?: unknown } | null)?.message);
+      } catch (e) {
+        message = e instanceof Error ? e.message : String(e);
+      }
+      // Disconnected while it was under way: nothing about it is kept.
+      if (!osyncConnected(store)) break;
+      store.set(OSYNC_GALAXY_LAST, { at: deps.now?.() ?? Date.now(), system: batch.at(-1)![0], systems: batch.length, status, took: Math.round(performance.now() - from), message } satisfies OsyncGalaxyLast);
+      if (status === 401) store.delete(OSYNC_TOKEN_KEY);
+      else if (status === 0 || status === 408 || status === 429 || status >= 500) {
+        // Back in the queue, before what came meanwhile and never over a newer reading of the same system.
+        const newer = q.waiting;
+        q.waiting = new Map([...batch.filter(([k]) => !newer.has(k)), ...newer]);
+        break;
+      }
+    }
+    if (!osyncConnected(store)) q.waiting.clear();
+  } finally {
+    q.busy = false;
   }
 }

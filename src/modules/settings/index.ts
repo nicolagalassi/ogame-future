@@ -12,12 +12,13 @@ import { clearErrors, errorsReport, loggedErrors, loggedVersion } from '../../co
 import { HIGHLIGHT_COLORS, WINDOW_SHEET } from '../../core/sheet';
 import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
+import { ORION_LOOK_KEY, type OrionLook } from '../orion';
 import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
 import { SPY_SEND_KEY, SPY_SHARED_KEY, type SendTo } from '../messages/spy-table';
-import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_LAST_KEY, OSYNC_ORIGIN, OSYNC_TARGETS_LAST_KEY, type OsyncLast, type OsyncTargetsLast } from '../../data/ostats-sync';
+import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_GALAXY_LAST, OSYNC_GALAXY_OK, type OsyncGalaxyLast, OSYNC_LAST_KEY, OSYNC_ORIGIN, OSYNC_TARGETS_LAST_KEY, type OsyncLast, type OsyncTargetsLast } from '../../data/ostats-sync';
 import { highlights, HL_COLORS, HL_MAX, HL_METRICS, SPY_HIGHLIGHT_KEY, type HlMetric, type Tier } from '../messages/spy-highlight';
-import { CARD_MODES, CARD_PARTS, isOn, MENU_FLAGS, MENU_SIZES, SUMMARY_VIEWS, type MenuSettings, type MenuSize } from '../planet-menu/prefs';
-import { TOTALS_CSS } from '../planet-menu/style';
+import { CARD_MODES, CARD_PARTS, type CardPart, isOn, MENU_FLAGS, MENU_SIZES, SUMMARY_VIEWS, type MenuSettings, type MenuSize } from '../planet-menu/prefs';
+import { CARD_CSS, TOTALS_CSS } from '../planet-menu/style';
 import { DOCK_CSS, DOCK_JOURNAL_KEY, DOCK_JOURNAL_ON_KEY, DOCK_SHOWS, DOCK_TARGETS, DOCK_TARGETS_KEY, dockJournal, dockTargets, shownPart, type DockJournal, type DockShow } from '../dock';
 import { SOURCES, type Source } from '../../engines/expeditions';
 import { CARGO_SHIPS, EXPEDITION_FILLERS, EXPEDITION_MAX_KEY, EXPEDITION_SHIPS, expeditionShare, type ExpeditionMaxSeen, LOAD_ORDERS, nearestSpeed, parseAmount, SETTINGS_KEY as FLEET_SETTINGS_KEY, settingsFrom, speedSteps, validOrder, type FleetSettings } from '../../engines/fleet';
@@ -35,15 +36,15 @@ import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ER
 
 export const SETTINGS_ID = 'fut-settings-window';
 const TAB_KEY = 'settings.tab';
-export type Section = 'menu' | 'mail' | 'galaxy' | 'fleet' | 'fleetsave' | 'expedition' | 'bodies' | 'keys' | 'look' | 'data' | 'team' | 'sync' | 'guide';
+export type Section = 'menu' | 'mail' | 'journal' | 'galaxy' | 'fleet' | 'fleetsave' | 'expedition' | 'bodies' | 'keys' | 'look' | 'data' | 'team' | 'sync' | 'guide';
 /** PTRE and OStats Sync share the «Team» tab (Nicola, 2026-12-05: fewer tabs); a tab saved before still opens it. */
 /** The sidebar: five areas and their sections (Nicola, 2026-12-08: main sections and secondary ones). */
 const AREAS: [string, Section[]][] = [
-  ['planets', ['menu']],
+  ['planets', ['menu', 'look']],
   ['fleet', ['fleet', 'expedition', 'fleetsave', 'bodies']],
-  ['mail', ['mail', 'galaxy']],
+  ['mail', ['mail', 'journal', 'galaxy']],
   ['commands', ['keys', 'guide']],
-  ['account', ['look', 'team', 'sync', 'data']],
+  ['account', ['team', 'sync', 'data']],
 ];
 const SECTIONS = AREAS.flatMap(([, list]) => list);
 /** Lower case, accents off: «velocita» finds «Velocità». */
@@ -68,7 +69,8 @@ export interface SettingsOptions {
   store: Store;
   t: (key: string, vars?: Record<string, string | number>) => string;
   menu: {
-    settings: MenuSettings;
+    /** Read again after a reset or an import: what was in use before is not written back. */
+    readonly settings: MenuSettings;
     onChange: (next: MenuSettings) => void;
   };
   /** Backup and OGLight import; the import returns how many values or a message. */
@@ -84,8 +86,12 @@ export interface SettingsOptions {
   notes?: string[];
   /** Called after a choice about the journal card under the game menu, so it redraws. */
   onDockChange?: () => void;
+  /** Future's card of one of the player's planets, with these parts (planet-menu cardPreview). */
+  cardPreview?: (parts: CardPart[]) => HTMLElement | null;
   /** The journal card drawn in each of its forms with the player's own day (dock/journalPreview). */
   dockPreviews?: () => ((show: DockShow) => HTMLElement) | null;
+  /** Called after Orion's graphics are switched on or off. */
+  onOrionChange?: () => void;
   /** Called after an inbox choice, so the open inbox redraws. */
   onMailChange?: () => void;
   /** The player's planets and moons, for the fleet favourites. */
@@ -185,7 +191,7 @@ const CSS = `
 }
 /* Themes: one card each, its sample drawn with that theme's own values (--p-*), the one in use outlined in the page's accent. */
 .look .hint { margin: 0 0 10px; }
-.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .theme { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: 12px/1.35 var(--body); text-align: left; cursor: pointer; }
 .theme { transition: transform 140ms var(--ease-out); }
 .theme:active { transform: scale(0.98); }
@@ -228,6 +234,9 @@ const CSS = `
 .seg:last-child { border-radius: 0 calc(13px * var(--fut-t-round, 1)) calc(13px * var(--fut-t-round, 1)) 0; }
 .seg + .seg { border-left: 0; }
 .seg:only-child { border-radius: calc(13px * var(--fut-t-round, 1)); }
+/* A button that does something (Salva, Esporta, Importa) stands on its own: joined segments mean «one of these». */
+.seg:not([aria-pressed]) { border-radius: calc(13px * var(--fut-t-round, 1)); }
+.control > * + .seg:not([aria-pressed]) { margin-left: 6px; border-left: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) { .seg:hover { color: var(--text); } }
 /* A link drawn as a button (Ko-fi, Guide tab): it opens a tab, nothing in the game. */
 a.seg { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
@@ -278,21 +287,25 @@ a.seg .fut-ico { color: var(--bad); }
 .fut-fold .bad { color: var(--warn); }
 .fut-fold a { color: var(--accent); }
 .row + .fut-fold { margin-top: -2px; padding-left: 12px; }
-.fut-ptre-key { align-self: center; margin-right: 8px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
+.fut-ptre-key { align-self: center; margin-right: 4px; color: var(--text); font: 12px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 /* Sync code: the whole code fits in the field, and a tap on the shown one selects all of it. */
 input.field.fut-sync-code { width: 250px; font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
 .fut-sync-shown { margin-right: 0; white-space: nowrap; user-select: all; -webkit-user-select: all; }
 /* The code and its actions: separate buttons, not a segmented choice; they wrap on a narrow screen. */
 .row .control:has(> .fut-sync-shown), .row .control:has(> .fut-sync-code) { flex-wrap: wrap; align-items: center; gap: 6px; }
-.row .control:has(> .fut-sync-shown) > .seg, .row .control:has(> .fut-sync-code) > .seg { border-left: 1px solid var(--line); border-radius: calc(13px * var(--fut-t-round, 1)); }
+.row .control:has(> .fut-sync-shown) > .seg, .row .control:has(> .fut-sync-code) > .seg { margin-left: 0; border-left: 1px solid var(--line); border-radius: calc(13px * var(--fut-t-round, 1)); }
 .field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px var(--body); }
 input.field { width: 190px; }
+/* The planets' list among these controls: their height, width and corners. */
+.row .control .bpick-btn { height: 26px; min-width: 0; width: 190px; box-sizing: border-box; border-color: var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); font-size: 12px; }
+.row .control .bpick-btn b.none { margin-right: auto; }
 .secret { -webkit-text-security: disc; }
 @media (hover: hover) and (pointer: fine) { .field:hover { border-color: var(--line-hover); } }
 .group { display: flex; align-items: center; gap: 7px; margin: 12px 0 6px; padding: 0 2px; color: var(--text); font-size: 12px; font-weight: 700; }
 .group:first-child { margin-top: 8px; }
 .group .gi { display: inline-flex; color: var(--accent); }
 .switch { display: inline-flex; align-items: center; height: 28px; padding: 0 2px; border: 0; background: none; cursor: pointer; }
+.switch:disabled { opacity: 0.45; cursor: not-allowed; }
 .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: calc(9px * var(--fut-t-round, 1)); }
 .keygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
 .keygrid + .row { margin-top: 12px; }
@@ -307,8 +320,14 @@ input.field { width: 190px; }
 .shot:not(:disabled):active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .shot:not(:disabled):active { transform: none; } }
 @media (hover: hover) and (pointer: fine) { .shot:not(:disabled):hover { color: var(--text); border-color: var(--line-hover); } .shot[aria-pressed="true"]:hover { border-color: var(--accent); } }
-.sum-preview { box-sizing: border-box; display: flex; justify-content: center; padding: 6px 12px 12px; background: var(--raised); }
-.sum-preview .fut-totals { width: 225px; margin: 0; }
+/* A choice beside what it gives, drawn with the player's own data: the choice on the left, the picture on the right. */
+.row.with-pic { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto 1fr; }
+.row.with-pic > .control { grid-column: 1; grid-row: 3; justify-self: start; justify-content: flex-start; margin-top: 8px; }
+.row.with-pic > .calc { grid-column: 1; grid-row: 4; align-self: start; margin-top: 8px; font-size: 11px; line-height: 1.4; }
+.row.with-pic > .pic { grid-column: 2; grid-row: 1 / span 4; align-self: center; }
+.pic .fut-totals { width: 225px; margin: 0; }
+.pic .fut-pcard { max-width: 100%; }
+.pic .fut-pcard { position: static; zoom: 1; max-height: none; animation: none; box-shadow: none; outline: 1px solid var(--line); outline-offset: -1px; }
 .keyrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px 6px 10px;
   border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); }
 .keyrow .g, .keyrow .g span { display: inline-flex; color: var(--accent); }
@@ -327,7 +346,7 @@ input.field { width: 190px; }
 .fut-done { align-items: center; gap: 6px; color: var(--ok); font: var(--fut-t-display-weight, 600) 12px var(--display); }
 .fut-step-done .name { color: var(--muted); }
 /* Narrow: a choice of several goes under its text; a switch stays on the right, where the thumb finds it. */
-@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } .row .control:has(.calc) { align-items: flex-start; } .row .control > .seg { padding: 0 8px; } .fut-sync-shown { flex: 1 0 100%; } input.field.fut-sync-code { flex: 1 1 100%; width: auto; } }
+@container (max-width: 520px) { .row:not(:has(> .control > .switch)) { grid-template-columns: 1fr; } .row:not(:has(> .control > .switch)) .control { grid-column: 1; grid-row: auto; } .row .control.chips { justify-content: flex-start; max-width: none; } .row .control:has(.calc) { align-items: flex-start; } .row .control { max-width: 100%; } .row .control > .seg { flex: 0 1 auto; min-width: 0; height: auto; min-height: 26px; padding: 2px 8px; line-height: 1.15; white-space: normal; } .fut-sync-shown { flex: 1 0 100%; } input.field.fut-sync-code { flex: 1 1 100%; width: auto; } .row.with-pic > :is(.control, .calc, .pic) { grid-column: 1; grid-row: auto; } .row.with-pic > .pic { justify-self: center; margin-top: 10px; } }
 `;
 
 let keyHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -392,6 +411,11 @@ export function openSettings(o: SettingsOptions): void {
   let savePanel: HTMLElement | null = null;
   let menu = { ...o.menu.settings };
   let status = '';
+  /** After a reset or an import: what this window had read before is gone. */
+  const readAgain = () => {
+    menu = { ...o.menu.settings };
+    rulesPanel = savePanel = null;
+  };
   /** The clipboard refused «Copy» in Diagnostics: the text is shown open, to select by hand. */
   let diagOpen = false;
   /** OStats' own status line: the «Team» tab shows PTRE's and OStats' each under its own part. */
@@ -466,13 +490,14 @@ export function openSettings(o: SettingsOptions): void {
     return r;
   };
   /** On or off: one switch. */
-  const yesNo = (v: boolean, onPick: (v: boolean) => void) => {
+  const yesNo = (v: boolean, onPick: (v: boolean) => void, disabled = false) => {
     const box = el('span', 'control');
     const b = el('button', 'switch');
     b.type = 'button';
     b.setAttribute('role', 'switch');
     b.setAttribute('aria-checked', String(v));
     b.title = t(v ? 'settings.on' : 'settings.off');
+    b.disabled = disabled;
     b.append(el('i', 'sw-track'));
     b.addEventListener('click', () => {
       onPick(!v);
@@ -623,6 +648,7 @@ export function openSettings(o: SettingsOptions): void {
         button(t('settings.resetYes'), () => {
           resetAsk = null;
           status = reset(kind);
+          readAgain();
           draw();
         }, 'confirm');
         button(t('settings.resetNo'), () => {
@@ -858,6 +884,19 @@ export function openSettings(o: SettingsOptions): void {
       });
       box.append(el('span', 'fut-ptre-key', t('osync.on')), drop);
       rows.push(row(t('osync.account'), t('osync.onHint'), box));
+      // Connected before the galaxy went too, under a text that said it did not: one click says yes, then this goes.
+      if (!store.get<boolean>(OSYNC_GALAXY_OK, false)) {
+        const yes = el('button', 'seg', t('osync.galaxyYes'));
+        yes.type = 'button';
+        yes.addEventListener('click', () => {
+          store.set(OSYNC_GALAXY_OK, true);
+          osyncStatus = t('osync.galaxyDone');
+          draw();
+        });
+        const yesBox = el('span', 'control');
+        yesBox.append(yes);
+        rows.push(row(t('osync.galaxy'), t('osync.galaxyHint'), yesBox));
+      }
       // PTRE and OStats are alternatives for the spy table's send button: with both set, the player picks.
       rows.push(row(t('osync.sendTo'), t('osync.sendToHint'), choice<SendTo>([['ptre', 'PTRE'], ['ostats', 'OStats']], store.get<string>(SPY_SEND_KEY, 'ptre') === 'ostats' ? 'ostats' : 'ptre', (v) => {
         store.set(SPY_SEND_KEY, v);
@@ -901,6 +940,15 @@ export function openSettings(o: SettingsOptions): void {
     // The last answer about a player's planets, whatever it said: an empty answer and a format Future does not
     // read look alike in the sheet, here the rows and the field names tell them apart.
     if (connected) {
+      if (store.get<boolean>(OSYNC_GALAXY_OK, false)) {
+        const last = store.get<OsyncGalaxyLast | null>(OSYNC_GALAXY_LAST, null);
+        const line = el('div', 'notes fut-ptre-errors');
+        const when = last && new Date(last.at).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        line.append(el('b', '', t('osync.galaxyLast')), el('p', '', !last ? t('osync.galaxyNone')
+          : last.status >= 200 && last.status < 300 ? t('osync.galaxyLine', { when: when!, system: last.system, n: last.systems, ms: last.took })
+            : t('osync.galaxyFailed', { when: when!, system: last.system, message: [last.status ? `HTTP ${last.status}` : '', last.message].filter(Boolean).join(' · ') || '?' })));
+        rows.push(line);
+      }
       const diag = fold(t('osync.diag'));
       const lastPull = store.get<OsyncLast | null>(OSYNC_LAST_KEY, null);
       const box = el('div', 'notes fut-ptre-errors');
@@ -1126,18 +1174,34 @@ export function openSettings(o: SettingsOptions): void {
         });
         partsBox.append(b);
       }
-      const flagRow = (f: (typeof MENU_FLAGS)[number]) => row(t(f.label), t(`${f.label}Hint`), yesNo(isOn(menu, f.flag), (v) => setMenu({ [f.flag]: v })));
-      /** The summary as it is on the page now, copied: what the choice above looks like, also where the window hides the menu. */
-      const summaryPreview = (): HTMLElement[] => {
-        const live = doc.querySelector('.fut-totals');
-        if (!live || !isOn(menu, 'showTotals')) return [];
-        const box = el('div', 'sum-preview');
+      const flagRow = (f: (typeof MENU_FLAGS)[number]) => row(t(f.label), t(`${f.label}Hint`), yesNo(isOn(menu, f.flag), (v) => setMenu({ [f.flag]: v }), f.flag === 'totalsTop' && !isOn(menu, 'showTotals')));
+      /** A row with, beside its choice, what it gives: to look at only. */
+      const withPic = (r: HTMLElement, css: string, what: Node): HTMLElement => {
+        const box = el('div', 'pic');
         box.inert = true;
         box.setAttribute('aria-hidden', 'true');
         const style = el('style');
-        style.textContent = TOTALS_CSS;
-        box.append(style, live.cloneNode(true));
-        return [box];
+        style.textContent = css;
+        box.append(style, what);
+        r.classList.add('with-pic');
+        r.append(box);
+        return r;
+      };
+      /** The parts of the card, beside the card of one of the player's planets drawn with them. */
+      const cardRow = (): HTMLElement => {
+        const r = row(t('settings.cardParts'), t('settings.cardPartsHint'), partsBox);
+        const card = mode === 'future' ? o.cardPreview?.(parts) : null;
+        if (!card) return r;
+        card.removeAttribute('id');
+        // The one part that comes and goes by itself: switched on with nothing to say, the card alone would look broken.
+        if (parts.includes('activity') && !card.querySelector('.fut-pc-act')) r.append(el('small', 'calc', t('settings.cardIdle')));
+        return withPic(r, CARD_CSS, card);
+      };
+      /** The summary as it is on the page now, copied: what the choice above looks like, also where the window hides the menu. */
+      const summaryRow = (): HTMLElement => {
+        const r = row(t('settings.summary'), t('settings.summaryHint'), choice(SUMMARY_VIEWS.map((v) => [v, t(`settings.summary.${v}`)]), menu.summary ?? 'bar', (v) => setMenu({ summary: v }), !isOn(menu, 'showTotals')));
+        const live = doc.querySelector('.fut-totals');
+        return live && isOn(menu, 'showTotals') ? withPic(r, TOTALS_CSS, live.cloneNode(true)) : r;
       };
       body.append(
         group(t('settings.readingGroup'), icon(doc, 'eye', 16)),
@@ -1145,15 +1209,15 @@ export function openSettings(o: SettingsOptions): void {
         ...MENU_FLAGS.filter((f) => f.group === 'reading').map(flagRow),
         group(t('settings.cardGroup'), icon(doc, 'planet', 16)),
         row(t('settings.card'), t('settings.cardHint'), choice(CARD_MODES.map((m) => [m, t(`settings.card.${m}`)]), mode, (v) => setMenu({ card: v }))),
-        row(t('settings.cardParts'), t('settings.cardPartsHint'), partsBox),
+        cardRow(),
         group(t('settings.rowsGroup'), icon(doc, 'sliders', 16)),
         ...MENU_FLAGS.filter((f) => f.group === 'rows').map(flagRow),
         group(t('settings.totalsGroup'), icon(doc, 'chart', 16)),
         ...MENU_FLAGS.filter((f) => f.group === 'totals').map(flagRow),
-        row(t('settings.summary'), t('settings.summaryHint'), choice(SUMMARY_VIEWS.map((v) => [v, t(`settings.summary.${v}`)]), menu.summary ?? 'bar', (v) => setMenu({ summary: v }), !isOn(menu, 'showTotals'))),
-        ...summaryPreview(),
+        summaryRow(),
         row(t('settings.totalView'), t('settings.totalViewHint'), choice([['msu', 'MSU 3:2:1'], ['sum', '1:1:1']], menu.totalView ?? 'msu', (v) => setMenu({ totalView: v as MenuSettings['totalView'] }), !isOn(menu, 'showTotals'))),
       );
+    } else if (s === 'journal') {
       // The journal card under the game menu: how it reads and what it counts.
       const dock = dockJournal(store.get<unknown>(DOCK_JOURNAL_KEY, null));
       const setDock = (next: Partial<DockJournal>) => {
@@ -1161,10 +1225,6 @@ export function openSettings(o: SettingsOptions): void {
         o.onDockChange?.();
       };
       const journalOn = store.get<boolean>(DOCK_JOURNAL_ON_KEY, true);
-      const setPlace = (key: string, v: unknown) => {
-        store.set(key, v);
-        o.onDockChange?.();
-      };
       // Several sources at once; the last one left stays on.
       const sources = el('span', 'control chips');
       sources.setAttribute('role', 'group');
@@ -1211,8 +1271,10 @@ export function openSettings(o: SettingsOptions): void {
       }
       body.append(
         group(t('settings.dockGroup'), icon(doc, 'chart', 16)),
-        row(t('settings.dockTargets'), t('settings.dockTargetsHint'), choice(DOCK_TARGETS.map((v) => [v, t(`settings.dockTargets.${v}`)]), dockTargets(store.get(DOCK_TARGETS_KEY, 'top')), (v) => setPlace(DOCK_TARGETS_KEY, v))),
-        row(t('settings.dockJournal'), t('settings.dockJournalHint'), yesNo(journalOn, (v) => setPlace(DOCK_JOURNAL_ON_KEY, v))),
+        row(t('settings.dockJournal'), t('settings.dockJournalHint'), yesNo(journalOn, (v) => {
+          store.set(DOCK_JOURNAL_ON_KEY, v);
+          o.onDockChange?.();
+        })),
         row(t('settings.dockShow'), t('settings.dockShowHint'), shows),
         row(t('settings.dockSources'), t('settings.dockSourcesHint'), sources),
       );
@@ -1246,10 +1308,10 @@ export function openSettings(o: SettingsOptions): void {
       const tools = Object.entries(SIM_TOOLS).map(([k, v]) => [k as SimTool, v.name] as [SimTool, string]);
       // Spy table highlights: up to three thresholds per column, each with its colour.
       const hlRow = (metric: HlMetric) => {
-        const all = highlights(store.get<unknown>(SPY_HIGHLIGHT_KEY, null));
-        const tiers = all[metric];
+        const tiers = highlights(store.get<unknown>(SPY_HIGHLIGHT_KEY, null))[metric].map((x) => ({ ...x }));
         const save = (next: Tier[]) => {
-          set(SPY_HIGHLIGHT_KEY, { ...all, [metric]: next });
+          // Read again: the other column may have changed since this row was drawn.
+          set(SPY_HIGHLIGHT_KEY, { ...highlights(store.get<unknown>(SPY_HIGHLIGHT_KEY, null)), [metric]: next });
           draw();
         };
         const add = el('button', 'seg', t('settings.hl.add'));
@@ -1275,12 +1337,12 @@ export function openSettings(o: SettingsOptions): void {
           input.addEventListener('change', () => {
             const n = parseAmount(input.value);
             if (n > 0) {
-              status = '';
-              save(tiers.map((x, j) => (j === i ? { ...x, min: n } : x)));
-            } else {
-              status = t('settings.hl.bad');
-              draw();
+              // Nothing is drawn again here: this comes on the press of a click elsewhere, whose button must still be there.
+              tier.min = n;
+              set(SPY_HIGHLIGHT_KEY, { ...highlights(store.get<unknown>(SPY_HIGHLIGHT_KEY, null)), [metric]: tiers });
             }
+            input.value = formatUnits(tier.min, uiLang);
+            hlStatus.textContent = n > 0 ? '' : t('settings.hl.bad');
           });
           const sw = el('span', 'swatches');
           sw.setAttribute('role', 'group');
@@ -1312,15 +1374,6 @@ export function openSettings(o: SettingsOptions): void {
       body.append(
         group(t('settings.msgGroup'), icon(doc, 'note', 16)),
         row(t('settings.fold'), t('settings.foldHint'), yesNo(store.get<boolean>(FOLD_KEY, true), (v) => set(FOLD_KEY, v))),
-        row(
-          t('settings.expStyle'),
-          t('settings.expStyleHint'),
-          choice(
-            (['auto', 'always', 'never'] as ExpStyle[]).map((k) => [k, t(`settings.expStyle.${k}`)] as [ExpStyle, string]),
-            store.get<ExpStyle>(EXP_STYLE_KEY, 'auto'),
-            (v) => set(EXP_STYLE_KEY, v),
-          ),
-        ),
         group(t('spy.title'), icon(doc, 'eye', 16)),
         row(t('settings.sim'), t('settings.simHint'), choice(tools, simTool(store.get<string>(SIM_KEY, 'osims')), (v) => set(SIM_KEY, v))),
         row(t('settings.shared'), t('settings.sharedHint'), yesNo(store.get<boolean>(SPY_SHARED_KEY, true), (v) => set(SPY_SHARED_KEY, v))),
@@ -1340,13 +1393,20 @@ export function openSettings(o: SettingsOptions): void {
       input.addEventListener('change', () => {
         const n = parseAmount(input.value);
         if (n > 0) store.set(BIG_DEBRIS_KEY, n);
-        status = n > 0 ? t('settings.bigDebrisSaved', { n: n.toLocaleString(uiLang) }) : t('settings.bigDebrisBad');
-        draw();
+        input.value = formatUnits(store.get<number>(BIG_DEBRIS_KEY, BIG_DEBRIS), uiLang);
+        st.textContent = n > 0 ? t('settings.bigDebrisSaved', { n: n.toLocaleString(uiLang) }) : t('settings.bigDebrisBad');
       });
       box.append(input);
       const st = el('div', 'status', status);
       st.setAttribute('role', 'status');
-      body.append(row(t('settings.bigDebris'), t('settings.bigDebrisHint'), box), st);
+      body.append(
+        row(t('settings.dockTargets'), t('settings.dockTargetsHint'), choice(DOCK_TARGETS.map((v) => [v, t(`settings.dockTargets.${v}`)]), dockTargets(store.get(DOCK_TARGETS_KEY, 'top')), (v) => {
+          store.set(DOCK_TARGETS_KEY, v);
+          o.onDockChange?.();
+        })),
+        row(t('settings.bigDebris'), t('settings.bigDebrisHint'), box),
+        st,
+      );
     } else if (s === 'fleet' || s === 'expedition') {
       body.append(...fleetRows(s));
     } else if (s === 'bodies' && o.rules) {
@@ -1367,7 +1427,16 @@ export function openSettings(o: SettingsOptions): void {
     } else if (s === 'guide' && o.guide) {
       body.append(...o.guide(draw));
     } else if (s === 'look' && o.theme) {
-      body.append(themeCards(o.theme));
+      const looks = <K extends string>(key: string, now: K, done?: () => void) => choice(
+        (['auto', 'always', 'never'] as K[]).map((k) => [k, t(`settings.expStyle.${k}`)] as [K, string]), now,
+        (v) => { store.set(key, v); done?.(); });
+      body.append(
+        themeCards(o.theme),
+        // Side by side with another tool: who draws, Future or the other (the figures are kept anyway).
+        group(t('settings.lookGroup'), icon(doc, 'orbit', 16)),
+        row(t('settings.orionLook'), t('settings.orionLookHint'), looks<OrionLook>(ORION_LOOK_KEY, store.get<OrionLook>(ORION_LOOK_KEY, 'always'), o.onOrionChange)),
+        row(t('settings.expStyle'), t('settings.expStyleHint'), looks<ExpStyle>(EXP_STYLE_KEY, store.get<ExpStyle>(EXP_STYLE_KEY, 'auto'), o.onMailChange)),
+      );
     } else {
       if (o.backup) {
         const { onExport, onImport, onImportStats } = o.backup;
@@ -1385,6 +1454,7 @@ export function openSettings(o: SettingsOptions): void {
           file.text().then((text) => {
             const done = joining && onImportStats ? onImportStats(text) : onImport(text);
             status = typeof done === 'string' ? done : t('settings.backupRestored', { n: done });
+            readAgain();
           }).catch(() => { status = t('settings.backupBad'); }).finally(draw);
         });
         const pick = (stats: boolean) => () => {
@@ -1562,7 +1632,10 @@ export function openSettings(o: SettingsOptions): void {
     return out.length ? out : [el('p', 'empty', t('settings.searchNone'))];
   };
 
+  const FOCUSABLE = 'button, input, select, summary, a[href]';
   const draw = () => {
+    // The page is drawn again: the keyboard goes back to the control it was on.
+    const at = root.activeElement && page.contains(root.activeElement) ? [...page.querySelectorAll(FOCUSABLE)].indexOf(root.activeElement) : -1;
     const query = search.value.trim();
     const title = el('div', 'pagehead');
     const back = el('button', 'back');
@@ -1578,6 +1651,7 @@ export function openSettings(o: SettingsOptions): void {
     page.replaceChildren(title);
     if (query) page.append(...results(query));
     else fill(section, page);
+    if (at >= 0) page.querySelectorAll<HTMLElement>(FOCUSABLE)[at]?.focus({ preventScroll: true });
 
     nav.replaceChildren();
     for (const [area, list] of AREAS) {

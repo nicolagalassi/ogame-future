@@ -148,6 +148,12 @@ describe('settings window', () => {
     expect(w.root.textContent).toContain('giocatore 8: HTTP 200, 3 righe, 0 pianeti letti.');
     expect(w.root.textContent).toContain('Campi: coords, seen');
     w.seg('PTRE', 'Pulsante di invio nella tabella spiate').click();
+    // Connected before the galaxy went to OStats: one click accepts it, then the row is gone and the last upload shows.
+    expect(w.root.textContent).not.toContain('Ultimo invio della galassia');
+    w.seg('Conferma', 'Galassia ai tuoi team').click();
+    expect(store.get('ostatsSync.galaxyOk', false)).toBe(true);
+    expect(w.root.textContent).not.toContain('Galassia ai tuoi team');
+    expect(w.root.textContent).toContain('Ancora nessuno: apri un sistema in galassia.');
     // Connected: PTRE or OStats for the send button (PTRE by default), and Disconnect.
     expect(w.seg('PTRE', 'Pulsante di invio nella tabella spiate').getAttribute('aria-pressed')).toBe('true');
     w.seg('OStats', 'Pulsante di invio nella tabella spiate').click();
@@ -348,7 +354,7 @@ describe('expedition share calculator', () => {
       drawn.push(show);
       return document.createElement('div');
     };
-    const w = open(store, { onDockChange, dockPreviews, section: 'menu' });
+    const w = open(store, { onDockChange, dockPreviews, section: 'journal' });
     const shot = (name: string) => [...w.root.querySelectorAll<HTMLButtonElement>('.shot')].find((b) => b.querySelector('.shot-name')!.textContent === name)!;
     const sources = () => store.get<{ sources: string[] }>('dock.journal', { sources: [] }).sources;
     expect(drawn).toEqual(['sources', 'resources', 'yesterday']);
@@ -373,11 +379,14 @@ describe('expedition share calculator', () => {
     expect(store.get('dock.journal', null)).toEqual({ show: 'yesterday', sources: ['raid', 'orion'] });
     expect(onDockChange).toHaveBeenCalledTimes(5);
     // Where the targets go, and the journal on or off: with it off its own choices rest.
-    w.seg('Sotto il menu', 'Bersagli').click();
-    expect(store.get('dock.targets', '')).toBe('menu');
     w.root.querySelector<HTMLButtonElement>('.switch[aria-label="Diario"]')!.click();
     expect(store.get('dock.journalOn', true)).toBe(false);
     expect(shot('Quali risorse').disabled).toBe(true);
+    expect(onDockChange).toHaveBeenCalledTimes(6);
+    // The targets have their place beside the galaxy's own choice.
+    w.tab('Galassia e bersagli').click();
+    w.seg('Sotto il menu', 'Bersagli').click();
+    expect(store.get('dock.targets', '')).toBe('menu');
     expect(onDockChange).toHaveBeenCalledTimes(7);
     closeSettings(document);
   });
@@ -392,8 +401,8 @@ describe('expedition share calculator', () => {
   it('groups the sections under five areas; the search finds rows in every section, Escape clears it, then closes', () => {
     const store = new Store(new MemoryStore(), 'x');
     const w = open(store, { section: 'galaxy' });
-    expect(Array.from(w.root.querySelectorAll('.area'), (a) => a.textContent)).toEqual(['Pianeti', 'Flotta', 'Posta e galassia', 'Comandi', 'Account']);
-    expect(w.root.querySelector('.item[aria-current="page"]')!.textContent).toBe('Galassia');
+    expect(Array.from(w.root.querySelectorAll('.area'), (a) => a.textContent)).toEqual(['Schermo', 'Flotta', 'Posta e galassia', 'Comandi', 'Account']);
+    expect(w.root.querySelector('.item[aria-current="page"]')!.textContent).toBe('Galassia e bersagli');
     // The open section lists its groups under its name.
     w.tab('Posta e spiate').click();
     expect(Array.from(w.root.querySelectorAll('.subitem'), (a) => a.textContent)).toEqual(['Messaggi', 'Tabella spiate', 'Evidenza nella tabella spiate']);
@@ -408,9 +417,9 @@ describe('expedition share calculator', () => {
     w.root.querySelector<HTMLButtonElement>('.page .switch')!.click();
     expect(store.get(SPY_SHARED_KEY, true)).toBe(false);
     // A group's title brings all its rows.
-    search.value = 'bersagli e diario';
+    search.value = 'sotto il menu del gioco';
     search.dispatchEvent(new Event('input'));
-    expect(Array.from(w.root.querySelectorAll('.page .row .name'), (n) => n.textContent)).toEqual(['Bersagli', 'Diario', 'Cosa mostra', 'Fonti']);
+    expect(Array.from(w.root.querySelectorAll('.page .row .name'), (n) => n.textContent)).toEqual(['Diario', 'Cosa mostra', 'Fonti']);
     search.value = 'zzz nothing';
     search.dispatchEvent(new Event('input'));
     expect(w.root.querySelector('.empty')!.textContent).toBe('Nessuna impostazione con queste parole.');

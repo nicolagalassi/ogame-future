@@ -36,6 +36,8 @@ export interface LfBonuses {
 export interface ActiveItems {
   uuids: string[];
   at: number;
+  /** The Orion amplifiers in effect: for resources, for ships (0.35 = +35%), until when. */
+  orion?: { kind: 'res' | 'ships'; by: number; until: number }[];
 }
 
 /** Expedition resource amplifiers by item uuid (7, 30 and 90 day versions). */
@@ -69,24 +71,28 @@ export const EXPEDITION_ITEMS: Record<string, number> = {
   b0f6477d68c9683170cb8d32be2df1177669c5a0: 0.4,
 };
 
-/** null when the answer has no expedition section: a broken answer, not "no bonus". */
+/**
+ * null when the answer has none of its sections: broken, not "no bonus". Without the expedition section alone the bonus
+ * is 0: the game leaves it out when no planet has expedition technologies on (seen on s284-it, 2026-12-26).
+ */
 export function parseSpeciesBonuses(json: unknown, at: number): LfBonuses | null {
   type Total = { totalBonus?: Record<string, unknown> };
   const data = ((json ?? {}) as {
     data?: { expedition?: { ResultBooster?: Total }; ships?: Record<string, Total>; characterclasses?: Record<string, Total> };
   }).data;
-  if (!data?.expedition || typeof data.expedition !== 'object') return null;
+  const has = (v: unknown) => !!v && typeof v === 'object';
+  if (!has(data?.expedition) && !(has(data?.ships) && has(data?.characterclasses))) return null;
   const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-  const value = num(data.expedition.ResultBooster?.totalBonus?.ResultBooster);
+  const value = num(data!.expedition?.ResultBooster?.totalBonus?.ResultBooster);
   // Ship and class bonuses, read the way OGLight reads them for its simulator links.
   const ships: Record<string, ShipBonus> = {};
-  for (const [id, b] of Object.entries(data.ships ?? {})) {
+  for (const [id, b] of Object.entries(data!.ships ?? {})) {
     if (Number(id) < 200 || Number(id) > 299) continue;
     const tb = b?.totalBonus ?? {};
     ships[id] = { weapon: num(tb.weapon), shield: num(tb.shield), armor: num(tb.armor), cargo: num(tb.cargo), speed: num(tb.speed), fuel: num(tb.fuel) };
   }
   const classBooster: Record<string, number> = {};
-  for (const cls of [1, 2, 3]) classBooster[cls] = num(data.characterclasses?.[String(600 + cls)]?.totalBonus?.characterClass);
+  for (const cls of [1, 2, 3]) classBooster[cls] = num(data!.characterclasses?.[String(600 + cls)]?.totalBonus?.characterClass);
   return { expedition: value > 0 ? value : 0, ships, classBooster, at };
 }
 
@@ -100,7 +106,7 @@ export async function fetchLfBonuses(deps: { guard: NetworkGuard; store: Store }
   let json: unknown;
   try { json = JSON.parse(text); } catch { throw new Error(`speciesBonuses: not JSON (${text.slice(0, 40).trim()})`); }
   const bonuses = parseSpeciesBonuses(json, now);
-  if (!bonuses) throw new Error('speciesBonuses: no expedition data in the answer');
+  if (!bonuses) throw new Error('speciesBonuses: no bonus data in the answer');
   deps.store.set(LF_BONUS_KEY, bonuses);
   return bonuses;
 }
@@ -125,7 +131,50 @@ export function readActiveItems(doc: Document, now = Date.now()): ActiveItems | 
   const uuids = Array.from(bar.querySelectorAll<HTMLElement>('[data-uuid]'))
     .map((e) => e.dataset.uuid ?? '')
     .filter((u) => /^[0-9a-f]{40}$/.test(u));
-  return { uuids: [...new Set(uuids)], at: now };
+  return { uuids: [...new Set(uuids)], at: now, orion: orionAmplifiers(bar, now) };
+}
+
+/**
+ * The Orion amplifiers on the buff bar, by their name and percentage: «Potenziatore risorse Orion» … +35%. Their ids
+ * are not known, so one whose words do not say all three (Orion, what, how much) is left out rather than guessed.
+ */
+function orionAmplifiers(bar: Element, now: number): NonNullable<ActiveItems['orion']> {
+  return Array.from(bar.querySelectorAll<HTMLElement>('.active_items [data-uuid]')).flatMap((e) => {
+    const a = e.querySelector<HTMLElement>('.active_item, a');
+    const text = `${e.querySelector('img')?.getAttribute('alt') ?? ''} ${a?.title || a?.dataset.tooltipTitle || ''}`.replace(/<[^>]*>/g, ' ');
+    const what = orionAmplifier(text.split('|')[0]!, text);
+    if (!what) return [];
+    const left = Number(e.querySelector('.js_duration')?.textContent?.trim() || 0);
+    return [{ ...what, until: left > 0 ? now + left * 1000 : Infinity }];
+  });
+}
+function orionAmplifier(name: string, text = name): { kind: 'res' | 'ships'; by: number } | null {
+  const by = Number(/(\d+)\s*%/.exec(text)?.[1] ?? 0) / 100;
+  const kind = /nav[ei]|ship|schiff|vaisseau/i.test(name) ? 'ships' : /risors|resourc|ressour/i.test(name) ? 'res' : null;
+  return kind && /orion/i.test(name) && by >= 0.05 && by <= 0.5 ? { kind, by } : null;
+}
+
+/** The same list from accountInfo (`buffs` of every planet and moon: name, id, end); null when the answer has none. */
+export function itemsFromAccountInfo(json: unknown, now: number): ActiveItems | null {
+  type Buff = { itemUuid?: unknown; name?: unknown; effectEnd?: unknown };
+  const data = (json ?? {}) as { planets?: Record<string, { buffs?: Buff[] }>; moons?: Record<string, { buffs?: Buff[] }> };
+  const lists = [...Object.values(data.planets ?? {}), ...Object.values(data.moons ?? {})].flatMap((b) => (Array.isArray(b?.buffs) ? [b.buffs] : []));
+  if (!lists.length) return null;
+  const on = new Map<string, Buff>();
+  for (const b of lists.flat()) {
+    const end = Number(b.effectEnd) || 0;
+    if (typeof b.itemUuid === 'string' && (!end || end * 1000 > now)) on.set(b.itemUuid, b);
+  }
+  return {
+    uuids: [...on.keys()], at: now,
+    orion: [...on.values()].flatMap((b) => { const a = orionAmplifier(String(b.name ?? '')); return a ? [{ ...a, until: Number(b.effectEnd) * 1000 || Infinity }] : []; }),
+  };
+}
+
+/** An Orion amplifier's bonus still in effect (0.35 = +35%); 0 when none is known. */
+export function orionItemBoost(items: ActiveItems | null, kind: 'res' | 'ships', now = Date.now()): number {
+  // Infinity does not survive JSON: an amplifier with no end written counts as in effect.
+  return (items?.orion ?? []).reduce((sum, i) => sum + (i.kind === kind && (!i.until || i.until > now) ? i.by : 0), 0);
 }
 
 /** Sum of the active expedition amplifiers (0.4 = +40%). */

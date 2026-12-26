@@ -6,7 +6,7 @@
  *
  * The cards carry no type id, only the name in the server's language: a type is found by its exact name
  * (spaces and case aside), so "Incontro alieno" is not "Incontro alieno piccolo". All the Italian names
- * are the source's; the English ones are only those read on s808-en cards (2026-12-11). These counts are
+ * are the source's; the English ones are only those read on s808-en cards (2026-12-26). These counts are
  * only the start: the player's own scanner offers replace them as they come in (rarityModel), and a name
  * the source does not know is learned the same way, in any language.
  */
@@ -23,7 +23,7 @@ const TYPES: readonly [count: number, names: readonly string[]][] = [
   [226, ['Incontro alieno medio']],
   [204, ['Consegna: Metallo']],
   [189, ['Incontro alieno', 'Alien Encounter']],
-  [182, ['Consegna: Cristallo']],
+  [182, ['Consegna: Cristallo', 'Delivery: Crystal']],
   [147, ['Incontro pirata medio']],
   [143, ['Soccorso', 'Rescue']],
   [97, ['Salvataggio Forme di vita']],
@@ -31,7 +31,7 @@ const TYPES: readonly [count: number, names: readonly string[]][] = [
   [88, ['Risorsa: Cristallo']],
   [87, ['Risorsa: Metallo']],
   [79, ['Spedizione di valore']],
-  [76, ['Consegna: Deuterio']],
+  [76, ['Consegna: Deuterio', 'Delivery: Deuterium']],
   [73, ['Difendere']],
   [70, ['Squadrone di caccia']],
   [62, ['Armada di caccia']],
@@ -45,9 +45,21 @@ const TYPES: readonly [count: number, names: readonly string[]][] = [
   [4, ['Nave madre aliena']],
 ];
 
+/**
+ * Each type's reward multiplier, by its place in TYPES: read on an account's offers and claims (2026-12-26), whole numbers once the
+ * account's own bonuses are taken away. 0: not seen paid in resources yet.
+ */
+const TYPE_M: readonly number[] = [12, 13, 13, 18, 13, 14, 15, 13, 13, 13, 13, 11, 13, 18, 0, 0, 0, 25, 20, 13, 13, 20, 20, 0];
+
 const key = (name: string) => name.replace(/\s+/g, ' ').trim().toLowerCase();
 /** A type's names (any language) → its row in TYPES. */
 const ID = new Map(TYPES.flatMap(([, names], i) => names.map((n) => [key(n), String(i)] as const)));
+
+/** A type's reward multiplier, by its name in a language known; undefined when not known. */
+export const typeM = (name: string): number | undefined => TYPE_M[Number(ID.get(key(name)) ?? -1)] || undefined;
+
+/** The names of the types known, each with its other names. */
+export const TYPE_NAMES: readonly (readonly string[])[] = TYPES.map(([, names]) => names);
 
 /** Four levels, shown as pips on the cards instead of the bare odds (Nicola, 2026-12-11). */
 export const RARITY_TIERS = ['common', 'uncommon', 'rare', 'veryRare'] as const;
@@ -82,9 +94,32 @@ export function noteOffers(offers: Offers, seen: readonly { key: string; name: s
 
 // ---------- the grade: how good an offer is among those seen ----------
 
-/** S the best tenth of the offers seen, A up to 30%, B up to 70%, C the rest (Nicola, 2026-12-21). */
-export const GRADES = ['S', 'A', 'B', 'C'] as const;
-export type Grade = (typeof GRADES)[number];
+/**
+ * The grades, worst first: `share` of the offers seen, the verdict's `tier` (its colour and word), `w` its width on the
+ * scales (not the share: 5% would not hold its letters). S+ the best 5% (Nicola, 2026-12-26: the best tenth held both
+ * common types with many waves, ×33, and the rare ones, ×52), S up to 10%, A up to 30%, B up to 70%, C the rest.
+ */
+export const GRADES = [
+  { g: 'C', tier: 'poor', share: 0.3, w: 28 },
+  { g: 'B', tier: 'fair', share: 0.4, w: 30 },
+  { g: 'A', tier: 'good', share: 0.2, w: 18 },
+  { g: 'S', tier: 'top', share: 0.05, w: 12 },
+  { g: 'S+', tier: 'best', share: 0.05, w: 12 },
+] as const;
+export type Grade = (typeof GRADES)[number]['g'];
+/** The star of S+, as a clip-path. */
+export const STAR = 'polygon(50% 0, 62% 35%, 98% 36%, 69% 58%, 79% 93%, 50% 72%, 21% 93%, 31% 58%, 2% 36%, 38% 35%)';
+export const gradeTier = (g: Grade) => GRADES.find((x) => x.g === g)!.tier;
+/** Where an offer better than `beaten` of those seen (0 … 1) falls on a scale, in %. */
+export function gradeSpot(beaten: number): number {
+  let at = 0, left = beaten;
+  for (const { share, w } of GRADES) {
+    if (left <= share) return at + (Math.max(0, left) / share) * w;
+    left -= share;
+    at += w;
+  }
+  return 100;
+}
 /** Offers with a value needed before a grade means anything. */
 export const LEARN_GRADE = 100;
 
@@ -93,18 +128,26 @@ export interface GradeModel {
   n: number;
   /** The grade of an offer worth `x` MSU per lithium, with the share of the offers seen worth more; null while learning. */
   of(x: number): { grade: Grade; better: number } | null;
+  /** The × from which each grade starts; null while learning. */
+  cuts: Record<Exclude<Grade, 'C'>, number> | null;
 }
 
-/** How an offer's MSU per lithium ranks among the latest offers seen on the scanner. */
-export function gradeModel(offers: Offers): GradeModel {
+/**
+ * How an offer's MSU per lithium ranks among the latest offers seen on the scanner, each carried to what it would
+ * pay today (`toNow`): else after a bonus every new offer beats the old ones.
+ */
+export function gradeModel(offers: Offers, toNow: (at: number) => number = () => 1): GradeModel {
   // Not a 0: a card with ships only noted before its value could be estimated (1.29.0).
-  const xs = Object.values(offers).flatMap((o) => (typeof o[2] === 'number' && o[2] > 0 ? [o[2]] : []));
+  const xs = Object.values(offers).flatMap((o) => (typeof o[2] === 'number' && o[2] > 0 ? [o[2] * toNow(o[1])] : []));
+  const down = [...xs].sort((a, b) => b - a);
+  const from = (share: number) => down[Math.max(0, Math.ceil(share * down.length) - 1)]!;
   return {
     n: xs.length,
+    cuts: xs.length < LEARN_GRADE ? null : { 'S+': from(0.05), S: from(0.1), A: from(0.3), B: from(0.7) },
     of(x) {
       if (xs.length < LEARN_GRADE) return null;
       const better = xs.filter((y) => y > x).length / xs.length;
-      return { grade: better < 0.1 ? 'S' : better < 0.3 ? 'A' : better < 0.7 ? 'B' : 'C', better };
+      return { grade: better < 0.05 ? 'S+' : better < 0.1 ? 'S' : better < 0.3 ? 'A' : better < 0.7 ? 'B' : 'C', better };
     },
   };
 }

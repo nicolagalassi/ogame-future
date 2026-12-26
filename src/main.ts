@@ -11,13 +11,14 @@ import { osyncConnect, osyncConnected, osyncConnectUrl, osyncDisconnect, osyncSe
 import { GMStore, Store, serverNamespace, type KeyValueStore } from './core/storage';
 import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
+import { watchHoverCards } from './core/hover-card';
 import { watchTapTips } from './core/tap-tip';
 import { applyInbox, BOOT_BUDGET, chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, markWrites, releaseSyncLock, rememberAccountName, removedAt, restoreRemoved, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
 import { mountNewsTab } from './modules/news';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
 import { safely } from './core/safely';
-import { attachErrors, flushErrors, listenForErrors, recordError, scriptFile } from './core/errors';
+import { attachErrors, flushErrors, leavingPage, listenForErrors, recordError, scriptFile } from './core/errors';
 import { detectLocale, translator } from './core/i18n';
 import { SNAPSHOT_KEY, hydrateAccountOncePerSession, syncAccountOnUserClick, type AccountSnapshot } from './data/account-info';
 import { currentBodyId, currentMaxTemperature, readCurrentEnergy, readCurrentResources, readPlanetList } from './data/planet-list';
@@ -45,7 +46,7 @@ import { convertOglight, convertOglightStats, isOglightDb } from './engines/ogli
 import { POSITIONS_KEY, POSITIONS_SURE_KEY, type Positions } from './engines/positions';
 import { QUEUES_KEY, loadQueuesOnPageLoad, syncQueuesOnUserClick, type QueueSnapshot } from './data/queues';
 import { EVENTS_KEY, eventsByBody, loadEventsOnPageLoad, syncEventsOnUserClick, watchPageEvents, type Events } from './data/events';
-import { ITEMS_KEY, LF_BONUS_KEY, fetchLfBonuses, hydrateLfOncePerSession, readActiveItems, type LfBonuses } from './data/bonuses';
+import { ITEMS_KEY, LF_BONUS_KEY, fetchLfBonuses, hydrateLfOncePerSession, orionItemBoost, readActiveItems, type ActiveItems, type LfBonuses } from './data/bonuses';
 import { closeSettings, openSettings, type Section } from './modules/settings';
 import { FLEET_ZONES, GUIDE_PARAM, guideFromUrl, guideHere, guidePanel, guideUrl, offerGuides, startGuide, startWhenReady, type GuideDeps, type GuideId } from './modules/guide';
 import { dayFigures, openDashboard } from './modules/dashboard';
@@ -75,13 +76,14 @@ import { mountSpyPanel, universeOf } from './modules/messages/spy-table';
 import { openJournal } from './modules/messages/journal-view';
 import { isHighscorePage, watchHighscore } from './modules/highscore';
 import { bellButton, clockOffset, startReminders, watchEventList } from './modules/reminders';
-import { renderPlanetMenu, watchPlanetBar, type MenuSettings, type PlanMark } from './modules/planet-menu';
+import { cardPreview, renderPlanetMenu, watchPlanetBar, type MenuSettings, type PlanMark } from './modules/planet-menu';
 import { loadMenuSettings, saveMenuSettings } from './modules/planet-menu/prefs';
 import { fleetsAfterMove, PLANET_MOVES_KEY, readPlanetMove, recordPlanetMove, type PlanetMoves } from './data/planet-move';
 import { decorateOverviewMove, moveBell, moveReminder } from './modules/planet-move';
 import { techIcons } from './data/tech-icons';
 import { isOrionPage } from './data/orion';
-import { watchOrion } from './modules/orion';
+import { ORION_LOOK_KEY, watchOrion } from './modules/orion';
+import { LAB_RES, labBonus, LOG_KEY, noteAccount, type AccountLog, type LogField } from './engines/orion-yield';
 import { installFonts } from './core/fonts';
 import { applyTheme, isThemeId, THEME_KEY, type ThemeId } from './themes';
 import { markFirstRun, showWelcome, welcomeDue } from './modules/welcome';
@@ -124,6 +126,7 @@ async function bootstrap(): Promise<void> {
   attachErrors(shared, { page: query.get('component') ?? query.get('page') ?? '', version: opened.version });
   // What the write gaps held back (core/errors), kept when the player leaves the page.
   window.addEventListener('pagehide', () => flushErrors());
+  window.addEventListener('beforeunload', () => leavingPage());
   const saved = shared.get<unknown>(THEME_KEY, 'plancia');
   let theme: ThemeId = isThemeId(saved) ? saved : 'plancia';
   applyTheme(document, theme);
@@ -242,7 +245,7 @@ async function bootstrap(): Promise<void> {
   };
   pruneQueued();
 
-  // Active items are listed on the overview's buff bar only: keep the last list seen.
+  // Active items: accountInfo lists them once per session, the overview's buff bar at every visit; the last one seen stays.
   const items = readActiveItems(document);
   if (items) store.set(ITEMS_KEY, items);
 
@@ -257,7 +260,7 @@ async function bootstrap(): Promise<void> {
   if (seenSlots && bodyId && rememberLfSlots(lfSlots, bodyId, seenSlots)) store.set(LF_SLOTS_KEY, lfSlots);
   // How much each species' level adds to its technologies, from the lifeform settings page.
   // Levels on the technology page opened (built or in construction): the investments tab strikes what is done,
-  // the dashboard shows Project Orion's buildings from them (accountInfo does not list those).
+  // the dashboard shows Project Orion's buildings from them.
   const rememberLevels = (list: typeof techList) => {
     if (!bodyId || !list.length) return;
     const seen = store.get<Record<string, Record<string, number>>>(SEEN_LEVELS_KEY, {});
@@ -333,17 +336,27 @@ async function bootstrap(): Promise<void> {
   };
   /** Redraws the inbox panels after a choice in the settings (set once the inbox is watched). */
   let refreshInbox: (() => void) | null = null;
+  let refreshOrion: (() => void) | null = null;
   let refreshSpyTable: (() => void) | null = null;
   let refreshFleet: (() => void) | null = null;
   // Planet menu facts the settings show (whether the side view fits, colonies); updated by the menu.
   let menuCtx = { colonies: '' };
+  /** The stored settings changed under the page (a reset, an import): the menu follows, so its next choice does not write the old ones back. */
+  const settingsAgain = () => {
+    settings = loadMenuSettings(store);
+    draw();
+    drawDock?.();
+    refreshInbox?.();
+    refreshOrion?.();
+    refreshFleet?.();
+  };
   const openFutureSettings = (section?: Section) => {
     openSettings({
       doc: document,
       store,
       t,
       menu: {
-        settings,
+        get settings() { return settings; },
         onChange: (next) => {
           settings = next;
           saveMenuSettings(store, next);
@@ -351,6 +364,7 @@ async function bootstrap(): Promise<void> {
         },
       },
       onDockChange: () => drawDock?.(),
+      cardPreview,
       dockPreviews: () => journalPreviews?.() ?? null,
       theme: {
         current: theme,
@@ -369,7 +383,11 @@ async function bootstrap(): Promise<void> {
           let json: unknown = null;
           try { json = JSON.parse(text); } catch { /* not JSON: importBackup says so */ }
           // Statistics join record by record: what this device logged is never replaced by the file's copy.
-          if (!isOglightDb(json)) return importBackup(gm, text, mergeStored);
+          if (!isOglightDb(json)) {
+            const n = importBackup(gm, text, mergeStored);
+            settingsAgain();
+            return n;
+          }
           const out = convertOglight(json, loadMarks(store.get<Partial<Marks> | null>(MARKS_KEY, null)), store.get<Positions>(POSITIONS_KEY, {}), Date.now());
           store.set(MARKS_KEY, out.marks);
           store.set(POSITIONS_KEY, out.positions);
@@ -381,10 +399,12 @@ async function bootstrap(): Promise<void> {
       reset: (kind) => {
         if (kind === 'stats') for (const key of RESET_STATS) noteErased(store, key, Date.now());
         for (const key of resetKeys(gm.keys(), namespace, kind)) gm.delete(key);
+        settingsAgain();
         return t(`settings.resetDone.${kind}`);
       },
       notes: [menuCtx.colonies, snapshot ? t('toolbar.lastSync', { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }) : ''].filter(Boolean),
       onMailChange: () => refreshInbox?.(),
+      onOrionChange: () => refreshOrion?.(),
       sync: {
         state: () => loadSyncState(gm),
         start: (picked) => startSync({ guard, kv: gm, open: openAccount }, picked),
@@ -622,7 +642,7 @@ async function bootstrap(): Promise<void> {
 
   // Building, research, shipyard and defence pages: cost panel and construction plan.
   if (currentId) safely('tech', () => {
-    const techOptions = { doc: document, store, bodyId: currentId, t, locale, have: () => readCurrentResources(document), energy: () => readCurrentEnergy(document), maxTemp: currentMaxTemperature(document), onPlanChange: () => draw(), metalPerDay: () => metalPerDay(snapshot),
+    const techOptions = { quiet: () => isOrionPage(document) && store.get<string>(ORION_LOOK_KEY, 'always') === 'never', doc: document, store, bodyId: currentId, t, locale, have: () => readCurrentResources(document), energy: () => readCurrentEnergy(document), maxTemp: currentMaxTemperature(document), onPlanChange: () => draw(), metalPerDay: () => metalPerDay(snapshot),
       // Sensor Phalanx range: the Discoverer's bonus with its Kaelesh enhancement, and the galaxy's shape (no network call).
       phalanx: () => {
         const u = universeOf(document, store.get<ServerData | null>(SERVER_DATA_KEY, null));
@@ -770,8 +790,29 @@ async function bootstrap(): Promise<void> {
       recordError('orion.import', error);
     }
   }
-  if (isOrionPage(document)) safely('orion', () =>
-    watchOrion({
+  // What changes the anomalies' yield, written down when it changes: from what this page and the last reading say.
+  safely('orion-log', () => {
+    const now = Date.now();
+    const read: [LogField, number, number][] = [];
+    const cls = Number(pageMeta('ogame-player-characterclass-id'));
+    if (cls) read.push(['cls', now, cls]);
+    const active = store.get<ActiveItems | null>(ITEMS_KEY, null);
+    for (const [field, kind] of [['res', 'res'], ['ships', 'ships']] as const) {
+      if (!active?.orion) continue;
+      // When it was read, and again at each end that has passed since.
+      for (const at of [active.at, ...active.orion.flatMap((i) => (i.kind === kind && i.until && i.until <= now ? [i.until] : []))]) read.push([field, at, orionItemBoost(active, kind, at)]);
+    }
+    const lf = store.get<LfBonuses | null>(LF_BONUS_KEY, null);
+    if (lf?.classBooster) read.push(['boost', lf.at, lf.classBooster['2'] ?? 0]);
+    const lab = snapshot ? labBonus(snapshot.bodies, LAB_RES) : null;
+    if (snapshot && lab !== null) read.push(['lab', snapshot.fetchedAt, lab]);
+    const scan = Math.max(0, ...(snapshot?.bodies ?? []).map((b) => b.levels['45'] ?? 0));
+    if (snapshot && scan) read.push(['scan', snapshot.fetchedAt, scan]);
+    const log = noteAccount(store.get<AccountLog>(LOG_KEY, {}), read);
+    if (log) store.set(LOG_KEY, log);
+  });
+  if (isOrionPage(document)) safely('orion', () => {
+    refreshOrion = watchOrion({
       doc: document, store, t, locale,
       // The waves' simulator links: the player's side as for the inbox reports (research from the last sync).
       sim: {
@@ -786,7 +827,8 @@ async function bootstrap(): Promise<void> {
         lf: store.get<LfBonuses | null>(LF_BONUS_KEY, null) ?? undefined,
         }),
       },
-    }));
+    });
+  });
 
   // Event list and sensor phalanx: «Simula» in the fleet tooltips, seconds since the last scan.
   safely('fleet-sim', () => {
@@ -863,7 +905,7 @@ async function bootstrap(): Promise<void> {
   // Galaxy view: system summary, marks, debris in MSU, targets and the scores card.
   if (isGalaxyPage(document)) safely('galaxy', () => {
     const ownPlanetIds = new Set(readPlanetList(document).flatMap((e) => (e.planetId ? [e.planetId] : [])));
-    watchGalaxy({ doc: document, store, guard, ownPlanetIds, locale, t, ptre: ptreDeps, onSystem: galaxyDrawn, onPlayer: (id) => openSide(side, { player: id }) });
+    watchGalaxy({ doc: document, store, guard, ownPlanetIds, locale, t, ptre: ptreDeps, ostats: { guard, store, host: location.host }, onSystem: galaxyDrawn, onPlayer: (id) => openSide(side, { player: id }) });
     // Touch bar: the game's own galaxy arrows (the keyboard already moves them).
     const arrow = (key: string) => () => document.querySelector<HTMLElement>(`#galaxycomponent .galaxy_icons[onclick*="'${key}'"]`)?.click();
     registerActions(document, store, t, { 'galaxy.left': arrow('ArrowLeft'), 'galaxy.right': arrow('ArrowRight'), 'galaxy.down': arrow('ArrowDown'), 'galaxy.up': arrow('ArrowUp') });
@@ -911,6 +953,7 @@ const start = () => {
   root.setAttribute('data-future', '');
   // On a phone the titles never show: a tap on one of Future's explains it.
   watchTapTips(document);
+  watchHoverCards(document);
   void bootstrap().catch((error: unknown) => recordError('boot', error));
 };
 if (document.readyState === 'loading') {

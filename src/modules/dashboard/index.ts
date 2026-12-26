@@ -1229,9 +1229,10 @@ function facilitiesTab(parent: HTMLElement, ctx: Ctx): void {
     { key: 'orion', label: t('dash.orion') },
   ], scope, (k) => { facScope = k; });
   if (scope === 'orion') {
-    // Scanner and control centre: accountInfo has no levels for them, the Orion page does (visit it once per planet).
-    s.append(bodyMatrix(ctx, withSeenLevels(planets, ctx.o.seenLevels ?? {}, ORION_FACILITIES), ORION_FACILITIES, { foot: 'avg' }));
-    s.append(h('p', 'hint', t('dash.orionNote')));
+    // Scanner and control centre: accountInfo lists them (seen 2026-12-26); on a server where it does not, the Orion page does.
+    const seen = withSeenLevels(planets, ctx.o.seenLevels ?? {}, ORION_FACILITIES);
+    s.append(bodyMatrix(ctx, seen, ORION_FACILITIES, { foot: 'avg' }));
+    if (seen.some((b) => ORION_FACILITIES.some((id) => b.levels[id] === undefined))) s.append(h('p', 'hint', t('dash.orionNote')));
   } else s.append(scope === 'moon' ? bodyMatrix(ctx, moons, MOON_FACILITIES, { foot: 'avg' }) : bodyMatrix(ctx, planets, PLANET_FACILITIES, { foot: 'avg' }));
 }
 
