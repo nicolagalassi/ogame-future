@@ -11,6 +11,7 @@ import { osyncConnect, osyncConnected, osyncConnectUrl, osyncDisconnect, osyncSe
 import { GMStore, Store, serverNamespace, type KeyValueStore } from './core/storage';
 import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
+import { watchHoverCards } from './core/hover-card';
 import { watchTapTips } from './core/tap-tip';
 import { applyInbox, BOOT_BUDGET, chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, markWrites, releaseSyncLock, rememberAccountName, removedAt, restoreRemoved, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
 import { mountNewsTab } from './modules/news';
@@ -926,6 +927,7 @@ const start = () => {
   root.setAttribute('data-future', '');
   // On a phone the titles never show: a tap on one of Future's explains it.
   watchTapTips(document);
+  watchHoverCards(document);
   void bootstrap().catch((error: unknown) => recordError('boot', error));
 };
 if (document.readyState === 'loading') {

@@ -157,3 +157,11 @@ A dettagli aperti sparisce; se il gioco mette qualcosa in quel posto, Future non
 Indice principale: MSU per ora di produzione di litio (o per 1M di litio). Accanto: MSU per ora di
 missione sulle schede dello scanner, valore stimato delle altre ricompense, rarità del tipo. Il menu «Ordina»
 non ha più «MSU per h di missione» (Nicola, 2026-12-11); al suo posto «Rarità», le più rare prima. Codice: `src/engines/orion.ts` (sezione «reward model»), `src/modules/orion`.
+
+## Le finestrelle sui dati (1.49.0)
+
+- `src/core/hover-card.ts`: un componente solo. `explain(elemento, costruisci)` registra; si costruisce solo all'apertura. Mouse dopo 160 ms e poi subito da un dato all'altro, tastiera col focus, dito tramite `core/tap-tip.ts`. Non riceve clic. Si apre sotto, sopra o di lato, mai sul dato che spiega.
+- Il `title` di testo resta sull'elemento (lettori di schermo, dove la finestrella non si apre) e viene tolto solo mentre è aperta.
+- `src/modules/orion/hover.ts`: i contenuti (offerta o missione, ×, lancio, rarità, litio, ondate da ritirare, stiva delle consegne). Ricevono cifre già calcolate, non le ricalcolano.
+- Restano frasi: interruttori, ordine, classifica, simulatori, valore non ancora stimato, briefing, ondata in corso.
+- Misura: `node scripts/bench.mjs windows <dir>`.
