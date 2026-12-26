@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.49.0',
+    date: '2026-12-26',
+    items: [
+      ['new', {
+        it: 'Orion: passa il mouse su un dato, o toccalo, e si apre una finestrella con barre e numeri. Quanto pesa ogni premio, cosa ricevi per ciò che spendi, se puoi lanciarla e quale ondata rende di più.',
+        en: 'Orion: rest the mouse on a figure, or tap it, and a small window opens with bars and numbers. What each reward weighs, what you get for what you spend, whether you can launch it and which wave pays best.',
+        fr: 'Orion : passe la souris sur une donnée, ou touche-la, et une petite fenêtre s’ouvre avec barres et chiffres. Le poids de chaque récompense, ce que tu reçois pour ta dépense, si tu peux la lancer et quelle vague rapporte le plus.',
+        de: 'Orion: Fahr mit der Maus über einen Wert oder tippe ihn an, und ein kleines Fenster mit Balken und Zahlen öffnet sich. Wie viel jede Belohnung zählt, was du für deinen Einsatz bekommst, ob du starten kannst und welche Welle am meisten bringt.',
+      }],
+    ],
+  },
+  {
     version: '1.48.1',
     date: '2026-12-26',
     items: [
@@ -144,18 +156,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Future speaks like the game: planets and moons, everywhere. On the fleet page the button says «Skip planet» or «Skip moon», depending on where you are.',
         fr: 'Future parle comme le jeu : planètes et lunes, partout. Sur la page flotte, le bouton dit « Sauter planète » ou « Sauter lune », selon où tu es.',
         de: 'Future spricht wie das Spiel: überall Planeten und Monde.',
-      }],
-    ],
-  },
-  {
-    version: '1.44.0',
-    date: '2026-12-24',
-    items: [
-      ['new', {
-        it: 'Dashboard ridisegnata: in Riepilogo, Investimenti, Storico e Rottamatore il risultato sta sempre a sinistra e i dettagli a destra, e la finestra non cambia più altezza.',
-        en: 'Dashboard redesigned: in Summary, Investments, History and Scrap the result is always on the left and the details on the right, and the window keeps its height.',
-        fr: 'Tableau de bord redessiné : dans Résumé, Investissements, Historique et Ferrailleur, le résultat est toujours à gauche et les détails à droite, et la fenêtre garde sa hauteur.',
-        de: 'Dashboard neu gestaltet: In Übersicht, Investitionen, Verlauf und Schrotthändler steht das Ergebnis immer links und die Details rechts, und das Fenster behält seine Höhe.',
       }],
     ],
   },
