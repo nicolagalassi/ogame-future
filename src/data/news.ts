@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.48.1',
+    date: '2026-12-26',
+    items: [
+      ['fix', {
+        it: 'Orion, classifica: ogni ricompensa si legge intera, quella che vale di più davanti, e «+N» conta le altre. Anche sul telefono.',
+        en: 'Orion, ranking: every reward reads whole, the one worth most first, and “+N” counts the others. On phones too.',
+        fr: 'Orion, classement : chaque récompense se lit en entier, la plus précieuse devant, et « +N » compte les autres. Sur téléphone aussi.',
+        de: 'Orion, Rangliste: Jede Belohnung ist ganz lesbar, die wertvollste zuerst, und „+N“ zählt die übrigen. Auch auf dem Handy.',
+      }],
+    ],
+  },
+  {
     version: '1.48.0',
     date: '2026-12-25',
     items: [
@@ -144,18 +156,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Dashboard redesigned: in Summary, Investments, History and Scrap the result is always on the left and the details on the right, and the window keeps its height.',
         fr: 'Tableau de bord redessiné : dans Résumé, Investissements, Historique et Ferrailleur, le résultat est toujours à gauche et les détails à droite, et la fenêtre garde sa hauteur.',
         de: 'Dashboard neu gestaltet: In Übersicht, Investitionen, Verlauf und Schrotthändler steht das Ergebnis immer links und die Details rechts, und das Fenster behält seine Höhe.',
-      }],
-    ],
-  },
-  {
-    version: '1.43.4',
-    date: '2026-12-24',
-    items: [
-      ['fix', {
-        it: 'Dashboard: niente più testi tagliati, numeri scritti tutti allo stesso modo e grafici leggibili anche sul telefono.',
-        en: 'Dashboard: no more cut texts, numbers all written the same way, and charts you can read on a phone too.',
-        fr: 'Tableau de bord : plus de textes coupés, des nombres tous écrits de la même façon et des graphiques lisibles aussi sur téléphone.',
-        de: 'Dashboard: keine abgeschnittenen Texte mehr, einheitlich geschriebene Zahlen und Diagramme, die auch am Handy lesbar sind.',
       }],
     ],
   },

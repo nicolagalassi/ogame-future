@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.48.0
+// @version      1.48.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -4088,6 +4088,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.48.1",
+      date: "2026-12-26",
+      items: [
+        ["fix", {
+          it: "Orion, classifica: ogni ricompensa si legge intera, quella che vale di più davanti, e «+N» conta le altre. Anche sul telefono.",
+          en: "Orion, ranking: every reward reads whole, the one worth most first, and “+N” counts the others. On phones too.",
+          fr: "Orion, classement : chaque récompense se lit en entier, la plus précieuse devant, et « +N » compte les autres. Sur téléphone aussi.",
+          de: "Orion, Rangliste: Jede Belohnung ist ganz lesbar, die wertvollste zuerst, und „+N“ zählt die übrigen. Auch auf dem Handy."
+        }]
+      ]
+    },
+    {
       version: "1.48.0",
       date: "2026-12-25",
       items: [
@@ -4216,18 +4228,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Dashboard redesigned: in Summary, Investments, History and Scrap the result is always on the left and the details on the right, and the window keeps its height.",
           fr: "Tableau de bord redessiné : dans Résumé, Investissements, Historique et Ferrailleur, le résultat est toujours à gauche et les détails à droite, et la fenêtre garde sa hauteur.",
           de: "Dashboard neu gestaltet: In Übersicht, Investitionen, Verlauf und Schrotthändler steht das Ergebnis immer links und die Details rechts, und das Fenster behält seine Höhe."
-        }]
-      ]
-    },
-    {
-      version: "1.43.4",
-      date: "2026-12-24",
-      items: [
-        ["fix", {
-          it: "Dashboard: niente più testi tagliati, numeri scritti tutti allo stesso modo e grafici leggibili anche sul telefono.",
-          en: "Dashboard: no more cut texts, numbers all written the same way, and charts you can read on a phone too.",
-          fr: "Tableau de bord : plus de textes coupés, des nombres tous écrits de la même façon et des graphiques lisibles aussi sur téléphone.",
-          de: "Dashboard: keine abgeschnittenen Texte mehr, einheitlich geschriebene Zahlen und Diagramme, die auch am Handy lesbar sind."
         }]
       ]
     }
@@ -28642,7 +28642,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--mute) calc(var(--p) * 360deg), ${tint("tile", 25)} 0); -webkit-mask: radial-gradient(circle 4px, transparent 98%, black); mask: radial-gradient(circle 4px, transparent 98%, black); }
 .fut-or-box.folded .fut-or-free b { font-size: 20px; }
 .fut-or-board { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
-.fut-or-brow { display: grid; grid-template-columns: 18px minmax(150px, 1.5fr) minmax(80px, 0.9fr) minmax(0, 1.1fr) max-content 16px; align-items: center; column-gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
+.fut-or-brow { display: grid; grid-template-columns: 18px minmax(0, 1fr) 80px 196px 78px 16px; align-items: center; column-gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
   transition: background-color 140ms ease, transform 160ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .fut-or-brow:hover { background: var(--hover); } }
 .fut-or-brow:active { background: var(--hover); transform: scale(0.99); }
@@ -28660,9 +28660,12 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-brow .bar small { position: relative; margin-left: auto; padding: 0 7px 0 6px; font-size: 11px; line-height: 1; color: var(--hi); }
 .fut-or-t-none .bar b, .fut-or-t-poor .bar b { color: var(--hi); }
 .fut-or-brow .bar.hour i { min-width: 66px; }
+.fut-or-brow.hour { grid-template-columns: 18px minmax(0, 1fr) 116px 196px 78px 16px; }
 .fut-or-brow .bar.none b { color: var(--mute); }
-.fut-or-brow .rw { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
-.fut-or-brow .rw small { display: none; }
+.fut-or-brow .rw { display: flex; align-items: center; gap: 9px; min-width: 0; white-space: nowrap; }
+.fut-or-brow .rw b { font-size: 14px; line-height: 16px; }
+.fut-or-brow .rw .n { flex: none; padding: 0 6px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); }
+.fut-or-brow .rw .slim { display: none; }
 .fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
 
 .fut-or-brow .go { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
@@ -28726,7 +28729,8 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-warn b { color: ${themed("glare")}; }
 @media (max-width: 640px) {
   .fut-or-head { flex-wrap: wrap; } .fut-or-tools { margin-left: auto; }
-  .fut-or-brow { grid-template-columns: 18px minmax(0, 1fr) minmax(70px, 0.8fr) 16px; } .fut-or-brow .rw, .fut-or-brow .pay { display: none; }
+  .fut-or-brow, .fut-or-brow.hour { grid-template-columns: 14px minmax(0, 1fr) 72px max-content 16px; column-gap: 7px; } .fut-or-brow .pay, .fut-or-brow .bar.hour small { display: none; }
+  .fut-or-brow .rw { gap: 5px; justify-content: flex-end; } .fut-or-brow .rw > :not(:first-child) { display: none; } .fut-or-brow .rw > .slim { display: block; }
   .fut-or-rows { grid-template-columns: minmax(0, 1fr); }
 }
 `;
@@ -28914,6 +28918,17 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       if (rest.length) out.push(chip2("fut-or-note", null, rest.join(", "), t("orion.notCountedHint")));
       return out;
     };
+    const prizeAmount = (p) => p.span.max ? spanText(p.span) : "";
+    const textWidth = (text, digit) => [...text].reduce((w, c) => w + (/[.,]/.test(c) ? digit / 2 : c === "M" ? digit * 1.3 : digit), 0);
+    const BOARD_ROOM = 196 + 9;
+    const prizeChip = (p) => {
+      const res = p.kind === "metal" || p.kind === "crystal" || p.kind === "deuterium" ? p.kind : null;
+      const cls = res ? `fut-or-${res[0]}` : p.kind === "lithium" ? "fut-or-li" : p.kind === "ship" ? "fut-or-ships" : `fut-or-${p.kind}`;
+      const pic = res ? svg3(resIconSvg(res, 12)) : p.kind === "lithium" ? lithiumIcon() : icon(doc, p.kind === "other" ? "crate" : p.kind === "ship" ? "fleet" : KIND_ICON[p.kind], 12);
+      const x = el(doc, "span", `fut-or-chip ${cls}`);
+      x.append(pic, el(doc, "b", "", prizeAmount(p)));
+      return x;
+    };
     const boardBox = (rows) => {
       const wrap = el(doc, "div", "fut-or-board");
       const by = sortBy();
@@ -28921,12 +28936,13 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       const figure3 = (r) => !own2 ? r.x : r.free && by !== "hour" ? null : r.metric;
       const max = Math.max(0, ...rows.map((r) => figure3(r) ?? 0));
       rows.forEach((r, i) => {
-        const row3 = el(doc, "button", `fut-or-brow fut-or-t-${r.tier}`);
+        const row3 = el(doc, "button", `fut-or-brow fut-or-t-${r.tier}${by === "hour" ? " hour" : ""}`);
         row3.type = "button";
         row3.append(el(doc, "span", "rk", String(i + 1)));
         const n = el(doc, "span", "n", r.name);
-        const sub = el(doc, "small", "", [`${r.stars ? `${r.stars}★` : ""}${r.mode ? ` ${r.mode}` : ""}`.trim(), `[${r.coords}]`, r.waves > 1 ? t("orion.wavesK", { n: r.waves }) : ""].filter(Boolean).join(" · "));
-        if (r.rarity) sub.append(" · ", el(doc, "span", `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
+        const sub = el(doc, "small", "", [`${r.stars ? `${r.stars}★` : ""}${r.mode ? ` ${r.mode}` : ""}`.trim(), r.waves > 1 ? t("orion.wavesK", { n: r.waves }) : ""].filter(Boolean).join(" · "));
+        if (r.rarity) sub.append(sub.textContent ? " · " : "", el(doc, "span", `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
+        sub.append(sub.textContent ? " · " : "", `[${r.coords}]`);
         n.append(sub);
         const bar = el(doc, "span", "bar");
         const fill = el(doc, "i");
@@ -28946,7 +28962,18 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         bar.append(fill, main2);
         if (by === "hour" && r.x !== null) bar.append(el(doc, "small", "", perLithium));
         const rw = el(doc, "span", "rw");
-        rw.append(...rewardChips(r.rewards));
+        const prizes = [...r.prizes].sort((a, b) => Number(b.kind === by) - Number(a.kind === by));
+        let room = BOARD_ROOM;
+        let fit = 0;
+        for (const p of prizes) {
+          const need = 12 + 4 + textWidth(prizeAmount(p), 7) + 9;
+          if (need > room - (fit + 1 < prizes.length ? 30 : 0)) break;
+          room -= need;
+          fit++;
+          rw.append(prizeChip(p));
+        }
+        if (fit < prizes.length) rw.append(el(doc, "span", "n", `+${prizes.length - fit}`));
+        if (prizes.length > 1) rw.append(el(doc, "span", "n slim", `+${prizes.length - 1}`));
         const pay = el(doc, "span", "pay");
         if (r.hours !== null) pay.append(lithiumIcon(), hoursText(r.hours));
         const go = el(doc, "span", `go${r.go === false ? " short" : ""}`);
@@ -28957,9 +28984,8 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
           go.setAttribute("aria-label", go.title);
         }
         row3.append(n, bar, rw, pay, go);
-        const amount = (c) => (c.textContent ?? "").replace(c.querySelector("small")?.textContent ?? "", "");
         const figures2 = own2 ? [`${t(`orion.sort.${by}`)}: ${main2.textContent}`, `${t("orion.sort.lithium")}: ${perLithium}`] : [];
-        row3.title = [...figures2, ...[...rw.children].map((c) => `${c.title}: ${amount(c)}`), t("orion.boardGo")].join("\n");
+        row3.title = [`${r.name} [${r.coords}]`, ...figures2, ...prizes.map((p) => prizeAmount(p) ? `${prizeName(p)}: ${prizeAmount(p)}` : prizeName(p)), t("orion.boardGo")].join("\n");
         row3.addEventListener("click", (e) => {
           e.preventDefault();
           const still = doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -28987,9 +29013,9 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       return x;
     };
     const PRIZE_ROOM = 132;
-    const prizeWidth = (text) => 18 + 3 + 5 + [...text].reduce((w, c) => w + (/[.,]/.test(c) ? 3 : 6), 0);
+    const prizeWidth = (text) => 18 + 3 + 5 + textWidth(text, 6);
     const prizeBox = (list, ready) => {
-      const amount = (p) => p.span.max ? spanText(p.span) : "";
+      const amount = prizeAmount;
       const x = el(doc, "span", `fut-or-x fut-or-prize${ready ? " ready" : ""}`);
       const word = t(ready ? "orion.prizeReady" : "orion.prizeMaybe");
       const main2 = prizePic(list[0], true);
@@ -29311,7 +29337,7 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
           if (button4) button4.before(worth);
           else (text ?? card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(worth);
         }
-        boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
+        boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, prizes: prizesOf(whole.rewards, shipOf ?? (() => null), Math.max(0, p.msu - msu(whole.rewards))), go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
         scored.push({ card, index: p.index, metric });
       }
       if (fresh) store.set(OFFERS_KEY, offers);
