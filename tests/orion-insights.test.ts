@@ -50,7 +50,7 @@ describe('the Insights window', () => {
     openInsights(facts());
     expect(names()).toEqual(['Missione Caos', 'Consegna: Metallo']);
     expect(root().querySelector('.how')!.textContent).toContain('+80%');
-    expect(root().querySelector('.cuts')!.textContent).toBe('×31×71×91');
+    expect(root().querySelector('.cuts')!.textContent).toBe('×31×71×91×96');
     [...root().querySelectorAll<HTMLElement>('.cols button')].at(-1)!.click();
     expect(names()).toEqual(['Consegna: Metallo', 'Missione Caos']);
     expect(root().querySelector('.row .v')!.textContent).toContain('PvE');

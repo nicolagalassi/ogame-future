@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.52.0',
+    date: '2026-12-26',
+    items: [
+      ['new', {
+        it: 'Orion: nuova classe S+ per il 5% migliore delle offerte viste. La S resta per quelle subito sotto, fino al 10%.',
+        en: 'Orion: a new S+ grade for the best 5% of the offers you saw. S stays for the ones right below, up to 10%.',
+        fr: 'Orion : nouvelle classe S+ pour les 5 % meilleures offres vues. La classe S reste pour celles juste en dessous, jusqu’à 10 %.',
+        de: 'Orion: neue Klasse S+ für die besten 5 % der gesehenen Angebote. S bleibt für die direkt darunter, bis 10 %.',
+      }],
+    ],
+  },
+  {
     version: '1.51.1',
     date: '2026-12-26',
     items: [
@@ -132,18 +144,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Orion: once a wave is ready, the mission’s × uses the real rewards. «≈» and «estimate» mark the values still guessed.',
         fr: 'Orion : dès qu’une vague est prête, le × de la mission utilise les vraies récompenses. « ≈ » et « estimée » marquent les valeurs encore supposées.',
         de: 'Orion: Sobald eine Welle bereit ist, nutzt das × der Mission die echten Belohnungen. «≈» und «Schätzung» markieren noch geschätzte Werte.',
-      }],
-    ],
-  },
-  {
-    version: '1.46.1',
-    date: '2026-12-25',
-    items: [
-      ['fix', {
-        it: 'Diagnostica: su Firefox cambiare pagina non lascia più errori finti, e una lettura fallita dice se eri offline.',
-        en: 'Diagnostics: on Firefox changing page no longer leaves false errors, and a failed read says whether you were offline.',
-        fr: 'Diagnostic : sur Firefox, changer de page ne laisse plus de fausses erreurs, et une lecture échouée indique si tu étais hors ligne.',
-        de: 'Diagnose: In Firefox hinterlässt ein Seitenwechsel keine falschen Fehler mehr, und ein gescheiterter Abruf zeigt, ob du offline warst.',
       }],
     ],
   },

@@ -94,9 +94,30 @@ export function noteOffers(offers: Offers, seen: readonly { key: string; name: s
 
 // ---------- the grade: how good an offer is among those seen ----------
 
-/** S the best tenth of the offers seen, A up to 30%, B up to 70%, C the rest (Nicola, 2026-12-21). */
-export const GRADES = ['S', 'A', 'B', 'C'] as const;
-export type Grade = (typeof GRADES)[number];
+/**
+ * The grades, worst first: `share` of the offers seen, the verdict's `tier` (its colour and word), `w` its width on the
+ * scales (not the share: 5% would not hold its letters). S+ the best 5% (Nicola, 2026-12-26: the best tenth held both
+ * common types with many waves, ×33, and the rare ones, ×52), S up to 10%, A up to 30%, B up to 70%, C the rest.
+ */
+export const GRADES = [
+  { g: 'C', tier: 'poor', share: 0.3, w: 28 },
+  { g: 'B', tier: 'fair', share: 0.4, w: 30 },
+  { g: 'A', tier: 'good', share: 0.2, w: 18 },
+  { g: 'S', tier: 'top', share: 0.05, w: 12 },
+  { g: 'S+', tier: 'best', share: 0.05, w: 12 },
+] as const;
+export type Grade = (typeof GRADES)[number]['g'];
+export const gradeTier = (g: Grade) => GRADES.find((x) => x.g === g)!.tier;
+/** Where an offer better than `beaten` of those seen (0 … 1) falls on a scale, in %. */
+export function gradeSpot(beaten: number): number {
+  let at = 0, left = beaten;
+  for (const { share, w } of GRADES) {
+    if (left <= share) return at + (Math.max(0, left) / share) * w;
+    left -= share;
+    at += w;
+  }
+  return 100;
+}
 /** Offers with a value needed before a grade means anything. */
 export const LEARN_GRADE = 100;
 
@@ -106,7 +127,7 @@ export interface GradeModel {
   /** The grade of an offer worth `x` MSU per lithium, with the share of the offers seen worth more; null while learning. */
   of(x: number): { grade: Grade; better: number } | null;
   /** The × from which each grade starts; null while learning. */
-  cuts: Record<'S' | 'A' | 'B', number> | null;
+  cuts: Record<Exclude<Grade, 'C'>, number> | null;
 }
 
 /**
@@ -120,11 +141,11 @@ export function gradeModel(offers: Offers, toNow: (at: number) => number = () =>
   const from = (share: number) => down[Math.max(0, Math.ceil(share * down.length) - 1)]!;
   return {
     n: xs.length,
-    cuts: xs.length < LEARN_GRADE ? null : { S: from(0.1), A: from(0.3), B: from(0.7) },
+    cuts: xs.length < LEARN_GRADE ? null : { 'S+': from(0.05), S: from(0.1), A: from(0.3), B: from(0.7) },
     of(x) {
       if (xs.length < LEARN_GRADE) return null;
       const better = xs.filter((y) => y > x).length / xs.length;
-      return { grade: better < 0.1 ? 'S' : better < 0.3 ? 'A' : better < 0.7 ? 'B' : 'C', better };
+      return { grade: better < 0.05 ? 'S+' : better < 0.1 ? 'S' : better < 0.3 ? 'A' : better < 0.7 ? 'B' : 'C', better };
     },
   };
 }

@@ -1425,7 +1425,7 @@
   "orion.rarityHint": "Etwa 1 Scanner-Angebot von {n} ist von diesem Typ.",
   "orion.rarityLearning": "Lernt aus deinen Scans: {n} von {of} Angeboten; bis dahin ergänzen Community-Daten.",
   "orion.rarityLearned": "Gelernt aus deinen letzten {n} Scanner-Angeboten.",
-  "orion.gradeHint": "Klasse {g}: bringt pro Lithium mindestens so viel wie {p} der letzten {n} Angebote im Scanner. S die besten 10 %, A bis 30 %, B bis 70 %, C der Rest.",
+  "orion.gradeHint": "Klasse {g}: bringt pro Lithium mindestens so viel wie {p} der letzten {n} Angebote im Scanner. S+ die besten 5 %, S bis 10 %, A bis 30 %, B bis 70 %, C der Rest.",
   "orion.gradeLearning": "Klasse lernt noch: {n} von {of} Angeboten im Scanner gesehen.",
   "orion.rarityFew": "Nur selten gesehen: die Schätzung ist unsicher.",
   "orion.rarityUnknown": "Seltenheit unbekannt",
@@ -1697,5 +1697,6 @@
   "orion.in.unread": "Öffne einmal die Übersicht: Future liest den aktiven Verstärker, und hier kannst du ihn mit den anderen vergleichen.",
   "orion.hc.howLab": "Kontrollzentrum",
   "orion.in.bonusItem": "Verstärker",
-  "orion.in.bonusRest": "Sonstiges"
+  "orion.in.bonusRest": "Sonstiges",
+  "orion.tier.best": "Spitze"
 }
