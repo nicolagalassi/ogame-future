@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.50.0',
+    date: '2026-12-26',
+    items: [
+      ['new', {
+        it: 'Orion: «Approfondimenti» confronta tutti i tipi di anomalia e la tua resa nel tempo. La finestrella sulla × spiega come nasce, con classe, potenziatore, ricerche e ondate.',
+        en: 'Orion: “Insights” compares every anomaly type and your yield over time. The small window on the × explains how it is made, with class, amplifier, research and waves.',
+        fr: 'Orion : « Analyses » compare tous les types d’anomalie et ton rendement au fil du temps. La petite fenêtre sur le × explique d’où il vient : classe, amplificateur, recherches et vagues.',
+        de: 'Orion: „Einblicke“ vergleicht alle Anomalietypen und deinen Ertrag im Lauf der Zeit. Das kleine Fenster am × erklärt, wie es entsteht: Klasse, Verstärker, Forschung und Wellen.',
+      }],
+    ],
+  },
+  {
     version: '1.49.1',
     date: '2026-12-26',
     items: [
@@ -138,24 +150,6 @@ export const NEWS: NewsEntry[] = [
         en: 'OStats: every system you open in the galaxy goes to your teams at once, never your own planets. If OStats was already connected, confirm once in Settings › Team.',
         fr: 'OStats : chaque système ouvert dans la galaxie part aussitôt vers tes équipes, jamais tes planètes. Si OStats était déjà connecté, confirme une fois dans Paramètres › Équipe.',
         de: 'OStats: Jedes System, das du in der Galaxie öffnest, geht sofort an deine Teams, nie deine Planeten. War OStats schon verbunden, bestätige einmal unter Einstellungen › Team.',
-      }],
-    ],
-  },
-  {
-    version: '1.44.2',
-    date: '2026-12-25',
-    items: [
-      ['better', {
-        it: 'Tabella spionaggio: l’invio di un rapporto a OStats o PTRE parte subito al clic, anche con centinaia di rapporti.',
-        en: 'Espionage table: sending a report to OStats or PTRE starts right on the click, even with hundreds of reports.',
-        fr: 'Tableau d’espionnage : l’envoi d’un rapport à OStats ou PTRE part dès le clic, même avec des centaines de rapports.',
-        de: 'Spionagetabelle: Ein Bericht geht sofort beim Klick an OStats oder PTRE, auch bei Hunderten von Berichten.',
-      }],
-      ['fix', {
-        it: 'Scheda giocatore, «Orari»: se OStats non risponde, un altro clic riprova.',
-        en: 'Player sheet, «Hours»: if OStats does not answer, another click tries again.',
-        fr: 'Fiche joueur, « Heures » : si OStats ne répond pas, un autre clic réessaie.',
-        de: 'Spielerkarte, „Stunden“: Antwortet OStats nicht, versucht es ein weiterer Klick erneut.',
       }],
     ],
   },

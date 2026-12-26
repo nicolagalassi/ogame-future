@@ -182,3 +182,10 @@ non ha più «MSU per h di missione» (Nicola, 2026-12-11); al suo posto «Rarit
 - `src/modules/orion/hover.ts`: i contenuti (offerta o missione, ×, lancio, rarità, litio, ondate da ritirare, stiva delle consegne). Ricevono cifre già calcolate, non le ricalcolano.
 - Restano frasi: interruttori, ordine, classifica, simulatori, valore non ancora stimato, briefing, ondata in corso.
 - Misura: `node scripts/bench.mjs windows <dir>`.
+
+## Approfondimenti e «Come nasce la ×» (1.50.0)
+
+- `src/modules/orion/insights.ts`: la finestra; `yieldParts` (`orion-yield.ts`) scompone la resa in modo, potenziatore e altri bonus.
+- Il potenziatore attivo si legge dalla barra oggetti della Panoramica per nome e percentuale (`orionAmplifiers`, `data/bonuses.ts`):
+  gli id non sono noti. **Da verificare** sull'oggetto vero: se il testo non dice «Orion», cosa e quanto, non si mostra separato.
+- Se i conti non tornano (classe cambiata dopo l'ultima lettura) la scomposizione non compare.

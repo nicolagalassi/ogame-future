@@ -14,6 +14,10 @@ describe('what the anomalies pay today', () => {
     expect(r.mults['Incontro alieno|pve']).toBe(13.1);
     expect(r.units.pvp).toHaveLength(2);
     expect(learnYields(r.mults, r.units, [card('Consegna: Metallo', 32.98, 5)], 3)).toBeNull();
+    // Confirmed later, the last point moves on; it does not pile up.
+    const again = learnYields(r.mults, r.units, [card('Consegna: Metallo', 32.98, 5)], 4_000_000)!;
+    const more = learnYields(again.mults, again.units, [card('Consegna: Metallo', 32.98, 5)], 9_000_000)!;
+    expect(more.units.pvp!.map((p) => p[0])).toEqual([1, 2, 9_000_000]);
   });
 
   it('an absurd figure already stored is put right, and a misread card teaches nothing', () => {

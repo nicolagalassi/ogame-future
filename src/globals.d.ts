@@ -5,8 +5,8 @@ declare function GM_listValues(): string[];
 declare function GM_deleteValue(key: string): void;
 declare const GM_info: { script: { version: string } } | undefined;
 
-// Images bundled as base64 (scripts/build.mjs, loader '.png': 'base64').
-declare module '*.png' {
+// Images bundled as base64 (scripts/build.mjs, loader '.webp': 'base64').
+declare module '*.webp' {
   const data: string;
   export default data;
 }

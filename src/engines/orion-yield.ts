@@ -54,7 +54,12 @@ export function learnYields(mults: Mults, units: Units, cards: readonly PureCard
       if (m) out[key] = m * u;
       else if (k / u <= MAX_M) out[key] = k;
     }
-    if (!before || !near(u, before, SAME)) all[mode] = [...(units[mode] ?? []), [now, u] as [number, number]].slice(-MAX_POINTS);
+    const pts = units[mode] ?? [];
+    const last = pts.at(-1);
+    const point: [number, number] = [now, u];
+    if (!last || !near(u, last[1], SAME)) all[mode] = [...pts, point].slice(-MAX_POINTS);
+    // Still the same an hour later: said again, or a claim made meanwhile under another class would pass for today's.
+    else if (now - last[0] > 3_600_000) all[mode] = [...(pts.length > 1 && near(pts.at(-2)![1], u, SAME) ? pts.slice(0, -1) : pts), point].slice(-MAX_POINTS);
   }
   const moved = Object.keys(out).some((k) => mults[k] === undefined || !near(out[k]!, mults[k]!, 1e-6));
   return moved || Object.keys(all).some((k) => all[k] !== units[k]) ? { mults: out, units: all } : null;
@@ -94,4 +99,31 @@ export function mergeUnits(a: Units, b: Units): Units {
     out[mode] = [...at.values()].sort((x, y) => x[0] - y[0]).slice(-MAX_POINTS);
   }
   return out;
+}
+
+// ---------- where a × comes from ----------
+
+/** MSU per lithium of a multiplier of 1, before class, bonuses and waves (docs/ORION-NOTES.md). */
+export const BASE_YIELD = 0.306;
+
+export interface YieldParts {
+  /** What the mode and the class multiply by: PvP 2, PvE 1; with the General 2 + 2(1 + b), 1 + 0.5(1 + b). */
+  modeX: number;
+  /** All the bonuses to the rewards together: they add up. */
+  bonus: number;
+  /** Of which the active Orion resource amplifier; 0 when none is known. */
+  item: number;
+}
+
+/**
+ * The account's part of a ×, taken from the unit read on the offers: what mode and class do not explain are bonuses.
+ * `boost`: the class booster of the lifeforms. Null when the figures do not add up (a class changed since they were read).
+ */
+export function yieldParts(u: number | undefined, mode: string, general: boolean, boost: number, item: number): YieldParts | null {
+  if (!u) return null;
+  const pvp = mode.trim().toLowerCase() === 'pvp';
+  const modeX = pvp ? 2 + (general ? 2 * (1 + boost) : 0) : 1 + (general ? 0.5 * (1 + boost) : 0);
+  const bonus = u / BASE_YIELD / modeX - 1;
+  if (bonus < -0.02 || bonus > 5) return null;
+  return { modeX, bonus: Math.max(0, bonus), item: item > 0 && item <= bonus + 0.02 ? item : 0 };
 }

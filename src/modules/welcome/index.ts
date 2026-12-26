@@ -11,7 +11,7 @@ import type { T } from '../../core/i18n';
 import { icon, type IconName } from '../../core/icons';
 import { CARD_CSS } from '../../core/tour';
 import { followViewport, ZOOMED_OUT } from '../../core/viewport';
-import logo from '../../assets/logo-mark.png';
+import logo from '../../assets/logo-mark.webp';
 import { tint } from '../../core/sheet';
 
 /** In the store shared by every universe: 'pending' from the first run until the player answers, then the time. */
@@ -112,7 +112,7 @@ export function showWelcome(d: WelcomeDeps): void {
 
   const head = el('div', 'head');
   const img = el('img', 'logo');
-  img.src = `data:image/png;base64,${logo}`;
+  img.src = `data:image/webp;base64,${logo}`;
   img.alt = '';
   const titles = el('div');
   const h = el('h3', '', t('welcome.title'));
