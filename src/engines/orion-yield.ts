@@ -113,17 +113,64 @@ export interface YieldParts {
   bonus: number;
   /** Of which the active Orion resource amplifier; 0 when none is known. */
   item: number;
+  /** Of which the control centre's buildings; 0 when not known. */
+  lab: number;
 }
 
 /**
  * The account's part of a ×, taken from the unit read on the offers: what mode and class do not explain are bonuses.
  * `boost`: the class booster of the lifeforms. Null when the figures do not add up (a class changed since they were read).
  */
-export function yieldParts(u: number | undefined, mode: string, general: boolean, boost: number, item: number): YieldParts | null {
+export function yieldParts(u: number | undefined, mode: string, general: boolean, boost: number, item: number, lab = 0): YieldParts | null {
   if (!u) return null;
-  const pvp = mode.trim().toLowerCase() === 'pvp';
-  const modeX = pvp ? 2 + (general ? 2 * (1 + boost) : 0) : 1 + (general ? 0.5 * (1 + boost) : 0);
+  const modeX = modeFactor(mode, general, boost);
   const bonus = u / BASE_YIELD / modeX - 1;
   if (bonus < -0.02 || bonus > 5) return null;
-  return { modeX, bonus: Math.max(0, bonus), item: item > 0 && item <= bonus + 0.02 ? item : 0 };
+  const amp = item > 0 && item <= bonus + 0.02 ? item : 0;
+  return { modeX, bonus: Math.max(0, bonus), item: amp, lab: lab > 0 && amp + lab <= bonus + 0.02 ? lab : 0 };
+}
+const modeFactor = (mode: string, general: boolean, boost: number) =>
+  mode.trim().toLowerCase() === 'pvp' ? 2 + (general ? 2 * (1 + boost) : 0) : 1 + (general ? 0.5 * (1 + boost) : 0);
+
+/** The control centre's buildings: metal, crystal and deuterium rewards; ships. */
+export const LAB_RES = [4003, 4004, 4006];
+export const LAB_SHIPS = [4001];
+/** +0.2% a level, every planet's added up (the game's own summary: 15 planets at level 15 make 45%). Null: levels not known. */
+export function labBonus(bodies: readonly { levels: Record<string, number> }[], ids: readonly number[]): number | null {
+  if (!bodies.some((b) => ids.some((id) => b.levels[id] !== undefined))) return null;
+  return bodies.reduce((sum, b) => sum + ids.reduce((s, id) => s + (b.levels[id] ?? 0), 0), 0) * 0.002 / ids.length;
+}
+
+/** The unit the bonuses read from the game make, mode by mode. */
+export const expectedUnits = (general: boolean, boost: number, bonus: number): Record<string, number> =>
+  Object.fromEntries(['pve', 'pvp'].map((mode) => [mode, BASE_YIELD * modeFactor(mode, general, boost) * (1 + bonus)]));
+
+/**
+ * How recent the sum of the bonuses is: as its oldest reading (one left behind makes the whole sum old), or as the
+ * last amplifier that ended since.
+ */
+export const knownSince = (readAt: readonly number[], ends: readonly (number | null)[], now: number): number =>
+  Math.max(Math.min(...readAt), ...ends.map((e) => (e && e <= now ? e : 0)));
+
+/**
+ * The bonuses were read at `changedAt` and nothing was seen since: the unit they make stands in until an offer or a claim
+ * says otherwise (an observation always wins over the sum). Null when there is nothing to change.
+ */
+export function followBonuses(mults: Mults, units: Units, story: Units, expected: Record<string, number>, changedAt: number): { mults: Mults; units: Units } | null {
+  const out = { ...mults };
+  const all: Units = { ...units };
+  let moved = false;
+  for (const [mode, u] of Object.entries(expected)) {
+    const last = story[mode]?.at(-1);
+    if (last && (last[0] >= changedAt || near(last[1], u, 0.005))) continue;
+    moved = true;
+    all[mode] = [...(units[mode] ?? []), [changedAt, u] as [number, number]].slice(-MAX_POINTS);
+    for (const key of Object.keys(out)) {
+      if (modeOfKey(key) !== mode) continue;
+      const m = typeM(nameOfKey(key));
+      if (m) out[key] = m * u;
+      else if (last) out[key] = (out[key]! * u) / last[1];
+    }
+  }
+  return moved ? { mults: out, units: all } : null;
 }

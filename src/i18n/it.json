@@ -1679,7 +1679,6 @@
   "orion.in.base": "Base",
   "orion.in.typeNote": "fisso per ogni tipo",
   "orion.in.bonus": "Bonus",
-  "orion.in.bonusSplit": "{item} potenziatore, {rest} ricerche e altro",
   "orion.in.waves": "Ondate",
   "orion.in.grades": "Da dove parte ogni classe",
   "orion.in.gradesLearning": "Le classi arrivano dopo 100 offerte viste: ora sono {n}.",
@@ -1695,5 +1694,8 @@
   "orion.in.never": "mai vista",
   "orion.in.note": "× = MSU per litio; livello e stelle non la cambiano. Riscatti: la resa vera di quel tipo, ai bonus di oggi, e quante volte. Il potenziatore risorse non tocca le navi.",
   "orion.in.active": "{v} (attivo)",
-  "orion.in.unread": "Apri la Panoramica una volta: Future legge il potenziatore attivo e qui puoi confrontarlo con gli altri."
+  "orion.in.unread": "Apri la Panoramica una volta: Future legge il potenziatore attivo e qui puoi confrontarlo con gli altri.",
+  "orion.hc.howLab": "Centro controllo",
+  "orion.in.bonusItem": "potenziatore",
+  "orion.in.bonusRest": "altro"
 }

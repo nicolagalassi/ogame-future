@@ -84,7 +84,7 @@ export interface ValueFacts {
   grade: { grade: string; better: number; n: number } | null;
   max: { x: number; name: string; waves: number; share: number; from: string } | null;
   /** How the × is made: the type's multiplier, the mode with the class, the bonuses, the waves. */
-  how?: { m: number; mode: string; general: boolean; modeX: number; bonus: number; item: number; waves: number } | null;
+  how?: { m: number; mode: string; general: boolean; modeX: number; bonus: number; item: number; lab: number; waves: number } | null;
 }
 
 export interface HoverKit {
@@ -212,7 +212,8 @@ export function hoverCards(o: HoverKit) {
           line(t('orion.hc.howType'), `×${ratio(BASE_YIELD * w.m)}`, `${w.m} × ${BASE_YIELD.toLocaleString(o.locale)}`),
           line(w.general ? t('orion.hc.howGeneral', { mode: w.mode }) : w.mode, `×${ratio(w.modeX)}`),
           w.item ? line(t('orion.hc.howItem'), plus(w.item)) : null,
-          w.bonus - w.item > 0.004 ? line(t(w.item ? 'orion.hc.howRest' : 'orion.hc.howAll'), plus(w.bonus - w.item)) : null,
+          w.lab ? line(t('orion.hc.howLab'), plus(w.lab)) : null,
+          w.bonus - w.item - w.lab > 0.01 ? line(t(w.item || w.lab ? 'orion.hc.howRest' : 'orion.hc.howAll'), plus(w.bonus - w.item - w.lab)) : null,
           w.waves > 1 ? line(t('orion.wavesK', { n: w.waves }), plus(waveBonus(w.waves) - 1)) : null,
         ));
       }

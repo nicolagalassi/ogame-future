@@ -629,6 +629,11 @@ describe('expedition bonuses', () => {
     // An answer without the expedition section is broken, not "no bonus" (seen on s269-it, 2026-11-10).
     expect(parseSpeciesBonuses({}, 1)).toBeNull();
     expect(parseSpeciesBonuses({ data: {} }, 1)).toBeNull();
+    // The other sections are there: no planet has expedition technologies on, the bonus is 0 (seen on s284-it, 2026-12-26).
+    const none = parseSpeciesBonuses({ data: { ships: { 202: { totalBonus: { cargo: 0.07 } } }, characterclasses: { 602: { totalBonus: { characterClass: 0 } } } } }, 1)!;
+    expect(none.expedition).toBe(0);
+    expect(none.classBooster!['2']).toBe(0);
+    expect(none.ships!['202']!.cargo).toBe(0.07);
     document.body.innerHTML = `<div id="buffBar"><div data-uuid=""></div><div data-uuid="b0f6477d68c9683170cb8d32be2df1177669c5a0"></div><div data-uuid="615beac7f493e7724db5f6ef4f182e3be8d9545c"></div></div>`;
     const items = readActiveItems(document, 5)!;
     expect(items.uuids).toHaveLength(2);

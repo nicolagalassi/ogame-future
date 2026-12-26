@@ -1679,7 +1679,6 @@
   "orion.in.base": "Base",
   "orion.in.typeNote": "fixed for each type",
   "orion.in.bonus": "Bonuses",
-  "orion.in.bonusSplit": "{item} amplifier, {rest} research and more",
   "orion.in.waves": "Waves",
   "orion.in.grades": "Where each grade starts",
   "orion.in.gradesLearning": "Grades come after 100 offers seen: {n} so far.",
@@ -1695,5 +1694,8 @@
   "orion.in.never": "never seen",
   "orion.in.note": "× = MSU per lithium; level and stars do not change it. Claims: that type’s real yield, at today’s bonuses, and how many times. The resource amplifier does not reach ships.",
   "orion.in.active": "{v} (active)",
-  "orion.in.unread": "Open the Overview once: Future reads the active amplifier, and here you can compare it with the others."
+  "orion.in.unread": "Open the Overview once: Future reads the active amplifier, and here you can compare it with the others.",
+  "orion.hc.howLab": "Control centre",
+  "orion.in.bonusItem": "amplifier",
+  "orion.in.bonusRest": "other"
 }
