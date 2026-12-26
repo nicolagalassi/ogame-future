@@ -12,6 +12,7 @@
  */
 import { dayStart, JOURNAL_KEY, type Journal } from './expeditions';
 import { HISTORY_KEY, HISTORY_MAX, type History, type HistoryDay } from './history';
+import { mergeUnits, UNITS_KEY, type Units } from './orion-yield';
 import { mergeOffers, OFFERS_KEY, type Offers } from '../data/orion-rarity';
 import { ARCHIVE_KEY, IGNORED_KEY, LEDGER_KEY, loadArchive, MULT_KEY, type Archive, type Collection, type Entry, type Fuel, type Ignored, type Ledger, type Mults } from './orion';
 
@@ -164,6 +165,7 @@ export const MERGERS: Record<string, Merger> = {
   [ARCHIVE_KEY]: both(isArchive, (m, t) => mergeArchive(loadArchive(m), loadArchive(t))),
   [LEDGER_KEY]: both((v): v is Ledger => isMap(v), mergeLedger),
   [MULT_KEY]: both((v): v is Mults => isMap(v), (m, t) => ({ ...t, ...m })),
+  [UNITS_KEY]: both((v): v is Units => isMap(v), mergeUnits),
   [IGNORED_KEY]: both((v): v is Ignored => isMap(v), (m, t) => ({ ...t, ...m })),
   // Scanner offers learned for the rarity: each once, so a device's copy never counts them twice.
   [OFFERS_KEY]: both((v): v is Offers => isMap(v), mergeOffers),

@@ -855,17 +855,6 @@ export type Mults = Record<string, number>;
 export const waveBonus = (waves: number): number => 1 + (Math.max(1, waves) - 1) / 51;
 export const multKey = (name: string, mode: string): string => `${name.trim()}|${mode.trim().toLowerCase()}`;
 
-/** Learns k from a card whose rewards are only resources (and lithium); true when it changed. */
-export function learnMult(mults: Mults, name: string, mode: string, cost: number, waves: number, r: Rewards): boolean {
-  const value = msu(r);
-  if (!name || !cost || !waves || !value || r.other.length) return false;
-  const k = value / (cost * waveBonus(waves));
-  const key = multKey(name, mode);
-  if (mults[key] !== undefined && Math.abs(mults[key]! - k) / k < 1e-6) return false;
-  mults[key] = k;
-  return true;
-}
-
 /** The most waves an anomaly has: its wave bonus is then at its highest (+17.6%). */
 export const MAX_WAVES = 10;
 
@@ -901,20 +890,21 @@ export function budgetOf(k: number | undefined, cost: number, waves: number, r: 
  * one lucky claim does not move it (Nicola, 2026-12-22). It values the cards no budget can, those that give only
  * ships (the hunting squadrons: light fighters in a random number; Nicola, 2026-12-21), and from TRUST_CLAIMS on
  * it is the type's value, before what the scanner's offers promise: the Missione Caos pays about twice its offer.
+ * `toNow` carries each claim to what it would pay today (engines/orion-yield.ts).
  */
-export function paidRates(archive: Archive, now: number): Record<string, { k: number; n: number }> {
+export function paidRates(archive: Archive, now: number, toNow: (mode: string, at: number) => number = () => 1): Record<string, { k: number; n: number }> {
   const ks: Record<string, number[]> = {};
   // The claims joined to their reward reports, as the journal counts them: the ships are in the reports (issue 384).
   for (const ev of orionEvents(archive, new Set(), now)) {
     const e = archive.entries[ev.entry];
     if (ev.kind !== 'collect' || !e?.name || !ev.c.ships || !ev.c.cost) continue;
-    (ks[multKey(e.name, e.mode)] ??= []).push((msu(ev.c) + unitsMsu(ev.c.ships)) / (ev.c.cost * waveBonus(e.waves)));
+    (ks[multKey(e.name, e.mode)] ??= []).push(((msu(ev.c) + unitsMsu(ev.c.ships)) / (ev.c.cost * waveBonus(e.waves))) * toNow(e.mode, ev.c.at));
   }
   return Object.fromEntries(Object.entries(ks).map(([key, x]) => [key, { k: median(x), n: x.length }]));
 }
 
 /** The middle value; of an even count, the mean of the middle two. */
-const median = (xs: number[]): number => {
+export const median = (xs: number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
   const mid = s.length >> 1;
   return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;

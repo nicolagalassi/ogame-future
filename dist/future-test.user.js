@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.49.0
+// @version      1.49.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2295,8 +2295,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     [9, ["Mercante specializzato"]],
     [4, ["Nave madre aliena"]]
   ];
+  var TYPE_M = [12, 13, 13, 18, 13, 14, 15, 13, 13, 13, 13, 11, 13, 18, 0, 0, 0, 25, 20, 13, 13, 20, 20, 0];
   var key = (name) => name.replace(/\s+/g, " ").trim().toLowerCase();
   var ID = new Map(TYPES.flatMap(([, names], i) => names.map((n) => [key(n), String(i)])));
+  var typeM = (name) => TYPE_M[Number(ID.get(key(name)) ?? -1)] || void 0;
   var RARITY_TIERS = ["common", "uncommon", "rare", "veryRare"];
   var pipsOf = (tier) => RARITY_TIERS.indexOf(tier) + 1;
   var OFFERS_KEY = "orion.offers";
@@ -2308,8 +2310,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return windowed({ ...offers, ...Object.fromEntries(add.map((o) => [o.key, o.x === void 0 ? [o.name, now] : [o.name, now, o.x]])) });
   }
   var LEARN_GRADE = 100;
-  function gradeModel(offers) {
-    const xs = Object.values(offers).flatMap((o) => typeof o[2] === "number" && o[2] > 0 ? [o[2]] : []);
+  function gradeModel(offers, toNow = () => 1) {
+    const xs = Object.values(offers).flatMap((o) => typeof o[2] === "number" && o[2] > 0 ? [o[2] * toNow(o[1])] : []);
     return {
       n: xs.length,
       of(x) {
@@ -2801,15 +2803,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var MULT_KEY = "orion.mult";
   var waveBonus = (waves) => 1 + (Math.max(1, waves) - 1) / 51;
   var multKey = (name, mode) => `${name.trim()}|${mode.trim().toLowerCase()}`;
-  function learnMult(mults, name, mode, cost, waves, r) {
-    const value = msu(r);
-    if (!name || !cost || !waves || !value || r.other.length) return false;
-    const k = value / (cost * waveBonus(waves));
-    const key2 = multKey(name, mode);
-    if (mults[key2] !== void 0 && Math.abs(mults[key2] - k) / k < 1e-6) return false;
-    mults[key2] = k;
-    return true;
-  }
   var MAX_WAVES = 10;
   function maxRatio(mults) {
     let best = null;
@@ -2824,13 +2817,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const budget = k * cost * waveBonus(waves);
     return { budget, extra: Math.max(0, budget - msu(r)) };
   }
-  function paidRates(archive, now) {
+  function paidRates(archive, now, toNow = () => 1) {
     var _a;
     const ks = {};
     for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
       const e = archive.entries[ev.entry];
       if (ev.kind !== "collect" || !e?.name || !ev.c.ships || !ev.c.cost) continue;
-      (ks[_a = multKey(e.name, e.mode)] ?? (ks[_a] = [])).push((msu(ev.c) + unitsMsu(ev.c.ships)) / (ev.c.cost * waveBonus(e.waves)));
+      (ks[_a = multKey(e.name, e.mode)] ?? (ks[_a] = [])).push((msu(ev.c) + unitsMsu(ev.c.ships)) / (ev.c.cost * waveBonus(e.waves)) * toNow(e.mode, ev.c.at));
     }
     return Object.fromEntries(Object.entries(ks).map(([key2, x]) => [key2, { k: median(x), n: x.length }]));
   }
@@ -2940,6 +2933,79 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return t;
   }
 
+  // src/engines/orion-yield.ts
+  var UNITS_KEY = "orion.units";
+  var MAX_POINTS = 400;
+  var MAX_M = 40;
+  var SAME = 1e-3;
+  var modeOfKey = (key2) => key2.slice(key2.lastIndexOf("|") + 1);
+  var nameOfKey = (key2) => key2.slice(0, key2.lastIndexOf("|"));
+  var near = (a, b, by) => Math.abs(a / b - 1) <= by;
+  function learnYields(mults, units3, cards, now) {
+    const seen3 = {};
+    for (const c of cards) {
+      const value = msu(c.rewards);
+      const mode = c.mode.trim().toLowerCase();
+      if (!c.name || !c.cost || !c.waves || !value || c.rewards.other.length) continue;
+      (seen3[mode] ?? (seen3[mode] = [])).push([multKey(c.name, mode), value / (c.cost * waveBonus(c.waves))]);
+    }
+    const out = { ...mults };
+    const all2 = { ...units3 };
+    for (const [mode, ks] of Object.entries(seen3)) {
+      const before = units3[mode]?.at(-1)?.[1];
+      const mOf = (key2) => typeM(nameOfKey(key2)) ?? (before && mults[key2] ? mults[key2] / before : void 0);
+      const us = ks.flatMap(([key2, k]) => {
+        const m = mOf(key2);
+        return m ? [k / m] : [];
+      });
+      const u = us.length ? median(us) : before ?? ks[0][1] / 13;
+      for (const key2 of Object.keys(out)) {
+        if (modeOfKey(key2) !== mode) continue;
+        const m = mOf(key2);
+        if (m) out[key2] = m * u;
+      }
+      for (const [key2, k] of ks) {
+        const m = mOf(key2);
+        if (m) out[key2] = m * u;
+        else if (k / u <= MAX_M) out[key2] = k;
+      }
+      if (!before || !near(u, before, SAME)) all2[mode] = [...units3[mode] ?? [], [now, u]].slice(-MAX_POINTS);
+    }
+    const moved = Object.keys(out).some((k) => mults[k] === void 0 || !near(out[k], mults[k], 1e-6));
+    return moved || Object.keys(all2).some((k) => all2[k] !== units3[k]) ? { mults: out, units: all2 } : null;
+  }
+  function unitStory(units3, archive, now) {
+    var _a;
+    const out = Object.fromEntries(Object.entries(units3).map(([k, v]) => [k, [...v]]));
+    for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
+      const e = archive.entries[ev.entry];
+      if (ev.kind !== "collect" || !e || !ev.c.cost || ev.c.other.length || Object.keys(ev.c.ships ?? {}).length) continue;
+      const m = typeM(e.name);
+      const value = msu(ev.c);
+      if (m && value) (out[_a = e.mode.trim().toLowerCase()] ?? (out[_a] = [])).push([ev.c.at, value / (ev.c.cost * waveBonus(e.waves)) / m]);
+    }
+    for (const v of Object.values(out)) v.sort((a, b) => a[0] - b[0]);
+    return out;
+  }
+  function toToday(story, mode, at) {
+    const pts = story[mode.trim().toLowerCase()];
+    if (!pts?.length) return 1;
+    let then = pts[0];
+    for (const p of pts) {
+      if (p[0] > at) break;
+      then = p;
+    }
+    return pts.at(-1)[1] / then[1];
+  }
+  function mergeUnits(a, b) {
+    const out = {};
+    for (const mode of /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const at = new Map([...b[mode] ?? [], ...a[mode] ?? []].map((p) => [p[0], p]));
+      out[mode] = [...at.values()].sort((x, y) => x[0] - y[0]).slice(-MAX_POINTS);
+    }
+    return out;
+  }
+
   // src/engines/merge.ts
   var isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   var isTime = (v) => typeof v === "number" && Number.isFinite(v);
@@ -3044,6 +3110,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     [ARCHIVE_KEY]: both(isArchive, (m, t) => mergeArchive(loadArchive(m), loadArchive(t))),
     [LEDGER_KEY]: both((v) => isMap(v), mergeLedger),
     [MULT_KEY]: both((v) => isMap(v), (m, t) => ({ ...t, ...m })),
+    [UNITS_KEY]: both((v) => isMap(v), mergeUnits),
     [IGNORED_KEY]: both((v) => isMap(v), (m, t) => ({ ...t, ...m })),
     // Scanner offers learned for the rarity: each once, so a device's copy never counts them twice.
     [OFFERS_KEY]: both((v) => isMap(v), mergeOffers)
@@ -4190,6 +4257,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.49.1",
+      date: "2026-12-26",
+      items: [
+        ["fix", {
+          it: "Orion: se un bonus cambia le ricompense, la × stimata, le classi S–C e il massimo possibile si adeguano subito alla resa di oggi. Le rese assurde salvate per sbaglio si correggono da sole.",
+          en: "Orion: when a bonus changes the rewards, the estimated ×, the S–C grades and the highest possible follow today’s yield at once. Absurd yields saved by mistake put themselves right.",
+          fr: "Orion : quand un bonus change les récompenses, le × estimé, les classes S–C et le maximum possible suivent aussitôt le rendement du jour. Les rendements absurdes enregistrés par erreur se corrigent seuls.",
+          de: "Orion: Ändert ein Bonus die Belohnungen, richten sich das geschätzte ×, die Klassen S–C und das mögliche Maximum sofort nach dem heutigen Ertrag. Versehentlich gespeicherte absurde Erträge korrigieren sich selbst."
+        }]
+      ]
+    },
+    {
       version: "1.49.0",
       date: "2026-12-26",
       items: [
@@ -4318,18 +4397,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Player sheet, «Hours»: if OStats does not answer, another click tries again.",
           fr: "Fiche joueur, « Heures » : si OStats ne répond pas, un autre clic réessaie.",
           de: "Spielerkarte, „Stunden“: Antwortet OStats nicht, versucht es ein weiterer Klick erneut."
-        }]
-      ]
-    },
-    {
-      version: "1.44.1",
-      date: "2026-12-24",
-      items: [
-        ["better", {
-          it: "Future parla come il gioco: pianeti e lune, ovunque. Nella pagina flotta il tasto dice «Salta pianeta» o «Salta luna», secondo dove sei.",
-          en: "Future speaks like the game: planets and moons, everywhere. On the fleet page the button says «Skip planet» or «Skip moon», depending on where you are.",
-          fr: "Future parle comme le jeu : planètes et lunes, partout. Sur la page flotte, le bouton dit « Sauter planète » ou « Sauter lune », selon où tu es.",
-          de: "Future spricht wie das Spiel: überall Planeten und Monde."
         }]
       ]
     }
@@ -9298,7 +9365,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
 
   // src/engines/reset.ts
   var RESET_SETTINGS = [...CARRY_COPY, MARKS_VIEW, SETTINGS_KEY, PROFILES_KEY, "dash.scrapStore", "ptre.teamKey", "ptre.auto"];
-  var RESET_STATS = [JOURNAL_KEY, HISTORY_KEY, ARCHIVE_KEY, MULT_KEY];
+  var RESET_STATS = [JOURNAL_KEY, HISTORY_KEY, ARCHIVE_KEY, MULT_KEY, UNITS_KEY];
   function resetKeys(held2, namespace, kind) {
     const names = new Set((kind === "settings" ? RESET_SETTINGS : RESET_STATS).map((k) => `${namespace}:${k}`));
     return held2.filter((k) => names.has(k));
@@ -15948,10 +16015,10 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
         store.set(SPY_BOARD_KEY, b);
         deleteReportInGame(doc, e.id);
         expanded.delete(e.id);
-        const near = rows[index + 1] ?? rows[index - 1];
+        const near2 = rows[index + 1] ?? rows[index - 1];
         mountSpyPanel(o);
         const panel3 = doc.getElementById(SPY_PANEL_ID);
-        (panel3?.querySelector(near ? `[data-focus="del-${near.entry.id}"]` : '[data-focus="title"]') ?? panel3?.querySelector('[data-focus="title"]'))?.focus();
+        (panel3?.querySelector(near2 ? `[data-focus="del-${near2.entry.id}"]` : '[data-focus="title"]') ?? panel3?.querySelector('[data-focus="title"]'))?.focus();
       }));
       acts.lastElementChild.setAttribute("data-focus", `del-${e.id}`);
       const n = el4("div", "fut-sp-c fut-sp-n", String(index + 1));
@@ -24771,8 +24838,8 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
     const groups = ctx.bodies.map((body) => ({ body, items: activeItems(o.queues?.bodies[String(body.id)], o.now).sort((a, b) => a.end - b.end) })).filter((g) => g.items.length).sort((a, b) => a.items[0].end - b.items[0].end);
     if (groups.length) {
       const hoursLeft = (i) => (i.end - o.now) / 36e5;
-      const near = groups.flatMap((g) => g.items.map(hoursLeft)).filter((v) => v <= 48);
-      const span = near.length ? Math.max(12, Math.ceil(Math.max(...near) / 12) * 12) : 48;
+      const near2 = groups.flatMap((g) => g.items.map(hoursLeft)).filter((v) => v <= 48);
+      const span = near2.length ? Math.max(12, Math.ceil(Math.max(...near2) / 12) * 12) : 48;
       const qs = section2(left, t("dash.queuesTitle"), o.bell ? t("dash.queuesHint") : void 0);
       qs.classList.add("queues");
       qs.querySelector("h3")?.append(h2("small", "q-scale", t("dash.queuesScale", { h: span })));
@@ -29485,14 +29552,16 @@ ${c.x.title}`;
     let board = [];
     const renderKind = (kind, l, records2) => {
       const perHour = l?.perHour ?? 0;
-      const mults = { ...store.get(MULT_KEY, {}) };
-      let learned = false;
-      if (kind.scanner) for (const c of Array.from(doc.querySelectorAll(kind.card))) {
-        const x = readScanCard(c);
-        if (learnMult(mults, x.name, x.mode, x.cost, x.waves, x.rewards)) learned = true;
+      let mults = store.get(MULT_KEY, {});
+      let units3 = store.get(UNITS_KEY, {});
+      const learned = kind.scanner ? learnYields(mults, units3, Array.from(doc.querySelectorAll(kind.card), (c) => readScanCard(c)), Date.now()) : null;
+      if (learned) {
+        ({ mults, units: units3 } = learned);
+        store.set(MULT_KEY, mults);
+        store.set(UNITS_KEY, units3);
       }
-      if (learned) store.set(MULT_KEY, mults);
-      const rates = paidRates(loadArch(), Date.now());
+      const story = unitStory(units3, loadArch(), Date.now());
+      const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
       const claimed = kind.scanner ? {} : claimedValues(loadArch(), Date.now());
       const best = maxRatio(trustedMults(mults, rates));
       const bestReal = best ? rates[multKey(best.name, best.mode)] : void 0;
@@ -29534,7 +29603,7 @@ ${c.x.title}`;
           }
         }
         rarity ?? (rarity = rarityModel(offers));
-        grades ?? (grades = gradeModel(offers));
+        grades ?? (grades = gradeModel(offers, (at) => toToday(story, story.pvp?.length ? "pvp" : "pve", at)));
         const by = sortBy();
         const rar = rarity.of(data.name);
         const metric = rankMetric(by, p, whole.rewards, rar?.oneIn ?? null, s?.hours ?? 0);
@@ -29802,7 +29871,8 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
       const read = all2.filter((m) => !ignored[m.coords]);
       const off = all2.length - read.length;
       if (!read.length) return null;
-      const rates = paidRates(loadArch(), Date.now());
+      const story = unitStory(store.get(UNITS_KEY, {}), loadArch(), Date.now());
+      const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
       const mults = store.get(MULT_KEY, {});
       const shipOf = matcher(store, locale, t);
       const claimed = claimedValues(loadArch(), Date.now());

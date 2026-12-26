@@ -42,6 +42,23 @@ Altre 5 anomalie (PvE e PvP, livelli 296–379) danno lo stesso `m` con la formu
   livelli dell'universo il rapporto parte altissimo e poi scende (**community**).
 - **Bonus ondate**: (W + 50) / 51, da +0% con 1 ondata a +17,6% con 10 (verificato).
 
+## La formula completa (dai 140 riscatti di Nicola, 2026-12-26)
+
+```
+MSU per litio = 0,306 × m × bonus ondate × modo × (1 + R)
+modo: PvP 2, PvE 1; col Generale PvP 2 + 2 × (1 + b), PvE 1 + 0,5 × (1 + b)
+```
+
+- `m` è un numero intero: 11 Spedizione di valore · 12 Incontro alieno piccolo · 13 Risorse, Consegne, Incontro alieno medio,
+  Salvataggio, Nebulosa · 14 Incontro pirata medio · 15 Soccorso · 18 Incontro alieno, Difendere · 20 Covo dei pirati, Nave
+  ammiraglia, Mercante · 25 Missione Caos.
+- `b` è il potenziamento della classe dalle forme di vita (`classBooster[2]`): 0,2814 ricavato dai riscatti, 0,28143 letto dal gioco.
+- `R` somma i bonus alle ricompense: 0,45 fino al 23 dicembre, 0,80 dal 24 con il Potenziatore risorse Orion +35%: si somma,
+  non moltiplica. Il giorno senza Generale (3 dicembre) dà modo = 2 esatto con R = 0,45. Da dove venga lo 0,45 è da verificare.
+- **Navi**: 0,75 × la parte di budget che non è in risorse; il Potenziatore risorse non le tocca.
+- Le schede includono già i bonus del momento, e un bonus preso a missione in corso vale al riscatto (2 casi, 30 novembre).
+- `src/engines/orion-yield.ts`: `u = k / m` per modalità, con la sua storia (`orion.units`); ogni resa vecchia è riportata a oggi.
+
 ## Casualità
 
 - **Combattimento**: secondo la community al riscatto si prende il 100% oppure il 37,5% delle ricompense ("low roll").

@@ -45,9 +45,18 @@ const TYPES: readonly [count: number, names: readonly string[]][] = [
   [4, ['Nave madre aliena']],
 ];
 
+/**
+ * Each type's reward multiplier, by its place in TYPES: read on an account's offers and claims (2026-12-26), whole numbers once the
+ * account's own bonuses are taken away. 0: not seen paid in resources yet.
+ */
+const TYPE_M: readonly number[] = [12, 13, 13, 18, 13, 14, 15, 13, 13, 13, 13, 11, 13, 18, 0, 0, 0, 25, 20, 13, 13, 20, 20, 0];
+
 const key = (name: string) => name.replace(/\s+/g, ' ').trim().toLowerCase();
 /** A type's names (any language) → its row in TYPES. */
 const ID = new Map(TYPES.flatMap(([, names], i) => names.map((n) => [key(n), String(i)] as const)));
+
+/** A type's reward multiplier, by its name in a language known; undefined when not known. */
+export const typeM = (name: string): number | undefined => TYPE_M[Number(ID.get(key(name)) ?? -1)] || undefined;
 
 /** Four levels, shown as pips on the cards instead of the bare odds (Nicola, 2026-12-11). */
 export const RARITY_TIERS = ['common', 'uncommon', 'rare', 'veryRare'] as const;
@@ -95,10 +104,13 @@ export interface GradeModel {
   of(x: number): { grade: Grade; better: number } | null;
 }
 
-/** How an offer's MSU per lithium ranks among the latest offers seen on the scanner. */
-export function gradeModel(offers: Offers): GradeModel {
+/**
+ * How an offer's MSU per lithium ranks among the latest offers seen on the scanner, each carried to what it would
+ * pay today (`toNow`): else after a bonus every new offer beats the old ones.
+ */
+export function gradeModel(offers: Offers, toNow: (at: number) => number = () => 1): GradeModel {
   // Not a 0: a card with ships only noted before its value could be estimated (1.29.0).
-  const xs = Object.values(offers).flatMap((o) => (typeof o[2] === 'number' && o[2] > 0 ? [o[2]] : []));
+  const xs = Object.values(offers).flatMap((o) => (typeof o[2] === 'number' && o[2] > 0 ? [o[2] * toNow(o[1])] : []));
   return {
     n: xs.length,
     of(x) {

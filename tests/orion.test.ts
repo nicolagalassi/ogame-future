@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   fleetCapacity, shipsFor,
-  budgetOf, iasProduction, learnMult, maxRatio, MAX_WAVES, paidRates, trustedMults, waveBonus, type Mults,
+  budgetOf, iasProduction, maxRatio, MAX_WAVES, paidRates, trustedMults, waveBonus, type Mults,
   balance, collectedOnly, emptyArchive, importLegacy, launchPlan, noRewards, noteBattle, noteFuel, orionEvents, orionTotals, otherSummary, poolAt, profit, projectMission, scansPossible, fromWaves, settle, shipMatcher, syncArchive, syncLedger, dueList,
   type Archive, type LedgerRecord, type Lithium, type PendingMap, type Rewards,
 } from '../src/engines/orion';
+import { learnYields } from '../src/engines/orion-yield';
 import { durationHours, parseGameDate, readCollectDialog, readMissionCard, readScanCard, readWaveFleet } from '../src/data/orion';
 import { prefillLink, waveSimPrefill } from '../src/engines/sim-links';
 
@@ -167,14 +168,13 @@ describe('orion archive', () => {
 
 describe('orion reward model (s808, General)', () => {
   it('learns k per type and mode: the same at every level, stars and waves', () => {
-    const m: Mults = {};
     // Incontro alieno medio PvP: level 390 · 2 waves · 2 stars, and level 342 · 1 wave · 1 star.
-    expect(learnMult(m, 'Incontro alieno medio', 'PvP', 484_794, 2, rw({ metal: 1_966_324, crystal: 865_182, deuterium: 1_533_732 }))).toBe(true);
+    const m = learnYields({}, {}, [{ name: 'Incontro alieno medio', mode: 'PvP', cost: 484_794, waves: 2, rewards: rw({ metal: 1_966_324, crystal: 865_182, deuterium: 1_533_732 }) }], 1)!.mults;
     const k = m['Incontro alieno medio|pvp']!;
     expect(1_691_159 / (106_282 * waveBonus(1))).toBeCloseTo(k, 1);
     expect(k).toBeCloseTo(0.306 * 13 * 4, 1);
     // Not from a card with other rewards.
-    expect(learnMult(m, 'Incontro alieno piccolo', 'PvP', 258_246, 3, rw({ metal: 1_313_955, deuterium: 437_985, other: ['Navi casuali 32'] }))).toBe(false);
+    expect(learnYields({}, {}, [{ name: 'Incontro alieno piccolo', mode: 'PvP', cost: 258_246, waves: 3, rewards: rw({ metal: 1_313_955, deuterium: 437_985, other: ['Navi casuali 32'] }) }], 1)).toBeNull();
     // Its budget at k = 0.306 × 12 × 4: the resources take 2/3, the rest went to the 32 ships.
     const b = budgetOf(0.306 * 12 * 4, 258_246, 3, rw({ metal: 1_313_955, deuterium: 437_985 }))!;
     expect(b.budget).toBeCloseTo(3_941_867, 0);
