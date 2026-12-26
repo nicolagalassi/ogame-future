@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gradeModel, LEARN_GRADE, typeM, type Offers } from '../src/data/orion-rarity';
-import { emptyArchive, paidRates, waveBonus, type Mults } from '../src/engines/orion';
+import { emptyArchive, paidRates, waveBonus, type Mults, noRewards, realValue, restValue, SHIP_RATE } from '../src/engines/orion';
 import { BASE_YIELD, expectedUnits, followBonuses, knownSince, LAB_RES, labBonus, yieldParts, learnYields, mergeUnits, toToday, unitStory, type PureCard, type Units } from '../src/engines/orion-yield';
 
 const rw = (metal: number, other: string[] = []) => ({ metal, crystal: 0, deuterium: 0, lithium: 0, other });
@@ -56,6 +56,26 @@ describe('what the anomalies pay today', () => {
     expect(toToday({}, 'PvP', 5)).toBe(1);
     expect(typeM('Missione Caos')).toBe(25);
     expect(typeM('Squadrone di caccia')).toBeUndefined();
+  });
+});
+
+describe('a mission half done, resources and ships (a real «Missione Caos», 26 December 2026)', () => {
+  const possible = { ...noRewards(), metal: 706_966_700, crystal: 311_065_345, deuterium: 80_122_890, other: ['5.520 – 53.934'] };
+  const cost = 43_639_920;
+  const budget = 25 * 2.2032 * waveBonus(10) * cost;
+  // +35% on the resources only: 0.75 × 1.45 / 1.8.
+  const rate = (SHIP_RATE * 1.45) / 1.8;
+  const two = { msu: 565_000_000, cost: 8_727_984, res: 565_000_000 };
+  const x = (parts: { msu: number; cost: number; res: number }[]) => realValue(parts, cost, 10, (c, r) => restValue(possible, budget, rate, cost, c, r))!.whole / cost;
+  it('does not take two waves of resources for ten: the ships still to come pay less', () => {
+    expect(two.msu / two.cost).toBeCloseTo(64.7, 1);
+    expect(x([two])).toBeCloseTo(52, 0);
+    // The offer, before any wave, says the same.
+    expect(restValue(possible, budget, rate, cost, cost, 0)! / cost).toBeCloseTo(x([two]), 1);
+  });
+  it('falls back on the waves done when the ships cannot be valued, and stays exact on resources alone', () => {
+    expect(realValue([two], cost, 10, (c, r) => restValue(possible, null, rate, cost, c, r))!.whole / cost).toBeCloseTo(64.7, 1);
+    expect(restValue({ ...possible, other: [] }, null, rate, cost, cost - two.cost, two.res)).toBeCloseTo(706_966_700 + 311_065_345 * 1.5 + 80_122_890 * 3 - 565_000_000, 0);
   });
 });
 

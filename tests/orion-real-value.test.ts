@@ -42,13 +42,13 @@ describe('Orion: the real value takes the estimate\'s place', () => {
     expect([x(), state(), about()]).toEqual(['×20,4', 'stima', true]);
   });
 
-  it('two waves of three ready: their real value, the third at the same yield', () => {
+  it('two waves of three ready: their real value, the third as the card promises it', () => {
     document.body.innerHTML = card();
     start();
     // 237.819.000 MSU for 11.484.374 lithium.
-    expect([x(), state(), about()]).toEqual(['×20,7', '2/3 vere', true]);
+    expect([x(), state(), about()]).toEqual(['×20,6', '2/3 vere', true]);
     expect(tag().getAttribute('title')).toContain('2 ondate su 3');
-    expect(document.querySelector('.fut-or-sum .fut-or-val b')!.textContent).toBe('≈357M');
+    expect(document.querySelector('.fut-or-sum .fut-or-val b')!.textContent).toBe('≈355M');
   });
 
   it('every wave ready: the value is real, without «≈»', () => {
@@ -64,7 +64,7 @@ describe('Orion: the real value takes the estimate\'s place', () => {
     document.querySelector('.missionActionBar')!.innerHTML = '<button class="collectRewards"><span class="btnSub">Costi in Litio: 11.484.374</span></button>';
     document.querySelector('.rewardsCell')!.innerHTML = READY;
     await frame();
-    expect([x(), state()]).toEqual(['×20,7', '2/3 vere']);
+    expect([x(), state()]).toEqual(['×20,6', '2/3 vere']);
   });
 
   it('a ship it does not know: never a false figure, the estimate stays', () => {
@@ -81,13 +81,13 @@ describe('Orion: the real value takes the estimate\'s place', () => {
     store.set(ARCHIVE_KEY, a);
     document.body.innerHTML = card({ ready: NONE, cost: '' });
     start();
-    expect([x(), state()]).toEqual(['×20,7', '2/3 vere']);
+    expect([x(), state()]).toEqual(['×20,6', '2/3 vere']);
   });
 
-  it('resources and one wave of ten', () => {
+  it('resources and one wave of ten: the whole is what the card promises', () => {
     document.body.innerHTML = card({ ready: RES('30.000.000'), cost: '1.000.000', whole: '10.000.000', possible: RES('290.000.000'), wave: '2 / 10' });
     start();
-    expect([x(), state()]).toEqual(['×30', '1/10 vere']);
+    expect([x(), state()]).toEqual(['×29', '1/10 vere']);
   });
 });
 
