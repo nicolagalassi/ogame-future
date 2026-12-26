@@ -107,6 +107,8 @@ export const GRADES = [
   { g: 'S+', tier: 'best', share: 0.05, w: 12 },
 ] as const;
 export type Grade = (typeof GRADES)[number]['g'];
+/** The star of S+, as a clip-path. */
+export const STAR = 'polygon(50% 0, 62% 35%, 98% 36%, 69% 58%, 79% 93%, 50% 72%, 21% 93%, 31% 58%, 2% 36%, 38% 35%)';
 export const gradeTier = (g: Grade) => GRADES.find((x) => x.g === g)!.tier;
 /** Where an offer better than `beaten` of those seen (0 … 1) falls on a scale, in %. */
 export function gradeSpot(beaten: number): number {

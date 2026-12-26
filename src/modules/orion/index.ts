@@ -32,7 +32,7 @@ import {
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type Prize, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
-import { gradeModel, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_KEY, gradeTier, pipsOf, RARITY_SOURCE, RARITY_TIERS, rarityModel, type GradeModel, type Offers, type RarityModel, TYPE_NAMES, typeM } from '../../data/orion-rarity';
+import { gradeModel, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_KEY, gradeTier, pipsOf, STAR, RARITY_SOURCE, RARITY_TIERS, rarityModel, type GradeModel, type Offers, type RarityModel, TYPE_NAMES, typeM } from '../../data/orion-rarity';
 import { matcher } from '../messages/orion-view';
 import { shipIcon, shipName } from '../../data/ship-icons';
 import { el as h } from '../../core/dom';
@@ -99,6 +99,12 @@ const CSS = `${HOVER_CSS}
 /* The tag's hole: a price tag on the card. */
 .fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--t); }
 .fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font-size: 15px; line-height: 20px; text-align: center; }
+/* S+: a full block at the head of the tag with a star, where S has only its outline: told apart by shape, not by
+   colour alone (Nicola, 2026-12-26). */
+.fut-or-tag.fut-or-t-best::before { display: none; }
+.fut-or-tag .fut-or-g-Sp { align-self: stretch; display: inline-flex; align-items: center; gap: 4px; height: auto; margin: 0 2px 0 0; padding: 0 8px 0 7px; border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); font-size: 18px; }
+.fut-or-g-Sp::before { content: ""; flex: none; width: 12px; height: 12px; background: currentColor; clip-path: ${STAR}; }
+.fut-or-tag .fut-or-g-S { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
 .fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
 .fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; color: var(--t); }
 .fut-or-t-none .fut-or-val b, .fut-or-t-poor .fut-or-val b { color: var(--hi); }
