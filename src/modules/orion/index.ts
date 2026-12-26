@@ -237,7 +237,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-brow .bar.hour i { min-width: 66px; }
 .fut-or-brow.hour { grid-template-columns: 18px minmax(0, 1fr) 116px 196px 78px 16px; }
 .fut-or-brow .bar.none b { color: var(--mute); }
-/* The rewards in short: as many as their column holds whole (BOARD_ROOM), the others counted (#526). */
+/* The rewards in short: as many as their column holds whole (BOARD_ROOM), the others counted. */
 .fut-or-brow .rw { display: flex; align-items: center; gap: 9px; min-width: 0; white-space: nowrap; }
 .fut-or-brow .rw b { font-size: 14px; line-height: 16px; }
 .fut-or-brow .rw .n { flex: none; padding: 0 6px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); }
