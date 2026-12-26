@@ -180,14 +180,14 @@ describe('orion page: total and order', () => {
     store.set('orion.offers', Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`k${i}`, ['A', i, 1]])));
     select.value = 'hour';
     select.dispatchEvent(new Event('change'));
-    expect(card(0).querySelector('.fut-or-g')!.className).toBe('fut-or-g fut-or-g-S');
-    expect(card(0).querySelector('.fut-or-g')!.getAttribute('title')).toContain('Classe S: rende per litio almeno quanto 100%');
+    expect(card(0).querySelector('.fut-or-g')!.className).toBe('fut-or-g fut-or-g-Sp');
+    expect(card(0).querySelector('.fut-or-g')!.getAttribute('title')).toContain('Classe S+: rende per litio almeno quanto 100%');
     // Ordered by MSU per hour of the mission: that badge, framed.
     expect(card(0).querySelector('.fut-or-hour')!.classList.contains('fut-or-rank')).toBe(true);
     expect(card(0).querySelector('.fut-or-hour b')!.textContent).toBe('472k');
     // Learned: the grade colours the tag, and the box no longer counts.
-    expect(tag(0).classList.contains('fut-or-t-top')).toBe(true);
-    expect(tag(0).getAttribute('title')).toContain('Classe S');
+    expect(tag(0).classList.contains('fut-or-t-best')).toBe(true);
+    expect(tag(0).getAttribute('title')).toContain('Classe S+');
     expect(document.querySelector('.fut-or-box')!.textContent).not.toContain('offerte viste');
   });
 

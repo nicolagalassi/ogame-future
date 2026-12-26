@@ -1425,7 +1425,7 @@
   "orion.rarityHint": "About 1 scanner offer in {n} is of this type.",
   "orion.rarityLearning": "Learning from your scans: {n} offers of {of}; until then community data fills in.",
   "orion.rarityLearned": "Learned from your latest {n} scanner offers.",
-  "orion.gradeHint": "Grade {g}: worth at least as much per lithium as {p} of the latest {n} offers seen on the scanner. S the best 10%, A up to 30%, B up to 70%, C the rest.",
+  "orion.gradeHint": "Grade {g}: worth at least as much per lithium as {p} of the latest {n} offers seen on the scanner. S+ the best 5%, S up to 10%, A up to 30%, B up to 70%, C the rest.",
   "orion.gradeLearning": "Grade still learning: {n} of {of} offers seen on the scanner.",
   "orion.rarityFew": "Seen only a few times: the estimate is uncertain.",
   "orion.rarityUnknown": "rarity unknown",
@@ -1697,5 +1697,6 @@
   "orion.in.unread": "Open the Overview once: Future reads the active amplifier, and here you can compare it with the others.",
   "orion.hc.howLab": "Control centre",
   "orion.in.bonusItem": "amplifier",
-  "orion.in.bonusRest": "other"
+  "orion.in.bonusRest": "other",
+  "orion.tier.best": "Superb"
 }

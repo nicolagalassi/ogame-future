@@ -31,7 +31,7 @@ import {
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type Prize, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
-import { gradeModel, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_KEY, pipsOf, RARITY_SOURCE, RARITY_TIERS, rarityModel, type Grade, type GradeModel, type Offers, type RarityModel, TYPE_NAMES, typeM } from '../../data/orion-rarity';
+import { gradeModel, LEARN_GRADE, LEARN_OFFERS, noteOffers, OFFERS_KEY, gradeTier, pipsOf, RARITY_SOURCE, RARITY_TIERS, rarityModel, type GradeModel, type Offers, type RarityModel, TYPE_NAMES, typeM } from '../../data/orion-rarity';
 import { matcher } from '../messages/orion-view';
 import { shipIcon, shipName } from '../../data/ship-icons';
 import { el as h } from '../../core/dom';
@@ -60,8 +60,8 @@ const CSS = `${HOVER_CSS}
 /* The figures in the display face (DESIGN: Printed Once): big, condensed, the ink of the page. */
 .fut-or-tag .fut-or-val b, .fut-or-pill b, .fut-or-k b, .fut-or-free b, .fut-or-board b, .fut-or-pay, .fut-or-sum .fut-or-val b, .fut-or-g {
   font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); }
-/* The verdict's colours (a tag, a board row): the grades' S gold, A green, B blue, C grey; free is gold. */
-.fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
+/* The verdict's colours (a tag, a board row): the grades' S+ and S gold, A green, B blue, C grey; free is gold. */
+.fut-or-t-best, .fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
 .fut-or-t-good { --t: var(--ok); }
 .fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--mute)); }
 .fut-or-t-poor { --t: var(--mute); }
@@ -70,6 +70,9 @@ const CSS = `${HOVER_CSS}
    Light ink on dark stays crisp at small sizes (dark ink on a bright fill looked grainy, Nicola 2026-12-22). */
 .fut-or-tag, .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 20%, var(--bg)); --ring: color-mix(in srgb, var(--t) 60%, transparent); }
 .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 42%, var(--bg)); }
+/* S+: the same gold as S, more of it and a full double ring. */
+.fut-or-tag.fut-or-t-best { --fill: color-mix(in srgb, var(--t) 34%, var(--bg)); box-shadow: inset 0 0 0 2px var(--t); }
+.fut-or-tag.fut-or-t-best .fut-or-val b { color: var(--hi); }
 
 /* ---------- the tag, in the card's title row ---------- */
 .fut-or-titled { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 8px; }
@@ -328,8 +331,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
  * A card's verdict, the colour of its tag: from its grade once the grades are learned (S top … C poor), until then
  * from its share of the best MSU per lithium seen (Nicola, 2026-12-22: the verdict at a glance, in a word).
  */
-type Tier = ShareTier | 'free' | 'none';
-const GRADE_TIER: Record<Grade, Tier> = { S: 'top', A: 'good', B: 'fair', C: 'poor' };
+type Tier = ShareTier | 'best' | 'free' | 'none';
 
 /** One offer of the scanner, in short, for the ranking board. */
 interface BoardRow {
@@ -947,9 +949,9 @@ export function watchOrion(o: OrionOptions): void {
       // (Nicola, 2026-12-22: on a phone a longer list is unusable).
       const part = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => h(doc, tag, `fut-or-x ${cls}`, text);
       // ---------- the tag, in the title row: the value, its verdict, the hours of production that pay it back ----------
-      const g = whole.cost && !blind ? (p.free ? { grade: 'S' as const, better: 0 } : grades.of(p.index)) : null;
+      const g = whole.cost && !blind ? (p.free ? { grade: 'S+' as const, better: 0 } : grades.of(p.index)) : null;
       const share = best && whole.cost && !p.free && !blind && p.index <= best.x ? p.index / best.x : null;
-      const tier: Tier = p.free ? 'free' : g ? GRADE_TIER[g.grade] : share !== null ? shareTier(share) : 'none';
+      const tier: Tier = p.free ? 'free' : g ? gradeTier(g.grade) : share !== null ? shareTier(share) : 'none';
       const tag = part('span', `fut-or-tag fut-or-t-${tier}`);
       const val = h(doc, 'span', 'fut-or-val');
       const tip: string[] = [];
@@ -975,7 +977,7 @@ export function watchOrion(o: OrionOptions): void {
       }
       // The grade, once learned: its letter at the start of the tag.
       if (g && !p.free) {
-        const badge = h(doc, 'span', `fut-or-g fut-or-g-${g.grade}`, g.grade);
+        const badge = h(doc, 'span', `fut-or-g fut-or-g-${g.grade.replace('+', 'p')}`, g.grade);
         badge.title = t('orion.gradeHint', { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) });
         tag.append(badge);
       }

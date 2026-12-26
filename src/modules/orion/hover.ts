@@ -4,6 +4,7 @@
  *
  * COMPLIANCE (AGENTS.md §1.2): display only, from figures already on the page or stored.
  */
+import { GRADES, gradeSpot } from '../../data/orion-rarity';
 import { el as h } from '../../core/dom';
 import { icon } from '../../core/icons';
 import { PAGE_TOKENS, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
@@ -36,7 +37,7 @@ export const HOVER_CSS = `
 .fut-hc .dot { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--k); color: var(--bg); }
 .fut-hc .grades { position: relative; display: flex; gap: 2px; padding-top: 10px; }
 .fut-hc .grades i { display: grid; place-items: center; height: 16px; background: var(--t); color: var(--bg); font: normal var(--fut-t-display-weight, 600) 13px/16px var(--display); }
-.fut-hc .grades i:first-child { border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); } .fut-hc .grades i:nth-child(4) { border-radius: 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0; }
+.fut-hc .grades i:first-child { border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); } .fut-hc .grades i:nth-child(5) { border-radius: 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0; }
 .fut-hc .grades u { position: absolute; top: 0; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid var(--hi); border-bottom: 0; }
 .fut-hc .dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; }
 .fut-hc .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--tile); } .fut-hc .dots i:first-child { background: currentColor; }
@@ -219,13 +220,13 @@ export function hoverCards(o: HoverKit) {
       }
       if (f.grade) {
         const g = h(doc, 'div', 'grades');
-        for (const [k, tier, w] of [['C', 'poor', 30], ['B', 'fair', 40], ['A', 'good', 20], ['S', 'top', 10]] as const) {
+        for (const { g: k, tier, w } of GRADES) {
           const i = h(doc, 'i', `fut-or-t-${tier}`, k);
           i.style.width = `${w}%`;
           g.append(i);
         }
         const u = h(doc, 'u');
-        u.style.left = `${Math.min(98, Math.max(2, (1 - f.grade.better) * 100))}%`;
+        u.style.left = `${Math.min(98, Math.max(2, gradeSpot(1 - f.grade.better)))}%`;
         g.append(u);
         more.append(line(t('orion.hc.grade', { g: f.grade.grade }), pct(1 - f.grade.better), t('orion.hc.beaten', { n: int(f.grade.n) })), g);
       }

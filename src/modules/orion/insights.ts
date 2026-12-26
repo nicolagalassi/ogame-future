@@ -8,7 +8,7 @@ import { el } from '../../core/dom';
 import { icon } from '../../core/icons';
 import { WINDOW_SHEET } from '../../core/sheet';
 import { followViewport } from '../../core/viewport';
-import { pipsOf, type GradeModel, type RarityModel } from '../../data/orion-rarity';
+import { GRADES, gradeSpot, gradeTier, pipsOf, type GradeModel, type RarityModel } from '../../data/orion-rarity';
 import { MAX_WAVES, waveBonus } from '../../engines/orion';
 import { BASE_YIELD, type Units, type YieldParts } from '../../engines/orion-yield';
 
@@ -32,7 +32,7 @@ export interface InsightFacts {
 
 const CSS = `
 :host { --panel-w: 820px; }
-.t-top { --t: var(--accent); } .t-good { --t: var(--ok); } .t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--muted)); } .t-poor { --t: var(--muted); }
+.t-best, .t-top { --t: var(--accent); } .t-good { --t: var(--ok); } .t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--muted)); } .t-poor { --t: var(--muted); }
 .how { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
 .how .kpi .value { font-size: 22px; line-height: 26px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -142,15 +142,15 @@ export function openInsights(f: InsightFacts, back?: () => void): void {
   const cuts = f.grades.cuts;
   if (cuts) {
     const scale = h('div', 'scale');
-    for (const [g, tier, w] of [['C', 'poor', 30], ['B', 'fair', 40], ['A', 'good', 20], ['S', 'top', 10]] as const) {
+    for (const { g, tier, w } of GRADES) {
       const i = h('i', `t-${tier}`, g);
       i.style.width = `${w}%`;
       scale.append(i);
     }
     const marks = h('div', 'cuts');
-    for (const [v, at] of [[cuts.B, 30], [cuts.A, 70], [cuts.S, 90]] as const) {
+    for (const [v, beaten] of [[cuts.B, 0.3], [cuts.A, 0.7], [cuts.S, 0.9], [cuts['S+'], 0.95]] as const) {
       const s = h('span', '', `×${ratio(v)}`);
-      s.style.left = `${at}%`;
+      s.style.left = `${gradeSpot(beaten)}%`;
       marks.append(s);
     }
     gradeCard.append(scale, marks);
@@ -238,7 +238,7 @@ export function openInsights(f: InsightFacts, back?: () => void): void {
       const now = kOf(k, mode);
       const g = f.grades.of(now)?.grade;
       if (g) {
-        v.classList.add(`t-${{ S: 'top', A: 'good', B: 'fair', C: 'poor' }[g]}`);
+        v.classList.add(`t-${gradeTier(g)}`);
         line.append(h('span', 'g', g));
       }
       line.append(h('b', '', `×${ratio(now)}`), h('small', '', ` → ${ratio(now * waveBonus(MAX_WAVES))}`));

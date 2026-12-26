@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.51.1
+// @version      1.52.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2310,6 +2310,23 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (!add.length) return null;
     return windowed({ ...offers, ...Object.fromEntries(add.map((o) => [o.key, o.x === void 0 ? [o.name, now] : [o.name, now, o.x]])) });
   }
+  var GRADES = [
+    { g: "C", tier: "poor", share: 0.3, w: 28 },
+    { g: "B", tier: "fair", share: 0.4, w: 30 },
+    { g: "A", tier: "good", share: 0.2, w: 18 },
+    { g: "S", tier: "top", share: 0.05, w: 12 },
+    { g: "S+", tier: "best", share: 0.05, w: 12 }
+  ];
+  var gradeTier = (g) => GRADES.find((x) => x.g === g).tier;
+  function gradeSpot(beaten) {
+    let at = 0, left = beaten;
+    for (const { share, w } of GRADES) {
+      if (left <= share) return at + Math.max(0, left) / share * w;
+      left -= share;
+      at += w;
+    }
+    return 100;
+  }
   var LEARN_GRADE = 100;
   function gradeModel(offers, toNow = () => 1) {
     const xs = Object.values(offers).flatMap((o) => typeof o[2] === "number" && o[2] > 0 ? [o[2] * toNow(o[1])] : []);
@@ -2317,11 +2334,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const from = (share) => down[Math.max(0, Math.ceil(share * down.length) - 1)];
     return {
       n: xs.length,
-      cuts: xs.length < LEARN_GRADE ? null : { S: from(0.1), A: from(0.3), B: from(0.7) },
+      cuts: xs.length < LEARN_GRADE ? null : { "S+": from(0.05), S: from(0.1), A: from(0.3), B: from(0.7) },
       of(x) {
         if (xs.length < LEARN_GRADE) return null;
         const better = xs.filter((y) => y > x).length / xs.length;
-        return { grade: better < 0.1 ? "S" : better < 0.3 ? "A" : better < 0.7 ? "B" : "C", better };
+        return { grade: better < 0.05 ? "S+" : better < 0.1 ? "S" : better < 0.3 ? "A" : better < 0.7 ? "B" : "C", better };
       }
     };
   }
@@ -4309,6 +4326,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.52.0",
+      date: "2026-12-26",
+      items: [
+        ["new", {
+          it: "Orion: nuova classe S+ per il 5% migliore delle offerte viste. La S resta per quelle subito sotto, fino al 10%.",
+          en: "Orion: a new S+ grade for the best 5% of the offers you saw. S stays for the ones right below, up to 10%.",
+          fr: "Orion : nouvelle classe S+ pour les 5 % meilleures offres vues. La classe S reste pour celles juste en dessous, jusqu’à 10 %.",
+          de: "Orion: neue Klasse S+ für die besten 5 % der gesehenen Angebote. S bleibt für die direkt darunter, bis 10 %."
+        }]
+      ]
+    },
+    {
       version: "1.51.1",
       date: "2026-12-26",
       items: [
@@ -4425,18 +4454,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Orion: once a wave is ready, the mission’s × uses the real rewards. «≈» and «estimate» mark the values still guessed.",
           fr: "Orion : dès qu’une vague est prête, le × de la mission utilise les vraies récompenses. « ≈ » et « estimée » marquent les valeurs encore supposées.",
           de: "Orion: Sobald eine Welle bereit ist, nutzt das × der Mission die echten Belohnungen. «≈» und «Schätzung» markieren noch geschätzte Werte."
-        }]
-      ]
-    },
-    {
-      version: "1.46.1",
-      date: "2026-12-25",
-      items: [
-        ["fix", {
-          it: "Diagnostica: su Firefox cambiare pagina non lascia più errori finti, e una lettura fallita dice se eri offline.",
-          en: "Diagnostics: on Firefox changing page no longer leaves false errors, and a failed read says whether you were offline.",
-          fr: "Diagnostic : sur Firefox, changer de page ne laisse plus de fausses erreurs, et une lecture échouée indique si tu étais hors ligne.",
-          de: "Diagnose: In Firefox hinterlässt ein Seitenwechsel keine falschen Fehler mehr, und ein gescheiterter Abruf zeigt, ob du offline warst."
         }]
       ]
     }
@@ -8084,10 +8101,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     ],
     "orion.rarityLearned": ["Learned from your latest {n} scanner offers.", "Imparata dalle tue ultime {n} offerte dello scanner.", "Appris de vos {n} dernières offres du scanner.", "Gelernt aus deinen letzten {n} Scanner-Angeboten."],
     "orion.gradeHint": [
-      "Grade {g}: worth at least as much per lithium as {p} of the latest {n} offers seen on the scanner. S the best 10%, A up to 30%, B up to 70%, C the rest.",
-      "Classe {g}: rende per litio almeno quanto {p} delle ultime {n} offerte viste nello scanner. S il 10% migliore, A fino al 30%, B fino al 70%, C il resto.",
-      "Classe {g} : rapporte par lithium au moins autant que {p} des {n} dernières offres vues au scanner. S les 10 % meilleures, A jusqu'à 30 %, B jusqu'à 70 %, C le reste.",
-      "Klasse {g}: bringt pro Lithium mindestens so viel wie {p} der letzten {n} Angebote im Scanner. S die besten 10 %, A bis 30 %, B bis 70 %, C der Rest."
+      "Grade {g}: worth at least as much per lithium as {p} of the latest {n} offers seen on the scanner. S+ the best 5%, S up to 10%, A up to 30%, B up to 70%, C the rest.",
+      "Classe {g}: rende per litio almeno quanto {p} delle ultime {n} offerte viste nello scanner. S+ il 5% migliore, S fino al 10%, A fino al 30%, B fino al 70%, C il resto.",
+      "Classe {g} : rapporte par lithium au moins autant que {p} des {n} dernières offres vues au scanner. S+ les 5 % meilleures, S jusqu'à 10 %, A jusqu'à 30 %, B jusqu'à 70 %, C le reste.",
+      "Klasse {g}: bringt pro Lithium mindestens so viel wie {p} der letzten {n} Angebote im Scanner. S+ die besten 5 %, S bis 10 %, A bis 30 %, B bis 70 %, C der Rest."
     ],
     "orion.gradeLearning": [
       "Grade still learning: {n} of {of} offers seen on the scanner.",
@@ -8595,7 +8612,8 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     ],
     "orion.hc.howLab": ["Control centre", "Centro controllo", "Centre de contrôle", "Kontrollzentrum"],
     "orion.in.bonusItem": ["amplifier", "potenziatore", "amplificateur", "Verstärker"],
-    "orion.in.bonusRest": ["other", "altro", "autres", "Sonstiges"]
+    "orion.in.bonusRest": ["other", "altro", "autres", "Sonstiges"],
+    "orion.tier.best": ["Superb", "Eccezionale", "Superbe", "Spitze"]
   };
 
   // texts:one-language
@@ -28832,7 +28850,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
   var ID2 = "fut-orion-insights";
   var CSS10 = `
 :host { --panel-w: 820px; }
-.t-top { --t: var(--accent); } .t-good { --t: var(--ok); } .t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--muted)); } .t-poor { --t: var(--muted); }
+.t-best, .t-top { --t: var(--accent); } .t-good { --t: var(--ok); } .t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--muted)); } .t-poor { --t: var(--muted); }
 .how { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
 .how .kpi .value { font-size: 22px; line-height: 26px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -28938,15 +28956,15 @@ svg.trend { display: block; width: 100%; height: 48px; overflow: visible; }
     const cuts = f.grades.cuts;
     if (cuts) {
       const scale = h4("div", "scale");
-      for (const [g, tier, w] of [["C", "poor", 30], ["B", "fair", 40], ["A", "good", 20], ["S", "top", 10]]) {
+      for (const { g, tier, w } of GRADES) {
         const i = h4("i", `t-${tier}`, g);
         i.style.width = `${w}%`;
         scale.append(i);
       }
       const marks = h4("div", "cuts");
-      for (const [v, at] of [[cuts.B, 30], [cuts.A, 70], [cuts.S, 90]]) {
+      for (const [v, beaten] of [[cuts.B, 0.3], [cuts.A, 0.7], [cuts.S, 0.9], [cuts["S+"], 0.95]]) {
         const s = h4("span", "", `×${ratio(v)}`);
-        s.style.left = `${at}%`;
+        s.style.left = `${gradeSpot(beaten)}%`;
         marks.append(s);
       }
       gradeCard.append(scale, marks);
@@ -29029,7 +29047,7 @@ svg.trend { display: block; width: 100%; height: 48px; overflow: visible; }
         const now = kOf(k, mode);
         const g = f.grades.of(now)?.grade;
         if (g) {
-          v.classList.add(`t-${{ S: "top", A: "good", B: "fair", C: "poor" }[g]}`);
+          v.classList.add(`t-${gradeTier(g)}`);
           line.append(h4("span", "g", g));
         }
         line.append(h4("b", "", `×${ratio(now)}`), h4("small", "", ` → ${ratio(now * waveBonus(MAX_WAVES))}`));
@@ -29100,7 +29118,7 @@ svg.trend { display: block; width: 100%; height: 48px; overflow: visible; }
 .fut-hc .dot { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--k); color: var(--bg); }
 .fut-hc .grades { position: relative; display: flex; gap: 2px; padding-top: 10px; }
 .fut-hc .grades i { display: grid; place-items: center; height: 16px; background: var(--t); color: var(--bg); font: normal var(--fut-t-display-weight, 600) 13px/16px var(--display); }
-.fut-hc .grades i:first-child { border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); } .fut-hc .grades i:nth-child(4) { border-radius: 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0; }
+.fut-hc .grades i:first-child { border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); } .fut-hc .grades i:nth-child(5) { border-radius: 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0; }
 .fut-hc .grades u { position: absolute; top: 0; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid var(--hi); border-bottom: 0; }
 .fut-hc .dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; }
 .fut-hc .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--tile); } .fut-hc .dots i:first-child { background: currentColor; }
@@ -29215,13 +29233,13 @@ svg.trend { display: block; width: 100%; height: 48px; overflow: visible; }
         }
         if (f.grade) {
           const g = el(doc, "div", "grades");
-          for (const [k, tier, w] of [["C", "poor", 30], ["B", "fair", 40], ["A", "good", 20], ["S", "top", 10]]) {
+          for (const { g: k, tier, w } of GRADES) {
             const i = el(doc, "i", `fut-or-t-${tier}`, k);
             i.style.width = `${w}%`;
             g.append(i);
           }
           const u = el(doc, "u");
-          u.style.left = `${Math.min(98, Math.max(2, (1 - f.grade.better) * 100))}%`;
+          u.style.left = `${Math.min(98, Math.max(2, gradeSpot(1 - f.grade.better)))}%`;
           g.append(u);
           more.append(line(t("orion.hc.grade", { g: f.grade.grade }), pct(1 - f.grade.better), t("orion.hc.beaten", { n: int4(f.grade.n) })), g);
         }
@@ -29326,13 +29344,15 @@ svg.trend { display: block; width: 100%; height: 48px; overflow: visible; }
 .fut-or-x *, .fut-or-box *, .fut-or-sum * { box-sizing: border-box; }
 .fut-or-tag .fut-or-val b, .fut-or-pill b, .fut-or-k b, .fut-or-free b, .fut-or-board b, .fut-or-pay, .fut-or-sum .fut-or-val b, .fut-or-g {
   font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); }
-.fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
+.fut-or-t-best, .fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
 .fut-or-t-good { --t: var(--ok); }
 .fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--mute)); }
 .fut-or-t-poor { --t: var(--mute); }
 .fut-or-t-none { --t: var(--dim); }
 .fut-or-tag, .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 20%, var(--bg)); --ring: color-mix(in srgb, var(--t) 60%, transparent); }
 .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 42%, var(--bg)); }
+.fut-or-tag.fut-or-t-best { --fill: color-mix(in srgb, var(--t) 34%, var(--bg)); box-shadow: inset 0 0 0 2px var(--t); }
+.fut-or-tag.fut-or-t-best .fut-or-val b { color: var(--hi); }
 
 .fut-or-titled { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 8px; }
 #orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, max-content) minmax(16px, 1fr) auto; align-items: center; row-gap: 2px; padding-left: 10px; }
@@ -29554,7 +29574,6 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
   .fut-or-rows { grid-template-columns: minmax(0, 1fr); }
 }
 `;
-  var GRADE_TIER = { S: "top", A: "good", B: "fair", C: "poor" };
   var hoursText = (hours) => {
     const minutes = Math.round(hours * 60);
     if (minutes >= 24 * 60) return `${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h`;
@@ -30066,9 +30085,9 @@ ${c.x.title}`;
         const rar = rarity.of(data.name);
         const metric = rankMetric(by, p, whole.rewards, rar?.oneIn ?? null, s?.hours ?? 0);
         const part = (tag2, cls, text) => el(doc, tag2, `fut-or-x ${cls}`, text);
-        const g = whole.cost && !blind ? p.free ? { grade: "S", better: 0 } : grades.of(p.index) : null;
+        const g = whole.cost && !blind ? p.free ? { grade: "S+", better: 0 } : grades.of(p.index) : null;
         const share = best && whole.cost && !p.free && !blind && p.index <= best.x ? p.index / best.x : null;
-        const tier = p.free ? "free" : g ? GRADE_TIER[g.grade] : share !== null ? shareTier(share) : "none";
+        const tier = p.free ? "free" : g ? gradeTier(g.grade) : share !== null ? shareTier(share) : "none";
         const tag = part("span", `fut-or-tag fut-or-t-${tier}`);
         const val = el(doc, "span", "fut-or-val");
         const tip = [];
@@ -30091,7 +30110,7 @@ ${c.x.title}`;
           val.append(words2);
         }
         if (g && !p.free) {
-          const badge = el(doc, "span", `fut-or-g fut-or-g-${g.grade}`, g.grade);
+          const badge = el(doc, "span", `fut-or-g fut-or-g-${g.grade.replace("+", "p")}`, g.grade);
           badge.title = t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) });
           tag.append(badge);
         }

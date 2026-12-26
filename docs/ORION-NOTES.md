@@ -205,3 +205,8 @@ non ha più «MSU per h di missione» (Nicola, 2026-12-11); al suo posto «Rarit
   promette ancora (esatte) + resto della quota in navi alla loro resa (`restValue`): 0,75, o 0,60 con il +35% attivo.
 - Verificato su 9 riscatti di «Missione Caos»: navi / (quota − risorse) = 0,749–0,764 prima del 24 dicembre, 0,56–0,61 dopo.
 - Per i tipi con moltiplicatore noto e resa letta il conto dalla scheda viene prima della mediana dei riscatti.
+
+## Classe S+ (1.52.0)
+
+- S+ il 5% migliore delle offerte viste, S fino al 10% (Nicola, 2026-12-26). Su 519 offerte vere: S da ×32,9, S+ da ×42; tra ×37 e ×39 c'è un vuoto.
+- `GRADES` (`data/orion-rarity.ts`) è l'unico elenco: quote, colori e larghezze delle scale.
