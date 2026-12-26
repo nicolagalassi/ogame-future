@@ -41,7 +41,7 @@ describe('the Insights window', () => {
     doc: document, t: translator('it'), locale: 'it', ratio: (n) => n.toLocaleString('it', { maximumFractionDigits: 1 }),
     rows: [{ name: 'Consegna: Metallo', m: 13, pve: 11.9, pvp: 33, paid: { k: 33, n: 10 } }, { name: 'Missione Caos', m: 25, pve: null, pvp: 63.4, paid: { k: 57, n: 9 } }],
     rarity: rarityModel({}), grades: gradeModel(Object.fromEntries(Array.from({ length: LEARN_GRADE }, (_, i) => [`o${i}`, ['A', 1, i + 1]]))),
-    parts: { pve: parts, pvp: parts }, item: 0.35, general: true, story: { pvp: [[1, 2], [86_400_000, 2.5]] }, ...over,
+    parts: { pve: parts, pvp: parts }, item: 0.35, general: true, changes: [], story: { pvp: [[1, 2], [86_400_000, 2.5]] }, ...over,
   });
   const root = () => document.getElementById('fut-orion-insights')!.shadowRoot!;
   const names = () => [...root().querySelectorAll('.row .n')].map((n) => n.textContent);

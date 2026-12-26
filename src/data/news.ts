@@ -16,6 +16,30 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.53.0',
+    date: '2026-12-26',
+    items: [
+      ['new', {
+        it: 'Orion, Approfondimenti: la resa nel tempo dice che cosa l’ha cambiata: classe, potenziatore, Centro controllo, forme di vita. Anche per il passato, quando i conti tornano.',
+        en: 'Orion, Insights: your yield over time now says what changed it: class, amplifier, control centre, lifeforms. For the past too, when the figures add up.',
+        fr: 'Orion, Analyses : le rendement au fil du temps dit ce qui l’a changé : classe, amplificateur, centre de contrôle, formes de vie. Pour le passé aussi, quand les chiffres concordent.',
+        de: 'Orion, Einblicke: Der Ertrag im Lauf der Zeit zeigt, was ihn verändert hat: Klasse, Verstärker, Kontrollzentrum, Lebensformen. Auch rückwirkend, wenn die Zahlen passen.',
+      }],
+      ['new', {
+        it: 'Impostazioni, Aspetto: la grafica di Orion si può spegnere, per chi usa un altro strumento. I dati si registrano lo stesso.',
+        en: 'Settings, Look: Orion’s graphics can be switched off, if you use another tool. The data is still recorded.',
+        fr: 'Réglages, Apparence : l’affichage d’Orion peut être désactivé, si tu utilises un autre outil. Les données sont enregistrées quand même.',
+        de: 'Einstellungen, Aussehen: Die Orion-Anzeige lässt sich abschalten, falls du ein anderes Tool nutzt. Die Daten werden trotzdem erfasst.',
+      }],
+      ['fix', {
+        it: 'Orion: in una missione completata il valore intero è scritto una volta sola e non tocca più i premi.',
+        en: 'Orion: on a completed mission the whole value is written once and no longer touches the prizes.',
+        fr: 'Orion : sur une mission terminée, la valeur totale est écrite une seule fois et ne touche plus les récompenses.',
+        de: 'Orion: Bei einer abgeschlossenen Mission steht der Gesamtwert nur einmal da und berührt die Belohnungen nicht mehr.',
+      }],
+    ],
+  },
+  {
     version: '1.52.0',
     date: '2026-12-26',
     items: [
@@ -126,24 +150,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Orion, missions: the folded card shows what the mission gives and whether it is ready to collect. Hover or tap for the full list.',
         fr: 'Orion, missions : la carte repliée montre ce que donne la mission et si c’est prêt à récupérer. Survolez ou touchez pour la liste complète.',
         de: 'Orion, Missionen: Die eingeklappte Karte zeigt, was die Mission bringt und ob es schon bereitliegt. Die ganze Liste erscheint beim Darüberfahren oder Antippen.',
-      }],
-    ],
-  },
-  {
-    version: '1.47.0',
-    date: '2026-12-25',
-    items: [
-      ['new', {
-        it: 'Orion: «Raccogli le ricompense» mostra quanto rende ogni ondata, in MSU per litio.',
-        en: 'Orion: the collect window shows what each wave yields, in MSU per lithium.',
-        fr: 'Orion : la fenêtre de collecte montre le rendement de chaque vague, en MSU par lithium.',
-        de: 'Orion: Das Fenster zum Einsammeln zeigt den Ertrag jeder Welle in MSU pro Lithium.',
-      }],
-      ['better', {
-        it: 'Orion: quando un’ondata è pronta, la × della missione usa le ricompense vere. «≈» e «stima» segnano i valori ancora ipotizzati.',
-        en: 'Orion: once a wave is ready, the mission’s × uses the real rewards. «≈» and «estimate» mark the values still guessed.',
-        fr: 'Orion : dès qu’une vague est prête, le × de la mission utilise les vraies récompenses. « ≈ » et « estimée » marquent les valeurs encore supposées.',
-        de: 'Orion: Sobald eine Welle bereit ist, nutzt das × der Mission die echten Belohnungen. «≈» und «Schätzung» markieren noch geschätzte Werte.',
       }],
     ],
   },

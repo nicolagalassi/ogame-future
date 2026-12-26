@@ -535,7 +535,8 @@ describe('orion page: total and order', () => {
     const store = new Store(new MemoryStore(), 't');
     watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
     // 77.039 × 4.500 + 11.232 × 5.000 + 2.570 × 12.000 + 1 × 14.000.000 + 402 × 36.500 = 462.348.500 MSU.
-    expect(card.querySelector('.fut-or-total')!.textContent).toBe('462M MSU la missione intera');
+    // Said once, under its rewards: the second copy ran into the prizes in the button's row.
+    expect(card.querySelector('.fut-or-total')).toBeNull();
     expect(card.querySelector('.fut-or-val b')!.textContent).not.toBe('—');
     expect(card.querySelector('.fut-or-now')!.textContent).toContain('per 37,2M di litio');
     expect(card.querySelector('.fut-or-now')!.textContent).toContain('462M MSU');

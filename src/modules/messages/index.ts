@@ -49,10 +49,10 @@ const FOREIGN_NAME = /ogame-?tracker|ogt[-_]|ogk[-_]|ogi[-_]|ogl[-_]|oginfinity|
  * Does another tool decorate this report? Read from the page only: elements that are not ours with
  * the marks extensions leave (Vue's data-v-* attributes, a shadow root, a known tool prefix).
  */
-export function foreignTool(msg: Element): boolean {
+export function foreignTool(msg: Element, mine = '[class*="fut-"]'): boolean {
   for (const el of Array.from(msg.querySelectorAll('*'))) {
     // Ours (the report itself carries our fold / tint classes: only what is inside it counts).
-    const ours = el.closest('[class*="fut-"]');
+    const ours = el.closest(mine);
     if (ours && ours !== msg && msg.contains(ours)) continue;
     if (el.shadowRoot) return true;
     if (Array.from(el.attributes).some((a) => a.name.startsWith('data-v-'))) return true;
