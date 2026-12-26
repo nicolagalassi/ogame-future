@@ -1686,7 +1686,6 @@
   "orion.in.trend": "Your yield over time",
   "orion.in.trendNone": "It starts with your next claims and scans.",
   "orion.in.what": "Resource amplifier:",
-  "orion.in.today": "Today",
   "orion.in.none": "None",
   "orion.in.colType": "Type",
   "orion.in.colM": "Mult.",
@@ -1694,5 +1693,7 @@
   "orion.in.colWaves": "{mode}, 1 → {n} waves",
   "orion.in.colPaid": "Claims",
   "orion.in.never": "never seen",
-  "orion.in.note": "× = MSU per lithium; level and stars do not change it. Claims: that type’s real yield, at today’s bonuses, and how many times. The resource amplifier does not reach ships."
+  "orion.in.note": "× = MSU per lithium; level and stars do not change it. Claims: that type’s real yield, at today’s bonuses, and how many times. The resource amplifier does not reach ships.",
+  "orion.in.active": "{v} (active)",
+  "orion.in.unread": "Open the Overview once: Future reads the active amplifier, and here you can compare it with the others."
 }

@@ -1686,7 +1686,6 @@
   "orion.in.trend": "La tua resa nel tempo",
   "orion.in.trendNone": "Nasce con i prossimi riscatti e scansioni.",
   "orion.in.what": "Potenziatore risorse:",
-  "orion.in.today": "Oggi",
   "orion.in.none": "Nessuno",
   "orion.in.colType": "Tipo",
   "orion.in.colM": "Molt.",
@@ -1694,5 +1693,7 @@
   "orion.in.colWaves": "{mode}, 1 → {n} ondate",
   "orion.in.colPaid": "Riscatti",
   "orion.in.never": "mai vista",
-  "orion.in.note": "× = MSU per litio; livello e stelle non la cambiano. Riscatti: la resa vera di quel tipo, ai bonus di oggi, e quante volte. Il potenziatore risorse non tocca le navi."
+  "orion.in.note": "× = MSU per litio; livello e stelle non la cambiano. Riscatti: la resa vera di quel tipo, ai bonus di oggi, e quante volte. Il potenziatore risorse non tocca le navi.",
+  "orion.in.active": "{v} (attivo)",
+  "orion.in.unread": "Apri la Panoramica una volta: Future legge il potenziatore attivo e qui puoi confrontarlo con gli altri."
 }

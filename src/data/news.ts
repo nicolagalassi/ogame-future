@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.50.1',
+    date: '2026-12-26',
+    items: [
+      ['fix', {
+        it: 'Orion, «Approfondimenti»: si vede quale potenziatore risorse è attivo, e sceglierne un altro lo sostituisce invece di sommarsi. Apri la Panoramica una volta per farlo leggere.',
+        en: 'Orion, “Insights”: you can see which resource amplifier is active, and picking another one replaces it instead of adding to it. Open the Overview once to have it read.',
+        fr: 'Orion, « Analyses » : on voit quel amplificateur de ressources est actif, et en choisir un autre le remplace au lieu de s’y ajouter. Ouvre une fois la Vue d’ensemble pour qu’il soit lu.',
+        de: 'Orion, „Einblicke“: Du siehst, welcher Ressourcen-Verstärker aktiv ist, und ein anderer ersetzt ihn, statt dazuzukommen. Öffne einmal die Übersicht, damit er gelesen wird.',
+      }],
+    ],
+  },
+  {
     version: '1.50.0',
     date: '2026-12-26',
     items: [
@@ -138,18 +150,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Fleet: the explanation shown when you point at a button no longer overlaps «Pick what to prepare».',
         fr: 'Flotte : l’explication affichée au survol d’un bouton ne chevauche plus le message de la barre.',
         de: 'Flotte: Die Erklärung beim Zeigen auf eine Taste überdeckt sich nicht mehr mit der Meldung der Leiste.',
-      }],
-    ],
-  },
-  {
-    version: '1.45.0',
-    date: '2026-12-25',
-    items: [
-      ['new', {
-        it: 'OStats: ogni sistema che apri in galassia arriva subito ai tuoi team, mai i tuoi pianeti. Se avevi già collegato OStats, conferma una volta in Impostazioni › Team.',
-        en: 'OStats: every system you open in the galaxy goes to your teams at once, never your own planets. If OStats was already connected, confirm once in Settings › Team.',
-        fr: 'OStats : chaque système ouvert dans la galaxie part aussitôt vers tes équipes, jamais tes planètes. Si OStats était déjà connecté, confirme une fois dans Paramètres › Équipe.',
-        de: 'OStats: Jedes System, das du in der Galaxie öffnest, geht sofort an deine Teams, nie deine Planeten. War OStats schon verbunden, bestätige einmal unter Einstellungen › Team.',
       }],
     ],
   },

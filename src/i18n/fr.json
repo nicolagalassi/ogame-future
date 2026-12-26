@@ -1686,7 +1686,6 @@
   "orion.in.trend": "Ton rendement au fil du temps",
   "orion.in.trendNone": "Il démarre avec tes prochaines récoltes et analyses.",
   "orion.in.what": "Amplificateur de ressources :",
-  "orion.in.today": "Aujourd’hui",
   "orion.in.none": "Aucun",
   "orion.in.colType": "Type",
   "orion.in.colM": "Mult.",
@@ -1694,5 +1693,7 @@
   "orion.in.colWaves": "{mode}, 1 → {n} vagues",
   "orion.in.colPaid": "Récoltes",
   "orion.in.never": "jamais vue",
-  "orion.in.note": "× = MSU par lithium ; niveau et étoiles ne le changent pas. Récoltes : le vrai rendement de ce type, aux bonus du jour, et combien de fois. L’amplificateur de ressources ne touche pas les vaisseaux."
+  "orion.in.note": "× = MSU par lithium ; niveau et étoiles ne le changent pas. Récoltes : le vrai rendement de ce type, aux bonus du jour, et combien de fois. L’amplificateur de ressources ne touche pas les vaisseaux.",
+  "orion.in.active": "{v} (actif)",
+  "orion.in.unread": "Ouvre la Vue d’ensemble une fois : Future lit l’amplificateur actif et tu peux le comparer ici aux autres."
 }

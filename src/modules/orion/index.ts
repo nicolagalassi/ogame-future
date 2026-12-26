@@ -702,6 +702,7 @@ export function watchOrion(o: OrionOptions): void {
     return {
       doc, t, locale, ratio, rows, rarity: rarityModel(offers), grades: gradeModel(offers, (at) => toToday(story, story.pvp?.length ? 'pvp' : 'pve', at)),
       parts: { pve: partsOf(story, 'pve'), pvp: partsOf(story, 'pvp') }, general: isGeneral(), story,
+      item: ((x) => (x?.orion ? orionItemBoost(x, 'res') : null))(store.get<ActiveItems | null>(ITEMS_KEY, null)),
     };
   };
   const extraOf = (mults: Mults, name: string, mode: string, cost: number, waves: number, r: Rewards) =>
