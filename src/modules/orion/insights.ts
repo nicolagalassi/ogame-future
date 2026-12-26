@@ -8,7 +8,7 @@ import { el } from '../../core/dom';
 import { icon } from '../../core/icons';
 import { WINDOW_SHEET } from '../../core/sheet';
 import { followViewport } from '../../core/viewport';
-import { GRADES, gradeSpot, gradeTier, pipsOf, type GradeModel, type RarityModel } from '../../data/orion-rarity';
+import { GRADES, gradeSpot, STAR, gradeTier, pipsOf, type GradeModel, type RarityModel } from '../../data/orion-rarity';
 import { MAX_WAVES, waveBonus } from '../../engines/orion';
 import { BASE_YIELD, type Units, type YieldParts , type YieldChange } from '../../engines/orion-yield';
 
@@ -40,6 +40,9 @@ const CSS = `
 .two { display: grid; gap: 10px; }
 .scale { display: flex; gap: 2px; margin-bottom: 4px; }
 .scale i { display: grid; place-items: center; height: 20px; background: var(--t); color: var(--bg); font: normal var(--fut-t-display-weight, 600) 14px/20px var(--display); }
+.scale .t-top { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
+.scale .t-best { grid-auto-flow: column; justify-content: center; gap: 4px; } .scale .t-best::before { content: ""; width: 11px; height: 11px; background: currentColor; clip-path: ${STAR}; }
+.v.t-top .g { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
 .cuts { position: relative; height: 16px; font-size: 12px; color: var(--text-2); }
 .cuts span { position: absolute; transform: translateX(-50%); }
 .plot { position: relative; margin: 14px 6px 6px; }

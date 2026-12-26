@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.53.1',
+    date: '2026-12-26',
+    items: [
+      ['better', {
+        it: 'Orion: la S+ ha una stella e un blocco pieno, la S solo il contorno. Si distinguono anche senza guardare il colore.',
+        en: 'Orion: S+ has a star and a full block, S only an outline. You can tell them apart without looking at the colour.',
+        fr: 'Orion : S+ a une étoile et un bloc plein, S seulement un contour. On les distingue même sans regarder la couleur.',
+        de: 'Orion: S+ hat einen Stern und einen vollen Block, S nur eine Umrandung. So sind sie auch ohne Farbe zu unterscheiden.',
+      }],
+    ],
+  },
+  {
     version: '1.53.0',
     date: '2026-12-26',
     items: [
@@ -138,18 +150,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Orion, ranking: every reward reads whole, the one worth most first, and “+N” counts the others. On phones too.',
         fr: 'Orion, classement : chaque récompense se lit en entier, la plus précieuse devant, et « +N » compte les autres. Sur téléphone aussi.',
         de: 'Orion, Rangliste: Jede Belohnung ist ganz lesbar, die wertvollste zuerst, und „+N“ zählt die übrigen. Auch auf dem Handy.',
-      }],
-    ],
-  },
-  {
-    version: '1.48.0',
-    date: '2026-12-25',
-    items: [
-      ['new', {
-        it: 'Orion, missioni: la scheda chiusa mostra cosa dà la missione e se è già pronto da ritirare. L’elenco completo si apre passando il mouse o toccando.',
-        en: 'Orion, missions: the folded card shows what the mission gives and whether it is ready to collect. Hover or tap for the full list.',
-        fr: 'Orion, missions : la carte repliée montre ce que donne la mission et si c’est prêt à récupérer. Survolez ou touchez pour la liste complète.',
-        de: 'Orion, Missionen: Die eingeklappte Karte zeigt, was die Mission bringt und ob es schon bereitliegt. Die ganze Liste erscheint beim Darüberfahren oder Antippen.',
       }],
     ],
   },

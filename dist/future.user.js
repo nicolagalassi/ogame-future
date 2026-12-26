@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.53.0
+// @version      1.53.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2317,6 +2317,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     { g: "S", tier: "top", share: 0.05, w: 12 },
     { g: "S+", tier: "best", share: 0.05, w: 12 }
   ];
+  var STAR = "polygon(50% 0, 62% 35%, 98% 36%, 69% 58%, 79% 93%, 50% 72%, 21% 93%, 31% 58%, 2% 36%, 38% 35%)";
   var gradeTier = (g) => GRADES.find((x) => x.g === g).tier;
   function gradeSpot(beaten) {
     let at = 0, left = beaten;
@@ -4429,6 +4430,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.53.1",
+      date: "2026-12-26",
+      items: [
+        ["better", {
+          it: "Orion: la S+ ha una stella e un blocco pieno, la S solo il contorno. Si distinguono anche senza guardare il colore.",
+          en: "Orion: S+ has a star and a full block, S only an outline. You can tell them apart without looking at the colour.",
+          fr: "Orion : S+ a une étoile et un bloc plein, S seulement un contour. On les distingue même sans regarder la couleur.",
+          de: "Orion: S+ hat einen Stern und einen vollen Block, S nur eine Umrandung. So sind sie auch ohne Farbe zu unterscheiden."
+        }]
+      ]
+    },
+    {
       version: "1.53.0",
       date: "2026-12-26",
       items: [
@@ -4551,18 +4564,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Orion, ranking: every reward reads whole, the one worth most first, and “+N” counts the others. On phones too.",
           fr: "Orion, classement : chaque récompense se lit en entier, la plus précieuse devant, et « +N » compte les autres. Sur téléphone aussi.",
           de: "Orion, Rangliste: Jede Belohnung ist ganz lesbar, die wertvollste zuerst, und „+N“ zählt die übrigen. Auch auf dem Handy."
-        }]
-      ]
-    },
-    {
-      version: "1.48.0",
-      date: "2026-12-25",
-      items: [
-        ["new", {
-          it: "Orion, missioni: la scheda chiusa mostra cosa dà la missione e se è già pronto da ritirare. L’elenco completo si apre passando il mouse o toccando.",
-          en: "Orion, missions: the folded card shows what the mission gives and whether it is ready to collect. Hover or tap for the full list.",
-          fr: "Orion, missions : la carte repliée montre ce que donne la mission et si c’est prêt à récupérer. Survolez ou touchez pour la liste complète.",
-          de: "Orion, Missionen: Die eingeklappte Karte zeigt, was die Mission bringt und ob es schon bereitliegt. Die ganze Liste erscheint beim Darüberfahren oder Antippen."
         }]
       ]
     }
@@ -17263,6 +17264,9 @@ ${key2}`;
 .two { display: grid; gap: 10px; }
 .scale { display: flex; gap: 2px; margin-bottom: 4px; }
 .scale i { display: grid; place-items: center; height: 20px; background: var(--t); color: var(--bg); font: normal var(--fut-t-display-weight, 600) 14px/20px var(--display); }
+.scale .t-top { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
+.scale .t-best { grid-auto-flow: column; justify-content: center; gap: 4px; } .scale .t-best::before { content: ""; width: 11px; height: 11px; background: currentColor; clip-path: ${STAR}; }
+.v.t-top .g { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
 .cuts { position: relative; height: 16px; font-size: 12px; color: var(--text-2); }
 .cuts span { position: absolute; transform: translateX(-50%); }
 .plot { position: relative; margin: 14px 6px 6px; }
@@ -17608,6 +17612,8 @@ svg.trend { display: block; width: 100%; height: 72px; overflow: visible; }
 .fut-hc .grades { position: relative; display: flex; gap: 2px; padding-top: 10px; }
 .fut-hc .grades i { display: grid; place-items: center; height: 16px; background: var(--t); color: var(--bg); font: normal var(--fut-t-display-weight, 600) 13px/16px var(--display); }
 .fut-hc .grades i:first-child { border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); } .fut-hc .grades i:nth-child(5) { border-radius: 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0; }
+.fut-hc .grades .fut-or-t-top { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
+.fut-hc .grades .fut-or-t-best { grid-auto-flow: column; justify-content: center; gap: 3px; } .fut-hc .grades .fut-or-t-best::before { content: ""; width: 9px; height: 9px; background: currentColor; clip-path: ${STAR}; }
 .fut-hc .grades u { position: absolute; top: 0; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid var(--hi); border-bottom: 0; }
 .fut-hc .dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; }
 .fut-hc .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--tile); } .fut-hc .dots i:first-child { background: currentColor; }
@@ -17858,6 +17864,10 @@ svg.trend { display: block; width: 100%; height: 72px; overflow: visible; }
 .fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
 .fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--t); }
 .fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font-size: 15px; line-height: 20px; text-align: center; }
+.fut-or-tag.fut-or-t-best::before { display: none; }
+.fut-or-tag .fut-or-g-Sp { align-self: stretch; display: inline-flex; align-items: center; gap: 4px; height: auto; margin: 0 2px 0 0; padding: 0 8px 0 7px; border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); font-size: 18px; }
+.fut-or-g-Sp::before { content: ""; flex: none; width: 12px; height: 12px; background: currentColor; clip-path: ${STAR}; }
+.fut-or-tag .fut-or-g-S { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
 .fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
 .fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; color: var(--t); }
 .fut-or-t-none .fut-or-val b, .fut-or-t-poor .fut-or-val b { color: var(--hi); }
