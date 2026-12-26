@@ -6,7 +6,7 @@
  *
  * The cards carry no type id, only the name in the server's language: a type is found by its exact name
  * (spaces and case aside), so "Incontro alieno" is not "Incontro alieno piccolo". All the Italian names
- * are the source's; the English ones are only those read on s808-en cards (2026-12-11). These counts are
+ * are the source's; the English ones are only those read on s808-en cards (2026-12-26). These counts are
  * only the start: the player's own scanner offers replace them as they come in (rarityModel), and a name
  * the source does not know is learned the same way, in any language.
  */
@@ -23,7 +23,7 @@ const TYPES: readonly [count: number, names: readonly string[]][] = [
   [226, ['Incontro alieno medio']],
   [204, ['Consegna: Metallo']],
   [189, ['Incontro alieno', 'Alien Encounter']],
-  [182, ['Consegna: Cristallo']],
+  [182, ['Consegna: Cristallo', 'Delivery: Crystal']],
   [147, ['Incontro pirata medio']],
   [143, ['Soccorso', 'Rescue']],
   [97, ['Salvataggio Forme di vita']],
@@ -31,7 +31,7 @@ const TYPES: readonly [count: number, names: readonly string[]][] = [
   [88, ['Risorsa: Cristallo']],
   [87, ['Risorsa: Metallo']],
   [79, ['Spedizione di valore']],
-  [76, ['Consegna: Deuterio']],
+  [76, ['Consegna: Deuterio', 'Delivery: Deuterium']],
   [73, ['Difendere']],
   [70, ['Squadrone di caccia']],
   [62, ['Armada di caccia']],
@@ -57,6 +57,9 @@ const ID = new Map(TYPES.flatMap(([, names], i) => names.map((n) => [key(n), Str
 
 /** A type's reward multiplier, by its name in a language known; undefined when not known. */
 export const typeM = (name: string): number | undefined => TYPE_M[Number(ID.get(key(name)) ?? -1)] || undefined;
+
+/** The names of the types known, each with its other names. */
+export const TYPE_NAMES: readonly (readonly string[])[] = TYPES.map(([, names]) => names);
 
 /** Four levels, shown as pips on the cards instead of the bare odds (Nicola, 2026-12-11). */
 export const RARITY_TIERS = ['common', 'uncommon', 'rare', 'veryRare'] as const;
@@ -102,6 +105,8 @@ export interface GradeModel {
   n: number;
   /** The grade of an offer worth `x` MSU per lithium, with the share of the offers seen worth more; null while learning. */
   of(x: number): { grade: Grade; better: number } | null;
+  /** The × from which each grade starts; null while learning. */
+  cuts: Record<'S' | 'A' | 'B', number> | null;
 }
 
 /**
@@ -111,8 +116,11 @@ export interface GradeModel {
 export function gradeModel(offers: Offers, toNow: (at: number) => number = () => 1): GradeModel {
   // Not a 0: a card with ships only noted before its value could be estimated (1.29.0).
   const xs = Object.values(offers).flatMap((o) => (typeof o[2] === 'number' && o[2] > 0 ? [o[2] * toNow(o[1])] : []));
+  const down = [...xs].sort((a, b) => b - a);
+  const from = (share: number) => down[Math.max(0, Math.ceil(share * down.length) - 1)]!;
   return {
     n: xs.length,
+    cuts: xs.length < LEARN_GRADE ? null : { S: from(0.1), A: from(0.3), B: from(0.7) },
     of(x) {
       if (xs.length < LEARN_GRADE) return null;
       const better = xs.filter((y) => y > x).length / xs.length;

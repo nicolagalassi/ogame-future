@@ -5,7 +5,7 @@
  * COMPLIANCE: drawn from data in the script, nothing is asked of any server; the game's tabs keep working as
  * before (a click on one of them closes this one).
  */
-import logo from '../../assets/logo-mark.png';
+import logo from '../../assets/logo-mark.webp';
 import type { Locale, T } from '../../core/i18n';
 import { GAME_UNREAD, NEWS_TONES, PAGE_TOKENS, WINDOW_TOKENS } from '../../core/sheet';
 import type { Store } from '../../core/storage';
@@ -87,7 +87,7 @@ function panel(d: NewsDeps, seen: string): HTMLElement {
   box.id = PANEL;
   const top = el(doc, 'div', 'top');
   const img = el(doc, 'img');
-  img.src = `data:image/png;base64,${logo}`;
+  img.src = `data:image/webp;base64,${logo}`;
   img.alt = '';
   top.append(img, el(doc, 'span', '', t('news.running', { version: d.version })));
   for (const [href, label, cls] of [[DONATE_URL, t('news.donate'), 'give'], [SITE_URL, t('news.site'), '']] as const) {
@@ -141,7 +141,7 @@ export function mountNewsTab(d: NewsDeps): void {
   tab.title = t('news.title');
   const pic = el(doc, 'div', 'fut-newsimg');
   const mark = el(doc, 'img');
-  mark.src = `data:image/png;base64,${logo}`;
+  mark.src = `data:image/webp;base64,${logo}`;
   mark.alt = '';
   pic.append(mark);
   const badge = el(doc, 'div', 'newMessagesCount', '1');

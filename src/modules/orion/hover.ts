@@ -7,7 +7,8 @@
 import { el as h } from '../../core/dom';
 import { icon } from '../../core/icons';
 import { PAGE_TOKENS, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
-import type { LaunchPlan, LedgerRecord, Lithium, Prize } from '../../engines/orion';
+import { waveBonus, type LaunchPlan, type LedgerRecord, type Lithium, type Prize } from '../../engines/orion';
+import { BASE_YIELD } from '../../engines/orion-yield';
 
 export const HOVER_CSS = `
 .fut-hc { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint('tile', 10)}; --line: ${tint('tile', 14)};
@@ -27,7 +28,7 @@ export const HOVER_CSS = `
 .fut-hc .rows { display: grid; grid-template-columns: 18px max-content minmax(40px, 1fr) max-content; align-items: center; gap: 5px 8px; }
 .fut-hc .rows.two { grid-template-columns: max-content max-content minmax(40px, 1fr); }
 .fut-hc .rows > small:last-child, .fut-hc .rows > .pc { text-align: right; }
-.fut-hc .rows .on { color: var(--hi); font-weight: 700; }
+.fut-hc :is(.rows, .foot) .on { color: var(--hi); font-weight: 700; }
 .fut-hc .nm { display: grid; gap: 2px; min-width: 0; } .fut-hc .nm small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fut-hc .nm .bar { height: 5px; }
 .fut-hc .foot { display: grid; gap: 6px; padding-top: 9px; border-top: 1px solid var(--line); }
 .fut-hc .ln { display: flex; align-items: center; gap: 7px; }
@@ -82,11 +83,14 @@ export interface ValueFacts {
   perHour: number | null;
   grade: { grade: string; better: number; n: number } | null;
   max: { x: number; name: string; waves: number; share: number; from: string } | null;
+  /** How the × is made: the type's multiplier, the mode with the class, the bonuses, the waves. */
+  how?: { m: number; mode: string; general: boolean; modeX: number; bonus: number; item: number; waves: number } | null;
 }
 
 export interface HoverKit {
   doc: Document;
   t: T;
+  locale: string;
   fmt: (n: number) => string;
   ratio: (n: number) => string;
   pct: (n: number) => string;
@@ -200,6 +204,18 @@ export function hoverCards(o: HoverKit) {
         f.hours !== null && !f.free ? line(t('orion.hc.pays'), hoursText(f.hours), '', o.lithiumIcon()) : null,
         f.perHour ? line(t('orion.sort.hour'), about(f.perHour, true)) : null,
       );
+      if (f.how) {
+        const w = f.how;
+        const plus = (n: number) => `+${n.toLocaleString(o.locale, { style: 'percent', maximumFractionDigits: 1 })}`;
+        x.append(foot(
+          h(doc, 'span', 'on', t('orion.hc.how')),
+          line(t('orion.hc.howType'), `×${ratio(BASE_YIELD * w.m)}`, `${w.m} × ${BASE_YIELD.toLocaleString(o.locale)}`),
+          line(w.general ? t('orion.hc.howGeneral', { mode: w.mode }) : w.mode, `×${ratio(w.modeX)}`),
+          w.item ? line(t('orion.hc.howItem'), plus(w.item)) : null,
+          w.bonus - w.item > 0.004 ? line(t(w.item ? 'orion.hc.howRest' : 'orion.hc.howAll'), plus(w.bonus - w.item)) : null,
+          w.waves > 1 ? line(t('orion.wavesK', { n: w.waves }), plus(waveBonus(w.waves) - 1)) : null,
+        ));
+      }
       if (f.grade) {
         const g = h(doc, 'div', 'grades');
         for (const [k, tier, w] of [['C', 'poor', 30], ['B', 'fair', 40], ['A', 'good', 20], ['S', 'top', 10]] as const) {
