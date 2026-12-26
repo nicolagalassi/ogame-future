@@ -36,7 +36,7 @@ describe('where a × comes from (figures of a real account, December 2026)', () 
 
 describe('the Insights window', () => {
   beforeEach(() => { document.body.innerHTML = ''; });
-  const parts = { modeX: 4.606, bonus: 0.8, item: 0.35 };
+  const parts = { modeX: 4.606, bonus: 0.8, item: 0.35, lab: 0.45 };
   const facts = (over: Partial<InsightFacts> = {}): InsightFacts => ({
     doc: document, t: translator('it'), locale: 'it', ratio: (n) => n.toLocaleString('it', { maximumFractionDigits: 1 }),
     rows: [{ name: 'Consegna: Metallo', m: 13, pve: 11.9, pvp: 33, paid: { k: 33, n: 10 } }, { name: 'Missione Caos', m: 25, pve: null, pvp: 63.4, paid: { k: 57, n: 9 } }],

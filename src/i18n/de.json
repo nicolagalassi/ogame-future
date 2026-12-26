@@ -1679,7 +1679,6 @@
   "orion.in.base": "Basis",
   "orion.in.typeNote": "fest für jeden Typ",
   "orion.in.bonus": "Boni",
-  "orion.in.bonusSplit": "{item} Verstärker, {rest} Forschung und mehr",
   "orion.in.waves": "Wellen",
   "orion.in.grades": "Wo jede Klasse beginnt",
   "orion.in.gradesLearning": "Klassen gibt es ab 100 gesehenen Angeboten: bisher {n}.",
@@ -1695,5 +1694,8 @@
   "orion.in.never": "nie gesehen",
   "orion.in.note": "× = MSU pro Lithium; Stufe und Sterne ändern es nicht. Abholungen: der echte Ertrag dieses Typs mit den heutigen Boni, und wie oft. Der Ressourcen-Verstärker wirkt nicht auf Schiffe.",
   "orion.in.active": "{v} (aktiv)",
-  "orion.in.unread": "Öffne einmal die Übersicht: Future liest den aktiven Verstärker, und hier kannst du ihn mit den anderen vergleichen."
+  "orion.in.unread": "Öffne einmal die Übersicht: Future liest den aktiven Verstärker, und hier kannst du ihn mit den anderen vergleichen.",
+  "orion.hc.howLab": "Kontrollzentrum",
+  "orion.in.bonusItem": "Verstärker",
+  "orion.in.bonusRest": "Sonstiges"
 }

@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.51.0',
+    date: '2026-12-26',
+    items: [
+      ['new', {
+        it: 'Orion: la × distingue Centro controllo e potenziatore attivo, letti da soli una volta per sessione. Se cambi bonus, le rese si aggiornano subito.',
+        en: 'Orion: the × tells the Control centre and the active amplifier apart, read on their own once per session. Change your bonuses and the yields follow at once.',
+        fr: 'Orion : le × distingue le Centre de contrôle et l’amplificateur actif, lus tout seuls une fois par session. Si tes bonus changent, les rendements suivent aussitôt.',
+        de: 'Orion: Das × unterscheidet Kontrollzentrum und aktiven Verstärker, einmal pro Sitzung von selbst gelesen. Ändern sich deine Boni, folgen die Erträge sofort.',
+      }],
+      ['fix', {
+        it: 'Spedizioni, simulatori e Orion: se le forme di vita non danno più bonus alle spedizioni, Future non usa più quello vecchio.',
+        en: 'Expeditions, simulators and Orion: when lifeforms no longer give an expedition bonus, Future stops using the old one.',
+        fr: 'Expéditions, simulateurs et Orion : si les formes de vie ne donnent plus de bonus d’expédition, Future n’utilise plus l’ancien.',
+        de: 'Expeditionen, Simulatoren und Orion: Geben Lebensformen keinen Expeditionsbonus mehr, nutzt Future den alten nicht weiter.',
+      }],
+    ],
+  },
+  {
     version: '1.50.1',
     date: '2026-12-26',
     items: [
@@ -138,18 +156,6 @@ export const NEWS: NewsEntry[] = [
         en: '«Reset settings» now also resets the short Journal, the spy thresholds and Orion’s order, and old choices no longer come back.',
         fr: '« Remettre à zéro les réglages » concerne aussi le Journal court, les seuils d’espionnage et l’ordre d’Orion ; les anciens choix ne reviennent plus.',
         de: '«Einstellungen zurücksetzen» gilt jetzt auch für das kurze Tagebuch, die Spionage-Schwellen und Orions Reihenfolge; alte Einstellungen kommen nicht zurück.',
-      }],
-    ],
-  },
-  {
-    version: '1.45.1',
-    date: '2026-12-25',
-    items: [
-      ['fix', {
-        it: 'Flotta: la spiegazione che appare passando su un tasto non si sovrappone più a «Scegli cosa preparare».',
-        en: 'Fleet: the explanation shown when you point at a button no longer overlaps «Pick what to prepare».',
-        fr: 'Flotte : l’explication affichée au survol d’un bouton ne chevauche plus le message de la barre.',
-        de: 'Flotte: Die Erklärung beim Zeigen auf eine Taste überdeckt sich nicht mehr mit der Meldung der Leiste.',
       }],
     ],
   },

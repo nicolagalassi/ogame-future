@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.50.1
+// @version      1.51.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3014,13 +3014,40 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return out;
   }
   var BASE_YIELD = 0.306;
-  function yieldParts(u, mode, general, boost, item) {
+  function yieldParts(u, mode, general, boost, item, lab = 0) {
     if (!u) return null;
-    const pvp = mode.trim().toLowerCase() === "pvp";
-    const modeX = pvp ? 2 + (general ? 2 * (1 + boost) : 0) : 1 + (general ? 0.5 * (1 + boost) : 0);
+    const modeX = modeFactor(mode, general, boost);
     const bonus = u / BASE_YIELD / modeX - 1;
     if (bonus < -0.02 || bonus > 5) return null;
-    return { modeX, bonus: Math.max(0, bonus), item: item > 0 && item <= bonus + 0.02 ? item : 0 };
+    const amp = item > 0 && item <= bonus + 0.02 ? item : 0;
+    return { modeX, bonus: Math.max(0, bonus), item: amp, lab: lab > 0 && amp + lab <= bonus + 0.02 ? lab : 0 };
+  }
+  var modeFactor = (mode, general, boost) => mode.trim().toLowerCase() === "pvp" ? 2 + (general ? 2 * (1 + boost) : 0) : 1 + (general ? 0.5 * (1 + boost) : 0);
+  var LAB_RES = [4003, 4004, 4006];
+  var LAB_SHIPS = [4001];
+  function labBonus(bodies, ids) {
+    if (!bodies.some((b) => ids.some((id) => b.levels[id] !== void 0))) return null;
+    return bodies.reduce((sum, b) => sum + ids.reduce((s, id) => s + (b.levels[id] ?? 0), 0), 0) * 2e-3 / ids.length;
+  }
+  var expectedUnits = (general, boost, bonus) => Object.fromEntries(["pve", "pvp"].map((mode) => [mode, BASE_YIELD * modeFactor(mode, general, boost) * (1 + bonus)]));
+  var knownSince = (readAt, ends, now) => Math.max(Math.min(...readAt), ...ends.map((e) => e && e <= now ? e : 0));
+  function followBonuses(mults, units3, story, expected, changedAt) {
+    const out = { ...mults };
+    const all2 = { ...units3 };
+    let moved = false;
+    for (const [mode, u] of Object.entries(expected)) {
+      const last2 = story[mode]?.at(-1);
+      if (last2 && (last2[0] >= changedAt || near(last2[1], u, 5e-3))) continue;
+      moved = true;
+      all2[mode] = [...units3[mode] ?? [], [changedAt, u]].slice(-MAX_POINTS);
+      for (const key2 of Object.keys(out)) {
+        if (modeOfKey(key2) !== mode) continue;
+        const m = typeM(nameOfKey(key2));
+        if (m) out[key2] = m * u;
+        else if (last2) out[key2] = out[key2] * u / last2[1];
+      }
+    }
+    return moved ? { mults: out, units: all2 } : null;
   }
 
   // src/engines/merge.ts
@@ -4274,6 +4301,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.51.0",
+      date: "2026-12-26",
+      items: [
+        ["new", {
+          it: "Orion: la × distingue Centro controllo e potenziatore attivo, letti da soli una volta per sessione. Se cambi bonus, le rese si aggiornano subito.",
+          en: "Orion: the × tells the Control centre and the active amplifier apart, read on their own once per session. Change your bonuses and the yields follow at once.",
+          fr: "Orion : le × distingue le Centre de contrôle et l’amplificateur actif, lus tout seuls une fois par session. Si tes bonus changent, les rendements suivent aussitôt.",
+          de: "Orion: Das × unterscheidet Kontrollzentrum und aktiven Verstärker, einmal pro Sitzung von selbst gelesen. Ändern sich deine Boni, folgen die Erträge sofort."
+        }],
+        ["fix", {
+          it: "Spedizioni, simulatori e Orion: se le forme di vita non danno più bonus alle spedizioni, Future non usa più quello vecchio.",
+          en: "Expeditions, simulators and Orion: when lifeforms no longer give an expedition bonus, Future stops using the old one.",
+          fr: "Expéditions, simulateurs et Orion : si les formes de vie ne donnent plus de bonus d’expédition, Future n’utilise plus l’ancien.",
+          de: "Expeditionen, Simulatoren und Orion: Geben Lebensformen keinen Expeditionsbonus mehr, nutzt Future den alten nicht weiter."
+        }]
+      ]
+    },
+    {
       version: "1.50.1",
       date: "2026-12-26",
       items: [
@@ -4396,18 +4441,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "«Reset settings» now also resets the short Journal, the spy thresholds and Orion’s order, and old choices no longer come back.",
           fr: "« Remettre à zéro les réglages » concerne aussi le Journal court, les seuils d’espionnage et l’ordre d’Orion ; les anciens choix ne reviennent plus.",
           de: "«Einstellungen zurücksetzen» gilt jetzt auch für das kurze Tagebuch, die Spionage-Schwellen und Orions Reihenfolge; alte Einstellungen kommen nicht zurück."
-        }]
-      ]
-    },
-    {
-      version: "1.45.1",
-      date: "2026-12-25",
-      items: [
-        ["fix", {
-          it: "Flotta: la spiegazione che appare passando su un tasto non si sovrappone più a «Scegli cosa preparare».",
-          en: "Fleet: the explanation shown when you point at a button no longer overlaps «Pick what to prepare».",
-          fr: "Flotte : l’explication affichée au survol d’un bouton ne chevauche plus le message de la barre.",
-          de: "Flotte: Die Erklärung beim Zeigen auf eine Taste überdeckt sich nicht mehr mit der Meldung der Leiste."
         }]
       ]
     }
@@ -8533,7 +8566,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.in.base": ["Base", 0, 0, "Basis"],
     "orion.in.typeNote": ["fixed for each type", "fisso per ogni tipo", "fixe pour chaque type", "fest für jeden Typ"],
     "orion.in.bonus": ["Bonuses", "Bonus", "Bonus", "Boni"],
-    "orion.in.bonusSplit": ["{item} amplifier, {rest} research and more", "{item} potenziatore, {rest} ricerche e altro", "{item} amplificateur, {rest} recherches et autres", "{item} Verstärker, {rest} Forschung und mehr"],
     "orion.in.waves": ["Waves", "Ondate", "Vagues", "Wellen"],
     "orion.in.grades": ["Where each grade starts", "Da dove parte ogni classe", "Où commence chaque classe", "Wo jede Klasse beginnt"],
     "orion.in.gradesLearning": [
@@ -8564,7 +8596,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Apri la Panoramica una volta: Future legge il potenziatore attivo e qui puoi confrontarlo con gli altri.",
       "Ouvre la Vue d’ensemble une fois : Future lit l’amplificateur actif et tu peux le comparer ici aux autres.",
       "Öffne einmal die Übersicht: Future liest den aktiven Verstärker, und hier kannst du ihn mit den anderen vergleichen."
-    ]
+    ],
+    "orion.hc.howLab": ["Control centre", "Centro controllo", "Centre de contrôle", "Kontrollzentrum"],
+    "orion.in.bonusItem": ["amplifier", "potenziatore", "amplificateur", "Verstärker"],
+    "orion.in.bonusRest": ["other", "altro", "autres", "Sonstiges"]
   };
 
   // texts:one-language
@@ -8597,6 +8632,122 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       const text = dict[key2] ?? dictionaries.en[key2] ?? key2;
       return text.replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? `{${name}}`));
     };
+  }
+
+  // src/data/bonuses.ts
+  var SPECIES_BONUSES_PATH = "/game/index.php?page=componentOnly&component=externaldataexport&action=speciesBonuses&asJson=1";
+  var LF_BONUS_KEY = "lf.bonuses";
+  var ITEMS_KEY = "items.active";
+  var EXPEDITION_ITEMS = {
+    "83e5d5b5e3e6ba16eb73edd6731a25ed1feff8a1": 0.1,
+    f2f1bf68ded681adf6b45b24a8084b3861a5ce94: 0.15,
+    d831a85f8f53defc3e51b7551401b21fb98c28ad: 0.2,
+    fd38bf4fa0e07377c2a18556424eee14a6700654: 0.25,
+    "7e05baae79bde905f5b2c89bb881d7ff04e8fa73": 0.3,
+    "23c859c9f8b4ea7c562719ac829bfc9799250b33": 0.35,
+    a5ab323cadd8c172957451f8ddd9950f1c101966: 0.4,
+    "6c482898a61fa9ad20e9ce330975f07aa1f76520": 0.15,
+    "335efdb763687e956dfe6a330ceddd32f174d753": 0.2,
+    "75154767d49fc6867c9d7465a095371993377c88": 0.25,
+    b9d9a0d57544363a4ac5531fa01f4b0b17256e24: 0.3,
+    edd5cb7bfed46a64d4351fa6f4ef2076dc305e10: 0.35,
+    "505fa6275e34b816d5059e26632dcaa8c18bde9a": 0.4,
+    "586b20cfd60ef85c6670b62435ca2f44f1071bd8": 0.1,
+    e4b33192361f45f4c61691844d0e8ec95fa5a231: 0.15,
+    "03ece11ef535f5ef49b203ff50a0466fda5a76e2": 0.2,
+    "0049d2538081bea1dc5264a2899a194fe79107f1": 0.25,
+    "5e42748915b5cab0ca7fd8e58e842ae9abb12745": 0.3,
+    "2466f93d624ef96ffcc9e36f8c953699f525a5eb": 0.35,
+    "3876b353a7f99b28520a82df01cd86c31b4cbfe0": 0.4,
+    be998009fff22d7eea987cf974a25cacc06d330c: 0.1,
+    "93eab867affae30157fc660899d9eac7d3b4f971": 0.15,
+    "01c49a959ed989bd1b86abf0526f91ac0b716bfe": 0.2,
+    "4cfd5bef27f891a1608b0d1e595cf8bf8cb144c0": 0.25,
+    "9c069cb845b9225f9bb191f15d4f6abb0e7e144e": 0.3,
+    "1b709fc34003e171528ec345430cbb2e3aa090e5": 0.35,
+    b0f6477d68c9683170cb8d32be2df1177669c5a0: 0.4
+  };
+  function parseSpeciesBonuses(json3, at) {
+    const data = (json3 ?? {}).data;
+    const has = (v) => !!v && typeof v === "object";
+    if (!has(data?.expedition) && !(has(data?.ships) && has(data?.characterclasses))) return null;
+    const num5 = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
+    const value = num5(data.expedition?.ResultBooster?.totalBonus?.ResultBooster);
+    const ships = {};
+    for (const [id, b] of Object.entries(data.ships ?? {})) {
+      if (Number(id) < 200 || Number(id) > 299) continue;
+      const tb = b?.totalBonus ?? {};
+      ships[id] = { weapon: num5(tb.weapon), shield: num5(tb.shield), armor: num5(tb.armor), cargo: num5(tb.cargo), speed: num5(tb.speed), fuel: num5(tb.fuel) };
+    }
+    const classBooster = {};
+    for (const cls of [1, 2, 3]) classBooster[cls] = num5(data.characterclasses?.[String(600 + cls)]?.totalBonus?.characterClass);
+    return { expedition: value > 0 ? value : 0, ships, classBooster, at };
+  }
+  var sessionKey = (store) => `${store.namespace}:lf.hydrated`;
+  async function fetchLfBonuses(deps, reason, now = Date.now()) {
+    const response = await deps.guard.request(SPECIES_BONUSES_PATH, reason);
+    const text = await response.text();
+    let json3;
+    try {
+      json3 = JSON.parse(text);
+    } catch {
+      throw new Error(`speciesBonuses: not JSON (${text.slice(0, 40).trim()})`);
+    }
+    const bonuses = parseSpeciesBonuses(json3, now);
+    if (!bonuses) throw new Error("speciesBonuses: no bonus data in the answer");
+    deps.store.set(LF_BONUS_KEY, bonuses);
+    return bonuses;
+  }
+  async function hydrateLfOncePerSession(deps) {
+    const stored = deps.store.get(LF_BONUS_KEY, null);
+    if (stored && deps.session.getItem(sessionKey(deps.store)) === "1") return stored;
+    deps.session.setItem(sessionKey(deps.store), "1");
+    return fetchLfBonuses(deps, "page-load");
+  }
+  function readActiveItems(doc, now = Date.now()) {
+    const bar = doc.getElementById("buffBar");
+    if (!bar) return null;
+    const uuids = Array.from(bar.querySelectorAll("[data-uuid]")).map((e) => e.dataset.uuid ?? "").filter((u) => /^[0-9a-f]{40}$/.test(u));
+    return { uuids: [...new Set(uuids)], at: now, orion: orionAmplifiers(bar, now) };
+  }
+  function orionAmplifiers(bar, now) {
+    return Array.from(bar.querySelectorAll(".active_items [data-uuid]")).flatMap((e) => {
+      const a = e.querySelector(".active_item, a");
+      const text = `${e.querySelector("img")?.getAttribute("alt") ?? ""} ${a?.title || a?.dataset.tooltipTitle || ""}`.replace(/<[^>]*>/g, " ");
+      const what = orionAmplifier(text.split("|")[0], text);
+      if (!what) return [];
+      const left = Number(e.querySelector(".js_duration")?.textContent?.trim() || 0);
+      return [{ ...what, until: left > 0 ? now + left * 1e3 : Infinity }];
+    });
+  }
+  function orionAmplifier(name, text = name) {
+    const by = Number(/(\d+)\s*%/.exec(text)?.[1] ?? 0) / 100;
+    const kind = /nav[ei]|ship|schiff|vaisseau/i.test(name) ? "ships" : /risors|resourc|ressour/i.test(name) ? "res" : null;
+    return kind && /orion/i.test(name) && by >= 0.05 && by <= 0.5 ? { kind, by } : null;
+  }
+  function itemsFromAccountInfo(json3, now) {
+    const data = json3 ?? {};
+    const lists = [...Object.values(data.planets ?? {}), ...Object.values(data.moons ?? {})].flatMap((b) => Array.isArray(b?.buffs) ? [b.buffs] : []);
+    if (!lists.length) return null;
+    const on2 = /* @__PURE__ */ new Map();
+    for (const b of lists.flat()) {
+      const end = Number(b.effectEnd) || 0;
+      if (typeof b.itemUuid === "string" && (!end || end * 1e3 > now)) on2.set(b.itemUuid, b);
+    }
+    return {
+      uuids: [...on2.keys()],
+      at: now,
+      orion: [...on2.values()].flatMap((b) => {
+        const a = orionAmplifier(String(b.name ?? ""));
+        return a ? [{ ...a, until: Number(b.effectEnd) * 1e3 || Infinity }] : [];
+      })
+    };
+  }
+  function orionItemBoost(items, kind, now = Date.now()) {
+    return (items?.orion ?? []).reduce((sum, i) => sum + (i.kind === kind && (!i.until || i.until > now) ? i.by : 0), 0);
+  }
+  function expeditionItemBoost(items) {
+    return (items?.uuids ?? []).reduce((sum, u) => sum + (EXPEDITION_ITEMS[u] ?? 0), 0);
   }
 
   // src/data/account-info.ts
@@ -8642,10 +8793,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     };
   }
   var SNAPSHOT_KEY = "account.snapshot";
-  var sessionKey = (store) => `${store.namespace}:account.hydrated`;
+  var sessionKey2 = (store) => `${store.namespace}:account.hydrated`;
   async function fetchAccount(deps, reason) {
     const now = deps.now ?? (() => Date.now());
-    deps.session.setItem(sessionKey(deps.store), "1");
+    deps.session.setItem(sessionKey2(deps.store), "1");
     const response = await deps.guard.request(ACCOUNT_INFO_PATH, reason);
     const text = await response.text();
     let json3;
@@ -8657,11 +8808,13 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     const snapshot = parseAccountInfo(json3, now());
     if (!snapshot.bodies.some((b) => b.type === "planet")) throw new Error("accountInfo: no planets in the answer");
     deps.store.set(SNAPSHOT_KEY, snapshot);
+    const items = itemsFromAccountInfo(json3, now());
+    if (items) deps.store.set(ITEMS_KEY, items);
     return snapshot;
   }
   async function hydrateAccountOncePerSession(deps) {
     const stored = deps.store.get(SNAPSHOT_KEY, null);
-    if (deps.session.getItem(sessionKey(deps.store)) === "1") return stored;
+    if (deps.session.getItem(sessionKey2(deps.store)) === "1") return stored;
     return fetchAccount(deps, "page-load");
   }
   function syncAccountOnUserClick(deps) {
@@ -14006,7 +14159,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
     if (isTrue(hasBought) && (gotItem === void 0 || isTrue(gotItem))) return false;
     return null;
   }
-  var sessionKey2 = (store) => `${store.namespace}:importexport.read`;
+  var sessionKey3 = (store) => `${store.namespace}:importexport.read`;
   var triedKey = (store) => `${store.namespace}:importexport.tried`;
   var IMPORT_EXPORT_REREAD_MS = 10 * 6e4;
   async function fetchImportExport(deps, reason) {
@@ -14027,15 +14180,15 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
     const stored = deps.store.get(IMPORT_EXPORT_KEY, null);
     const now = (deps.now ?? Date.now)();
     const tried = Number(deps.session.getItem(triedKey(deps.store))) || 0;
-    const readThisSession = deps.session.getItem(sessionKey2(deps.store)) === "1";
+    const readThisSession = deps.session.getItem(sessionKey3(deps.store)) === "1";
     const renewed = stored?.available === false && now - Math.max(stored.at, tried) >= IMPORT_EXPORT_REREAD_MS;
     if (readThisSession && !renewed) return stored;
-    deps.session.setItem(sessionKey2(deps.store), "1");
+    deps.session.setItem(sessionKey3(deps.store), "1");
     deps.session.setItem(triedKey(deps.store), String(now));
     return fetchImportExport(deps, "page-load");
   }
   function forgetImportExportRead(store, session) {
-    session.setItem(sessionKey2(store), "0");
+    session.setItem(sessionKey3(store), "0");
   }
 
   // src/modules/merchant/index.ts
@@ -14368,100 +14521,6 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
     };
     read();
     onPageChange(doc, 100, read);
-  }
-
-  // src/data/bonuses.ts
-  var SPECIES_BONUSES_PATH = "/game/index.php?page=componentOnly&component=externaldataexport&action=speciesBonuses&asJson=1";
-  var LF_BONUS_KEY = "lf.bonuses";
-  var ITEMS_KEY = "items.active";
-  var EXPEDITION_ITEMS = {
-    "83e5d5b5e3e6ba16eb73edd6731a25ed1feff8a1": 0.1,
-    f2f1bf68ded681adf6b45b24a8084b3861a5ce94: 0.15,
-    d831a85f8f53defc3e51b7551401b21fb98c28ad: 0.2,
-    fd38bf4fa0e07377c2a18556424eee14a6700654: 0.25,
-    "7e05baae79bde905f5b2c89bb881d7ff04e8fa73": 0.3,
-    "23c859c9f8b4ea7c562719ac829bfc9799250b33": 0.35,
-    a5ab323cadd8c172957451f8ddd9950f1c101966: 0.4,
-    "6c482898a61fa9ad20e9ce330975f07aa1f76520": 0.15,
-    "335efdb763687e956dfe6a330ceddd32f174d753": 0.2,
-    "75154767d49fc6867c9d7465a095371993377c88": 0.25,
-    b9d9a0d57544363a4ac5531fa01f4b0b17256e24: 0.3,
-    edd5cb7bfed46a64d4351fa6f4ef2076dc305e10: 0.35,
-    "505fa6275e34b816d5059e26632dcaa8c18bde9a": 0.4,
-    "586b20cfd60ef85c6670b62435ca2f44f1071bd8": 0.1,
-    e4b33192361f45f4c61691844d0e8ec95fa5a231: 0.15,
-    "03ece11ef535f5ef49b203ff50a0466fda5a76e2": 0.2,
-    "0049d2538081bea1dc5264a2899a194fe79107f1": 0.25,
-    "5e42748915b5cab0ca7fd8e58e842ae9abb12745": 0.3,
-    "2466f93d624ef96ffcc9e36f8c953699f525a5eb": 0.35,
-    "3876b353a7f99b28520a82df01cd86c31b4cbfe0": 0.4,
-    be998009fff22d7eea987cf974a25cacc06d330c: 0.1,
-    "93eab867affae30157fc660899d9eac7d3b4f971": 0.15,
-    "01c49a959ed989bd1b86abf0526f91ac0b716bfe": 0.2,
-    "4cfd5bef27f891a1608b0d1e595cf8bf8cb144c0": 0.25,
-    "9c069cb845b9225f9bb191f15d4f6abb0e7e144e": 0.3,
-    "1b709fc34003e171528ec345430cbb2e3aa090e5": 0.35,
-    b0f6477d68c9683170cb8d32be2df1177669c5a0: 0.4
-  };
-  function parseSpeciesBonuses(json3, at) {
-    const data = (json3 ?? {}).data;
-    if (!data?.expedition || typeof data.expedition !== "object") return null;
-    const num5 = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
-    const value = num5(data.expedition.ResultBooster?.totalBonus?.ResultBooster);
-    const ships = {};
-    for (const [id, b] of Object.entries(data.ships ?? {})) {
-      if (Number(id) < 200 || Number(id) > 299) continue;
-      const tb = b?.totalBonus ?? {};
-      ships[id] = { weapon: num5(tb.weapon), shield: num5(tb.shield), armor: num5(tb.armor), cargo: num5(tb.cargo), speed: num5(tb.speed), fuel: num5(tb.fuel) };
-    }
-    const classBooster = {};
-    for (const cls of [1, 2, 3]) classBooster[cls] = num5(data.characterclasses?.[String(600 + cls)]?.totalBonus?.characterClass);
-    return { expedition: value > 0 ? value : 0, ships, classBooster, at };
-  }
-  var sessionKey3 = (store) => `${store.namespace}:lf.hydrated`;
-  async function fetchLfBonuses(deps, reason, now = Date.now()) {
-    const response = await deps.guard.request(SPECIES_BONUSES_PATH, reason);
-    const text = await response.text();
-    let json3;
-    try {
-      json3 = JSON.parse(text);
-    } catch {
-      throw new Error(`speciesBonuses: not JSON (${text.slice(0, 40).trim()})`);
-    }
-    const bonuses = parseSpeciesBonuses(json3, now);
-    if (!bonuses) throw new Error("speciesBonuses: no expedition data in the answer");
-    deps.store.set(LF_BONUS_KEY, bonuses);
-    return bonuses;
-  }
-  async function hydrateLfOncePerSession(deps) {
-    const stored = deps.store.get(LF_BONUS_KEY, null);
-    if (stored && deps.session.getItem(sessionKey3(deps.store)) === "1") return stored;
-    deps.session.setItem(sessionKey3(deps.store), "1");
-    return fetchLfBonuses(deps, "page-load");
-  }
-  function readActiveItems(doc, now = Date.now()) {
-    const bar = doc.getElementById("buffBar");
-    if (!bar) return null;
-    const uuids = Array.from(bar.querySelectorAll("[data-uuid]")).map((e) => e.dataset.uuid ?? "").filter((u) => /^[0-9a-f]{40}$/.test(u));
-    return { uuids: [...new Set(uuids)], at: now, orion: orionAmplifiers(bar, now) };
-  }
-  function orionAmplifiers(bar, now) {
-    return Array.from(bar.querySelectorAll(".active_items [data-uuid]")).flatMap((e) => {
-      const a = e.querySelector(".active_item, a");
-      const text = `${e.querySelector("img")?.getAttribute("alt") ?? ""} ${a?.title || a?.dataset.tooltipTitle || ""}`.replace(/<[^>]*>/g, " ");
-      const name = text.split("|")[0];
-      const by = Number(/(\d+)\s*%/.exec(text)?.[1] ?? 0) / 100;
-      const kind = /nav[ei]|ship|schiff|vaisseau/i.test(name) ? "ships" : /risors|resourc|ressour/i.test(name) ? "res" : null;
-      if (!kind || !/orion/i.test(name) || by < 0.05 || by > 0.5) return [];
-      const left = Number(e.querySelector(".js_duration")?.textContent?.trim() || 0);
-      return [{ kind, by, until: left > 0 ? now + left * 1e3 : Infinity }];
-    });
-  }
-  function orionItemBoost(items, kind, now = Date.now()) {
-    return (items?.orion ?? []).reduce((sum, i) => sum + (i.kind === kind && (!i.until || i.until > now) ? i.by : 0), 0);
-  }
-  function expeditionItemBoost(items) {
-    return (items?.uuids ?? []).reduce((sum, u) => sum + (EXPEDITION_ITEMS[u] ?? 0), 0);
   }
 
   // src/engines/reminders.ts
@@ -25482,8 +25541,9 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
       facScope = k;
     });
     if (scope === "orion") {
-      s.append(bodyMatrix(ctx, withSeenLevels(planets, ctx.o.seenLevels ?? {}, ORION_FACILITIES), ORION_FACILITIES, { foot: "avg" }));
-      s.append(h2("p", "hint", t("dash.orionNote")));
+      const seen3 = withSeenLevels(planets, ctx.o.seenLevels ?? {}, ORION_FACILITIES);
+      s.append(bodyMatrix(ctx, seen3, ORION_FACILITIES, { foot: "avg" }));
+      if (seen3.some((b) => ORION_FACILITIES.some((id) => b.levels[id] === void 0))) s.append(h2("p", "hint", t("dash.orionNote")));
     } else s.append(scope === "moon" ? bodyMatrix(ctx, moons, MOON_FACILITIES, { foot: "avg" }) : bodyMatrix(ctx, planets, PLANET_FACILITIES, { foot: "avg" }));
   }
   function lifeformsTab(parent, ctx) {
@@ -28874,7 +28934,7 @@ svg.trend { display: block; width: 100%; height: 48px; overflow: visible; }
     tile2(t("orion.in.base"), BASE_YIELD.toLocaleString(locale), t("orion.unitX"));
     tile2(t("orion.in.colType"), ms.length ? `×${Math.min(...ms)}–${Math.max(...ms)}` : "—", t("orion.in.typeNote"));
     tile2(f.general ? t("orion.hc.howGeneral", { mode: pvp ? "PvP" : "PvE" }) : pvp ? "PvP" : "PvE", p ? `×${ratio(p.modeX)}` : "—", pvp && pve ? `PvE ×${ratio(pve.modeX)}` : "");
-    tile2(t("orion.in.bonus"), p ? pct(p.bonus) : "—", p?.item ? t("orion.in.bonusSplit", { item: pct(p.item), rest: pct(p.bonus - p.item) }) : t("orion.hc.howAll"));
+    tile2(t("orion.in.bonus"), p ? pct(p.bonus) : "—", p && (p.item || p.lab) ? [[p.item, "orion.in.bonusItem"], [p.lab, "orion.hc.howLab"], [p.bonus - p.item - p.lab, "orion.in.bonusRest"]].flatMap(([v, k]) => Number(v) > 0.01 ? [`${pct(Number(v))} ${t(String(k))}`] : []).join(", ") : t("orion.hc.howAll"));
     tile2(t("orion.in.waves"), pct(waveBonus(MAX_WAVES) - 1, 1), t("orion.wavesK", { n: MAX_WAVES }));
     const two = h4("div", "two");
     const gradeCard = h4("div", "card");
@@ -29152,7 +29212,8 @@ svg.trend { display: block; width: 100%; height: 48px; overflow: visible; }
             line(t("orion.hc.howType"), `×${ratio(BASE_YIELD * w.m)}`, `${w.m} × ${BASE_YIELD.toLocaleString(o.locale)}`),
             line(w.general ? t("orion.hc.howGeneral", { mode: w.mode }) : w.mode, `×${ratio(w.modeX)}`),
             w.item ? line(t("orion.hc.howItem"), plus(w.item)) : null,
-            w.bonus - w.item > 4e-3 ? line(t(w.item ? "orion.hc.howRest" : "orion.hc.howAll"), plus(w.bonus - w.item)) : null,
+            w.lab ? line(t("orion.hc.howLab"), plus(w.lab)) : null,
+            w.bonus - w.item - w.lab > 0.01 ? line(t(w.item || w.lab ? "orion.hc.howRest" : "orion.hc.howAll"), plus(w.bonus - w.item - w.lab)) : null,
             w.waves > 1 ? line(t("orion.wavesK", { n: w.waves }), plus(waveBonus(w.waves) - 1)) : null
           ));
         }
@@ -29766,14 +29827,31 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       units3[mode.trim().toLowerCase()]?.at(-1)?.[1],
       mode,
       isGeneral(),
-      store.get(LF_BONUS_KEY, null)?.classBooster?.["2"] ?? 0,
-      orionItemBoost(store.get(ITEMS_KEY, null), "res")
+      booster(),
+      orionItemBoost(store.get(ITEMS_KEY, null), "res"),
+      lab(LAB_RES) ?? 0
     );
+    const booster = () => store.get(LF_BONUS_KEY, null)?.classBooster?.["2"] ?? 0;
+    const lab = (ids) => labBonus(store.get(SNAPSHOT_KEY, null)?.bodies ?? [], ids);
+    const followGame = () => {
+      const items = store.get(ITEMS_KEY, null);
+      const lf = store.get(LF_BONUS_KEY, null);
+      const res = lab(LAB_RES);
+      if (res === null || !items?.orion || !lf?.classBooster) return;
+      const expected = expectedUnits(isGeneral(), booster(), res + orionItemBoost(items, "res"));
+      const since = knownSince([lf.at, items.at, store.get(SNAPSHOT_KEY, null).fetchedAt], items.orion.map((i) => i.until), Date.now());
+      const units3 = store.get(UNITS_KEY, {});
+      const next = followBonuses(store.get(MULT_KEY, {}), units3, unitStory(units3, loadArch(), Date.now()), expected, since);
+      if (!next) return;
+      store.set(MULT_KEY, next.mults);
+      store.set(UNITS_KEY, next.units);
+    };
     const shipRate = (units3, mode) => {
       const p = partsOf(units3, mode);
-      return p ? SHIP_RATE * (1 + p.bonus - p.item + orionItemBoost(store.get(ITEMS_KEY, null), "ships")) / (1 + p.bonus) : SHIP_RATE;
+      return p ? SHIP_RATE * (1 + p.bonus - p.item - p.lab + (p.lab ? lab(LAB_SHIPS) ?? 0 : 0) + orionItemBoost(store.get(ITEMS_KEY, null), "ships")) / (1 + p.bonus) : SHIP_RATE;
     };
     const insightFacts = () => {
+      followGame();
       const mults = store.get(MULT_KEY, {});
       const units3 = store.get(UNITS_KEY, {});
       const offers = store.get(OFFERS_KEY, {});
@@ -29928,6 +30006,7 @@ ${c.x.title}`;
     let board = [];
     const renderKind = (kind, l, records2) => {
       const perHour = l?.perHour ?? 0;
+      followGame();
       let mults = store.get(MULT_KEY, {});
       let units3 = store.get(UNITS_KEY, {});
       const learned = kind.scanner ? learnYields(mults, units3, Array.from(doc.querySelectorAll(kind.card), (c) => readScanCard(c)), Date.now()) : null;

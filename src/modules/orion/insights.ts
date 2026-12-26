@@ -130,7 +130,9 @@ export function openInsights(f: InsightFacts, back?: () => void): void {
   tile(t('orion.in.base'), BASE_YIELD.toLocaleString(locale), t('orion.unitX'));
   tile(t('orion.in.colType'), ms.length ? `×${Math.min(...ms)}–${Math.max(...ms)}` : '—', t('orion.in.typeNote'));
   tile(f.general ? t('orion.hc.howGeneral', { mode: pvp ? 'PvP' : 'PvE' }) : pvp ? 'PvP' : 'PvE', p ? `×${ratio(p.modeX)}` : '—', pvp && pve ? `PvE ×${ratio(pve.modeX)}` : '');
-  tile(t('orion.in.bonus'), p ? pct(p.bonus) : '—', p?.item ? t('orion.in.bonusSplit', { item: pct(p.item), rest: pct(p.bonus - p.item) }) : t('orion.hc.howAll'));
+  tile(t('orion.in.bonus'), p ? pct(p.bonus) : '—', p && (p.item || p.lab)
+    ? [[p.item, 'orion.in.bonusItem'], [p.lab, 'orion.hc.howLab'], [p.bonus - p.item - p.lab, 'orion.in.bonusRest']].flatMap(([v, k]) => (Number(v) > 0.01 ? [`${pct(Number(v))} ${t(String(k))}`] : [])).join(', ')
+    : t('orion.hc.howAll'));
   tile(t('orion.in.waves'), pct(waveBonus(MAX_WAVES) - 1, 1), t('orion.wavesK', { n: MAX_WAVES }));
 
   // ---------- the grades' thresholds and the account's yield over time ----------

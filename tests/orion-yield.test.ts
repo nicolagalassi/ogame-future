@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gradeModel, LEARN_GRADE, typeM, type Offers } from '../src/data/orion-rarity';
 import { emptyArchive, paidRates, waveBonus, type Mults } from '../src/engines/orion';
-import { learnYields, mergeUnits, toToday, unitStory, type PureCard, type Units } from '../src/engines/orion-yield';
+import { BASE_YIELD, expectedUnits, followBonuses, knownSince, LAB_RES, labBonus, yieldParts, learnYields, mergeUnits, toToday, unitStory, type PureCard, type Units } from '../src/engines/orion-yield';
 
 const rw = (metal: number, other: string[] = []) => ({ metal, crystal: 0, deuterium: 0, lithium: 0, other });
 const card = (name: string, k: number, waves = 1, mode = 'PvP'): PureCard => ({ name, mode, waves, cost: 1_000_000, rewards: rw(k * 1_000_000 * waveBonus(waves)) });
@@ -56,5 +56,40 @@ describe('what the anomalies pay today', () => {
     expect(toToday({}, 'PvP', 5)).toBe(1);
     expect(typeM('Missione Caos')).toBe(25);
     expect(typeM('Squadrone di caccia')).toBeUndefined();
+  });
+});
+
+describe('the bonuses read from the game (a real account, 26 December 2026)', () => {
+  const planets = Array.from({ length: 15 }, () => ({ levels: { 4001: 15, 4003: 15, 4004: 15, 4006: 15 } }));
+  it('adds the control centre up as the game does, and says when it does not know', () => {
+    expect(labBonus(planets, LAB_RES)).toBeCloseTo(0.45, 9);
+    expect(labBonus([{ levels: { 1: 40 } }], LAB_RES)).toBeNull();
+  });
+  it('makes the unit the scanner showed: General, no lifeform booster, 45% + 35%', () => {
+    const e = expectedUnits(true, 0, 0.8);
+    expect(e.pve).toBeCloseTo(0.8261999716, 6);
+    expect(e.pvp! * 13).toBeCloseTo(28.6416, 3);
+    expect(yieldParts(e.pvp, 'PvP', true, 0, 0.35, 0.45)).toMatchObject({ modeX: 4, item: 0.35, lab: 0.45, bonus: expect.closeTo(0.8, 6) });
+    expect(BASE_YIELD).toBe(0.306);
+  });
+  it('is as old as its oldest reading: a booster left from days before does not override what the scanner showed', () => {
+    expect(knownSince([5, 100, 90], [null, 500], 200)).toBe(5);
+    expect(followBonuses({}, {}, { pve: [[50, 0.8262]] }, { pve: 0.9037 }, 5)).toBeNull();
+    // An amplifier that ended meanwhile is a change by itself.
+    expect(knownSince([5, 100, 90], [150], 200)).toBe(150);
+  });
+  it('follows a change at once, and lets what was seen after it win', () => {
+    const e = expectedUnits(true, 0, 0.8);
+    const units: Units = { pvp: [[10, 2.538]] };
+    const r = followBonuses({ 'Consegna: Metallo|pvp': 33, 'Foo|pvp': 33, 'Consegna: Metallo|pve': 9 }, units, { ...units, pve: [[10, 0.8262]] }, e, 20)!;
+    expect(r.units.pvp!.at(-1)).toEqual([20, e.pvp]);
+    expect(r.mults['Consegna: Metallo|pvp']).toBeCloseTo(28.6416, 3);
+    expect(r.mults['Foo|pvp']).toBeCloseTo((33 * e.pvp!) / 2.538, 6);
+    // PvE agreed already: untouched.
+    expect(r.mults['Consegna: Metallo|pve']).toBe(9);
+    expect(r.units.pve).toBeUndefined();
+    expect(followBonuses(r.mults, r.units, { ...r.units, pve: [[10, 0.8262]] }, e, 20)).toBeNull();
+    // Seen after the change: the game is right, not the sum.
+    expect(followBonuses({}, {}, { pvp: [[30, 2.9]], pve: [[30, 1]] }, e, 20)).toBeNull();
   });
 });

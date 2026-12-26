@@ -22,7 +22,8 @@ import { OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, W
 import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readCollectRow, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
-import { learnYields, toToday, unitStory, UNITS_KEY, yieldParts, type Units } from '../../engines/orion-yield';
+import { expectedUnits, followBonuses, LAB_RES, LAB_SHIPS, knownSince, labBonus, learnYields, toToday, unitStory, UNITS_KEY, yieldParts, type Units } from '../../engines/orion-yield';
+import { SNAPSHOT_KEY, type AccountSnapshot } from '../../data/account-info';
 import { ITEMS_KEY, LF_BONUS_KEY, orionItemBoost, type ActiveItems, type LfBonuses } from '../../data/bonuses';
 import { openInsights, type InsightRow } from './insights';
 import {
@@ -669,14 +670,31 @@ export function watchOrion(o: OrionOptions): void {
   const isGeneral = () => doc.querySelector('meta[name="ogame-player-characterclass-id"]')?.getAttribute('content') === '2';
   /** What the account adds to a type's reward in a mode today: class, active amplifier, the other bonuses. */
   const partsOf = (units: Units, mode: string) => yieldParts(units[mode.trim().toLowerCase()]?.at(-1)?.[1], mode, isGeneral(),
-    store.get<LfBonuses | null>(LF_BONUS_KEY, null)?.classBooster?.['2'] ?? 0, orionItemBoost(store.get<ActiveItems | null>(ITEMS_KEY, null), 'res'));
+    booster(), orionItemBoost(store.get<ActiveItems | null>(ITEMS_KEY, null), 'res'), lab(LAB_RES) ?? 0);
+  const booster = () => store.get<LfBonuses | null>(LF_BONUS_KEY, null)?.classBooster?.['2'] ?? 0;
+  const lab = (ids: readonly number[]) => labBonus(store.get<AccountSnapshot | null>(SNAPSHOT_KEY, null)?.bodies ?? [], ids);
+  /** Class, lifeforms, control centre or amplifier changed: the yields follow at once, before an offer shows it. */
+  const followGame = () => {
+    const items = store.get<ActiveItems | null>(ITEMS_KEY, null);
+    const lf = store.get<LfBonuses | null>(LF_BONUS_KEY, null);
+    const res = lab(LAB_RES);
+    if (res === null || !items?.orion || !lf?.classBooster) return;
+    const expected = expectedUnits(isGeneral(), booster(), res + orionItemBoost(items, 'res'));
+    const since = knownSince([lf.at, items.at, store.get<AccountSnapshot | null>(SNAPSHOT_KEY, null)!.fetchedAt], items.orion.map((i) => i.until), Date.now());
+    const units = store.get<Units>(UNITS_KEY, {});
+    const next = followBonuses(store.get<Mults>(MULT_KEY, {}), units, unitStory(units, loadArch(), Date.now()), expected, since);
+    if (!next) return;
+    store.set(MULT_KEY, next.mults);
+    store.set(UNITS_KEY, next.units);
+  };
   /** A ship reward's rate: the resource amplifier is in the budget but does not reach the ships, theirs does. */
   const shipRate = (units: Units, mode: string) => {
     const p = partsOf(units, mode);
-    return p ? (SHIP_RATE * (1 + p.bonus - p.item + orionItemBoost(store.get<ActiveItems | null>(ITEMS_KEY, null), 'ships'))) / (1 + p.bonus) : SHIP_RATE;
+    return p ? (SHIP_RATE * (1 + p.bonus - p.item - p.lab + (p.lab ? lab(LAB_SHIPS) ?? 0 : 0) + orionItemBoost(store.get<ActiveItems | null>(ITEMS_KEY, null), 'ships'))) / (1 + p.bonus) : SHIP_RATE;
   };
   /** Every type known or learned, under the name this server uses, with today's figures. */
   const insightFacts = () => {
+    followGame();
     const mults = store.get<Mults>(MULT_KEY, {});
     const units = store.get<Units>(UNITS_KEY, {});
     const offers = store.get<Offers>(OFFERS_KEY, {});
@@ -842,6 +860,7 @@ export function watchOrion(o: OrionOptions): void {
     const perHour = l?.perHour ?? 0;
     // Each mission type's k (MSU per lithium before the wave bonus), learned from the scanner cards
     // whose rewards are all resources: it values the others (ships…) on the cards that have them.
+    followGame();
     let mults = store.get<Mults>(MULT_KEY, {});
     let units = store.get<Units>(UNITS_KEY, {});
     const learned = kind.scanner ? learnYields(mults, units, Array.from(doc.querySelectorAll(kind.card), (c) => readScanCard(c)), Date.now()) : null;

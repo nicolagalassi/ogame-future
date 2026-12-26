@@ -186,6 +186,15 @@ non ha più «MSU per h di missione» (Nicola, 2026-12-11); al suo posto «Rarit
 ## Approfondimenti e «Come nasce la ×» (1.50.0)
 
 - `src/modules/orion/insights.ts`: la finestra; `yieldParts` (`orion-yield.ts`) scompone la resa in modo, potenziatore e altri bonus.
-- Il potenziatore attivo si legge dalla barra oggetti della Panoramica per nome e percentuale (`orionAmplifiers`, `data/bonuses.ts`):
-  gli id non sono noti. **Da verificare** sull'oggetto vero: se il testo non dice «Orion», cosa e quanto, non si mostra separato.
+- Il potenziatore attivo si legge per nome e percentuale da `accountInfo` (`planets.*.buffs`: `name`, `itemUuid`, `effectEnd`) una volta
+  per sessione, e dalla barra oggetti della Panoramica. Verificato in gioco il 2026-12-26: «Potenziatore risorse Orion Epico +35%».
 - Se i conti non tornano (classe cambiata dopo l'ultima lettura) la scomposizione non compare.
+
+## Da dove viene il +45%: il Centro controllo (1.51.0, letto in gioco il 2026-12-26)
+
+- Edifici 4001 navi, 4002 litio, 4003 metallo, 4004 cristallo, 4006 deuterio: +0,2% a livello, sommati su tutti i pianeti (15 × 15 = 45%).
+  4007 costi di conversione: 0,05% a livello. `accountInfo` elenca i livelli (4001–4007 e lo scanner, 45).
+- Con il bonus di classe delle forme di vita a 0 le rese viste sono esatte: PvE 0,306 × 1,5 × 1,8 = 0,8262; PvP 0,306 × 4 × 1,8 = 2,2032.
+- `followBonuses`: quando i bonus letti cambiano la resa si aggiorna subito; un'offerta o un riscatto visto dopo vince sempre.
+  La somma vale quanto la sua lettura più vecchia (`knownSince`).
+- `speciesBonuses` senza la sezione `expedition` è una risposta valida: nessun pianeta ha tecnologie di spedizione attive.

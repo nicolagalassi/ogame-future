@@ -8,6 +8,7 @@
  */
 import type { CallReason, NetworkGuard } from '../core/guard';
 import type { Store } from '../core/storage';
+import { ITEMS_KEY, itemsFromAccountInfo } from './bonuses';
 
 export const ACCOUNT_INFO_PATH =
   '/game/index.php?page=componentOnly&component=externaldataexport&action=accountInfo&asJson=1';
@@ -121,6 +122,8 @@ export async function fetchAccount(deps: HydrateDeps, reason: CallReason): Promi
   const snapshot = parseAccountInfo(json, now());
   if (!snapshot.bodies.some((b) => b.type === 'planet')) throw new Error('accountInfo: no planets in the answer');
   deps.store.set(SNAPSHOT_KEY, snapshot);
+  const items = itemsFromAccountInfo(json, now());
+  if (items) deps.store.set(ITEMS_KEY, items);
   return snapshot;
 }
 

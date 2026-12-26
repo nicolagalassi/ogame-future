@@ -244,7 +244,7 @@ async function bootstrap(): Promise<void> {
   };
   pruneQueued();
 
-  // Active items are listed on the overview's buff bar only: keep the last list seen.
+  // Active items: accountInfo lists them once per session, the overview's buff bar at every visit; the last one seen stays.
   const items = readActiveItems(document);
   if (items) store.set(ITEMS_KEY, items);
 
@@ -259,7 +259,7 @@ async function bootstrap(): Promise<void> {
   if (seenSlots && bodyId && rememberLfSlots(lfSlots, bodyId, seenSlots)) store.set(LF_SLOTS_KEY, lfSlots);
   // How much each species' level adds to its technologies, from the lifeform settings page.
   // Levels on the technology page opened (built or in construction): the investments tab strikes what is done,
-  // the dashboard shows Project Orion's buildings from them (accountInfo does not list those).
+  // the dashboard shows Project Orion's buildings from them.
   const rememberLevels = (list: typeof techList) => {
     if (!bodyId || !list.length) return;
     const seen = store.get<Record<string, Record<string, number>>>(SEEN_LEVELS_KEY, {});
