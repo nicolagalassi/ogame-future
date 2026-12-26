@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.51.0
+// @version      1.51.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -2853,13 +2853,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (!value) return null;
     return { now: value, whole: wholeCost > nowCost ? value * wholeCost / nowCost : value };
   }
-  function realValue(parts, wholeCost, total2) {
+  function realValue(parts, wholeCost, total2, rest) {
     const cost = parts.reduce((s, p) => s + p.cost, 0);
     const value = parts.reduce((s, p) => s + p.msu, 0);
     if (!cost || !value) return null;
     const all2 = cost >= wholeCost * 0.999;
     const waves = all2 ? total2 : Math.min(Math.max(total2 - 1, 0), Math.max(1, Math.round(cost / wholeCost * total2)));
-    return { msu: value, cost, whole: all2 ? value : value * wholeCost / cost, waves, total: total2, all: all2 };
+    const left = all2 ? 0 : rest?.(wholeCost - cost, parts.reduce((s, p) => s + (p.res ?? 0), 0)) ?? value * wholeCost / cost - value;
+    return { msu: value, cost, whole: value + left, waves, total: total2, all: all2 };
   }
   function prizesOf(r, shipOf, rest = 0) {
     const one = (n) => ({ min: n, max: n });
@@ -2890,11 +2891,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const out = {};
     for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
       if (ev.kind !== "collect" || !ev.c.ships || !ev.c.cost) continue;
-      const o = out[_a = ev.entry] ?? (out[_a] = { msu: 0, cost: 0 });
+      const o = out[_a = ev.entry] ?? (out[_a] = { msu: 0, cost: 0, res: 0 });
       o.msu += msu(ev.c) + unitsMsu(ev.c.ships);
       o.cost += ev.c.cost;
+      o.res += msu(ev.c);
     }
     return out;
+  }
+  function restValue(possible, budget, rate, wholeCost, cost, res) {
+    const left = Math.max(0, msu(possible) - res);
+    if (!possible.other.length) return left;
+    if (!budget || !wholeCost) return null;
+    return left + Math.max(0, budget * cost / wholeCost - left) * rate;
   }
   var iasProduction = (level2, economy) => level2 > 0 ? Math.floor(15.36 * level2 * 1.1 ** level2 * economy) : 0;
   var BASE_CARGO = { 202: 5e3, 203: 25e3, 204: 50, 205: 100, 206: 800, 207: 1500, 208: 7500, 209: 2e4, 210: 5, 211: 500, 213: 2e3, 214: 1e6, 215: 750, 217: 0, 218: 1e4, 219: 1e4 };
@@ -4301,6 +4309,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.51.1",
+      date: "2026-12-26",
+      items: [
+        ["fix", {
+          it: "Orion: la × di una missione in corso non estende più le prime ondate a tutte le altre. Conta le risorse ancora in arrivo e le navi alla loro resa, che è più bassa.",
+          en: "Orion: the × of a mission under way no longer takes its first waves for all the others. It counts the resources still to come, and the ships at their own lower yield.",
+          fr: "Orion : le × d’une mission en cours n’étend plus les premières vagues à toutes les autres. Il compte les ressources encore à venir, et les vaisseaux à leur rendement, plus faible.",
+          de: "Orion: Das × einer laufenden Mission überträgt die ersten Wellen nicht mehr auf alle anderen. Es zählt die noch kommenden Ressourcen und die Schiffe mit ihrem geringeren Ertrag."
+        }]
+      ]
+    },
+    {
       version: "1.51.0",
       date: "2026-12-26",
       items: [
@@ -4417,30 +4437,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Diagnostics: on Firefox changing page no longer leaves false errors, and a failed read says whether you were offline.",
           fr: "Diagnostic : sur Firefox, changer de page ne laisse plus de fausses erreurs, et une lecture échouée indique si tu étais hors ligne.",
           de: "Diagnose: In Firefox hinterlässt ein Seitenwechsel keine falschen Fehler mehr, und ein gescheiterter Abruf zeigt, ob du offline warst."
-        }]
-      ]
-    },
-    {
-      version: "1.46.0",
-      date: "2026-12-25",
-      items: [
-        ["new", {
-          it: "Impostazioni: «Cosa mostra» fa vedere la scheda di un tuo pianeta, che cambia a ogni scelta.",
-          en: "Settings: «What it shows» now draws the card of one of your planets, and it changes with every choice.",
-          fr: "Paramètres : « Ce qu’elle montre » affiche la fiche d’une de tes planètes, qui change à chaque choix.",
-          de: "Einstellungen: «Was sie zeigt» zeigt die Karte eines deiner Planeten, die sich mit jeder Wahl ändert."
-        }],
-        ["better", {
-          it: "Impostazioni riordinate: il Diario breve è in «Diario e promemoria», il posto dei Bersagli in «Galassia e bersagli».",
-          en: "Settings in order: the short Journal is under «Journal and reminders», where the Targets go under «Galaxy and targets».",
-          fr: "Paramètres réorganisés : le Journal court est dans « Journal et rappels », la place des Cibles dans « Galaxie et cibles ».",
-          de: "Einstellungen geordnet: Das kurze Tagebuch steht unter «Tagebuch und Erinnerungen», der Platz der Ziele unter «Galaxie und Ziele»."
-        }],
-        ["fix", {
-          it: "«Azzera le impostazioni» ora riporta all’inizio anche Diario breve, soglie delle spiate e ordine di Orion, e le scelte vecchie non tornano.",
-          en: "«Reset settings» now also resets the short Journal, the spy thresholds and Orion’s order, and old choices no longer come back.",
-          fr: "« Remettre à zéro les réglages » concerne aussi le Journal court, les seuils d’espionnage et l’ordre d’Orion ; les anciens choix ne reviennent plus.",
-          de: "«Einstellungen zurücksetzen» gilt jetzt auch für das kurze Tagebuch, die Spionage-Schwellen und Orions Reihenfolge; alte Einstellungen kommen nicht zurück."
         }]
       ]
     }
@@ -29891,6 +29887,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       };
     };
     const extraOf = (mults, name, mode, cost, waves, r) => r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
+    const sure = (mults, units3, name, mode) => !!typeM(name) && !!mults[multKey(name, mode)] && !!units3[mode.trim().toLowerCase()]?.length;
     const prizeName = (p) => p.kind === "ship" ? shipName(p.id, store.get(SHIPS_INFO_KEY, {}), t) : p.kind === "other" ? p.name : p.kind === "lithium" ? t("orion.lithiumBack") : t(p.kind === "metal" || p.kind === "crystal" || p.kind === "deuterium" ? `msg.res.${p.kind}` : `orion.kind.${p.kind}`);
     const prizePic = (p, big) => {
       const x = el(doc, "span", `pic k-${p.kind}${big ? " big" : ""}`);
@@ -29945,11 +29942,16 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       return x;
     };
     const strangers = (box, selector, shipOf) => Array.from(box.querySelectorAll(selector)).some((x) => x.querySelector("technology-icon") && !shipOf(`${x.querySelector(".rewardName")?.textContent ?? ""} ${x.querySelector(".rewardAmount")?.textContent ?? ""}`.replace(/\s+/g, " ").trim()));
-    const realOf = (card, m, shipOf, claimed) => {
+    const realOf = (card, m, shipOf, claimed, mults, units3) => {
       const ready = m.cost && !strangers(card, ".rewardsCell .rewardLine", shipOf) ? fromWaves(m.rewards, m.cost, m.cost, shipOf) : null;
       if (m.cost && !ready) return null;
       const past = m.totalCost ? claimed[m.id] : void 0;
-      return realValue([...ready ? [{ msu: ready.now, cost: m.cost }] : [], ...past ? [past] : []], m.totalCost || m.cost, m.total);
+      return realValue(
+        [...ready ? [{ msu: ready.now, cost: m.cost, res: msu(m.rewards) }] : [], ...past ? [past] : []],
+        m.totalCost || m.cost,
+        m.total,
+        (cost, res) => restValue(m.possible, extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible)?.budget ?? null, shipRate(units3, m.mode), m.totalCost, cost, res)
+      );
     };
     const dressDialog = () => {
       const rows = Array.from(doc.querySelectorAll(`${COLLECT_DIALOG} .collectWaveRow:not([data-fut-or])`));
@@ -30037,13 +30039,13 @@ ${c.x.title}`;
         const whole = m && m.totalCost ? { cost: m.totalCost, rewards: m.possible } : { cost: data.cost, rewards: data.rewards };
         const waves = s ? s.waves : m?.total ?? 0;
         const typeKey = multKey(data.name, data.mode);
-        const real = whole.rewards.other.length && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : void 0;
+        const real = whole.rewards.other.length && !sure(mults, units3, data.name, data.mode) && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : void 0;
         const est = real ? null : extraOf(mults, s?.name ?? m?.name ?? "", s?.mode ?? m?.mode ?? "", whole.cost, waves, whole.rewards);
         const rate = shipRate(units3, data.mode);
         const extraMsu = est ? est.extra * rate : 0;
         const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
         const guess = !real && ready && whole.rewards.other.length && !est ? ready : null;
-        const known = m && shipOf ? realOf(card, m, shipOf, claimed) : null;
+        const known = m && shipOf ? realOf(card, m, shipOf, claimed, mults, units3) : null;
         const seen3 = known ? { now: known.msu, whole: known.whole } : guess;
         const paid = known ? void 0 : real ?? (!est && !seen3 && whole.rewards.other.length ? rates[typeKey] : void 0);
         const blind = !!whole.cost && !est && !seen3 && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
@@ -30337,10 +30339,10 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
       const shipOf = matcher(store, locale, t);
       const claimed = claimedValues(loadArch(), Date.now());
       const sum = missionsTotal(read.map((m) => {
-        const known = m.totalCost ? realOf(cards.get(m), m, shipOf, claimed) : null;
+        const known = m.totalCost ? realOf(cards.get(m), m, shipOf, claimed, mults, units3) : null;
         if (known) return { rewards: m.possible, cost: m.totalCost, extra: known.whole - msu(m.possible) };
         const real = rates[multKey(m.name, m.mode)];
-        if (m.possible.other.length && real && real.n >= TRUST_CLAIMS) {
+        if (m.possible.other.length && !sure(mults, units3, m.name, m.mode) && real && real.n >= TRUST_CLAIMS) {
           const whole2 = real.k * m.totalCost * waveBonus(m.total);
           return { rewards: m.possible, cost: m.totalCost, extra: Math.max(0, whole2 - msu(m.possible)) };
         }

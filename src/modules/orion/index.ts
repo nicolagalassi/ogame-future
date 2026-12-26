@@ -27,7 +27,7 @@ import { SNAPSHOT_KEY, type AccountSnapshot } from '../../data/account-info';
 import { ITEMS_KEY, LF_BONUS_KEY, orionItemBoost, type ActiveItems, type LfBonuses } from '../../data/bonuses';
 import { openInsights, type InsightRow } from './insights';
 import {
-  ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, prizesOf, trustedMults, TRUST_CLAIMS, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, claimedValues, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, realValue, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
+  ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, prizesOf, trustedMults, TRUST_CLAIMS, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, claimedValues, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, realValue, restValue, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type Prize, type RewardKind, type Rewards, type SortBy, type Span,
 } from '../../engines/orion';
 import { msu } from '../../engines/expeditions';
@@ -725,6 +725,8 @@ export function watchOrion(o: OrionOptions): void {
   };
   const extraOf = (mults: Mults, name: string, mode: string, cost: number, waves: number, r: Rewards) =>
     r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
+  /** The type's multiplier is one of those known, and the account's yield in this mode was read. */
+  const sure = (mults: Mults, units: Units, name: string, mode: string) => !!typeM(name) && !!mults[multKey(name, mode)] && !!units[mode.trim().toLowerCase()]?.length;
   type ShipOf = ReturnType<typeof matcher>;
   const prizeName = (p: Prize) => (p.kind === 'ship' ? shipName(p.id!, store.get<ShipsInfo>(SHIPS_INFO_KEY, {}), t)
     : p.kind === 'other' ? p.name! : p.kind === 'lithium' ? t('orion.lithiumBack') : t(p.kind === 'metal' || p.kind === 'crystal' || p.kind === 'deuterium' ? `msg.res.${p.kind}` : `orion.kind.${p.kind}`));
@@ -789,11 +791,12 @@ export function watchOrion(o: OrionOptions): void {
   const strangers = (box: ParentNode, selector: string, shipOf: ShipOf) =>
     Array.from(box.querySelectorAll(selector)).some((x) => x.querySelector('technology-icon') && !shipOf(`${x.querySelector('.rewardName')?.textContent ?? ''} ${x.querySelector('.rewardAmount')?.textContent ?? ''}`.replace(/\s+/g, ' ').trim()));
   /** What a mission really gave: its waves ready to collect and those claimed; null while there is none, or a ship is unknown. */
-  const realOf = (card: Element, m: MissionCard, shipOf: ShipOf, claimed: ReturnType<typeof claimedValues>) => {
+  const realOf = (card: Element, m: MissionCard, shipOf: ShipOf, claimed: ReturnType<typeof claimedValues>, mults: Mults, units: Units) => {
     const ready = m.cost && !strangers(card, '.rewardsCell .rewardLine', shipOf) ? fromWaves(m.rewards, m.cost, m.cost, shipOf) : null;
     if (m.cost && !ready) return null;
     const past = m.totalCost ? claimed[m.id] : undefined;
-    return realValue([...(ready ? [{ msu: ready.now, cost: m.cost }] : []), ...(past ? [past] : [])], m.totalCost || m.cost, m.total);
+    return realValue([...(ready ? [{ msu: ready.now, cost: m.cost, res: msu(m.rewards) }] : []), ...(past ? [past] : [])], m.totalCost || m.cost, m.total,
+      (cost, res) => restValue(m.possible, extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible)?.budget ?? null, shipRate(units, m.mode), m.totalCost, cost, res));
   };
 
   /**
@@ -902,8 +905,9 @@ export function watchOrion(o: OrionOptions): void {
       const waves = s ? s.waves : m?.total ?? 0;
       const typeKey = multKey(data.name, data.mode);
       // Rewards not all resources and enough claims of this type: what it really paid is its value, not the offers'
-      // estimate. Resources alone are exact on the card.
-      const real = whole.rewards.other.length && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : undefined;
+      // estimate. Resources alone are exact on the card, and a type whose multiplier is known is valued from the card too:
+      // how many waves give ships changes from one mission to the next, which an average of claims cannot tell.
+      const real = whole.rewards.other.length && !sure(mults, units, data.name, data.mode) && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : undefined;
       const est = real ? null : extraOf(mults, s?.name ?? m?.name ?? '', s?.mode ?? m?.mode ?? '', whole.cost, waves, whole.rewards);
       const rate = shipRate(units, data.mode);
       const extraMsu = est ? est.extra * rate : 0;
@@ -913,7 +917,7 @@ export function watchOrion(o: OrionOptions): void {
       // MSU per lithium of what is ready.
       const guess = !real && ready && whole.rewards.other.length && !est ? ready : null;
       // The waves already known, ready or claimed: real figures, before any estimate of the type.
-      const known = m && shipOf ? realOf(card, m, shipOf, claimed) : null;
+      const known = m && shipOf ? realOf(card, m, shipOf, claimed, mults, units) : null;
       const seen = known ? { now: known.msu, whole: known.whole } : guess;
       // Still nothing (ships only, no budget, no wave done): what this type paid per lithium in your collected waves.
       const paid = known ? undefined : real ?? (!est && !seen && whole.rewards.other.length ? rates[typeKey] : undefined);
@@ -1237,11 +1241,11 @@ export function watchOrion(o: OrionOptions): void {
     const claimed = claimedValues(loadArch(), Date.now());
     const sum = missionsTotal(read.map((m) => {
       // As on its card: the waves already known first, ready or claimed.
-      const known = m.totalCost ? realOf(cards.get(m)!, m, shipOf, claimed) : null;
+      const known = m.totalCost ? realOf(cards.get(m)!, m, shipOf, claimed, mults, units) : null;
       if (known) return { rewards: m.possible, cost: m.totalCost, extra: known.whole - msu(m.possible) };
       // As on its card: not all resources and enough claims of the type, what it really paid; else the offers' budget.
       const real = rates[multKey(m.name, m.mode)];
-      if (m.possible.other.length && real && real.n >= TRUST_CLAIMS) {
+      if (m.possible.other.length && !sure(mults, units, m.name, m.mode) && real && real.n >= TRUST_CLAIMS) {
         const whole = real.k * m.totalCost * waveBonus(m.total);
         return { rewards: m.possible, cost: m.totalCost, extra: Math.max(0, whole - msu(m.possible)) };
       }

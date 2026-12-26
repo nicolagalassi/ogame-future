@@ -957,14 +957,16 @@ export interface RealValue {
  * A mission's own waves pay the same per lithium (docs/ORION-NOTES.md: paid and received in proportion), while its
  * type's yield moves with the player's bonuses: once a wave is known, it says more than any estimate of the type.
  */
-export function realValue(parts: { msu: number; cost: number }[], wholeCost: number, total: number): RealValue | null {
+export function realValue(parts: { msu: number; cost: number; res?: number }[], wholeCost: number, total: number, rest?: (cost: number, res: number) => number | null): RealValue | null {
   const cost = parts.reduce((s, p) => s + p.cost, 0);
   const value = parts.reduce((s, p) => s + p.msu, 0);
   if (!cost || !value) return null;
   // The game rounds each wave's cost: a few lithium short is still the whole.
   const all = cost >= wholeCost * 0.999;
   const waves = all ? total : Math.min(Math.max(total - 1, 0), Math.max(1, Math.round((cost / wholeCost) * total)));
-  return { msu: value, cost, whole: all ? value : (value * wholeCost) / cost, waves, total, all };
+  // The waves to come: what the card still promises, when it can be valued; else as the ones done.
+  const left = all ? 0 : rest?.(wholeCost - cost, parts.reduce((s, p) => s + (p.res ?? 0), 0)) ?? ((value * wholeCost) / cost - value);
+  return { msu: value, cost, whole: value + left, waves, total, all };
 }
 
 /** One reward of a mission, as its folded card shows it. */
@@ -1008,15 +1010,28 @@ export function prizesOf(r: Rewards, shipOf: (text: string) => { id: number; n: 
 }
 
 /** What each anomaly already paid, by its id: the claims whose reward report was read, ships at their build cost. */
-export function claimedValues(archive: Archive, now: number): Record<string, { msu: number; cost: number }> {
-  const out: Record<string, { msu: number; cost: number }> = {};
+export function claimedValues(archive: Archive, now: number): Record<string, { msu: number; cost: number; res: number }> {
+  const out: Record<string, { msu: number; cost: number; res: number }> = {};
   for (const ev of orionEvents(archive, new Set(), now)) {
     if (ev.kind !== 'collect' || !ev.c.ships || !ev.c.cost) continue;
-    const o = (out[ev.entry] ??= { msu: 0, cost: 0 });
+    const o = (out[ev.entry] ??= { msu: 0, cost: 0, res: 0 });
     o.msu += msu(ev.c) + unitsMsu(ev.c.ships);
     o.cost += ev.c.cost;
+    o.res += msu(ev.c);
   }
   return out;
+}
+
+/**
+ * What the waves to come are worth, for `cost` lithium and with `res` MSU of resources already received: the resources
+ * the card still promises are exact, the rest of the budget is ships at their rate (a wave gives either). Checked on
+ * 9 claims of «Missione Caos» (2026-12-26). Null when the ships cannot be valued.
+ */
+export function restValue(possible: Rewards, budget: number | null, rate: number, wholeCost: number, cost: number, res: number): number | null {
+  const left = Math.max(0, msu(possible) - res);
+  if (!possible.other.length) return left;
+  if (!budget || !wholeCost) return null;
+  return left + Math.max(0, (budget * cost) / wholeCost - left) * rate;
 }
 
 /** Lithium per hour of an anomaly scanner at `level` while converting: floor(15.36 × L × 1.1^L × economy speed). */

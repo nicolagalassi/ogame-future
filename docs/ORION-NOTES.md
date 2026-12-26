@@ -198,3 +198,10 @@ non ha più «MSU per h di missione» (Nicola, 2026-12-11); al suo posto «Rarit
 - `followBonuses`: quando i bonus letti cambiano la resa si aggiorna subito; un'offerta o un riscatto visto dopo vince sempre.
   La somma vale quanto la sua lettura più vecchia (`knownSince`).
 - `speciesBonuses` senza la sezione `expedition` è una risposta valida: nessun pianeta ha tecnologie di spedizione attive.
+
+## Missioni in corso: fatte + da fare (1.51.1)
+
+- Un'ondata dà risorse o navi, e quante diano navi cambia da missione a missione. Valore = ondate fatte (vero) + risorse che la scheda
+  promette ancora (esatte) + resto della quota in navi alla loro resa (`restValue`): 0,75, o 0,60 con il +35% attivo.
+- Verificato su 9 riscatti di «Missione Caos»: navi / (quota − risorse) = 0,749–0,764 prima del 24 dicembre, 0,56–0,61 dopo.
+- Per i tipi con moltiplicatore noto e resa letta il conto dalla scheda viene prima della mediana dei riscatti.

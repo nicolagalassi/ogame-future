@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.51.1',
+    date: '2026-12-26',
+    items: [
+      ['fix', {
+        it: 'Orion: la × di una missione in corso non estende più le prime ondate a tutte le altre. Conta le risorse ancora in arrivo e le navi alla loro resa, che è più bassa.',
+        en: 'Orion: the × of a mission under way no longer takes its first waves for all the others. It counts the resources still to come, and the ships at their own lower yield.',
+        fr: 'Orion : le × d’une mission en cours n’étend plus les premières vagues à toutes les autres. Il compte les ressources encore à venir, et les vaisseaux à leur rendement, plus faible.',
+        de: 'Orion: Das × einer laufenden Mission überträgt die ersten Wellen nicht mehr auf alle anderen. Es zählt die noch kommenden Ressourcen und die Schiffe mit ihrem geringeren Ertrag.',
+      }],
+    ],
+  },
+  {
     version: '1.51.0',
     date: '2026-12-26',
     items: [
@@ -132,30 +144,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Diagnostics: on Firefox changing page no longer leaves false errors, and a failed read says whether you were offline.',
         fr: 'Diagnostic : sur Firefox, changer de page ne laisse plus de fausses erreurs, et une lecture échouée indique si tu étais hors ligne.',
         de: 'Diagnose: In Firefox hinterlässt ein Seitenwechsel keine falschen Fehler mehr, und ein gescheiterter Abruf zeigt, ob du offline warst.',
-      }],
-    ],
-  },
-  {
-    version: '1.46.0',
-    date: '2026-12-25',
-    items: [
-      ['new', {
-        it: 'Impostazioni: «Cosa mostra» fa vedere la scheda di un tuo pianeta, che cambia a ogni scelta.',
-        en: 'Settings: «What it shows» now draws the card of one of your planets, and it changes with every choice.',
-        fr: 'Paramètres : « Ce qu’elle montre » affiche la fiche d’une de tes planètes, qui change à chaque choix.',
-        de: 'Einstellungen: «Was sie zeigt» zeigt die Karte eines deiner Planeten, die sich mit jeder Wahl ändert.',
-      }],
-      ['better', {
-        it: 'Impostazioni riordinate: il Diario breve è in «Diario e promemoria», il posto dei Bersagli in «Galassia e bersagli».',
-        en: 'Settings in order: the short Journal is under «Journal and reminders», where the Targets go under «Galaxy and targets».',
-        fr: 'Paramètres réorganisés : le Journal court est dans « Journal et rappels », la place des Cibles dans « Galaxie et cibles ».',
-        de: 'Einstellungen geordnet: Das kurze Tagebuch steht unter «Tagebuch und Erinnerungen», der Platz der Ziele unter «Galaxie und Ziele».',
-      }],
-      ['fix', {
-        it: '«Azzera le impostazioni» ora riporta all’inizio anche Diario breve, soglie delle spiate e ordine di Orion, e le scelte vecchie non tornano.',
-        en: '«Reset settings» now also resets the short Journal, the spy thresholds and Orion’s order, and old choices no longer come back.',
-        fr: '« Remettre à zéro les réglages » concerne aussi le Journal court, les seuils d’espionnage et l’ordre d’Orion ; les anciens choix ne reviennent plus.',
-        de: '«Einstellungen zurücksetzen» gilt jetzt auch für das kurze Tagebuch, die Spionage-Schwellen und Orions Reihenfolge; alte Einstellungen kommen nicht zurück.',
       }],
     ],
   },
