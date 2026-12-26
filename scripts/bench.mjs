@@ -445,6 +445,32 @@ function inspect() {
     }));
     heights.push([card.querySelectorAll('.scannerResultRewardsList .rewardLine, .possibleRewardsList .rewardLine').length, Math.round(card.offsetHeight)]);
   }
+  // The ranking board: each reward whole or counted in «+n», every row of one height.
+  const rows = [...document.querySelectorAll('.fut-or-brow')];
+  const tall = new Set(rows.map((r) => Math.round(r.offsetHeight)));
+  if (tall.size > 1) faults.push(`board rows of several heights: ${[...tall].join(' ')}`);
+  if (new Set(rows.map((r) => Math.round(r.querySelector('.bar').getBoundingClientRect().left))).size > 1) faults.push('board bars not in one column');
+  rows.forEach((row, i) => {
+    const seen = (x) => x.getBoundingClientRect().width > 0;
+    const rw = row.querySelector('.rw');
+    const zone = rw.getBoundingClientRect();
+    const chips = [...rw.children].filter(seen);
+    const name = `board row ${i + 1}`;
+    for (const c of chips) {
+      const y = c.getBoundingClientRect();
+      if (y.left < zone.left - 0.5 || y.right > zone.right + 0.5 || y.top < zone.top - 0.5 || y.bottom > zone.bottom + 0.5) faults.push(`${name}: cut: reward «${c.textContent}»`);
+    }
+    const more = chips.filter((c) => c.matches('.n')).reduce((s, c) => s + Number(c.textContent), 0);
+    const all = cards[i].querySelectorAll('.scannerResultRewardsList .rewardLine').length;
+    const shown = chips.filter((c) => !c.matches('.n')).length;
+    if (shown + more !== all) faults.push(`${name}: ${shown} rewards and «+${more}» of ${all}`);
+    for (const c of row.querySelectorAll('.bar b, .bar small, .pay')) {
+      const y = c.getBoundingClientRect();
+      const z = (c.closest('.bar') ?? row).getBoundingClientRect();
+      if (y.width && (y.right > z.right + 0.5 || y.left < z.left - 0.5)) faults.push(`${name}: cut: «${c.textContent}»`);
+    }
+  });
+  if (rows.length) heights.push(['board', Math.max(...tall)]);
   for (const k of ['rarity', 'verdict', 'unit']) if (shapes.has(`${k} shown`) && shapes.has(`${k} hidden`)) faults.push(`the ${k}'s words on some cards only`);
   if (places.size > 1) faults.push(`value not in one place: ${[...places].join(' ')}`);
   return { cards: cards.length, faults, heights };
@@ -752,9 +778,10 @@ if (cmd === 'run') {
         await b.load(900);
         const make = page === 'scanner' ? scanCard : missionCard;
         const show = (set) => b.eval(`(${fill})(${JSON.stringify(set.map((c, i) => make({ ...c, lang: lg, n: i + 1 })).join('\n'))}, ${JSON.stringify(page)})`);
+        await b.eval(`document.querySelector('.fut-or-board-btn[aria-pressed=false]')?.click()`);
         await show(small);
         await sleep(500);
-        await b.eval(`document.querySelector('.fut-or-card').scrollIntoView()`);
+        await b.eval(`(document.querySelector('.fut-or-board') ?? document.querySelector('.fut-or-card')).scrollIntoView()`);
         const { data } = await b.send('Page.captureScreenshot', { format: 'png' });
         await writeFile(join(dir, `${page}-${d}-${lg}-${theme}.png`), Buffer.from(data, 'base64'));
         if (shotsOnly) continue;

@@ -391,6 +391,32 @@ describe('orion page: total and order', () => {
     shown.mockRestore();
   });
 
+  it('shows each reward of the board whole, the one worth most first, and counts the others', () => {
+    const shown = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as never);
+    const card = (name: string, coords: string, rewards: string) => `<div class="scannerResultCard"><div class="scannerResultTitle"><span class="scannerResultName">${name}</span></div>
+      <div class="scannerResultTable"><div class="scannerResultRow header"></div><div class="scannerResultRow">
+      <span class="cell">10</span><span class="cell">[${coords}]</span><span class="cell">1h</span><span class="cell">1</span><span class="cell">1</span><span class="cell">Battaglia</span><span class="cell">2.000.000</span></div></div>
+      <div class="scannerResultRewards"><span class="scannerResultRewardsList">${rewards}</span></div></div>`;
+    const deut = (n: string) => line('<resource-icon class="deuterium tooltip"></resource-icon>', 'Deuterio', `≈${n}`);
+    const many = METAL('108.000.000') + CRYSTAL('97.600.000') + deut('62.300.000') + SHIPS + line('', 'Reliquie', '3') + line('', 'Sfere', '12');
+    document.body.innerHTML = `<span id="lithiumAmount">60.000.000</span><div id="scannerResultHolder">${card('Difendere', '1:2:5', many)}${card('Missione Caos', '1:2:6', METAL('9.000.000'))}</div>`;
+    const store = new Store(new MemoryStore(), 't-board');
+    store.set(BOARD_KEY, true);
+    watchOrion({ doc: document, store, t: translator('it'), locale: 'it', sim: { server: 's1-it', lang: 'it', tool: () => 'ogametools', player: () => null } } as never);
+    const rows = [...document.querySelectorAll('.fut-or-brow .rw')];
+    const chips = [...rows[0]!.querySelectorAll('.fut-or-chip')].map((x) => x.textContent);
+    // In MSU this deuterium is worth more than the metal and the crystal.
+    expect(chips[0]).toBe('62,3M');
+    const more = Number(rows[0]!.querySelector('.n:not(.slim)')!.textContent);
+    expect(chips.length + more).toBe(6);
+    // On a phone the first alone, with all the others counted.
+    expect(rows[0]!.querySelector('.n.slim')!.textContent).toBe('+5');
+    expect([...rows[1]!.children].map((x) => x.textContent)).toEqual(['9,0M']);
+    // The whole list stays in the row's explanation.
+    for (const x of ['Metallo: 108M', 'Cristallo: 97,6M', 'Deuterio: 62,3M', 'Navi casuali: 2,3k–5,8k', 'Reliquie: 3', 'Sfere: 12']) expect(document.querySelector('.fut-or-brow')!.getAttribute('title')).toContain(x);
+    shown.mockRestore();
+  });
+
   it('says «1 anomalia», not «1 anomalie», with one mission under way', () => {
     document.body.innerHTML = `<span id="lithiumAmount">7.282.153</span><div class="orionTabContentWrapper anomalyMissions">
       ${mission('1', 'Missione Caos', '3:256:10', `${METAL('182.000.000')}${CRYSTAL('10.000.000')}`, '14.700.000')}</div>`;

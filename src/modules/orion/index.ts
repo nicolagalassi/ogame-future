@@ -215,7 +215,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-box.folded .fut-or-free b { font-size: 20px; }
 /* The ranking board: one row per offer, the bar in the verdict's colour; a click shows its card. */
 .fut-or-board { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
-.fut-or-brow { display: grid; grid-template-columns: 18px minmax(150px, 1.5fr) minmax(80px, 0.9fr) minmax(0, 1.1fr) max-content 16px; align-items: center; column-gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
+.fut-or-brow { display: grid; grid-template-columns: 18px minmax(0, 1fr) 80px 196px 78px 16px; align-items: center; column-gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
   transition: background-color 140ms ease, transform 160ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .fut-or-brow:hover { background: var(--hover); } }
 .fut-or-brow:active { background: var(--hover); transform: scale(0.99); }
@@ -235,10 +235,13 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-t-none .bar b, .fut-or-t-poor .bar b { color: var(--hi); }
 /* «27,5M/h» is longer than «×31»: the shortest fill still holds it. */
 .fut-or-brow .bar.hour i { min-width: 66px; }
+.fut-or-brow.hour { grid-template-columns: 18px minmax(0, 1fr) 116px 196px 78px 16px; }
 .fut-or-brow .bar.none b { color: var(--mute); }
-/* The rewards in short stay in their column: what does not fit is cut, the whole list in the row's tooltip. */
-.fut-or-brow .rw { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
-.fut-or-brow .rw small { display: none; }
+/* The rewards in short: as many as their column holds whole (BOARD_ROOM), the others counted (#526). */
+.fut-or-brow .rw { display: flex; align-items: center; gap: 9px; min-width: 0; white-space: nowrap; }
+.fut-or-brow .rw b { font-size: 14px; line-height: 16px; }
+.fut-or-brow .rw .n { flex: none; padding: 0 6px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); }
+.fut-or-brow .rw .slim { display: none; }
 .fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
 
 .fut-or-brow .go { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
@@ -308,7 +311,9 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-warn b { color: ${themed('glare')}; }
 @media (max-width: 640px) {
   .fut-or-head { flex-wrap: wrap; } .fut-or-tools { margin-left: auto; }
-  .fut-or-brow { grid-template-columns: 18px minmax(0, 1fr) minmax(70px, 0.8fr) 16px; } .fut-or-brow .rw, .fut-or-brow .pay { display: none; }
+  /* The reward worth most, and how many others. */
+  .fut-or-brow, .fut-or-brow.hour { grid-template-columns: 14px minmax(0, 1fr) 72px max-content 16px; column-gap: 7px; } .fut-or-brow .pay, .fut-or-brow .bar.hour small { display: none; }
+  .fut-or-brow .rw { gap: 5px; justify-content: flex-end; } .fut-or-brow .rw > :not(:first-child) { display: none; } .fut-or-brow .rw > .slim { display: block; }
   .fut-or-rows { grid-template-columns: minmax(0, 1fr); }
 }
 `;
@@ -337,7 +342,8 @@ interface BoardRow {
   metric: number | null;
   free: boolean;
   hours: number | null;
-  rewards: Rewards;
+  /** What it gives, the reward worth most first. */
+  prizes: Prize[];
   /** Whether the lithium covers every wave; null where there is no plan. */
   go: boolean | null;
   rarity: (typeof RARITY_TIERS)[number] | null;
@@ -561,6 +567,19 @@ export function watchOrion(o: OrionOptions): void {
     if (rest.length) out.push(chip('fut-or-note', null, rest.join(', '), t('orion.notCountedHint')));
     return out;
   };
+  const prizeAmount = (p: Prize) => (p.span.max ? spanText(p.span) : '');
+  /** A figure's width in the display face (px), `digit` for each figure or letter: counted, not measured. */
+  const textWidth = (text: string, digit: number) => [...text].reduce((w, c) => w + (/[.,]/.test(c) ? digit / 2 : c === 'M' ? digit * 1.3 : digit), 0);
+  /** The board's column of rewards (px), as in its grid. */
+  const BOARD_ROOM = 196 + 9;
+  const prizeChip = (p: Prize) => {
+    const res = p.kind === 'metal' || p.kind === 'crystal' || p.kind === 'deuterium' ? p.kind : null;
+    const cls = res ? `fut-or-${res[0]}` : p.kind === 'lithium' ? 'fut-or-li' : p.kind === 'ship' ? 'fut-or-ships' : `fut-or-${p.kind}`;
+    const pic = res ? svg(resIconSvg(res, 12)) : p.kind === 'lithium' ? lithiumIcon() : icon(doc, p.kind === 'other' ? 'crate' : p.kind === 'ship' ? 'fleet' : KIND_ICON[p.kind as RewardKind], 12);
+    const x = h(doc, 'span', `fut-or-chip ${cls}`);
+    x.append(pic, h(doc, 'b', '', prizeAmount(p)));
+    return x;
+  };
   /** The ranking board: the scanner's offers in their order, each in one row (value bar, rewards in short, hours,
    * whether it can be launched); a click brings its card into view. Nothing here acts on the game. */
   const boardBox = (rows: BoardRow[]) => {
@@ -573,12 +592,14 @@ export function watchOrion(o: OrionOptions): void {
     const figure = (r: BoardRow) => (!own ? r.x : r.free && by !== 'hour' ? null : r.metric);
     const max = Math.max(0, ...rows.map((r) => figure(r) ?? 0));
     rows.forEach((r, i) => {
-      const row = h(doc, 'button', `fut-or-brow fut-or-t-${r.tier}`);
+      const row = h(doc, 'button', `fut-or-brow fut-or-t-${r.tier}${by === 'hour' ? ' hour' : ''}`);
       row.type = 'button';
       row.append(h(doc, 'span', 'rk', String(i + 1)));
       const n = h(doc, 'span', 'n', r.name);
-      const sub = h(doc, 'small', '', [`${r.stars ? `${r.stars}★` : ''}${r.mode ? ` ${r.mode}` : ''}`.trim(), `[${r.coords}]`, r.waves > 1 ? t('orion.wavesK', { n: r.waves }) : ''].filter(Boolean).join(' · '));
-      if (r.rarity) sub.append(' · ', h(doc, 'span', `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
+      const sub = h(doc, 'small', '', [`${r.stars ? `${r.stars}★` : ''}${r.mode ? ` ${r.mode}` : ''}`.trim(), r.waves > 1 ? t('orion.wavesK', { n: r.waves }) : ''].filter(Boolean).join(' · '));
+      if (r.rarity) sub.append(sub.textContent ? ' · ' : '', h(doc, 'span', `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
+      // The coordinates last: the only part the row's card (a click away) shows as big.
+      sub.append(sub.textContent ? ' · ' : '', `[${r.coords}]`);
       n.append(sub);
       const bar = h(doc, 'span', 'bar');
       const fill = h(doc, 'i');
@@ -599,7 +620,20 @@ export function watchOrion(o: OrionOptions): void {
       bar.append(fill, main);
       if (by === 'hour' && r.x !== null) bar.append(h(doc, 'small', '', perLithium));
       const rw = h(doc, 'span', 'rw');
-      rw.append(...rewardChips(r.rewards));
+      // The kind the cards are ordered by first: it is why the row is where it is.
+      const prizes = [...r.prizes].sort((a, b) => Number(b.kind === by) - Number(a.kind === by));
+      let room = BOARD_ROOM;
+      let fit = 0;
+      for (const p of prizes) {
+        const need = 12 + 4 + textWidth(prizeAmount(p), 7) + 9;
+        // «+n» keeps its own place while something is still left out.
+        if (need > room - (fit + 1 < prizes.length ? 30 : 0)) break;
+        room -= need;
+        fit++;
+        rw.append(prizeChip(p));
+      }
+      if (fit < prizes.length) rw.append(h(doc, 'span', 'n', `+${prizes.length - fit}`));
+      if (prizes.length > 1) rw.append(h(doc, 'span', 'n slim', `+${prizes.length - 1}`));
       const pay = h(doc, 'span', 'pay');
       if (r.hours !== null) pay.append(lithiumIcon(), hoursText(r.hours));
       const go = h(doc, 'span', `go${r.go === false ? ' short' : ''}`);
@@ -610,10 +644,8 @@ export function watchOrion(o: OrionOptions): void {
         go.setAttribute('aria-label', go.title);
       }
       row.append(n, bar, rw, pay, go);
-      // Every reward in full in the row's tooltip: the column may cut the last ones.
-      const amount = (c: Element) => (c.textContent ?? '').replace(c.querySelector('small')?.textContent ?? '', '');
       const figures = own ? [`${t(`orion.sort.${by}`)}: ${main.textContent}`, `${t('orion.sort.lithium')}: ${perLithium}`] : [];
-      row.title = [...figures, ...[...rw.children].map((c) => `${(c as HTMLElement).title}: ${amount(c)}`), t('orion.boardGo')].join('\n');
+      row.title = [`${r.name} [${r.coords}]`, ...figures, ...prizes.map((p) => (prizeAmount(p) ? `${prizeName(p)}: ${prizeAmount(p)}` : prizeName(p))), t('orion.boardGo')].join('\n');
       row.addEventListener('click', (e) => {
         e.preventDefault();
         const still = doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -649,10 +681,10 @@ export function watchOrion(o: OrionOptions): void {
   };
   /** Room for the smaller rewards (px), and about what each takes: counted, not measured, so drawing a list of cards never makes the page lay itself out again. */
   const PRIZE_ROOM = 132;
-  const prizeWidth = (text: string) => 18 + 3 + 5 + [...text].reduce((w, c) => w + (/[.,]/.test(c) ? 3 : 6), 0);
+  const prizeWidth = (text: string) => 18 + 3 + 5 + textWidth(text, 6);
   /** What a mission gives, for its folded card: what is ready to collect, else what it may give. */
   const prizeBox = (list: Prize[], ready: boolean) => {
-    const amount = (p: Prize) => (p.span.max ? spanText(p.span) : '');
+    const amount = prizeAmount;
     const x = h(doc, 'span', `fut-or-x fut-or-prize${ready ? ' ready' : ''}`);
     const word = t(ready ? 'orion.prizeReady' : 'orion.prizeMaybe');
     const main = prizePic(list[0]!, true);
@@ -1035,7 +1067,7 @@ export function watchOrion(o: OrionOptions): void {
         else (text ?? card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(worth);
       }
       // For the ranking board: what the card is, in short.
-      boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true) as HTMLElement, x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, rewards: whole.rewards, go: plan ? plan.covered >= plan.waves : null, rarity: rar?.tier ?? null });
+      boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true) as HTMLElement, x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, prizes: prizesOf(whole.rewards, shipOf ?? (() => null), Math.max(0, p.msu - msu(whole.rewards))), go: plan ? plan.covered >= plan.waves : null, rarity: rar?.tier ?? null });
       scored.push({ card, index: p.index, metric });
     }
     if (fresh) store.set(OFFERS_KEY, offers);
