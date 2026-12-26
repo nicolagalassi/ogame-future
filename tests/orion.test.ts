@@ -171,6 +171,7 @@ describe('orion reward model (s808, General)', () => {
     // Incontro alieno medio PvP: level 390 · 2 waves · 2 stars, and level 342 · 1 wave · 1 star.
     const m = learnYields({}, {}, [{ name: 'Incontro alieno medio', mode: 'PvP', cost: 484_794, waves: 2, rewards: rw({ metal: 1_966_324, crystal: 865_182, deuterium: 1_533_732 }) }], 1)!.mults;
     const k = m['Incontro alieno medio|pvp']!;
+    expect(Object.keys(m)).toEqual(['Incontro alieno medio|pvp']);
     expect(1_691_159 / (106_282 * waveBonus(1))).toBeCloseTo(k, 1);
     expect(k).toBeCloseTo(0.306 * 13 * 4, 1);
     // Not from a card with other rewards.
