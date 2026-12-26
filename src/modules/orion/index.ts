@@ -14,6 +14,7 @@
  *   observer follows the game redrawing them.
  * - §4.2 no cp=, no planet switching. §1.4 no alarm or notification. §1.9 data stays in this browser.
  */
+import { foreignTool } from '../messages';
 import type { Store } from '../../core/storage';
 import { formatUnits, groupInt } from '../../core/format';
 import { resIconSvg } from '../../core/res-icons';
@@ -22,10 +23,10 @@ import { OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, W
 import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readCollectRow, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
-import { expectedUnits, followBonuses, LAB_RES, LAB_SHIPS, knownSince, labBonus, learnYields, toToday, unitStory, UNITS_KEY, yieldParts, type Units } from '../../engines/orion-yield';
+import { LOG_KEY, yieldChanges, type AccountLog, expectedUnits, followBonuses, LAB_RES, LAB_SHIPS, knownSince, labBonus, learnYields, toToday, unitStory, UNITS_KEY, yieldParts, type Units } from '../../engines/orion-yield';
 import { SNAPSHOT_KEY, type AccountSnapshot } from '../../data/account-info';
 import { ITEMS_KEY, LF_BONUS_KEY, orionItemBoost, type ActiveItems, type LfBonuses } from '../../data/bonuses';
-import { openInsights, type InsightRow } from './insights';
+import { closeInsights, openInsights, type InsightRow } from './insights';
 import {
   ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, prizesOf, trustedMults, TRUST_CLAIMS, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, claimedValues, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, realValue, restValue, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type Prize, type RewardKind, type Rewards, type SortBy, type Span,
@@ -48,6 +49,12 @@ export interface OrionOptions {
   /** For the waves' simulator links: universe, language, the simulator picked and the player's side. */
   sim: { server: string; lang: string; tool: () => SimTool; player: () => Attacker | null };
 }
+
+/** Orion's graphics: 'auto' steps aside when another tool decorates Orion's pages, 'never' draws nothing. The figures are kept in every case. */
+export const ORION_LOOK_KEY = 'orion.look';
+export type OrionLook = 'auto' | 'always' | 'never';
+/** What Future adds to Orion's pages. */
+const OURS = '.fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-sim';
 
 const STYLE_ID = 'fut-orion-style';
 /* The tokens and shapes of the inbox summaries (messages/style.ts): tiles on a faint panel, the value
@@ -368,7 +375,8 @@ export const hoursText = (hours: number): string => {
 /** A card counts while it is in the page AND shown: after Discover the game may remove it or just hide it. */
 const isShown = (el: Element) => el.isConnected && el.getClientRects().length > 0;
 
-export function watchOrion(o: OrionOptions): void {
+/** Returns a redraw, for after a change in the settings. */
+export function watchOrion(o: OrionOptions): () => void {
   const { doc, store, t, locale } = o;
   const win = pageWindow() as Window & { lithiumProduction?: unknown; scannerLoca?: Record<string, string> };
   const fmt = (n: number) => formatUnits(n, locale);
@@ -402,12 +410,42 @@ export function watchOrion(o: OrionOptions): void {
     s.innerHTML = html;
     return s.firstElementChild ?? s;
   };
-  if (!doc.getElementById(STYLE_ID)) {
+  // ---------- drawn or not ----------
+  let quiet = false;
+  let foreign = false;
+  let looked = -1;
+  /** Nothing to draw: the player's choice, or another tool on these pages (once seen, for the whole page). */
+  const silent = (): boolean => {
+    const look = store.get<OrionLook>(ORION_LOOK_KEY, 'always');
+    if (look !== 'auto') return look === 'never';
+    if (foreign) return true;
+    const roots = Array.from(doc.querySelectorAll('#scannerResultHolder, .orionTabContentWrapper.anomalyMissions'));
+    // Looked at again only when something came or went: the game's countdowns change the page every second.
+    const size = roots.reduce((n, r) => n + r.getElementsByTagName('*').length, 0);
+    if (size !== looked) foreign = roots.some((r) => foreignTool(r, OURS));
+    looked = size;
+    return foreign;
+  };
+  /** Orion's pages as the game drew them. */
+  const strip = () => {
+    doc.getElementById(STYLE_ID)?.remove();
+    closeInsights(doc);
+    doc.documentElement.removeAttribute('data-fut-or-hidden');
+    doc.querySelectorAll(OURS).forEach((n) => n.remove());
+    doc.querySelectorAll('[class*="fut-or-"]').forEach((n) => n.classList.remove(...Array.from(n.classList).filter((c) => c.startsWith('fut-or-'))));
+    doc.querySelectorAll<HTMLElement>('[data-fut-sim]').forEach((n) => {
+      n.style.display = '';
+      n.removeAttribute('data-fut-sim');
+    });
+    doc.querySelectorAll('.collectWaveRow[data-fut-or]').forEach((n) => n.removeAttribute('data-fut-or'));
+  };
+  const dress = () => {
+    if (doc.getElementById(STYLE_ID)) return;
     const style = h(doc, 'style');
     style.id = STYLE_ID;
     style.textContent = CSS;
     doc.head.append(style);
-  }
+  };
 
   const loadLedger = () => store.get<Ledger>(LEDGER_KEY, {});
   const loadIgnored = () => store.get<Ignored>(IGNORED_KEY, {});
@@ -719,7 +757,12 @@ export function watchOrion(o: OrionOptions): void {
       const u = uOf('pvp');
       return { name, m: known ?? (pvp && u ? Math.round(pvp / u) : null), pve: k('pve'), pvp, paid: rates[multKey(name, 'pvp')] ?? rates[multKey(name, 'pve')] ?? null };
     });
+    const items = store.get<ActiveItems | null>(ITEMS_KEY, null);
+    const labNow = lab(LAB_RES);
+    const today = labNow !== null && items?.orion ? { general: isGeneral(), boost: booster(), lab: labNow, item: orionItemBoost(items, 'res') } : null;
+    const trend = story.pvp?.length ? 'pvp' : 'pve';
     return {
+      changes: yieldChanges(story[trend] ?? [], trend, today, store.get<AccountLog>(LOG_KEY, {})),
       doc, t, locale, ratio, rows, rarity: rarityModel(offers), grades: gradeModel(offers, (at) => toToday(story, story.pvp?.length ? 'pvp' : 'pve', at)),
       parts: { pve: partsOf(story, 'pve'), pvp: partsOf(story, 'pvp') }, general: isGeneral(), story,
       item: ((x) => (x?.orion ? orionItemBoost(x, 'res') : null))(store.get<ActiveItems | null>(ITEMS_KEY, null)),
@@ -892,8 +935,10 @@ export function watchOrion(o: OrionOptions): void {
     const shipOf = kind.scanner ? null : matcher(store, locale, t);
     const scored: { card: Element; index: number; metric: number | null }[] = [];
     const boardRows: BoardRow[] = [];
-    for (const card of Array.from(doc.querySelectorAll(kind.card))) {
-      card.setAttribute('data-fut-or', fingerprint(card, kind.rewards));
+    for (const shownCard of Array.from(doc.querySelectorAll(kind.card))) {
+      shownCard.setAttribute('data-fut-or', fingerprint(shownCard, kind.rewards));
+      // Not drawn: the same work on a copy that is thrown away, so what is learned from the card is the same.
+      const card = quiet ? (shownCard.cloneNode(true) as Element) : shownCard;
       card.querySelectorAll('.fut-or-x').forEach((n) => n.remove());
       const s = kind.scanner ? readScanCard(card, words) : null;
       const m = kind.scanner ? null : readMissionCard(card, words);
@@ -1085,7 +1130,8 @@ export function watchOrion(o: OrionOptions): void {
         pills.append(x);
         return x;
       };
-      if (whole.cost && (p.msu || blind)) {
+      // A completed mission: the pill under its rewards already says all it is worth.
+      if (whole.cost && (p.msu || blind) && !card.querySelector('.missionCompleted')) {
         const projected = !!m && about;
         const total = rich('orion.msuShort', { v: blind ? '?' : fmt(p.msu) });
         total.className = 'fut-or-total';
@@ -1179,14 +1225,14 @@ export function watchOrion(o: OrionOptions): void {
       }
       // For the ranking board: what the card is, in short.
       boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true) as HTMLElement, x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, offer: offerFacts, worth: worthFacts, go: plan ? plan.covered >= plan.waves : null, rarity: rar?.tier ?? null });
-      scored.push({ card, index: p.index, metric });
+      scored.push({ card: shownCard, index: p.index, metric });
     }
     if (fresh) store.set(OFFERS_KEY, offers);
     // Best first, within the list each card already sits in. Only the cards move: each keeps its own
     // buttons and the anomaly id inside them, so what a click does is unchanged.
     // The order the player picked (MSU per lithium unless changed); the gold frame follows it.
     scored.sort(byRank);
-    for (const { card } of scored) card.parentElement?.append(card);
+    if (!quiet) for (const { card } of scored) card.parentElement?.append(card);
     const shown = scored.filter((x) => isShown(x.card));
     // The ranking board lists the scanner's offers in the same order, the ones shown only.
     if (kind.scanner) board = scored.filter((x) => isShown(x.card)).map((x) => boardRows.find((r) => r.card === x.card)!).filter(Boolean);
@@ -1310,6 +1356,8 @@ export function watchOrion(o: OrionOptions): void {
   let lastScanCost: number | null = null;
   const renderBox = (l: Lithium | null, records: LedgerRecord[]) => {
     doc.querySelectorAll('.fut-or-box, .fut-or-warn, .fut-or-sum').forEach((n) => n.remove());
+    lastScanCost = scanCost(doc);
+    if (quiet) return;
     const scanner = doc.querySelector('#scannerResultHolder') ?? doc.querySelector(SCAN_CARD)?.parentElement ?? null;
     const missions = doc.querySelector('.orionTabContentWrapper.anomalyMissions');
     const holder = scanner ?? missions;
@@ -1506,8 +1554,13 @@ export function watchOrion(o: OrionOptions): void {
   };
 
   const render = () => {
-    placeSimButtons();
-    dressDialog();
+    quiet = silent();
+    if (quiet) strip();
+    else {
+      dress();
+      placeSimButtons();
+      dressDialog();
+    }
     syncMissions();
     commitDiscovered();
     const l = lithium();
@@ -1518,9 +1571,10 @@ export function watchOrion(o: OrionOptions): void {
 
   /** Something changed for the cards since the last render: one new, gone, hidden, or its cost or rewards moved. */
   const outOfDate = () => {
-    if (doc.querySelector(`${WAVE_SIM}:not([data-fut-sim])`)) return true;
+    if (silent() !== quiet) return true;
+    if (!quiet && doc.querySelector(`${WAVE_SIM}:not([data-fut-sim])`)) return true;
     if (doc.querySelector('#orionMission:not([data-fut-or-synced]), .orionTabContentWrapper.anomalyMissions:not([data-fut-or-synced])')) return true;
-    if ((doc.querySelector('#scannerResultHolder') || doc.querySelector('.orionTabContentWrapper.anomalyMissions')) && !doc.querySelector('.fut-or-box') && lithiumNow(doc) !== null) return true;
+    if (!quiet && (doc.querySelector('#scannerResultHolder') || doc.querySelector('.orionTabContentWrapper.anomalyMissions')) && !doc.querySelector('.fut-or-box') && lithiumNow(doc) !== null) return true;
     if (doc.querySelector('#scannerResultHolder') && scanCost(doc) !== lastScanCost) return true;
     if (Object.keys(store.get<PendingMap>(PENDING_KEY, {})).length || discovered.size) return true;
     const shown: Element[] = [];
@@ -1554,7 +1608,7 @@ export function watchOrion(o: OrionOptions): void {
     (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb: () => void) => setTimeout(cb, 16))(() => {
       scheduled = false;
       if (doc.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
-      if (doc.querySelector(`${COLLECT_DIALOG} .collectWaveRow:not([data-fut-or])`)) {
+      if (!quiet && doc.querySelector(`${COLLECT_DIALOG} .collectWaveRow:not([data-fut-or])`)) {
         // Only the window: the cards behind it stay as they are.
         observer.disconnect();
         try {
@@ -1570,4 +1624,5 @@ export function watchOrion(o: OrionOptions): void {
     });
   });
   redraw();
+  return redraw;
 }

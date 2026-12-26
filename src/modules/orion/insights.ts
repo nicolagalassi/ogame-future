@@ -10,12 +10,14 @@ import { WINDOW_SHEET } from '../../core/sheet';
 import { followViewport } from '../../core/viewport';
 import { GRADES, gradeSpot, gradeTier, pipsOf, type GradeModel, type RarityModel } from '../../data/orion-rarity';
 import { MAX_WAVES, waveBonus } from '../../engines/orion';
-import { BASE_YIELD, type Units, type YieldParts } from '../../engines/orion-yield';
+import { BASE_YIELD, type Units, type YieldParts , type YieldChange } from '../../engines/orion-yield';
 
 const ID = 'fut-orion-insights';
 type Mode = 'pve' | 'pvp';
 export interface InsightRow { name: string; m: number | null; pve: number | null; pvp: number | null; paid: { k: number; n: number } | null }
 export interface InsightFacts {
+  /** What moved the yield, oldest first. */
+  changes: YieldChange[];
   doc: Document;
   t: (key: string, vars?: Record<string, string | number>) => string;
   locale: string;
@@ -35,12 +37,29 @@ const CSS = `
 .t-best, .t-top { --t: var(--accent); } .t-good { --t: var(--ok); } .t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--muted)); } .t-poor { --t: var(--muted); }
 .how { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
 .how .kpi .value { font-size: 22px; line-height: 26px; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.two { display: grid; gap: 10px; }
 .scale { display: flex; gap: 2px; margin-bottom: 4px; }
 .scale i { display: grid; place-items: center; height: 20px; background: var(--t); color: var(--bg); font: normal var(--fut-t-display-weight, 600) 14px/20px var(--display); }
 .cuts { position: relative; height: 16px; font-size: 12px; color: var(--text-2); }
 .cuts span { position: absolute; transform: translateX(-50%); }
-svg.trend { display: block; width: 100%; height: 48px; overflow: visible; }
+.plot { position: relative; margin: 14px 6px 6px; }
+svg.trend { display: block; width: 100%; height: 72px; overflow: visible; }
+/* Each jump of the yield, on the line: the colour says what kind of thing changed, the list below says what. */
+.dot { position: absolute; display: grid; place-items: center; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--k); }
+.dot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--k); box-shadow: 0 0 0 3px var(--bg); transition: transform 140ms ease-out; }
+.dot.many::before { width: 14px; height: 14px; }
+.dot.on::before { transform: scale(1.35); }
+.k-class { --k: var(--accent); } .k-item { --k: var(--ok); } .k-lab, .k-boost, .k-growth { --k: var(--link); } .k-scan, .k-none { --k: var(--muted); }
+.why { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; margin: 8px 0 0; padding: 0; list-style: none; }
+.why li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 3px 6px 3px 2px; border-top: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); }
+.why li.on { background: var(--raised); }
+.why .ic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--k); background: color-mix(in srgb, var(--k) 16%, transparent); }
+.why .tx { display: grid; min-width: 0; color: var(--text); } .why small { color: var(--muted); font-size: 12px; }
+.why .up { text-align: right; } .why .up b { display: block; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/18px var(--display); color: var(--text); }
+.why .up.plus b { color: var(--ok); } .why .up.minus b { color: var(--bad); }
+.more { justify-self: start; min-height: 32px; padding: 0 10px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: inherit; cursor: pointer; }
+:is(.dot, .more):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .dot::before { transition: none; } }
 .trend path { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
 .what { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -65,7 +84,7 @@ svg.trend { display: block; width: 100%; height: 48px; overflow: visible; }
 @media (hover: hover) and (pointer: fine) { .what button:hover, .cols button:hover { color: var(--text); } .what button[aria-pressed="true"]:hover { color: var(--on-accent); } }
 :is(.what, .cols) button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @container (max-width: 640px) {
-  .how { grid-template-columns: 1fr 1fr; } .two { grid-template-columns: 1fr; }
+  .how { grid-template-columns: 1fr 1fr; } .why { grid-template-columns: minmax(0, 1fr); }
   .what button { height: 40px; }
   .row { grid-template-columns: 1fr 1fr; padding: 10px 2px; }
   .row .n { grid-column: 1 / -1; font-weight: 700; }
@@ -76,6 +95,7 @@ svg.trend { display: block; width: 100%; height: 48px; overflow: visible; }
 `;
 
 let onKey: ((e: KeyboardEvent) => void) | null = null;
+/** Closed with the page's graphics too, when the player switches them off. */
 export function closeInsights(doc: Document): void {
   doc.getElementById(ID)?.remove();
   if (onKey) doc.removeEventListener('keydown', onKey);
@@ -135,6 +155,15 @@ export function openInsights(f: InsightFacts, back?: () => void): void {
     : t('orion.hc.howAll'));
   tile(t('orion.in.waves'), pct(waveBonus(MAX_WAVES) - 1, 1), t('orion.wavesK', { n: MAX_WAVES }));
 
+  const share = (x: number) => x.toLocaleString(locale, { style: 'percent', maximumFractionDigits: 0 });
+  /** What changed, in words. */
+  const causeText = ({ cause, from, to }: YieldChange['causes'][number]): string => {
+    if (cause === 'class') return t(to === 2 ? 'orion.ch.classOn' : from === 2 ? 'orion.ch.classOff' : 'orion.ch.class');
+    if (cause === 'item') return t(!from ? 'orion.ch.itemOn' : !to ? 'orion.ch.itemOff' : 'orion.ch.item', { v: pct(to || from), from: pct(from), to: pct(to) });
+    if (cause === 'scan') return t('orion.ch.scan', { from, to });
+    return t(`orion.ch.${cause}`, { from: share(from), to: share(to) });
+  };
+
   // ---------- the grades' thresholds and the account's yield over time ----------
   const two = h('div', 'two');
   const gradeCard = h('div', 'card');
@@ -156,7 +185,7 @@ export function openInsights(f: InsightFacts, back?: () => void): void {
     gradeCard.append(scale, marks);
   } else gradeCard.append(h('p', 'hint', t('orion.in.gradesLearning', { n: f.grades.n })));
   const trend = h('div', 'card');
-  trend.append(h('h3', '', t('orion.in.trend')));
+  trend.append(h('h3', '', t('orion.in.trend')), h('p', 'hint', t('orion.in.trendSub')));
   const pts = f.story.pvp ?? f.story.pve ?? [];
   if (pts.length > 1) {
     const ys = pts.map((q) => q[1]);
@@ -177,7 +206,68 @@ export function openInsights(f: InsightFacts, back?: () => void): void {
     svg.append(path);
     const ends = h('div', 'ends');
     ends.append(h('span', '', `${day(from)} · ×${ratio(ys[0]! * 13)}`), h('span', '', `${day(to)} · ×${ratio(ys.at(-1)! * 13)}`));
-    trend.append(svg, ends);
+    const plot = h('div', 'plot');
+    plot.append(svg);
+    trend.append(plot, ends);
+    const list = h('ul', 'why');
+    // The newest first, as the player looks for it.
+    const all = [...f.changes].reverse();
+    const kindOf = (c: YieldChange) => (c.causes.length ? c.causes[0]!.cause : 'none');
+    const rows = all.map((c) => {
+      const li = h('li', `k-${kindOf(c)}`);
+      const ic = h('span', 'ic');
+      ic.append(icon(doc, ({ class: 'user', item: 'up', lab: 'sliders', boost: 'alien', growth: 'chart', scan: 'target', none: 'help' } as const)[kindOf(c)], 15));
+      const tx = h('span', 'tx');
+      const when = new Date(c.at).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      tx.append(h('span', '', c.causes.length ? c.causes.map(causeText).join(', ') : t('orion.ch.unknown')), h('small', '', c.causes.length && !c.sure ? `${when} · ${t('orion.ch.guess')}` : when));
+      const up = h('span', `up${c.from === null || c.to === null ? '' : c.to > c.from ? ' plus' : ' minus'}`);
+      if (c.from !== null && c.to !== null) up.append(h('b', '', (c.to / c.from - 1).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 0, signDisplay: 'always' })), h('small', '', `×${ratio(c.from * 13)} → ×${ratio(c.to * 13)}`));
+      else up.append(h('small', '', t('orion.ch.same')));
+      li.append(ic, tx, up);
+      return li;
+    });
+    const FIRST = 8;
+    list.append(...rows.slice(0, FIRST));
+    const showAll = () => {
+      list.append(...rows.slice(FIRST));
+      more?.remove();
+    };
+    const more = rows.length > FIRST ? h('button', 'more', t('orion.ch.more', { n: rows.length - FIRST })) : null;
+    if (more) {
+      more.type = 'button';
+      more.addEventListener('click', showAll);
+    }
+    // Jumps too close to be told apart share a dot.
+    const dots: { x: number; y: number; of: number[] }[] = [];
+    all.forEach((c, i) => {
+      if (c.to === null) return;
+      const [x, y] = [Number(px(c.at)), Number(py(c.to))];
+      const near = dots.find((q) => Math.abs(q.x - x) < 3);
+      if (near) near.of.push(i);
+      else dots.push({ x, y, of: [i] });
+    });
+    for (const q of dots) {
+      const kinds = new Set(q.of.map((i) => kindOf(all[i]!)));
+      const b = h('button', `dot k-${kindOf(all[q.of[0]!]!)}${q.of.length > 1 ? ' many' : ''}${kinds.size > 1 ? ' mixed' : ''}`);
+      b.type = 'button';
+      b.style.left = `${q.x}%`;
+      b.style.top = `${(q.y / 48) * 100}%`;
+      b.setAttribute('aria-label', q.of.map((i) => rows[i]!.textContent).join('. '));
+      const light = (on: boolean) => {
+        b.classList.toggle('on', on);
+        for (const i of q.of) rows[i]!.classList.toggle('on', on);
+      };
+      for (const [ev, on] of [['mouseenter', true], ['mouseleave', false], ['focus', true], ['blur', false]] as const) b.addEventListener(ev, () => light(on));
+      b.addEventListener('click', () => {
+        if (q.of.some((i) => i >= FIRST)) showAll();
+        light(true);
+        rows[q.of[0]!]!.scrollIntoView({ block: 'nearest' });
+      });
+      for (const i of q.of) for (const [ev, on] of [['mouseenter', true], ['mouseleave', false]] as const) rows[i]!.addEventListener(ev, () => b.classList.toggle('on', on));
+      plot.append(b);
+    }
+    if (rows.length) trend.append(list);
+    if (more) trend.append(more);
   } else trend.append(h('p', 'hint', t('orion.in.trendNone')));
   two.append(gradeCard, trend);
 

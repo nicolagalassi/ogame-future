@@ -12,6 +12,7 @@ import { clearErrors, errorsReport, loggedErrors, loggedVersion } from '../../co
 import { HIGHLIGHT_COLORS, WINDOW_SHEET } from '../../core/sheet';
 import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
+import { ORION_LOOK_KEY, type OrionLook } from '../orion';
 import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
 import { SPY_SEND_KEY, SPY_SHARED_KEY, type SendTo } from '../messages/spy-table';
 import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_GALAXY_LAST, OSYNC_GALAXY_OK, type OsyncGalaxyLast, OSYNC_LAST_KEY, OSYNC_ORIGIN, OSYNC_TARGETS_LAST_KEY, type OsyncLast, type OsyncTargetsLast } from '../../data/ostats-sync';
@@ -89,6 +90,8 @@ export interface SettingsOptions {
   cardPreview?: (parts: CardPart[]) => HTMLElement | null;
   /** The journal card drawn in each of its forms with the player's own day (dock/journalPreview). */
   dockPreviews?: () => ((show: DockShow) => HTMLElement) | null;
+  /** Called after Orion's graphics are switched on or off. */
+  onOrionChange?: () => void;
   /** Called after an inbox choice, so the open inbox redraws. */
   onMailChange?: () => void;
   /** The player's planets and moons, for the fleet favourites. */
@@ -1371,15 +1374,6 @@ export function openSettings(o: SettingsOptions): void {
       body.append(
         group(t('settings.msgGroup'), icon(doc, 'note', 16)),
         row(t('settings.fold'), t('settings.foldHint'), yesNo(store.get<boolean>(FOLD_KEY, true), (v) => set(FOLD_KEY, v))),
-        row(
-          t('settings.expStyle'),
-          t('settings.expStyleHint'),
-          choice(
-            (['auto', 'always', 'never'] as ExpStyle[]).map((k) => [k, t(`settings.expStyle.${k}`)] as [ExpStyle, string]),
-            store.get<ExpStyle>(EXP_STYLE_KEY, 'auto'),
-            (v) => set(EXP_STYLE_KEY, v),
-          ),
-        ),
         group(t('spy.title'), icon(doc, 'eye', 16)),
         row(t('settings.sim'), t('settings.simHint'), choice(tools, simTool(store.get<string>(SIM_KEY, 'osims')), (v) => set(SIM_KEY, v))),
         row(t('settings.shared'), t('settings.sharedHint'), yesNo(store.get<boolean>(SPY_SHARED_KEY, true), (v) => set(SPY_SHARED_KEY, v))),
@@ -1433,7 +1427,16 @@ export function openSettings(o: SettingsOptions): void {
     } else if (s === 'guide' && o.guide) {
       body.append(...o.guide(draw));
     } else if (s === 'look' && o.theme) {
-      body.append(themeCards(o.theme));
+      const looks = <K extends string>(key: string, now: K, done?: () => void) => choice(
+        (['auto', 'always', 'never'] as K[]).map((k) => [k, t(`settings.expStyle.${k}`)] as [K, string]), now,
+        (v) => { store.set(key, v); done?.(); });
+      body.append(
+        themeCards(o.theme),
+        // Side by side with another tool: who draws, Future or the other (the figures are kept anyway).
+        group(t('settings.lookGroup'), icon(doc, 'orbit', 16)),
+        row(t('settings.orionLook'), t('settings.orionLookHint'), looks<OrionLook>(ORION_LOOK_KEY, store.get<OrionLook>(ORION_LOOK_KEY, 'always'), o.onOrionChange)),
+        row(t('settings.expStyle'), t('settings.expStyleHint'), looks<ExpStyle>(EXP_STYLE_KEY, store.get<ExpStyle>(EXP_STYLE_KEY, 'auto'), o.onMailChange)),
+      );
     } else {
       if (o.backup) {
         const { onExport, onImport, onImportStats } = o.backup;

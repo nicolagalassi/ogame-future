@@ -210,3 +210,11 @@ non ha più «MSU per h di missione» (Nicola, 2026-12-11); al suo posto «Rarit
 
 - S+ il 5% migliore delle offerte viste, S fino al 10% (Nicola, 2026-12-26). Su 519 offerte vere: S da ×32,9, S+ da ×42; tra ×37 e ×39 c'è un vuoto.
 - `GRADES` (`data/orion-rarity.ts`) è l'unico elenco: quote, colori e larghezze delle scale.
+
+## Perché la resa è cambiata, e Orion spento (1.53.0)
+
+- `orion.log`: classe, potenziatori, Centro controllo, bonus Generale delle forme di vita, scanner. Si scrive solo quando un valore cambia, con l'ora della sua lettura; tra dispositivi si uniscono tutte le voci.
+- `yieldChanges`: ogni salto oltre l'1%. Se il registro lo spiega è certo; prima del registro si parte dal conto di oggi e si va indietro, e la causa si dice («probabile») solo se una sola la spiega. Oltre 72 ore senza dati: «causa non nota».
+- Sullo storico vero: 8 salti PvP su 8 spiegati. Il 3 dicembre u = 0,306 × 2 × 1,45, cioè senza Generale e con il 45% del Centro controllo.
+- `orion.look` (`always`, `auto`, `never`): da spento le schede si leggono e si calcolano su una copia buttata via, così i dati raccolti sono gli stessi. `auto` riconosce i segni delle estensioni (come per i rapporti); non è provato con un altro strumento installato davvero.
+- Diario, totali e Dashboard contano Orion anche da spento.

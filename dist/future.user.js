@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.52.0
+// @version      1.53.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3074,6 +3074,108 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
     return moved ? { mults: out, units: all2 } : null;
   }
+  var LOG_KEY = "orion.log";
+  var LOG_POINTS = 200;
+  var tidy = (pts) => [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]).filter((p, i, all2) => !i || Math.abs(p[1] - all2[i - 1][1]) > 1e-9).slice(-LOG_POINTS);
+  function noteAccount(log, readings) {
+    const out = { ...log };
+    let moved = false;
+    for (const [k, at, v] of readings) {
+      if (!Number.isFinite(at) || !Number.isFinite(v)) continue;
+      const pts = out[k] ?? [];
+      const next = tidy([...pts, [at, v]]);
+      if (JSON.stringify(next) === JSON.stringify(pts)) continue;
+      out[k] = next;
+      moved = true;
+    }
+    return moved ? out : null;
+  }
+  function mergeLog(a, b) {
+    const out = {};
+    for (const k of /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])) out[k] = tidy([...a[k] ?? [], ...b[k] ?? []]);
+    return out;
+  }
+  var AMPLIFIERS = [0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4];
+  var JUMP = 0.01;
+  var MAX_BOOST = 0.6;
+  var HOUR2 = 36e5;
+  var CAUSE = { cls: "class", res: "item", lab: "lab", boost: "boost", scan: "scan" };
+  function yieldChanges(points, mode, today, log) {
+    const unit = (s) => BASE_YIELD * modeFactor(mode, s.general, s.boost) * (1 + s.lab + s.item);
+    const boostFor = (u, s) => {
+      const x = u / BASE_YIELD / (1 + s.lab + s.item);
+      return mode.trim().toLowerCase() === "pvp" ? (x - 2) / 2 - 1 : (x - 1) / 0.5 - 1;
+    };
+    const labFor = (u, s) => u / BASE_YIELD / modeFactor(mode, s.general, s.boost) - 1 - s.item;
+    const okBoost = (b) => b > -0.01 && b <= MAX_BOOST;
+    const settle3 = (u, s) => {
+      const b = boostFor(u, s);
+      if (s.general && okBoost(b)) return { ...s, boost: Math.max(0, b) };
+      const lab = labFor(u, s.general ? { ...s, boost: 0 } : s);
+      return lab > -0.01 && lab <= s.lab + 0.02 ? { ...s, boost: s.general ? 0 : s.boost, lab: Math.max(0, lab) } : null;
+    };
+    const at = (k, t) => (log[k] ?? []).filter((p) => p[0] <= t).at(-1)?.[1];
+    const said = (k, from2, to) => (log[k] ?? []).flatMap((p, i, all2) => i && p[0] > from2 && p[0] <= to ? [{ at: p[0], from: all2[i - 1][1], to: p[1] }] : []);
+    const used = /* @__PURE__ */ new Set();
+    const out = [];
+    let state = today && points.length && near(unit(today), points.at(-1)[1], 0.015) ? today : null;
+    for (let i = points.length - 1; i > 0; i--) {
+      const [t0, u0] = points[i - 1];
+      const [t1, u1] = points[i];
+      if (Math.abs(u1 / u0 - 1) <= JUMP) {
+        state = state && settle3(u0, state);
+        continue;
+      }
+      const after = t1 - t0 <= 72 * HOUR2 ? state : null;
+      const until = Math.min(t1 + 24 * HOUR2, points[i + 1]?.[0] ?? Infinity);
+      const seen3 = ["cls", "res", "lab", "boost"].flatMap((k) => {
+        const c = said(k, t0 - HOUR2, Math.max(until, t1));
+        return c.length ? [{ k, from: c[0].from, to: c.at(-1).to, all: c }] : [];
+      });
+      if (seen3.length) {
+        const was = (k) => seen3.find((c) => c.k === k)?.from ?? at(k, t1);
+        const [cls, res, lab, boost] = [was("cls"), was("res"), was("lab"), was("boost")];
+        if (cls !== void 0 && res !== void 0 && lab !== void 0 && boost !== void 0) {
+          const before = { general: cls === 2, item: res, lab, boost };
+          if (near(unit(before), u0, 0.02)) {
+            for (const c of seen3) for (const x of c.all) used.add(`${c.k}${x.at}`);
+            out.push({ at: t1, from: u0, to: u1, sure: true, causes: seen3.map((c) => ({ cause: CAUSE[c.k], from: c.from, to: c.to })) });
+            state = before;
+            continue;
+          }
+        }
+      }
+      const fits = [];
+      if (after) {
+        const { general, item, lab, boost } = after;
+        const b = boostFor(u0, after);
+        if (general) {
+          if (near(BASE_YIELD * modeFactor(mode, false, 0) * (1 + lab + item), u0, 0.01)) fits.push({ cause: "class", from: 0, to: 2, before: { ...after, general: false } });
+          if (okBoost(b)) fits.push({ cause: "boost", from: Math.max(0, b), to: boost, before: { ...after, boost: Math.max(0, b) } });
+        } else {
+          const g = boostFor(u0, { ...after, general: true });
+          if (okBoost(g)) fits.push({ cause: "class", from: 2, to: 0, before: { ...after, general: true, boost: Math.max(0, g) } });
+        }
+        for (const a of AMPLIFIERS) {
+          if (Math.abs(a - item) < 1e-3) continue;
+          const s = { ...after, item: a };
+          const same = general ? Math.abs(boostFor(u0, s) - boost) <= 0.012 : near(unit(s), u0, 0.01);
+          if (same) fits.push({ cause: "item", from: a, to: item, before: general ? { ...s, boost: Math.max(0, boostFor(u0, s)) } : s });
+        }
+        const l = labFor(u0, after);
+        if (l > -0.01 && l < lab) fits.push({ cause: "lab", from: Math.max(0, l), to: lab, before: { ...after, lab: Math.max(0, l) } });
+      }
+      const exact = fits.filter((f) => f.cause === "class" || f.cause === "item");
+      const free = fits.filter((f) => !exact.includes(f));
+      const one = exact.length ? exact.length === 1 ? exact[0] : null : free.length === 2 ? { ...free.find((f) => f.cause === "boost"), cause: "growth" } : free[0] ?? null;
+      out.push({ at: t1, from: u0, to: u1, sure: false, causes: one ? [{ cause: one.cause, from: one.from, to: one.to }] : [] });
+      state = one?.before ?? null;
+    }
+    const from = points[0]?.[0] ?? 0;
+    for (const k of ["cls", "res", "scan"])
+      for (const c of said(k, from, Infinity)) if (!used.has(`${k}${c.at}`)) out.push({ at: c.at, from: null, to: null, sure: true, causes: [{ cause: CAUSE[k], from: c.from, to: c.to }] });
+    return out.sort((a, b) => a.at - b.at);
+  }
 
   // src/engines/merge.ts
   var isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -3180,6 +3282,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     [LEDGER_KEY]: both((v) => isMap(v), mergeLedger),
     [MULT_KEY]: both((v) => isMap(v), (m, t) => ({ ...t, ...m })),
     [UNITS_KEY]: both((v) => isMap(v), mergeUnits),
+    [LOG_KEY]: both((v) => isMap(v), mergeLog),
     [IGNORED_KEY]: both((v) => isMap(v), (m, t) => ({ ...t, ...m })),
     // Scanner offers learned for the rarity: each once, so a device's copy never counts them twice.
     [OFFERS_KEY]: both((v) => isMap(v), mergeOffers)
@@ -4326,6 +4429,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.53.0",
+      date: "2026-12-26",
+      items: [
+        ["new", {
+          it: "Orion, Approfondimenti: la resa nel tempo dice che cosa l’ha cambiata: classe, potenziatore, Centro controllo, forme di vita. Anche per il passato, quando i conti tornano.",
+          en: "Orion, Insights: your yield over time now says what changed it: class, amplifier, control centre, lifeforms. For the past too, when the figures add up.",
+          fr: "Orion, Analyses : le rendement au fil du temps dit ce qui l’a changé : classe, amplificateur, centre de contrôle, formes de vie. Pour le passé aussi, quand les chiffres concordent.",
+          de: "Orion, Einblicke: Der Ertrag im Lauf der Zeit zeigt, was ihn verändert hat: Klasse, Verstärker, Kontrollzentrum, Lebensformen. Auch rückwirkend, wenn die Zahlen passen."
+        }],
+        ["new", {
+          it: "Impostazioni, Aspetto: la grafica di Orion si può spegnere, per chi usa un altro strumento. I dati si registrano lo stesso.",
+          en: "Settings, Look: Orion’s graphics can be switched off, if you use another tool. The data is still recorded.",
+          fr: "Réglages, Apparence : l’affichage d’Orion peut être désactivé, si tu utilises un autre outil. Les données sont enregistrées quand même.",
+          de: "Einstellungen, Aussehen: Die Orion-Anzeige lässt sich abschalten, falls du ein anderes Tool nutzt. Die Daten werden trotzdem erfasst."
+        }],
+        ["fix", {
+          it: "Orion: in una missione completata il valore intero è scritto una volta sola e non tocca più i premi.",
+          en: "Orion: on a completed mission the whole value is written once and no longer touches the prizes.",
+          fr: "Orion : sur une mission terminée, la valeur totale est écrite une seule fois et ne touche plus les récompenses.",
+          de: "Orion: Bei einer abgeschlossenen Mission steht der Gesamtwert nur einmal da und berührt die Belohnungen nicht mehr."
+        }]
+      ]
+    },
+    {
       version: "1.52.0",
       date: "2026-12-26",
       items: [
@@ -4436,24 +4563,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Orion, missions: the folded card shows what the mission gives and whether it is ready to collect. Hover or tap for the full list.",
           fr: "Orion, missions : la carte repliée montre ce que donne la mission et si c’est prêt à récupérer. Survolez ou touchez pour la liste complète.",
           de: "Orion, Missionen: Die eingeklappte Karte zeigt, was die Mission bringt und ob es schon bereitliegt. Die ganze Liste erscheint beim Darüberfahren oder Antippen."
-        }]
-      ]
-    },
-    {
-      version: "1.47.0",
-      date: "2026-12-25",
-      items: [
-        ["new", {
-          it: "Orion: «Raccogli le ricompense» mostra quanto rende ogni ondata, in MSU per litio.",
-          en: "Orion: the collect window shows what each wave yields, in MSU per lithium.",
-          fr: "Orion : la fenêtre de collecte montre le rendement de chaque vague, en MSU par lithium.",
-          de: "Orion: Das Fenster zum Einsammeln zeigt den Ertrag jeder Welle in MSU pro Lithium."
-        }],
-        ["better", {
-          it: "Orion: quando un’ondata è pronta, la × della missione usa le ricompense vere. «≈» e «stima» segnano i valori ancora ipotizzati.",
-          en: "Orion: once a wave is ready, the mission’s × uses the real rewards. «≈» and «estimate» mark the values still guessed.",
-          fr: "Orion : dès qu’une vague est prête, le × de la mission utilise les vraies récompenses. « ≈ » et « estimée » marquent les valeurs encore supposées.",
-          de: "Orion: Sobald eine Welle bereit ist, nutzt das × der Mission die echten Belohnungen. «≈» und «Schätzung» markieren noch geschätzte Werte."
         }]
       ]
     }
@@ -8613,7 +8722,35 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.hc.howLab": ["Control centre", "Centro controllo", "Centre de contrôle", "Kontrollzentrum"],
     "orion.in.bonusItem": ["amplifier", "potenziatore", "amplificateur", "Verstärker"],
     "orion.in.bonusRest": ["other", "altro", "autres", "Sonstiges"],
-    "orion.tier.best": ["Superb", "Eccezionale", "Superbe", "Spitze"]
+    "orion.tier.best": ["Superb", "Eccezionale", "Superbe", "Spitze"],
+    "orion.in.trendSub": [
+      "The × of a common anomaly (multiplier 13) with one wave, and what changed it.",
+      "La × di un'anomalia comune (moltiplicatore 13) con una ondata, e che cosa l'ha cambiata.",
+      "Le × d'une anomalie courante (multiplicateur 13) avec une vague, et ce qui l'a changé.",
+      "Das × einer häufigen Anomalie (Faktor 13) mit einer Welle, und was es verändert hat."
+    ],
+    "orion.ch.classOn": ["Class: General active", "Classe: Generale attiva", "Classe : Général active", "Klasse: General aktiv"],
+    "orion.ch.classOff": ["Class: General not active", "Classe: Generale non attiva", "Classe : Général inactive", "Klasse: General nicht aktiv"],
+    "orion.ch.class": ["Class changed", "Classe cambiata", "Classe changée", "Klasse gewechselt"],
+    "orion.ch.itemOn": ["Resource amplifier {v} activated", "Potenziatore risorse {v} attivato", "Amplificateur de ressources {v} activé", "Ressourcenverstärker {v} aktiviert"],
+    "orion.ch.itemOff": ["Resource amplifier {v} ended", "Potenziatore risorse {v} finito", "Amplificateur de ressources {v} terminé", "Ressourcenverstärker {v} abgelaufen"],
+    "orion.ch.item": ["Resource amplifier from {from} to {to}", "Potenziatore risorse da {from} a {to}", "Amplificateur de ressources de {from} à {to}", "Ressourcenverstärker von {from} auf {to}"],
+    "orion.ch.lab": ["Control centre: bonus from {from} to {to}", "Centro controllo: bonus da {from} a {to}", "Centre de contrôle : bonus de {from} à {to}", "Kontrollzentrum: Bonus von {from} auf {to}"],
+    "orion.ch.boost": ["Lifeforms: General bonus from {from} to {to}", "Forme di vita: bonus Generale da {from} a {to}", "Formes de vie : bonus Général de {from} à {to}", "Lebensformen: General-Bonus von {from} auf {to}"],
+    "orion.ch.growth": ["Control centre or lifeforms", "Centro controllo o forme di vita", "Centre de contrôle ou formes de vie", "Kontrollzentrum oder Lebensformen"],
+    "orion.ch.scan": ["Scanner from level {from} to {to}", "Scanner dal livello {from} al {to}", "Scanner du niveau {from} au {to}", "Scanner von Stufe {from} auf {to}"],
+    "orion.ch.unknown": ["Cause not known", "Causa non nota", "Cause inconnue", "Ursache nicht bekannt"],
+    "orion.ch.guess": ["likely", "probabile", "probable", "wahrscheinlich"],
+    "orion.ch.same": ["same yield", "resa uguale", "rendement inchangé", "Ertrag gleich"],
+    "orion.ch.more": ["Show {n} more", "Mostra altri {n}", "Afficher {n} de plus", "{n} weitere zeigen"],
+    "settings.lookGroup": ["Orion and expeditions", "Orion e spedizioni", "Orion et expéditions", "Orion und Expeditionen"],
+    "settings.orionLook": ["Orion graphics", "Grafica di Orion", "Affichage d'Orion", "Orion-Anzeige"],
+    "settings.orionLookHint": [
+      "Using another tool for Orion? Future can draw nothing on those pages. The data is still recorded.",
+      "Usi un altro strumento per Orion? Future può non disegnare nulla in quelle pagine. I dati si registrano lo stesso.",
+      "Tu utilises un autre outil pour Orion ? Future peut ne rien afficher sur ces pages. Les données sont enregistrées quand même.",
+      "Nutzt du für Orion ein anderes Tool? Future kann auf diesen Seiten nichts anzeigen. Die Daten werden trotzdem erfasst."
+    ]
   };
 
   // texts:one-language
@@ -9572,6 +9709,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "spy.highlight",
     "spy.sendTo",
     "orion.sort",
+    "orion.look",
     "galaxy.bigDebris",
     "exp.kind",
     "exp.period",
@@ -9585,7 +9723,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
 
   // src/engines/reset.ts
   var RESET_SETTINGS = [...CARRY_COPY, MARKS_VIEW, SETTINGS_KEY, PROFILES_KEY, "dash.scrapStore", "ptre.teamKey", "ptre.auto"];
-  var RESET_STATS = [JOURNAL_KEY, HISTORY_KEY, ARCHIVE_KEY, MULT_KEY, UNITS_KEY];
+  var RESET_STATS = [JOURNAL_KEY, HISTORY_KEY, ARCHIVE_KEY, MULT_KEY, UNITS_KEY, LOG_KEY];
   function resetKeys(held2, namespace, kind) {
     const names = new Set((kind === "settings" ? RESET_SETTINGS : RESET_STATS).map((k) => `${namespace}:${k}`));
     return held2.filter((k) => names.has(k));
@@ -11484,7 +11622,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   var VIEW_KEY = "marks.view";
   var BIG_DEBRIS_KEY = "galaxy.bigDebris";
   var BIG_DEBRIS = 1e6;
-  var HOUR2 = 36e5;
+  var HOUR3 = 36e5;
   var SORTS2 = ["fleet", "check", "name", "rank"];
   var last = null;
   var ptreOpen = null;
@@ -12165,7 +12303,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     a.href = fleetHref(coords, type);
     a.title = t(type === 1 ? "marks.fleetPlanet" : "marks.fleetMoon", { coords });
     a.append(icon(doc, type === 1 ? "planet" : "moon", 12));
-    if (!seen3 || seen3.ptre || value === "?" || now - seen3.at > HOUR2) {
+    if (!seen3 || seen3.ptre || value === "?" || now - seen3.at > HOUR3) {
       a.classList.add("unknown");
       a.append(doc.createTextNode("?"));
     } else {
@@ -12178,7 +12316,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     if (!seen3) return el(doc, "span", "age none", "—");
     const ms = now - seen3.at;
     const { n, unit } = ageParts(ms);
-    const el4 = el(doc, "span", `age ${ms < HOUR2 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
+    const el4 = el(doc, "span", `age ${ms < HOUR3 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
     el4.title = `${new Date(seen3.at).toLocaleString(locale)}${seen3.ptre ? " · PTRE" : seen3.ostats ? " · OStats" : ""}`;
     return el4;
   }
@@ -16324,9 +16462,9 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   var FOREIGN_MS = 3 * 864e5;
   var FOREIGN_CHECK_MS = 4e3;
   var FOREIGN_NAME = /ogame-?tracker|ogt[-_]|ogk[-_]|ogi[-_]|ogl[-_]|oginfinity|ogame-?infinity/i;
-  function foreignTool(msg) {
+  function foreignTool(msg, mine = '[class*="fut-"]') {
     for (const el4 of Array.from(msg.querySelectorAll("*"))) {
-      const ours2 = el4.closest('[class*="fut-"]');
+      const ours2 = el4.closest(mine);
       if (ours2 && ours2 !== msg && msg.contains(ours2)) continue;
       if (el4.shadowRoot) return true;
       if (Array.from(el4.attributes).some((a) => a.name.startsWith("data-v-"))) return true;
@@ -16922,6 +17060,2119 @@ ${key2}`;
       doc.querySelectorAll(".detail_msg[data-fut-done]").forEach((m) => m.removeAttribute("data-fut-done"));
       processMessages(o);
     }
+    return redraw;
+  }
+
+  // src/data/orion.ts
+  var isOrionPage = (doc) => /component=orion\b/.test(doc.location?.search ?? "") || !!doc.querySelector("#orioncomponent");
+  var parseNumber = (text) => parseInt(String(text ?? "").replace(/[^\d]/g, ""), 10) || 0;
+  var clean2 = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
+  var coordsText = (text) => /\d+:\d+:\d+/.exec(String(text ?? ""))?.[0] ?? "";
+  function durationHours(text) {
+    const part = (re) => parseInt(re.exec(String(text ?? ""))?.[1] ?? "0", 10);
+    return part(/(\d+)\s*[dg]\b/) * 24 + part(/(\d+)\s*[ho]\b/) + part(/(\d+)\s*m\b/) / 60 + part(/(\d+)\s*s\b/) / 3600;
+  }
+  function parseGameDate(text) {
+    const m = /(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(text ?? ""));
+    return m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] ?? 0)).getTime() : 0;
+  }
+  function scriptValue(doc, ...res) {
+    for (const s of Array.from(doc.querySelectorAll("#orionContent script, #orioncomponent script, #orionMission script"))) {
+      for (const re of res) {
+        const m = re.exec(s.textContent ?? "");
+        if (m) return m[1];
+      }
+    }
+    return null;
+  }
+  function lithiumPerHour(doc, win2) {
+    const value = Number(win2?.lithiumProduction);
+    if (value > 0) return value;
+    return Number(scriptValue(doc, /lithiumProduction\s*=\s*([\d.]+)/, /lithiumPerHour\s*:\s*([\d.]+)/)) || 0;
+  }
+  function lithiumNow(doc) {
+    const el4 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
+    if (!el4) return null;
+    return parseNumber(el4.textContent) || Math.floor(Number(el4.getAttribute("data-value")) || 0);
+  }
+  function depletionHours(doc) {
+    const v = scriptValue(doc, /lithiumDepletionSeconds\s*=\s*(\d+)/, /depletionSeconds\s*:\s*(\d+)/);
+    return v !== null && Number(v) > 0 ? Number(v) / 3600 : Infinity;
+  }
+  function storageCap(doc) {
+    const v = Number(scriptValue(doc, /lithiumStorageCapacity\s*=\s*(\d+)/, /lithiumStorageCapacity\s*:\s*(\d+)/));
+    return v > 0 ? v : Infinity;
+  }
+  function scanCost(doc) {
+    const el4 = doc.querySelector("#scanCostValue");
+    return el4 ? parseNumber(el4.getAttribute("data-tooltip-title")) || parseNumber(el4.textContent) : 0;
+  }
+  var isLithium = (line) => !!line.querySelector("lithium-icon") || /^\s*lit(h)?i/i.test(line.querySelector(".rewardName")?.textContent ?? "");
+  var KNOWN_WORDS = {
+    artifacts: ["Manufatti", "Artefacts", "Artifacts", "Artefakte", "Artefactos", "Artefakty"],
+    experience: ["Esperienza delle Forme di vita", "Lifeform Experience", "Lifeform experience", "Lebensform-Erfahrung", "Expérience des formes de vie"]
+  };
+  function rewardWords(win2) {
+    const loca = win2?.scannerLoca ?? {};
+    return {
+      artifacts: [loca.LOCA_ALL_LIFEFORM_ARTIFACTS, ...KNOWN_WORDS.artifacts].filter((w) => !!w),
+      experience: [loca.LOCA_ORION_REWARD_TYPE_SPECIES_EXPERIENCE, ...KNOWN_WORDS.experience].filter((w) => !!w)
+    };
+  }
+  function parseSpan(text) {
+    const [a, b] = String(text ?? "").replace(/\u00a0/g, " ").split(/\s*[–—-]\s*/);
+    const min = parseNumber(a);
+    return { min, max: b === void 0 ? min : parseNumber(b) || min };
+  }
+  var kindOf = (line, name, words) => {
+    const icon2 = line.querySelector('technology-icon, [class*="artifact" i], [class*="experience" i]');
+    if (icon2?.classList.contains("randomShips")) return "ships";
+    const n = name.toLowerCase();
+    if (words.artifacts.some((w) => w.toLowerCase() === n) || /artifact/i.test(icon2?.className ?? "")) return "artifacts";
+    if (words.experience.some((w) => w.toLowerCase() === n) || /experience/i.test(icon2?.className ?? "")) return "experience";
+    return null;
+  };
+  function readRewards(box, selector, words = KNOWN_WORDS) {
+    const r = { metal: 0, crystal: 0, deuterium: 0, lithium: 0, other: [] };
+    const rest = [];
+    for (const line of Array.from(box.querySelectorAll(selector))) {
+      if (line.classList.contains("rewardLineEmpty")) continue;
+      const icon2 = line.querySelector("resource-icon");
+      const type = icon2 ? ["metal", "crystal", "deuterium"].find((k) => icon2.classList.contains(k)) : void 0;
+      const amount = clean2(line.querySelector(".rewardAmount")?.textContent);
+      const name = clean2(line.querySelector(".rewardName")?.textContent);
+      if (type) r[type] += parseNumber(amount);
+      else if (isLithium(line)) r.lithium += parseNumber(amount);
+      else {
+        const text = clean2(`${name} ${amount}`) || clean2(line.textContent);
+        if (text) r.other.push(text);
+        const kind = kindOf(line, name, words);
+        if (kind) {
+          const span = parseSpan(line.querySelector(".rewardAmount")?.textContent);
+          r[kind] = { min: (r[kind]?.min ?? 0) + span.min, max: (r[kind]?.max ?? 0) + span.max };
+        } else if (text) rest.push(text);
+      }
+    }
+    if (r.ships || r.artifacts || r.experience) r.rest = rest;
+    return r;
+  }
+  function isCombat(type, win2) {
+    const words = [win2?.scannerLoca?.LOCA_ALL_COMBAT, "Battaglia", "Combat", "Kampf", "Combate", "Walka"].filter(Boolean).map((w) => w.toLowerCase());
+    const t = clean2(type).toLowerCase();
+    return !!t && words.some((w) => t.split(/\s*\/\s*/).includes(w));
+  }
+  function modeOf(card) {
+    for (const el4 of Array.from(card.querySelectorAll("span, div"))) {
+      const t = clean2(el4.textContent);
+      if ((t === "PvP" || t === "PvE") && !el4.children.length) return t;
+    }
+    return "";
+  }
+  var SCAN_CARD = ".scannerResultCard";
+  function readScanCard(card, words) {
+    const row3 = card.querySelector(".scannerResultRow:not(.header)");
+    const cells = row3 ? Array.from(row3.querySelectorAll(":scope > .cell")) : [];
+    const costCell = cells.find((c) => c.querySelector("lithium-icon"));
+    return {
+      coords: coordsText(row3?.querySelector("a")?.textContent),
+      name: clean2(card.querySelector(".scannerResultName")?.textContent),
+      cost: parseNumber(costCell?.getAttribute("data-tooltip-title") || costCell?.getAttribute("title")),
+      rewards: readRewards(card, ".scannerResultRewardsList .rewardLine", words),
+      hours: durationHours(cells[2]?.textContent),
+      waves: parseNumber(cells[3]?.textContent),
+      level: parseNumber(cells[0]?.textContent),
+      stars: card.querySelectorAll('img[src*="star"]').length,
+      mode: modeOf(card),
+      type: clean2(cells[5]?.textContent)
+    };
+  }
+  var MISSION_CARD = ".anomalyMission";
+  function readMissionCard(card, words) {
+    const labels2 = card.querySelectorAll(".missionRouteLabels .routeLabelCell");
+    const coords = coordsText(labels2[labels2.length === 1 ? 0 : 1]?.querySelector(".nodeCoords")?.textContent) || coordsText(card.querySelector(".missionDetailsTable .cell:nth-child(3) span:last-child")?.textContent);
+    const [incoming, total2] = (/(\d+)\s*\/\s*(\d+)/.exec(clean2(card.querySelector(".nodeWave")?.textContent)) ?? []).slice(1).map(Number);
+    const tags = Array.from(card.querySelectorAll(".missionDetailsSubtitle .titleTypeIcon")).map((x) => clean2(x.textContent));
+    return {
+      id: card.getAttribute("data-space-object-id") ?? "",
+      name: clean2(card.querySelector(".missionNameText")?.textContent) || clean2(card.querySelector(".missionNameCompact")?.textContent) || coords,
+      coords,
+      // Under way the cost is on the collect button; a completed mission writes it under its rewards
+      // (.missionCompletedCost, "Costi in Litio: 37.166.059", s284-it 2026-12-09) and its button has none.
+      cost: parseNumber((card.querySelector(".collectRewards .btnSub")?.textContent ?? "").split(":").pop()) || parseNumber((card.querySelector(".missionCompletedCost")?.textContent ?? "").split(":").pop()),
+      rewards: readRewards(card, ".rewardsCell .rewardLine", words),
+      totalCost: (() => {
+        const cell = Array.from(card.querySelectorAll(".missionDetailsTable .cell")).find((c) => c.querySelector("lithium-icon"));
+        return parseNumber(cell?.querySelector("[data-tooltip-title]")?.getAttribute("data-tooltip-title") || cell?.getAttribute("data-tooltip-title")) || parseNumber(cell?.textContent);
+      })(),
+      possible: readRewards(card, ".possibleRewardsCell .rewardLine", words),
+      incoming: incoming || 0,
+      total: total2 || 0,
+      seconds: Number(card.querySelector('[id^="despawn_"]')?.getAttribute("data-seconds")) || 0,
+      level: parseNumber(card.querySelector(".missionLevel")?.textContent),
+      stars: card.querySelectorAll(".missionDifficultyStars img").length,
+      mode: tags[0] || (card.classList.contains("pvp") ? "PvP" : card.classList.contains("pve") ? "PvE" : ""),
+      kind: tags.slice(1).join(" / "),
+      spawnedAt: parseGameDate(card.querySelector(".spawnedCell")?.textContent)
+    };
+  }
+  var COLLECT_DIALOG = ".orionCollectRewards";
+  function readCollectDialog(dialog) {
+    const rows = Array.from(dialog.querySelectorAll(dialog.querySelector(".collectWaveRow.affordable") ? ".collectWaveRow.affordable" : ".collectWaveRow"));
+    const rewards = dialog.querySelector(".collectWaveRow.affordable .cwRewards .rewardLine") ? readRewards(dialog, ".collectWaveRow.affordable .cwRewards .rewardLine") : readRewards(dialog, ".collectSummaryRewards .rewardLine");
+    const cost = parseNumber(dialog.querySelector(".collectTotalValue")?.textContent) || rows.reduce((s, r) => s + parseNumber((r.querySelector(".cwCost")?.textContent ?? "").split(":").pop()), 0);
+    return {
+      id: dialog.getAttribute("data-space-object-id") ?? "",
+      waves: rows.map((r) => parseNumber(r.querySelector(".cwWave")?.textContent)).filter(Boolean),
+      rewards,
+      cost
+    };
+  }
+  function readCollectRow(row3) {
+    return {
+      cost: parseNumber((row3.querySelector(".cwCost")?.textContent ?? "").split(":").pop()),
+      rewards: readRewards(row3, ".cwRewards .rewardLine"),
+      payable: row3.classList.contains("affordable")
+    };
+  }
+  var isDisabled = (el4) => !!(el4.disabled || el4.classList.contains("disabled") || el4.getAttribute("aria-disabled") === "true");
+  var WAVE_SIM = ".waveSimButton";
+  var WAVE_API = ".waveApiButton";
+  function readWaveFleet(apiButton2) {
+    const tip = apiButton2.getAttribute("data-tooltip-title") ?? apiButton2.getAttribute("title") ?? "";
+    const raw = /value='([^']*)'/.exec(tip)?.[1] ?? /value="([^"]*)"/.exec(tip)?.[1];
+    if (!raw) return null;
+    try {
+      const decoded = raw.replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+      const data = JSON.parse(decoded);
+      return data && typeof data.coords === "string" ? data : null;
+    } catch {
+      return null;
+    }
+  }
+  function readMissionWaves(card) {
+    return Array.from(card.querySelectorAll(WAVE_API)).map((b) => readWaveFleet(b));
+  }
+
+  // src/modules/orion/insights.ts
+  var ID2 = "fut-orion-insights";
+  var CSS6 = `
+:host { --panel-w: 820px; }
+.t-best, .t-top { --t: var(--accent); } .t-good { --t: var(--ok); } .t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--muted)); } .t-poor { --t: var(--muted); }
+.how { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
+.how .kpi .value { font-size: 22px; line-height: 26px; }
+.two { display: grid; gap: 10px; }
+.scale { display: flex; gap: 2px; margin-bottom: 4px; }
+.scale i { display: grid; place-items: center; height: 20px; background: var(--t); color: var(--bg); font: normal var(--fut-t-display-weight, 600) 14px/20px var(--display); }
+.cuts { position: relative; height: 16px; font-size: 12px; color: var(--text-2); }
+.cuts span { position: absolute; transform: translateX(-50%); }
+.plot { position: relative; margin: 14px 6px 6px; }
+svg.trend { display: block; width: 100%; height: 72px; overflow: visible; }
+.dot { position: absolute; display: grid; place-items: center; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--k); }
+.dot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--k); box-shadow: 0 0 0 3px var(--bg); transition: transform 140ms ease-out; }
+.dot.many::before { width: 14px; height: 14px; }
+.dot.on::before { transform: scale(1.35); }
+.k-class { --k: var(--accent); } .k-item { --k: var(--ok); } .k-lab, .k-boost, .k-growth { --k: var(--link); } .k-scan, .k-none { --k: var(--muted); }
+.why { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; margin: 8px 0 0; padding: 0; list-style: none; }
+.why li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 3px 6px 3px 2px; border-top: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); }
+.why li.on { background: var(--raised); }
+.why .ic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--k); background: color-mix(in srgb, var(--k) 16%, transparent); }
+.why .tx { display: grid; min-width: 0; color: var(--text); } .why small { color: var(--muted); font-size: 12px; }
+.why .up { text-align: right; } .why .up b { display: block; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/18px var(--display); color: var(--text); }
+.why .up.plus b { color: var(--ok); } .why .up.minus b { color: var(--bad); }
+.more { justify-self: start; min-height: 32px; padding: 0 10px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: inherit; cursor: pointer; }
+:is(.dot, .more):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .dot::before { transition: none; } }
+.trend path { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+.what { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.what > span { margin-right: 4px; }
+.what button, .cols button { font: inherit; cursor: pointer; border: 0; color: var(--text-2); background: none; }
+.what button { height: 30px; padding: 0 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); }
+.what button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.row { display: grid; grid-template-columns: minmax(0, 1.5fr) 44px 112px minmax(0, 1fr) minmax(0, 1fr) 96px; align-items: center; gap: 4px 12px; min-height: 40px; padding: 4px 2px; border-top: 1px solid var(--line); }
+.row b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/18px var(--display); color: var(--t, var(--text)); }
+.row small { font-size: 12px; color: var(--muted); }
+.row .n { color: var(--text); overflow-wrap: anywhere; }
+.cols { border: 0; min-height: 30px; color: var(--muted); font-size: 12px; }
+.cols button { padding: 4px 0; text-align: left; color: var(--muted); }
+.cols button[aria-pressed="true"] { color: var(--accent); }
+.v { display: grid; gap: 3px; min-width: 0; }
+.v .g { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 6px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font: var(--fut-t-display-weight, 600) 13px/17px var(--display); }
+.v .bar { position: relative; height: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--line); overflow: hidden; }
+.v .bar i { position: absolute; inset: 0 auto 0 0; background: var(--t, var(--muted)); } .v .bar i + i { opacity: 0.45; }
+.pips { display: inline-flex; gap: 3px; margin-right: 8px; color: var(--muted); } .pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.5; } .pips i.on { background: currentColor; opacity: 1; }
+.pips.uncommon { color: var(--link); } .pips.rare, .pips.veryRare { color: var(--accent); }
+.lb { display: none; }
+@media (hover: hover) and (pointer: fine) { .what button:hover, .cols button:hover { color: var(--text); } .what button[aria-pressed="true"]:hover { color: var(--on-accent); } }
+:is(.what, .cols) button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@container (max-width: 640px) {
+  .how { grid-template-columns: 1fr 1fr; } .why { grid-template-columns: minmax(0, 1fr); }
+  .what button { height: 40px; }
+  .row { grid-template-columns: 1fr 1fr; padding: 10px 2px; }
+  .row .n { grid-column: 1 / -1; font-weight: 700; }
+  .row .v { align-content: start; }
+  .cols { grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px 18px; } .cols > span { display: none; } .cols button { min-height: 40px; }
+  .lb { display: inline; margin-right: 5px; }
+}
+`;
+  var onKey = null;
+  function closeInsights(doc) {
+    doc.getElementById(ID2)?.remove();
+    if (onKey) doc.removeEventListener("keydown", onKey);
+    onKey = null;
+  }
+  function openInsights(f, back) {
+    const { doc, t, locale, ratio } = f;
+    closeInsights(doc);
+    const h4 = (tag, cls = "", text) => el(doc, tag, cls, text);
+    const pct = (x2, digits = 0) => `+${x2.toLocaleString(locale, { style: "percent", maximumFractionDigits: digits })}`;
+    const host = h4("div");
+    host.id = ID2;
+    host.lang = locale;
+    const root = host.attachShadow({ mode: "open" });
+    const style = h4("style");
+    style.textContent = WINDOW_SHEET + CSS6;
+    const backdrop = h4("div", "backdrop");
+    const panel2 = h4("section", "panel");
+    panel2.setAttribute("role", "dialog");
+    panel2.setAttribute("aria-modal", "true");
+    panel2.setAttribute("aria-label", t("orion.in.title"));
+    backdrop.append(panel2);
+    root.append(style, backdrop);
+    const close = () => {
+      closeInsights(doc);
+      back?.();
+    };
+    onKey = (e) => {
+      if (e.key === "Escape") close();
+    };
+    doc.addEventListener("keydown", onKey);
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) close();
+    });
+    const head2 = h4("header", "head");
+    const titles = h4("div", "titles");
+    titles.append(h4("h2", "", t("orion.in.title")), h4("span", "sub", t("orion.in.sub", { n: f.rows.length })));
+    const x = h4("button", "close");
+    x.type = "button";
+    x.setAttribute("aria-label", t("dash.close"));
+    x.append(icon(doc, "close", 16));
+    x.addEventListener("click", close);
+    head2.append(titles, x);
+    const how = h4("div", "how");
+    const tile2 = (label, value, note) => {
+      const k = h4("div", "kpi");
+      k.append(h4("span", "label", label), h4("span", "value", value), h4("span", "note", note));
+      how.append(k);
+    };
+    const { pvp, pve } = f.parts;
+    const p = pvp ?? pve;
+    const ms = f.rows.flatMap((r) => r.m ? [r.m] : []);
+    tile2(t("orion.in.base"), BASE_YIELD.toLocaleString(locale), t("orion.unitX"));
+    tile2(t("orion.in.colType"), ms.length ? `×${Math.min(...ms)}–${Math.max(...ms)}` : "—", t("orion.in.typeNote"));
+    tile2(f.general ? t("orion.hc.howGeneral", { mode: pvp ? "PvP" : "PvE" }) : pvp ? "PvP" : "PvE", p ? `×${ratio(p.modeX)}` : "—", pvp && pve ? `PvE ×${ratio(pve.modeX)}` : "");
+    tile2(t("orion.in.bonus"), p ? pct(p.bonus) : "—", p && (p.item || p.lab) ? [[p.item, "orion.in.bonusItem"], [p.lab, "orion.hc.howLab"], [p.bonus - p.item - p.lab, "orion.in.bonusRest"]].flatMap(([v, k]) => Number(v) > 0.01 ? [`${pct(Number(v))} ${t(String(k))}`] : []).join(", ") : t("orion.hc.howAll"));
+    tile2(t("orion.in.waves"), pct(waveBonus(MAX_WAVES) - 1, 1), t("orion.wavesK", { n: MAX_WAVES }));
+    const share = (x2) => x2.toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
+    const causeText = ({ cause, from, to }) => {
+      if (cause === "class") return t(to === 2 ? "orion.ch.classOn" : from === 2 ? "orion.ch.classOff" : "orion.ch.class");
+      if (cause === "item") return t(!from ? "orion.ch.itemOn" : !to ? "orion.ch.itemOff" : "orion.ch.item", { v: pct(to || from), from: pct(from), to: pct(to) });
+      if (cause === "scan") return t("orion.ch.scan", { from, to });
+      return t(`orion.ch.${cause}`, { from: share(from), to: share(to) });
+    };
+    const two = h4("div", "two");
+    const gradeCard = h4("div", "card");
+    gradeCard.append(h4("h3", "", t("orion.in.grades")));
+    const cuts = f.grades.cuts;
+    if (cuts) {
+      const scale = h4("div", "scale");
+      for (const { g, tier, w } of GRADES) {
+        const i = h4("i", `t-${tier}`, g);
+        i.style.width = `${w}%`;
+        scale.append(i);
+      }
+      const marks = h4("div", "cuts");
+      for (const [v, beaten] of [[cuts.B, 0.3], [cuts.A, 0.7], [cuts.S, 0.9], [cuts["S+"], 0.95]]) {
+        const s = h4("span", "", `×${ratio(v)}`);
+        s.style.left = `${gradeSpot(beaten)}%`;
+        marks.append(s);
+      }
+      gradeCard.append(scale, marks);
+    } else gradeCard.append(h4("p", "hint", t("orion.in.gradesLearning", { n: f.grades.n })));
+    const trend = h4("div", "card");
+    trend.append(h4("h3", "", t("orion.in.trend")), h4("p", "hint", t("orion.in.trendSub")));
+    const pts = f.story.pvp ?? f.story.pve ?? [];
+    if (pts.length > 1) {
+      const ys = pts.map((q2) => q2[1]);
+      const [lo, hi, from, to] = [Math.min(...ys), Math.max(...ys), pts[0][0], pts.at(-1)[0]];
+      const px = (at) => ((at - from) / Math.max(1, to - from) * 100).toFixed(2);
+      const py = (u) => (44 - (u - lo) / Math.max(1e-9, hi - lo) * 40).toFixed(2);
+      const d = pts.map((q2, i) => i ? `H${px(q2[0])}V${py(q2[1])}` : `M0 ${py(q2[1])}`).join("");
+      const svg3 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg3.setAttribute("class", "trend");
+      svg3.setAttribute("viewBox", "0 0 100 48");
+      svg3.setAttribute("preserveAspectRatio", "none");
+      svg3.setAttribute("role", "img");
+      const day = (at) => new Date(at).toLocaleDateString(locale, { day: "numeric", month: "short" });
+      svg3.setAttribute("aria-label", `${day(from)} ×${ratio(ys[0] * 13)}, ${day(to)} ×${ratio(ys.at(-1) * 13)}`);
+      const path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", d);
+      svg3.append(path);
+      const ends = h4("div", "ends");
+      ends.append(h4("span", "", `${day(from)} · ×${ratio(ys[0] * 13)}`), h4("span", "", `${day(to)} · ×${ratio(ys.at(-1) * 13)}`));
+      const plot = h4("div", "plot");
+      plot.append(svg3);
+      trend.append(plot, ends);
+      const list = h4("ul", "why");
+      const all2 = [...f.changes].reverse();
+      const kindOf2 = (c) => c.causes.length ? c.causes[0].cause : "none";
+      const rows = all2.map((c) => {
+        const li = h4("li", `k-${kindOf2(c)}`);
+        const ic = h4("span", "ic");
+        ic.append(icon(doc, { class: "user", item: "up", lab: "sliders", boost: "alien", growth: "chart", scan: "target", none: "help" }[kindOf2(c)], 15));
+        const tx = h4("span", "tx");
+        const when = new Date(c.at).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+        tx.append(h4("span", "", c.causes.length ? c.causes.map(causeText).join(", ") : t("orion.ch.unknown")), h4("small", "", c.causes.length && !c.sure ? `${when} · ${t("orion.ch.guess")}` : when));
+        const up = h4("span", `up${c.from === null || c.to === null ? "" : c.to > c.from ? " plus" : " minus"}`);
+        if (c.from !== null && c.to !== null) up.append(h4("b", "", (c.to / c.from - 1).toLocaleString(locale, { style: "percent", maximumFractionDigits: 0, signDisplay: "always" })), h4("small", "", `×${ratio(c.from * 13)} → ×${ratio(c.to * 13)}`));
+        else up.append(h4("small", "", t("orion.ch.same")));
+        li.append(ic, tx, up);
+        return li;
+      });
+      const FIRST = 8;
+      list.append(...rows.slice(0, FIRST));
+      const showAll = () => {
+        list.append(...rows.slice(FIRST));
+        more?.remove();
+      };
+      const more = rows.length > FIRST ? h4("button", "more", t("orion.ch.more", { n: rows.length - FIRST })) : null;
+      if (more) {
+        more.type = "button";
+        more.addEventListener("click", showAll);
+      }
+      const dots = [];
+      all2.forEach((c, i) => {
+        if (c.to === null) return;
+        const [x2, y] = [Number(px(c.at)), Number(py(c.to))];
+        const near2 = dots.find((q2) => Math.abs(q2.x - x2) < 3);
+        if (near2) near2.of.push(i);
+        else dots.push({ x: x2, y, of: [i] });
+      });
+      for (const q2 of dots) {
+        const kinds = new Set(q2.of.map((i) => kindOf2(all2[i])));
+        const b = h4("button", `dot k-${kindOf2(all2[q2.of[0]])}${q2.of.length > 1 ? " many" : ""}${kinds.size > 1 ? " mixed" : ""}`);
+        b.type = "button";
+        b.style.left = `${q2.x}%`;
+        b.style.top = `${q2.y / 48 * 100}%`;
+        b.setAttribute("aria-label", q2.of.map((i) => rows[i].textContent).join(". "));
+        const light = (on2) => {
+          b.classList.toggle("on", on2);
+          for (const i of q2.of) rows[i].classList.toggle("on", on2);
+        };
+        for (const [ev, on2] of [["mouseenter", true], ["mouseleave", false], ["focus", true], ["blur", false]]) b.addEventListener(ev, () => light(on2));
+        b.addEventListener("click", () => {
+          if (q2.of.some((i) => i >= FIRST)) showAll();
+          light(true);
+          rows[q2.of[0]].scrollIntoView({ block: "nearest" });
+        });
+        for (const i of q2.of) for (const [ev, on2] of [["mouseenter", true], ["mouseleave", false]]) rows[i].addEventListener(ev, () => b.classList.toggle("on", on2));
+        plot.append(b);
+      }
+      if (rows.length) trend.append(list);
+      if (more) trend.append(more);
+    } else trend.append(h4("p", "hint", t("orion.in.trendNone")));
+    two.append(gradeCard, trend);
+    const table = h4("div", "card");
+    let amp = f.item ?? 0;
+    let by = "value";
+    const kOf = (k, mode) => {
+      const q2 = f.parts[mode];
+      return f.item === null || !q2 ? k : k * (1 + q2.bonus - q2.item + amp) / (1 + q2.bonus);
+    };
+    const draw = () => {
+      table.replaceChildren();
+      if (p && f.item === null) table.append(h4("p", "hint", t("orion.in.unread")));
+      else if (p) {
+        const what = h4("div", "what");
+        what.append(h4("span", "", t("orion.in.what")));
+        for (const a of [0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4]) {
+          const name = a ? pct(a) : t("orion.in.none");
+          const b = h4("button", "", a && a === f.item ? t("orion.in.active", { v: name }) : name);
+          b.type = "button";
+          b.setAttribute("aria-pressed", String(a === amp));
+          b.addEventListener("click", () => {
+            amp = a;
+            draw();
+            table.querySelector('.what [aria-pressed="true"]')?.focus();
+          });
+          what.append(b);
+        }
+        table.append(what);
+      }
+      const cols = h4("div", "row cols");
+      const sort = (id, label) => {
+        const b = h4("button", "", `${label}${by === id ? " ▾" : ""}`);
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(by === id));
+        b.addEventListener("click", () => {
+          by = id;
+          draw();
+          table.querySelector('.cols [aria-pressed="true"]')?.focus();
+        });
+        return b;
+      };
+      cols.append(h4("span", "", t("orion.in.colType")), sort("value", t("orion.in.colM")), sort("rarity", t("orion.in.colRarity")), h4("span", "", t("orion.in.colWaves", { mode: "PvE", n: MAX_WAVES })), h4("span", "", t("orion.in.colWaves", { mode: "PvP", n: MAX_WAVES })), sort("paid", t("orion.in.colPaid")));
+      table.append(cols);
+      const top = Math.max(1, ...f.rows.flatMap((r) => [r.pve ? kOf(r.pve, "pve") : 0, r.pvp ? kOf(r.pvp, "pvp") : 0])) * waveBonus(MAX_WAVES);
+      const cell = (k, mode) => {
+        const v = h4("span", "v");
+        const line = h4("span");
+        line.append(h4("small", "lb", mode === "pvp" ? "PvP" : "PvE"));
+        v.append(line);
+        if (!k) {
+          line.append(h4("small", "", t("orion.in.never")));
+          return v;
+        }
+        const now = kOf(k, mode);
+        const g = f.grades.of(now)?.grade;
+        if (g) {
+          v.classList.add(`t-${gradeTier(g)}`);
+          line.append(h4("span", "g", g));
+        }
+        line.append(h4("b", "", `×${ratio(now)}`), h4("small", "", ` → ${ratio(now * waveBonus(MAX_WAVES))}`));
+        const bar = h4("span", "bar");
+        const [one, ten] = [h4("i"), h4("i")];
+        one.style.width = `${now / top * 100}%`;
+        ten.style.left = one.style.width;
+        ten.style.width = `${now * (waveBonus(MAX_WAVES) - 1) / top * 100}%`;
+        bar.append(one, ten);
+        v.append(bar);
+        return v;
+      };
+      const rar = (r) => f.rarity.of(r.name);
+      const worth = (r) => r.m ?? 0;
+      const rows = [...f.rows].sort((a, b) => (by === "rarity" ? (rar(b)?.oneIn ?? 0) - (rar(a)?.oneIn ?? 0) : by === "paid" ? (b.paid?.n ?? 0) - (a.paid?.n ?? 0) : 0) || worth(b) - worth(a) || a.name.localeCompare(b.name, locale));
+      for (const r of rows) {
+        const row3 = h4("div", "row");
+        const m = h4("span");
+        m.append(h4("small", "lb", t("orion.in.colM")), h4("b", "", r.m ? String(r.m) : "—"));
+        const rare = h4("span");
+        const q2 = rar(r);
+        if (q2) {
+          const pips = h4("span", `pips ${q2.tier}`);
+          for (let i = 1; i <= 4; i++) pips.append(h4("i", i <= pipsOf(q2.tier) ? "on" : ""));
+          rare.append(pips, h4("b", "", `1/${q2.oneIn}`));
+          rare.title = `${t(`orion.rarity.${q2.tier}`)}: ${t("orion.hc.oneIn", { n: q2.oneIn })}`;
+        }
+        const paid = h4("span");
+        paid.append(h4("small", "lb", t("orion.in.colPaid")));
+        if (r.paid) paid.append(h4("b", "", `×${ratio(r.paid.k)}`), h4("small", "", ` · ${r.paid.n}`));
+        else paid.append(h4("small", "", "—"));
+        row3.append(h4("span", "n", r.name), m, rare, cell(r.pve, "pve"), cell(r.pvp, "pvp"), paid);
+        table.append(row3);
+      }
+      table.append(h4("p", "hint", t("orion.in.note")));
+    };
+    draw();
+    panel2.append(head2, how, two, table);
+    doc.body.append(host);
+    followViewport(doc, backdrop, "cover");
+    x.focus();
+  }
+
+  // src/modules/orion/hover.ts
+  var HOVER_CSS = `
+.fut-hc { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint("tile", 10)}; --line: ${tint("tile", 14)};
+  position: fixed; left: 0; top: 0; z-index: 2147483646; box-sizing: border-box; display: grid; gap: 9px; width: 300px; padding: 12px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--raised);
+  box-shadow: 0 0 0 1px var(--line), 0 12px 32px ${tint("shade", 60)}; color: var(--txt); font: 12px/16px Verdana, Arial, Helvetica, sans-serif; font-variant-numeric: tabular-nums; text-align: left; pointer-events: none; transform-origin: 0 0; }
+.fut-hc * { box-sizing: border-box; }
+.fut-hc b { font: var(--fut-t-display-weight, 600) 15px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--hi); white-space: nowrap; }
+.fut-hc small { font-size: 11px; line-height: 14px; color: var(--mute); }
+.fut-hc svg, .fut-hc lithium-icon { flex: none; }
+.fut-hc .hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fut-hc .hd > span:first-child { min-width: 0; color: var(--hi); font-weight: 700; overflow-wrap: anywhere; }
+.fut-hc .hd > small { flex: none; max-width: 72%; text-align: right; }
+.fut-hc .hd b { flex: none; font-size: 26px; line-height: 26px; color: var(--t, var(--hi)); }
+.fut-hc .bar { display: flex; gap: 2px; height: 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
+.fut-hc .bar i { flex: none; min-width: 2px; height: 100%; background: var(--k, var(--mute)); }
+.fut-hc .ok { --k: var(--ok); } .fut-hc .li { --k: var(--link); } .fut-hc .bad { --k: var(--warn); } .fut-hc .tier { --k: var(--t); } .fut-hc .dim { --k: var(--mute); }
+.fut-hc .rows { display: grid; grid-template-columns: 18px max-content minmax(40px, 1fr) max-content; align-items: center; gap: 5px 8px; }
+.fut-hc .rows.two { grid-template-columns: max-content max-content minmax(40px, 1fr); }
+.fut-hc .rows > small:last-child, .fut-hc .rows > .pc { text-align: right; }
+.fut-hc :is(.rows, .foot) .on { color: var(--hi); font-weight: 700; }
+.fut-hc .nm { display: grid; gap: 2px; min-width: 0; } .fut-hc .nm small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fut-hc .nm .bar { height: 5px; }
+.fut-hc .foot { display: grid; gap: 6px; padding-top: 9px; border-top: 1px solid var(--line); }
+.fut-hc .ln { display: flex; align-items: center; gap: 7px; }
+.fut-hc .ln > .r { margin-left: auto; text-align: right; }
+.fut-hc .dot { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--k); color: var(--bg); }
+.fut-hc .grades { position: relative; display: flex; gap: 2px; padding-top: 10px; }
+.fut-hc .grades i { display: grid; place-items: center; height: 16px; background: var(--t); color: var(--bg); font: normal var(--fut-t-display-weight, 600) 13px/16px var(--display); }
+.fut-hc .grades i:first-child { border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); } .fut-hc .grades i:nth-child(5) { border-radius: 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0; }
+.fut-hc .grades u { position: absolute; top: 0; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid var(--hi); border-bottom: 0; }
+.fut-hc .dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; }
+.fut-hc .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--tile); } .fut-hc .dots i:first-child { background: currentColor; }
+`;
+  function hoverCards(o) {
+    const { doc, t, fmt, ratio, pct, int: int4, hoursText: hoursText2 } = o;
+    const frame = (tier = "") => el(doc, "div", `fut-hc${tier ? ` fut-or-t-${tier}` : ""}`);
+    const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    const share = (v) => v > 0 && v < 5e-3 ? `<${pct(0.01)}` : pct(v);
+    const about = (n, est) => `${est ? "≈" : ""}${fmt(n)}`;
+    const bar = (cls, ...shares) => {
+      const x = el(doc, "span", `bar ${cls}`);
+      for (const s of shares) {
+        const [k, v] = Array.isArray(s) ? s : ["", s];
+        if (!(v > 0)) continue;
+        const i = el(doc, "i", k);
+        i.style.width = `${Math.min(100, v * 100)}%`;
+        x.append(i);
+      }
+      return x;
+    };
+    const head2 = (title, side, big = "") => {
+      const x = el(doc, "div", "hd");
+      x.append(big ? el(doc, "b", "", big) : el(doc, "span", "", title), el(doc, "small", "", side));
+      return x;
+    };
+    const line = (label, value, note = "", mark2 = null) => {
+      const x = el(doc, "div", "ln");
+      if (mark2) x.append(mark2);
+      x.append(el(doc, "span", "", cap1(label)));
+      const r = el(doc, "span", "r");
+      if (value) r.append(el(doc, "b", "", value));
+      if (note) r.append(el(doc, "small", "", `${value ? " " : ""}${note}`));
+      x.append(r);
+      return x;
+    };
+    const dot = (good) => {
+      const x = el(doc, "span", `dot ${good ? "ok" : "bad"}`);
+      x.append(icon(doc, good ? "check" : "warn", 11));
+      return x;
+    };
+    const foot = (...lines) => {
+      const x = el(doc, "div", "foot");
+      x.append(...lines.filter((n) => n !== null));
+      return x;
+    };
+    const prodNote = (hours) => hours === null ? "" : `· ${t("orion.prodHours", { h: hoursText2(hours) })}`;
+    const prizeRows = (prizes) => {
+      const x = el(doc, "div", "rows");
+      const all2 = prizes.reduce((s, p) => s + p.msu, 0);
+      const top = Math.max(...prizes.map((p) => p.msu));
+      for (const p of prizes) {
+        const mid = el(doc, "span", "nm");
+        if (p.kind !== "metal" && p.kind !== "crystal" && p.kind !== "deuterium") mid.append(el(doc, "small", "", cap1(o.prizeName(p))));
+        if (p.msu > 0) mid.append(bar(`k-${p.kind}`, p.msu / top));
+        x.append(o.prizePic(p), el(doc, "b", "", o.prizeAmount(p)), mid, el(doc, "small", "pc", p.msu > 0 ? share(p.msu / all2) : ""));
+      }
+      return x;
+    };
+    const against = (get, spend, msu4, cost) => {
+      const x = el(doc, "div", "rows two");
+      const top = Math.max(msu4, cost, 1);
+      x.append(el(doc, "small", "", t("orion.hc.receive")), el(doc, "b", "", get), bar("tier", msu4 / top), el(doc, "small", "", t("orion.hc.spend")), el(doc, "b", "", spend), bar("li", cost / top));
+      return x;
+    };
+    const waitLine = (plan2, idle) => line(t("orion.hc.wait"), plan2.wait === null ? "" : hoursText2(plan2.wait), plan2.wait === null ? t(idle ? "orion.hc.idle" : "orion.hc.never") : "");
+    const goLines = (plan2, cost, idle) => {
+      const all2 = plan2.covered >= plan2.waves;
+      return all2 ? [line(t("orion.goYes"), fmt(plan2.free - cost), t("orion.hc.left"), dot(true))] : [line(t("orion.hc.waves"), `${plan2.covered}/${plan2.waves}`, "", dot(false)), waitLine(plan2, idle)];
+    };
+    return {
+      /** What it gives, what it costs, whether it can be launched. */
+      offer(f) {
+        const x = frame();
+        x.append(head2(f.name, f.sub));
+        if (f.prizes.length) x.append(prizeRows(f.prizes));
+        x.append(foot(
+          f.msu ? line(t("orion.hc.total"), about(f.msu, f.about), "MSU") : null,
+          f.own ? line(f.own.label, f.own.value) : null,
+          f.known ? line(t("orion.hc.now"), fmt(f.known.msu), t("orion.nowCost", { v: fmt(f.known.cost) })) : null,
+          f.cost ? line(t("orion.hc.cost"), fmt(f.cost), prodNote(f.hours), o.lithiumIcon()) : null,
+          ...f.plan ? goLines(f.plan, f.cost, f.hours === null) : [],
+          f.prizes.some((p) => !p.msu && p.kind !== "lithium" && p.kind !== "ships" && p.kind !== "ship") ? el(doc, "small", "", t("orion.hc.apart")) : null,
+          f.prizes.some((p) => !p.msu && p.kind === "ships") ? el(doc, "small", "", t("orion.blindHint")) : null,
+          f.link ? el(doc, "small", "", t("orion.hc.click")) : null
+        ));
+        return x;
+      },
+      /** The ×: what comes back for what is spent, and how good that is. */
+      value(f) {
+        const x = frame(f.tier);
+        const net = f.cost - f.back;
+        x.append(head2("", f.source, f.free ? t("orion.freeWord") : `${f.about ? "≈" : ""}×${ratio(f.x)}`), against(about(f.msu, f.about), fmt(Math.max(0, net)), f.msu, Math.max(0, net)));
+        const more = foot(
+          f.extra ? line(t("orion.hc.extra"), `≈${fmt(f.extra)}`) : null,
+          f.back ? line(t("orion.lithiumBack"), fmt(f.back), t("orion.hc.of", { v: fmt(f.cost) })) : null,
+          f.hours !== null && !f.free ? line(t("orion.hc.pays"), hoursText2(f.hours), "", o.lithiumIcon()) : null,
+          f.perHour ? line(t("orion.sort.hour"), about(f.perHour, true)) : null
+        );
+        if (f.how) {
+          const w = f.how;
+          const plus = (n) => `+${n.toLocaleString(o.locale, { style: "percent", maximumFractionDigits: 1 })}`;
+          x.append(foot(
+            el(doc, "span", "on", t("orion.hc.how")),
+            line(t("orion.hc.howType"), `×${ratio(BASE_YIELD * w.m)}`, `${w.m} × ${BASE_YIELD.toLocaleString(o.locale)}`),
+            line(w.general ? t("orion.hc.howGeneral", { mode: w.mode }) : w.mode, `×${ratio(w.modeX)}`),
+            w.item ? line(t("orion.hc.howItem"), plus(w.item)) : null,
+            w.lab ? line(t("orion.hc.howLab"), plus(w.lab)) : null,
+            w.bonus - w.item - w.lab > 0.01 ? line(t(w.item || w.lab ? "orion.hc.howRest" : "orion.hc.howAll"), plus(w.bonus - w.item - w.lab)) : null,
+            w.waves > 1 ? line(t("orion.wavesK", { n: w.waves }), plus(waveBonus(w.waves) - 1)) : null
+          ));
+        }
+        if (f.grade) {
+          const g = el(doc, "div", "grades");
+          for (const { g: k, tier, w } of GRADES) {
+            const i = el(doc, "i", `fut-or-t-${tier}`, k);
+            i.style.width = `${w}%`;
+            g.append(i);
+          }
+          const u = el(doc, "u");
+          u.style.left = `${Math.min(98, Math.max(2, gradeSpot(1 - f.grade.better)))}%`;
+          g.append(u);
+          more.append(line(t("orion.hc.grade", { g: f.grade.grade }), pct(1 - f.grade.better), t("orion.hc.beaten", { n: int4(f.grade.n) })), g);
+        }
+        if (f.max) more.append(line(t("orion.hc.max"), `×${ratio(f.max.x)}`, t("orion.hc.here", { p: pct(f.max.share) })), bar("tier", f.max.share), el(doc, "small", "", `«${f.max.name}», ${t("orion.wavesK", { n: f.max.waves })}: ${f.max.from}`));
+        if (more.childElementCount) x.append(more);
+        return x;
+      },
+      /** The lithium at the mission's end: what is held, what this one takes, what is left. */
+      launch(plan2, cost, hours, back, idle) {
+        const all2 = plan2.covered >= plan2.waves;
+        const x = frame();
+        const end = plan2.free + plan2.reserved;
+        const top = Math.max(end, cost, 1);
+        x.append(head2(t(all2 ? "orion.goYes" : "orion.goNo"), t("orion.hc.atEnd", { h: hoursText2(hours) })));
+        const waves = el(doc, "span", "bar ok");
+        for (let i = 0; i < Math.min(plan2.waves, 12); i++) {
+          const seg = el(doc, "i", i < plan2.covered ? "" : "dim");
+          seg.style.flex = "1";
+          if (i >= plan2.covered) seg.style.opacity = "0.3";
+          waves.append(seg);
+        }
+        x.append(line(t("orion.hc.waves"), `${plan2.covered}/${plan2.waves}`, "", dot(all2)), waves);
+        const rows = el(doc, "div", "rows two");
+        const row3 = (label, v, cls) => rows.append(el(doc, "small", "", label), el(doc, "b", "", fmt(v)), bar(cls, Math.max(0, v) / top));
+        row3(t("orion.hc.there"), end, "li");
+        if (plan2.reserved > 0) row3(t("orion.kHeld"), plan2.reserved, "dim");
+        row3(t("orion.hc.cost"), cost, all2 ? "ok" : "bad");
+        const f = foot(all2 ? line(t("orion.hc.left"), fmt(plan2.free - cost)) : waitLine(plan2, idle), back ? el(doc, "small", "", t("orion.planOwnBack", { v: fmt(back) })) : null);
+        for (const r of plan2.due.slice(0, 4)) f.append(line(r.name, fmt(r.cost), o.endsIn(r)));
+        if (plan2.due.length > 4) f.append(el(doc, "small", "", `+${plan2.due.length - 4}`));
+        x.append(rows, f);
+        return x;
+      },
+      /** One offer in how many: as many dots, one lit. */
+      rarity(f) {
+        const x = frame();
+        const top = head2("", t("orion.hc.offers"), t("orion.hc.oneIn", { n: int4(f.oneIn) }));
+        x.append(line(cap1(t(`orion.rarity.${f.tier}`)), ""), top);
+        x.firstElementChild.firstElementChild.className = `on fut-or-rar-${f.tier}`;
+        if (f.oneIn >= 2 && f.oneIn <= 200) {
+          const dots = el(doc, "div", `dots fut-or-rar-${f.tier}`);
+          for (let i = 0; i < Math.round(f.oneIn); i++) dots.append(el(doc, "i"));
+          x.append(dots);
+        }
+        x.append(foot(
+          line(t("orion.hc.seen"), int4(f.own), f.of ? t("orion.hc.of", { v: int4(f.of) }) : ""),
+          f.of ? bar("ok", f.own / f.of) : null,
+          f.few ? el(doc, "small", "", t("orion.rarityFew")) : null,
+          f.credit ? el(doc, "small", "", f.credit) : null
+        ));
+        return x;
+      },
+      /** The lithium: what there is, what is promised, what is free, and how it grows. */
+      tank(f) {
+        const x = frame();
+        const cap = Number.isFinite(f.l.cap) && f.l.cap > 0 ? f.l.cap : 0;
+        x.append(head2("", `${t("orion.kFree")} ${t("orion.kFreeSub")}`, fmt(f.free)));
+        if (cap) x.append(bar("", ["dim", Math.min(f.toPay, f.l.now) / cap], [f.free < 0 ? "bad" : "ok", Math.min(Math.abs(f.free), cap) / cap]));
+        const full = cap && f.l.perHour > 0 && f.l.now < cap ? hoursText2((cap - f.l.now) / f.l.perHour) : "";
+        x.append(foot(
+          line(t("orion.kBar"), fmt(f.l.now), cap ? `/ ${fmt(cap)}` : ""),
+          f.held ? line(t("orion.kHeld"), fmt(f.toPay), `· ${f.held}`) : null,
+          f.l.perHour > 0 ? line(t("orion.kProd"), `+${fmt(f.l.perHour)}`) : el(doc, "small", "", t(cap && f.l.now >= cap ? "orion.prodFull" : "orion.prodStopped")),
+          full ? line(t("orion.hc.full"), full) : null,
+          f.l.perHour > 0 && Number.isFinite(f.l.stopsIn) ? line(t("orion.hc.stops"), hoursText2(f.l.stopsIn)) : null,
+          f.scans ? line(t("orion.kScans"), String(f.scans.count), t("orion.hc.each", { v: fmt(f.scans.cost) })) : null
+        ));
+        return x;
+      },
+      /** The waves of the collect window side by side: which pays best. `at`: the one it opens on, -1 their sum. */
+      waves(list, at, sum) {
+        const x = frame("good");
+        const word = (c) => c.free ? t("orion.freeWord") : `×${ratio(c.x)}`;
+        x.append(head2("", at < 0 ? t("orion.hc.all") : t("orion.waveN", { n: list[at].n }), word(sum)), against(fmt(sum.msu), fmt(sum.cost), sum.msu, sum.cost));
+        if (list.length > 1) {
+          const rows = el(doc, "div", "rows two");
+          const top = Math.max(...list.filter((c) => !c.free).map((c) => c.x), 0);
+          list.forEach((c, i) => rows.append(el(doc, "small", i === at ? "on" : "", t("orion.waveN", { n: c.n })), el(doc, "b", "", word(c)), bar(c.free || c.x >= top * 0.95 ? "ok" : "dim", c.free || !top ? 1 : c.x / top)));
+          x.append(foot(rows));
+        }
+        x.append(el(doc, "small", "", t("orion.hc.apart")));
+        return x;
+      },
+      /** The fleets a delivery must match, wave by wave, and the ships it takes. */
+      cargo(list, ships) {
+        const x = frame();
+        const top = Math.max(...list.map((w) => w.cap));
+        x.append(head2(t("orion.hc.hold"), t("orion.hc.cargoOnly")));
+        const rows = el(doc, "div", "rows two");
+        for (const w of list) rows.append(el(doc, "small", w.cap === top ? "on" : "", t("orion.waveN", { n: w.n })), el(doc, "b", "", fmt(w.cap)), bar(w.cap === top ? "bad" : "dim", w.cap / top));
+        x.append(rows, foot(...ships.map((s) => line(s.name, s.n))));
+        return x;
+      }
+    };
+  }
+
+  // src/modules/orion/index.ts
+  var ORION_LOOK_KEY = "orion.look";
+  var OURS = ".fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-sim";
+  var STYLE_ID4 = "fut-orion-style";
+  var CSS7 = `${HOVER_CSS}
+.fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-card, .fut-or-sim, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint("tile", 10)}; --line: ${tint("tile", 14)}; }
+.fut-or-x, .fut-or-box, .fut-or-sum { box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left; }
+.fut-or-x *, .fut-or-box *, .fut-or-sum * { box-sizing: border-box; }
+.fut-or-tag .fut-or-val b, .fut-or-pill b, .fut-or-k b, .fut-or-free b, .fut-or-board b, .fut-or-pay, .fut-or-sum .fut-or-val b, .fut-or-g {
+  font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); }
+.fut-or-t-best, .fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
+.fut-or-t-good { --t: var(--ok); }
+.fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--mute)); }
+.fut-or-t-poor { --t: var(--mute); }
+.fut-or-t-none { --t: var(--dim); }
+.fut-or-tag, .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 20%, var(--bg)); --ring: color-mix(in srgb, var(--t) 60%, transparent); }
+.fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 42%, var(--bg)); }
+.fut-or-tag.fut-or-t-best { --fill: color-mix(in srgb, var(--t) 34%, var(--bg)); box-shadow: inset 0 0 0 2px var(--t); }
+.fut-or-tag.fut-or-t-best .fut-or-val b { color: var(--hi); }
+
+.fut-or-titled { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, max-content) minmax(16px, 1fr) auto; align-items: center; row-gap: 2px; padding-left: 10px; }
+.missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1 / 3; }
+.missionDetailsTitle.fut-or-titled > .missionNameText { grid-column: 1; grid-row: 1; }
+.missionDetailsTitle.fut-or-titled > .missionNameEdit { grid-column: 2; grid-row: 1; justify-self: start; }
+.missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 3; grid-row: 1 / span 2; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionNameText { white-space: normal; overflow-wrap: anywhere; }
+#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionDetailsSubtitle { flex-wrap: wrap; justify-content: flex-start; gap: 2px 6px; margin: 0; white-space: nowrap; }
+.fut-or-tagbox, .fut-or-tagbox * { text-shadow: none !important; }
+.fut-or-tagbox { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 3px 0; }
+.fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
+.fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--t); }
+.fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font-size: 15px; line-height: 20px; text-align: center; }
+.fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
+.fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; color: var(--t); }
+.fut-or-t-none .fut-or-val b, .fut-or-t-poor .fut-or-val b { color: var(--hi); }
+.fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 400 10px/12px Verdana, Arial, sans-serif; }
+.fut-or-tag .fut-or-val small { color: var(--mute); }
+.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; color: var(--t); }
+.fut-or-prize { display: flex; align-items: center; gap: 9px; height: 40px; max-width: 179px; margin-left: 10px; }
+.anomalyMission.expanded .fut-or-prize { display: none; }
+:is(.fut-or-prize, .fut-hc) .pic { --k: var(--mute); position: relative; flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--k) 18%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); color: var(--k); }
+:is(.fut-or-prize, .fut-hc) .pic img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+:is(.fut-or-prize, .fut-hc) .pic > svg { width: 64%; height: 64%; }
+:is(.fut-or-prize, .fut-hc) .k-metal { --k: ${RES_COLORS.metal}; } :is(.fut-or-prize, .fut-hc) .k-crystal { --k: ${RES_COLORS.crystal}; } :is(.fut-or-prize, .fut-hc) .k-deuterium { --k: ${RES_COLORS.deuterium}; }
+:is(.fut-or-prize, .fut-hc) .k-artifacts { --k: var(--warn); } :is(.fut-or-prize, .fut-hc) .k-experience { --k: ${RARITY_COLORS[0]}; } :is(.fut-or-prize, .fut-hc) .k-ships, :is(.fut-or-prize, .fut-hc) .k-ship { --k: var(--hi); }
+:is(.fut-or-prize, .fut-hc) .pic.big { width: 38px; height: 38px; border-radius: calc(9px * var(--fut-t-round, 1)); }
+.fut-or-prize .mark { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); color: var(--txt); }
+.fut-or-prize.ready .pic { box-shadow: 0 0 0 1.5px var(--ok); }
+.fut-or-prize.ready .mark { background: var(--ok); color: var(--bg); }
+.fut-or-prize .txt { display: grid; gap: 2px; min-width: 0; }
+.fut-or-prize b { font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--txt); white-space: nowrap; }
+.fut-or-prize .top { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.fut-or-prize .top b { font-size: 19px; line-height: 19px; color: var(--hi); }
+.fut-or-prize .top b.long { font-size: 16px; }
+.fut-or-prize .top small { font-size: 12px; line-height: 14px; color: var(--mute); }
+.fut-or-prize.ready .top small { color: var(--ok); }
+.fut-or-prize .more { display: flex; align-items: center; gap: 3px; }
+.fut-or-prize .more b + .pic, .fut-or-prize .more b + .n { margin-left: 2px; }
+.fut-or-prize .more .n { padding: 0 5px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); }
+@media (hover: hover) and (pointer: fine) { :is(.fut-or-prize, .fut-hc) .pic.big { transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1); } .fut-or-prize:hover .pic.big { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { :is(.fut-or-prize, .fut-hc) .pic.big { transition: none; } .fut-or-prize:hover .pic.big { transform: none; } }
+.fut-or-tag .fut-or-val .fut-or-about { margin-right: -5px; font: 400 15px/1 Verdana, Arial, sans-serif; color: var(--mute); }
+.fut-or-tag .fut-or-val small .fut-or-state.real { color: var(--ok); }
+.collectWaveRow.fut-or-cwrow { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
+.fut-or-cwrow > .cwWave { grid-area: 1 / 1 / 3 / 2; }
+.fut-or-cwrow > .cwRewards { grid-area: 1 / 2 / 3 / 3; }
+.fut-or-cwrow > .cwCost { grid-area: 1 / 3; align-self: end; }
+.fut-or-cwrow > .fut-or-cw { grid-area: 2 / 3; align-self: start; }
+.fut-or-cw { flex: none; display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+.fut-or-cw b { font: var(--fut-t-display-weight, 600) 17px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--hi); }
+.fut-or-cw small { font-size: 10px; color: var(--mute); }
+.fut-or-cw.low b { color: var(--warn); }
+.fut-or-pay lithium-icon { flex: none; }
+@media (pointer: coarse) { .anomalyMission .fut-or-tag .fut-or-val .fut-or-about { display: none; } }
+@media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word, .fut-or-state) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
+.fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed var(--ring); color: var(--hi); font-size: 17px; }
+.fut-or-pips { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 32px; padding: 0 9px; border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, currentColor 14%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); color: var(--mute); cursor: default; }
+.fut-or-gems { display: inline-flex; gap: 4px; }
+.fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.5; }
+.fut-or-pips i.on { background: currentColor; opacity: 1; }
+.fut-or-pips small { font: 700 10px/11px Verdana, Arial, sans-serif; white-space: nowrap; }
+${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(" ")}
+.fut-or-tagbox.fut-or-waved { position: relative; padding: 0 0 6px; }
+.fut-or-waves { position: absolute; left: 0; right: 0; bottom: -6px; display: flex; gap: 3px; padding: 4px 0; }
+.fut-or-waves i { flex: 1; height: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: ${tint("tile", 30)}; }
+.fut-or-waves i.done { background: var(--mute); }
+.fut-or-waves i.now { background: var(--accent); }
+.fut-or-pips.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-rar.fut-or-rank.none { color: var(--dim); }
+
+.fut-or-worth { display: grid; flex: 0 0 auto; box-sizing: border-box; width: 206px; grid-template-columns: auto auto 1fr; grid-auto-rows: 18px; align-content: center; align-items: center; column-gap: 4px; padding: 1px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); font: 11px/18px Verdana, Arial, sans-serif; white-space: nowrap; }
+.fut-or-worth .fut-or-total, .fut-or-worth .fut-or-hour { display: contents; }
+.fut-or-worth .fut-or-total b { justify-self: end; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/18px var(--display); font-variant-numeric: tabular-nums; }
+.fut-or-worth .fut-or-hour b { grid-column: 1; }
+.fut-or-worth .fut-or-hour.fut-or-rank b { box-shadow: inset 0 -2px 0 var(--accent); }
+.fut-or-worth .fut-or-of { grid-column: 1 / -1; }
+.fut-or-worth .fut-or-go { grid-column: 3; grid-row: 1 / span 2; justify-self: end; margin-left: 10px; }
+.anomalyMission .fut-or-worth { width: 212px; }
+#orioncomponent .anomalyMission.fut-or-card .possibleRewardsList { justify-content: flex-start; }
+.fut-or-pills { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
+.fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
+.fut-or-pill.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
+.fut-or-pill.fut-or-rank.none { box-shadow: none; color: var(--dim); }
+.fut-or-pill.fut-or-cargo svg { color: var(--mute); }
+.fut-or-now { display: flex; margin: 4px 0 0; justify-content: flex-start; }
+.fut-or-go { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; line-height: 12px; }
+.fut-or-go strong { color: var(--hi); font-weight: 700; }
+.fut-or-dot { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ok); color: var(--bg); flex: none; }
+.fut-or-go.short .fut-or-dot { background: var(--warn); color: var(--bg); }
+.fut-or-go.short strong { color: var(--warn); }
+html:not([data-fut-or-hidden]) .fut-or-clamp { display: -webkit-box !important; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden !important; }
+html[data-fut-or-hidden] .fut-or-x { display: none !important; }
+
+.fut-or-box { margin: 6px 0 10px; padding: 10px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
+.fut-or-head { display: flex; align-items: center; gap: 10px; }
+.fut-or-free { display: inline-flex; align-items: baseline; gap: 6px; flex: none; color: var(--mute); }
+.fut-or-free b { font-size: 28px; line-height: 1; color: var(--ok); }
+.fut-or-free.neg b { color: var(--neg); }
+.fut-or-tank, .fut-or-grow { flex: 1 1 auto; min-width: 48px; }
+.fut-or-tank { display: flex; height: 10px; border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.fut-or-tank i { display: block; height: 100%; }
+.fut-or-tank .held { background: var(--dim); } .fut-or-tank .free { background: var(--ok); } .fut-or-tank .neg { background: var(--neg); }
+.fut-or-tools { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.fut-or-tool, .fut-or-fold { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 9px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; cursor: pointer;
+  transition: transform 160ms var(--ease-out), box-shadow 140ms ease; }
+.fut-or-fold { width: 26px; padding: 0; }
+.fut-or-tool[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
+.fut-or-fold[aria-pressed="false"] { color: var(--mute); }
+@media (hover: hover) and (pointer: fine) { .fut-or-tool:hover, .fut-or-fold:hover { box-shadow: inset 0 0 0 1px ${tint("tile", 55)}; } .fut-or-tool[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--accent); } }
+.fut-or-tool:active, .fut-or-fold:active { transform: scale(0.96); }
+.fut-or-tool:focus-visible, .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse) { .fut-or-tool, .fut-or-fold, .fut-or-sort select { height: 40px; } .fut-or-fold { width: 40px; } }
+.fut-or-tool, .fut-or-fold, .fut-or-brow, .fut-or-sort select, .fut-or-sw { -webkit-tap-highlight-color: transparent; }
+.fut-or-sort { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
+.fut-or-sort select { height: 26px; padding: 0 6px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: inherit; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { box-shadow: inset 0 0 0 1px ${tint("tile", 55)}; } }
+.fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fut-or-kline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; }
+.fut-or-k { display: inline-flex; align-items: center; color: var(--mute); white-space: pre; }
+.fut-or-k svg { margin-right: 4px; color: var(--dim); }
+.fut-or-k .fut-or-ring { margin-right: 5px; }
+.fut-or-k b { font-size: 15px; line-height: 1; color: var(--hi); }
+.fut-or-k.warn, .fut-or-k.warn b, .fut-or-k.warn svg { color: var(--warn); }
+.fut-or-ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--mute) calc(var(--p) * 360deg), ${tint("tile", 25)} 0); -webkit-mask: radial-gradient(circle 4px, transparent 98%, black); mask: radial-gradient(circle 4px, transparent 98%, black); }
+.fut-or-box.folded .fut-or-free b { font-size: 20px; }
+.fut-or-board { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
+.fut-or-brow { display: grid; grid-template-columns: 18px minmax(0, 1fr) 80px 196px 78px 16px; align-items: center; column-gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
+  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .fut-or-brow:hover { background: var(--hover); } }
+.fut-or-brow:active { background: var(--hover); transform: scale(0.99); }
+.fut-or-brow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fut-or-brow .rk { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/1 var(--display); color: var(--dim); text-align: center; }
+.fut-or-brow:first-child .rk { color: var(--accent); }
+.fut-or-brow .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
+.fut-or-brow .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
+.fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
+.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--t); }
+.fut-or-brow .bar i[hidden] { display: none; }
+.fut-or-brow .bar b { position: relative; padding-left: 9px; font-size: 15px; line-height: 1; color: var(--t); }
+.fut-or-brow .bar b svg { margin-right: 4px; vertical-align: -1px; }
+.fut-or-brow .bar b em { margin-left: 2px; font: 400 10px/1 Verdana, Arial, sans-serif; }
+.fut-or-brow .bar small { position: relative; margin-left: auto; padding: 0 7px 0 6px; font-size: 11px; line-height: 1; color: var(--hi); }
+.fut-or-t-none .bar b, .fut-or-t-poor .bar b { color: var(--hi); }
+.fut-or-brow .bar.hour i { min-width: 66px; }
+.fut-or-brow.hour { grid-template-columns: 18px minmax(0, 1fr) 116px 196px 78px 16px; }
+.fut-or-brow .bar.none b { color: var(--mute); }
+.fut-or-brow .rw { display: flex; align-items: center; gap: 9px; min-width: 0; white-space: nowrap; }
+.fut-or-brow .rw b { font-size: 14px; line-height: 16px; }
+.fut-or-brow .rw .n { flex: none; padding: 0 6px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); }
+.fut-or-brow .rw .slim { display: none; }
+.fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
+
+.fut-or-brow .go { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
+.fut-or-brow .go:not(:empty) { background: var(--ok); color: var(--bg); }
+.fut-or-brow .go.short { background: var(--warn); color: var(--bg); }
+.fut-or-m { --dot: ${RES_COLORS.metal}; } .fut-or-c { --dot: ${RES_COLORS.crystal}; } .fut-or-d { --dot: ${RES_COLORS.deuterium}; } .fut-or-li { --dot: var(--accent-hi); }
+.fut-or-ships { --dot: var(--hi); } .fut-or-artifacts { --dot: ${OUTCOME_COLORS.artefact}; } .fut-or-experience { --dot: ${OUTCOME_COLORS.lifeform}; }
+.fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
+.fut-or-chip.neg { color: var(--neg); }
+.fut-or-chip.fut-or-note { font-weight: 400; color: var(--mute); white-space: normal; }
+.fut-or-chip svg { flex: none; }
+.fut-or-chip small { margin-left: 2px; font-size: 11px; font-weight: 400; color: var(--mute); }
+.fut-or-k .held { width: 10px; height: 10px; margin-right: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--dim); }
+.fut-or-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
+.fut-or-row.fut-or-sw { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); text-align: left;
+  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
+.fut-or-row:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (hover: hover) and (pointer: fine) { .fut-or-row.fut-or-sw:hover { background: var(--hover); } }
+.fut-or-row.fut-or-sw:active { transform: scale(0.99); }
+.fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
+.fut-or-row .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
+.fut-or-row .n .over { color: var(--warn); }
+.fut-or-row .v { display: inline-flex; align-items: center; gap: 4px; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1 var(--display); white-space: nowrap; }
+.fut-or-row .v.partial { color: var(--warn); }
+.fut-or-row.off { background: transparent; box-shadow: inset 0 0 0 1px ${tint("tile", 12)}; }
+.fut-or-row.off .n { color: var(--mute); }
+.fut-or-row.off .v { color: var(--mute); text-decoration: line-through; }
+.fut-or-row.off .v svg { opacity: 0.5; }
+.fut-or-sw { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--txt); font: inherit; cursor: pointer; }
+.fut-or-sw i { position: relative; width: 26px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: #3A4756; flex: none; transition: background-color 140ms ease; }
+.fut-or-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--txt); transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
+.fut-or-sw[aria-checked="true"] i { background: var(--accent); }
+.fut-or-sw[aria-checked="true"] i::after { transform: translateX(12px); background: var(--bg); }
+.fut-or-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
+@media (hover: hover) and (pointer: fine) { .fut-or-sw:hover i { background: #4A5768; } .fut-or-sw[aria-checked="true"]:hover i { background: var(--accent); } }
+.fut-or-sum { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 10px; padding: 8px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
+.fut-or-sum .fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.fut-or-sum .fut-or-cap { color: var(--hi); font-weight: 700; }
+.fut-or-sum .fut-or-val { display: inline-flex; align-items: baseline; gap: 6px; }
+.fut-or-sum .fut-or-val b { font-size: 20px; line-height: 1; color: var(--hi); }
+.fut-or-sum .fut-or-val small { color: var(--mute); }
+.fut-or-sum .fut-or-risk { margin-left: auto; color: var(--warn); }
+.fut-or-sum .fut-or-off { color: var(--mute); }
+.fut-or-sum .fut-or-off:not(.fut-or-risk ~ *) { margin-left: auto; }
+.fut-or-sum > .fut-or-chips { padding-top: 6px; border-top: 1px solid var(--line); }
+.fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .fut-or-sim:hover { color: var(--text); } }
+.scannerResultCard.fut-or-card .scannerResultTable { display: grid !important; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr) max-content !important; column-gap: 6px !important; row-gap: 0 !important; }
+.scannerResultCard.fut-or-card .scannerResultRow { display: contents !important; }
+.scannerResultCard.fut-or-card .scannerResultRow > .cell { display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 4px !important; min-width: 0 !important; margin: 0 !important; background: var(--tile) !important; text-align: left !important; white-space: nowrap !important; }
+.scannerResultCard.fut-or-card .scannerResultRow.header > .cell { padding: 6px 9px 1px !important; border-radius: calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0 0 !important; color: var(--mute) !important; font: 400 10px/13px Verdana, Arial, sans-serif !important; }
+.scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell { padding: 2px 9px 7px !important; border-radius: 0 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) !important; color: var(--hi) !important; font: 700 13px/17px Verdana, Arial, sans-serif !important; font-variant-numeric: tabular-nums !important; }
+.scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell a { color: var(--link, ${themed("link")}) !important; text-decoration: none !important; }
+@media (hover: hover) and (pointer: fine) { .scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell a:hover { color: var(--hi) !important; text-decoration: underline !important; } }
+.scannerResultCard.fut-or-card .scannerResultRow .headerLabelWithInfo { display: inline-flex !important; align-items: center !important; gap: 3px !important; }
+.anomalyMission.fut-or-card .missionDetailsRow > .cell { align-items: flex-start !important; justify-content: flex-start !important; padding: 6px 9px 7px !important; border-radius: calc(4px * var(--fut-t-round, 1)) !important; background: var(--tile) !important; text-align: left !important; color: var(--hi) !important; font-weight: 700 !important; font-variant-numeric: tabular-nums !important; }
+.anomalyMission.fut-or-card .missionDetailsRow > .cell .cellLabel { margin: 0 0 4px !important; color: var(--mute) !important; font: 400 10px/13px Verdana, Arial, sans-serif !important; text-align: left !important; }
+.anomalyMission.fut-or-card .missionDetailsRow > .cell.briefingCell, .anomalyMission.fut-or-card .missionDetailsRow > .cell.possibleRewardsCell { font-weight: 400 !important; }
+.fut-or-warn { margin: 6px 0; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg, var(--bad)) 16%, var(--raised)); box-shadow: inset 0 0 0 1px var(--bad); color: #FFD7D2; font: 12px/16px Verdana, Arial, sans-serif; }
+.fut-or-warn b { color: ${themed("glare")}; }
+@media (max-width: 640px) {
+  .fut-or-head { flex-wrap: wrap; } .fut-or-tools { margin-left: auto; }
+  .fut-or-brow, .fut-or-brow.hour { grid-template-columns: 14px minmax(0, 1fr) 72px max-content 16px; column-gap: 7px; } .fut-or-brow .pay, .fut-or-brow .bar.hour small { display: none; }
+  .fut-or-brow .rw { gap: 5px; justify-content: flex-end; } .fut-or-brow .rw > :not(:first-child) { display: none; } .fut-or-brow .rw > .slim { display: block; }
+  .fut-or-rows { grid-template-columns: minmax(0, 1fr); }
+}
+`;
+  var hoursText = (hours) => {
+    const minutes = Math.round(hours * 60);
+    if (minutes >= 24 * 60) return `${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h`;
+    return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+  };
+  var isShown = (el4) => el4.isConnected && el4.getClientRects().length > 0;
+  function watchOrion(o) {
+    const { doc, store, t, locale } = o;
+    const win2 = pageWindow();
+    const fmt = (n) => formatUnits(n, locale);
+    const ratio = (x) => x < 100 ? x.toLocaleString(locale, { maximumFractionDigits: 1 }) : fmt(x);
+    const pct = (x) => x.toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
+    const words = rewardWords(win2);
+    const sortBy = () => sortOf(store.get(SORT_KEY, "lithium"));
+    const spanText = (x) => x.min === x.max ? fmt(x.min) : `${fmt(x.min)}–${fmt(x.max)}`;
+    const KIND_ICON = { ships: "fleet", artifacts: "star", experience: "chart" };
+    const rich = (key2, vars) => {
+      const span = el(doc, "span");
+      const text = t(key2, Object.fromEntries(Object.keys(vars).map((k) => [k, `\0${k}\0`])));
+      text.split("\0").forEach((part, i) => {
+        if (i % 2) span.append(part === "held" ? String(vars[part] ?? "") : el(doc, "b", "", String(vars[part] ?? "")));
+        else if (part) span.append(part);
+      });
+      return span;
+    };
+    const lithiumIcon = () => {
+      const i = doc.createElement("lithium-icon");
+      i.setAttribute("sq16", "");
+      i.setAttribute("icon-blue", "");
+      return i;
+    };
+    const svg3 = (html) => {
+      const s = el(doc, "span");
+      s.innerHTML = html;
+      return s.firstElementChild ?? s;
+    };
+    let quiet2 = false;
+    let foreign = false;
+    let looked = -1;
+    const silent = () => {
+      const look = store.get(ORION_LOOK_KEY, "always");
+      if (look !== "auto") return look === "never";
+      if (foreign) return true;
+      const roots = Array.from(doc.querySelectorAll("#scannerResultHolder, .orionTabContentWrapper.anomalyMissions"));
+      const size = roots.reduce((n, r) => n + r.getElementsByTagName("*").length, 0);
+      if (size !== looked) foreign = roots.some((r) => foreignTool(r, OURS));
+      looked = size;
+      return foreign;
+    };
+    const strip = () => {
+      doc.getElementById(STYLE_ID4)?.remove();
+      closeInsights(doc);
+      doc.documentElement.removeAttribute("data-fut-or-hidden");
+      doc.querySelectorAll(OURS).forEach((n) => n.remove());
+      doc.querySelectorAll('[class*="fut-or-"]').forEach((n) => n.classList.remove(...Array.from(n.classList).filter((c) => c.startsWith("fut-or-"))));
+      doc.querySelectorAll("[data-fut-sim]").forEach((n) => {
+        n.style.display = "";
+        n.removeAttribute("data-fut-sim");
+      });
+      doc.querySelectorAll(".collectWaveRow[data-fut-or]").forEach((n) => n.removeAttribute("data-fut-or"));
+    };
+    const dress = () => {
+      if (doc.getElementById(STYLE_ID4)) return;
+      const style = el(doc, "style");
+      style.id = STYLE_ID4;
+      style.textContent = CSS7;
+      doc.head.append(style);
+    };
+    const loadLedger = () => store.get(LEDGER_KEY, {});
+    const loadIgnored = () => store.get(IGNORED_KEY, {});
+    const loadArch = () => loadArchive(store.get(ARCHIVE_KEY, null));
+    const live = () => {
+      const p = pruneLedger(loadLedger(), Date.now());
+      if (p.changed) store.set(LEDGER_KEY, p.ledger);
+      return counted(p.ledger, loadIgnored());
+    };
+    const lithium = () => {
+      const now = lithiumNow(doc);
+      return now === null ? null : { now, perHour: lithiumPerHour(doc, win2), stopsIn: depletionHours(doc), cap: storageCap(doc) };
+    };
+    const CSS_ESCAPE = (s) => s.replace(/["\\]/g, "");
+    let lastPrint = null;
+    const syncMissions = () => {
+      const tab2 = doc.querySelector("#orionMission, .orionTabContentWrapper.anomalyMissions");
+      if (!tab2) return;
+      tab2.setAttribute("data-fut-or-synced", "1");
+      const read = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c));
+      const pending3 = store.get(PENDING_KEY, {});
+      const print = read.map((m) => `${m.id}:${m.cost}:${cardValue(m.rewards)}:${m.incoming}/${m.total}`).join("#");
+      const listed = read.map((m) => m.coords).filter(Boolean).sort().join("|");
+      const heldNow = Object.values(loadLedger()).filter((r) => r.source === "mission").map((r) => r.coords).sort().join("|");
+      if (print === lastPrint && listed === heldNow && !Object.keys(pending3).length) return;
+      lastPrint = print;
+      const now = Date.now();
+      const ledger = syncLedger(loadLedger(), read.map((m) => ({ ...m, lithium: m.rewards.lithium })), now);
+      store.set(LEDGER_KEY, ledger);
+      const ignored = loadIgnored();
+      if (Object.keys(ignored).some((c) => !ledger[c])) store.set(IGNORED_KEY, Object.fromEntries(Object.keys(ignored).filter((c) => ledger[c]).map((c) => [c, true])));
+      let archive = syncArchive(loadArch(), read.filter((m) => m.id).map((m) => ({ id: m.id, name: m.name, coords: m.coords, level: m.level, stars: m.stars, mode: m.mode, kind: m.kind, spawnedAt: m.spawnedAt, wave: m.incoming, waves: m.total })), now);
+      const states = new Map(read.filter((m) => m.id).map((m) => [m.id, { cost: m.cost, value: cardValue(m.rewards), rewards: m.rewards }]));
+      const s = settle(pending3, archive, states, (id) => !!doc.querySelector(`${COLLECT_DIALOG}[data-space-object-id="${CSS_ESCAPE(id)}"]`), now);
+      archive = s.archive;
+      if (s.changed) store.set(PENDING_KEY, s.pending);
+      store.set(ARCHIVE_KEY, archive);
+    };
+    const discovered = /* @__PURE__ */ new Map();
+    const DISCOVER_TTL = 15e3;
+    doc.addEventListener(
+      "click",
+      (e) => {
+        const target = e.target;
+        const card = target?.closest?.(SCAN_CARD);
+        if (!card || !target?.closest(".discoverButton")) return;
+        const c = readScanCard(card);
+        if (!c.coords || !c.cost) return;
+        discovered.set(c.coords, { coords: c.coords, name: c.name || c.coords, cost: c.cost, lithium: c.rewards.lithium, msu: msu(c.rewards), endAt: Date.now() + c.hours * 36e5, source: "scanner", at: Date.now() });
+      },
+      true
+    );
+    const commitDiscovered = () => {
+      if (!discovered.size) return;
+      const onScreen = new Set(Array.from(doc.querySelectorAll(SCAN_CARD)).filter(isShown).map((c) => readScanCard(c).coords));
+      const ledger = { ...loadLedger() };
+      let changed = false;
+      for (const [coords, r] of [...discovered]) {
+        if (!onScreen.has(coords)) {
+          if (ledger[coords]?.source !== "mission") ledger[coords] = r;
+          discovered.delete(coords);
+          changed = true;
+        } else if (Date.now() - r.at > DISCOVER_TTL) discovered.delete(coords);
+      }
+      if (changed) store.set(LEDGER_KEY, ledger);
+    };
+    let dialogSeen = 0;
+    const addPending = (id, p) => store.set(PENDING_KEY, { ...store.get(PENDING_KEY, {}), [id]: p });
+    const cardOf = (id) => doc.querySelector(`${MISSION_CARD}[data-space-object-id="${CSS_ESCAPE(id)}"]`);
+    doc.addEventListener(
+      "click",
+      (e) => {
+        const target = e.target;
+        if (target?.closest?.(COLLECT_DIALOG) || target?.closest?.(".ui-dialog")?.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
+        const confirm = target?.closest?.(".orionCollectConfirm");
+        const dialog = confirm?.closest(COLLECT_DIALOG);
+        if (confirm && dialog && !isDisabled(confirm)) {
+          const d = readCollectDialog(dialog);
+          if (!d.id) return;
+          const el4 = cardOf(d.id);
+          const m2 = el4 ? readMissionCard(el4) : null;
+          addPending(d.id, { at: Date.now(), via: "dialog", cost: d.cost, rewards: d.rewards, before: m2?.rewards ?? null, cardCost: m2?.cost ?? 0, cardValue: m2 ? cardValue(m2.rewards) : 0, wave: d.waves.length ? Math.max(...d.waves) : m2?.incoming ?? 0, waves: d.waves.length });
+          return;
+        }
+        const button4 = target?.closest?.(".collectRewards");
+        const card = button4?.closest(MISSION_CARD);
+        if (!button4 || !card || isDisabled(button4)) return;
+        const m = readMissionCard(card);
+        if (!m.id) return;
+        const at = Date.now();
+        const p = { at, via: "card", cost: m.cost, rewards: m.rewards, before: m.rewards, cardCost: m.cost, cardValue: cardValue(m.rewards), wave: m.incoming, waves: 0 };
+        setTimeout(() => {
+          if (!doc.querySelector(COLLECT_DIALOG) && dialogSeen < at) addPending(m.id, p);
+        }, 1500);
+      },
+      true
+    );
+    const countSwitch = (coords, name) => {
+      const on2 = !loadIgnored()[coords];
+      const b = el(doc, "button", "fut-or-row fut-or-sw");
+      b.type = "button";
+      b.setAttribute("role", "switch");
+      b.setAttribute("aria-checked", String(on2));
+      b.title = t("orion.toggleHint");
+      b.append(el(doc, "i"));
+      b.setAttribute("aria-label", `${t("orion.countSwitch")}: ${name} [${coords}]`);
+      b.dataset.coords = coords;
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        const ignored = { ...loadIgnored() };
+        if (ignored[coords]) delete ignored[coords];
+        else ignored[coords] = true;
+        store.set(IGNORED_KEY, ignored);
+        b.setAttribute("aria-checked", String(!ignored[coords]));
+        setTimeout(() => {
+          redraw();
+          doc.querySelector(`.fut-or-sw[data-coords="${CSS_ESCAPE(coords)}"]`)?.focus();
+        }, 140);
+      });
+      return b;
+    };
+    const chip2 = (cls, icon2, amount, label, name) => {
+      const x = el(doc, "span", `fut-or-chip ${cls}`);
+      if (icon2) x.append(icon2);
+      x.append(amount);
+      if (name) x.append(el(doc, "small", "", name));
+      x.title = label;
+      return x;
+    };
+    const rewardChips = (r) => {
+      const out = [];
+      for (const [k, cls] of [["metal", "fut-or-m"], ["crystal", "fut-or-c"], ["deuterium", "fut-or-d"]])
+        if (r[k]) out.push(chip2(cls, svg3(resIconSvg(k, 12)), fmt(r[k]), t(`msg.res.${k}`)));
+      for (const k of REWARD_KINDS) {
+        const x = r[k];
+        if (x && x.max) out.push(chip2(`fut-or-${k}`, icon(doc, KIND_ICON[k], 12), spanText(x), t(`orion.kind.${k}`), t(`orion.kind.${k}`)));
+      }
+      if (r.lithium) out.push(chip2("fut-or-li", lithiumIcon(), `+${fmt(r.lithium)}`, t("orion.lithiumBack")));
+      const rest = r.rest ?? (REWARD_KINDS.some((k) => r[k]) ? [] : r.other);
+      if (rest.length) out.push(chip2("fut-or-note", null, rest.join(", "), t("orion.notCountedHint")));
+      return out;
+    };
+    const prizeAmount = (p) => p.span.max ? spanText(p.span) : "";
+    const textWidth = (text, digit) => [...text].reduce((w, c) => w + (/[.,]/.test(c) ? digit / 2 : c === "M" ? digit * 1.3 : digit), 0);
+    const BOARD_ROOM = 196 + 9;
+    const prizeChip = (p) => {
+      const res = p.kind === "metal" || p.kind === "crystal" || p.kind === "deuterium" ? p.kind : null;
+      const cls = res ? `fut-or-${res[0]}` : p.kind === "lithium" ? "fut-or-li" : p.kind === "ship" ? "fut-or-ships" : `fut-or-${p.kind}`;
+      const pic = res ? svg3(resIconSvg(res, 12)) : p.kind === "lithium" ? lithiumIcon() : icon(doc, p.kind === "other" ? "crate" : p.kind === "ship" ? "fleet" : KIND_ICON[p.kind], 12);
+      const x = el(doc, "span", `fut-or-chip ${cls}`);
+      x.append(pic, el(doc, "b", "", prizeAmount(p)));
+      return x;
+    };
+    const boardBox = (rows) => {
+      const wrap = el(doc, "div", "fut-or-board");
+      const by = sortBy();
+      const own2 = by !== "lithium" && by !== "rarity";
+      const figure3 = (r) => !own2 ? r.x : r.free && by !== "hour" ? null : r.metric;
+      const max = Math.max(0, ...rows.map((r) => figure3(r) ?? 0));
+      rows.forEach((r, i) => {
+        const row3 = el(doc, "button", `fut-or-brow fut-or-t-${r.tier}${by === "hour" ? " hour" : ""}`);
+        row3.type = "button";
+        row3.append(el(doc, "span", "rk", String(i + 1)));
+        const n = el(doc, "span", "n", r.name);
+        const sub = el(doc, "small", "", [`${r.stars ? `${r.stars}★` : ""}${r.mode ? ` ${r.mode}` : ""}`.trim(), r.waves > 1 ? t("orion.wavesK", { n: r.waves }) : ""].filter(Boolean).join(" · "));
+        if (r.rarity) sub.append(sub.textContent ? " · " : "", el(doc, "span", `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
+        sub.append(sub.textContent ? " · " : "", `[${r.coords}]`);
+        n.append(sub);
+        const bar = el(doc, "span", "bar");
+        const fill = el(doc, "i");
+        const f = figure3(r);
+        bar.classList.toggle("hour", by === "hour");
+        if (own2 && r.metric === null) bar.classList.add("none");
+        fill.style.width = `${f !== null && max ? Math.max(6, f / max * 100) : 0}%`;
+        if (f === null || !max) fill.hidden = true;
+        const perLithium = r.value.querySelector("b")?.textContent ?? "";
+        const main2 = el(doc, "b", "", perLithium);
+        if (own2) {
+          const perM = by !== "hour" && f !== null && f < 1;
+          main2.textContent = r.metric === null ? "–" : f === null ? perLithium : by === "hour" ? t("orion.perHourShort", { v: fmt(f) }) : perM ? fmt(f * 1e6) : `×${ratio(f)}`;
+          if (perM) main2.append(el(doc, "em", "", "/1M"));
+          if (by !== "hour" && f !== null) main2.prepend(by === "metal" || by === "crystal" || by === "deuterium" ? svg3(resIconSvg(by, 11)) : icon(doc, KIND_ICON[by], 11));
+        }
+        bar.append(fill, main2);
+        if (by === "hour" && r.x !== null) bar.append(el(doc, "small", "", perLithium));
+        const rw = el(doc, "span", "rw");
+        const prizes = [...r.offer.prizes].sort((a, b) => Number(b.kind === by) - Number(a.kind === by));
+        let room = BOARD_ROOM;
+        let fit = 0;
+        for (const p of prizes) {
+          const need = 12 + 4 + textWidth(prizeAmount(p), 7) + 9;
+          if (need > room - (fit + 1 < prizes.length ? 30 : 0)) break;
+          room -= need;
+          fit++;
+          rw.append(prizeChip(p));
+        }
+        if (fit < prizes.length) rw.append(el(doc, "span", "n", `+${prizes.length - fit}`));
+        if (prizes.length > 1) rw.append(el(doc, "span", "n slim", `+${prizes.length - 1}`));
+        const pay = el(doc, "span", "pay");
+        if (r.hours !== null) pay.append(lithiumIcon(), hoursText(r.hours));
+        const go = el(doc, "span", `go${r.go === false ? " short" : ""}`);
+        if (r.go !== null) {
+          go.append(icon(doc, r.go ? "check" : "warn", 11));
+          go.title = t(r.go ? "orion.goYes" : "orion.goNo");
+          go.setAttribute("role", "img");
+          go.setAttribute("aria-label", go.title);
+        }
+        row3.append(n, bar, rw, pay, go);
+        const figures2 = own2 ? [`${t(`orion.sort.${by}`)}: ${main2.textContent}`, `${t("orion.sort.lithium")}: ${perLithium}`] : [];
+        row3.title = [`${r.name} [${r.coords}]`, ...figures2, ...prizes.map((p) => prizeAmount(p) ? `${prizeName(p)}: ${prizeAmount(p)}` : prizeName(p)), t("orion.boardGo")].join("\n");
+        explain(row3, () => cardsOf.offer({ ...r.offer, own: own2 ? { label: t(`orion.sort.${by}`), value: main2.textContent ?? "" } : null, link: true }));
+        if (r.worth) explain(bar, () => cardsOf.value(r.worth));
+        row3.addEventListener("click", (e) => {
+          e.preventDefault();
+          const still = doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          r.card.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+          r.card.animate?.([{ boxShadow: `0 0 0 2px ${themed("accent")}` }, { boxShadow: "0 0 0 2px transparent" }], { duration: 1200, easing: "ease-out", delay: still ? 0 : 250 });
+        });
+        wrap.append(row3);
+      });
+      return wrap;
+    };
+    const isGeneral = () => doc.querySelector('meta[name="ogame-player-characterclass-id"]')?.getAttribute("content") === "2";
+    const partsOf = (units3, mode) => yieldParts(
+      units3[mode.trim().toLowerCase()]?.at(-1)?.[1],
+      mode,
+      isGeneral(),
+      booster(),
+      orionItemBoost(store.get(ITEMS_KEY, null), "res"),
+      lab(LAB_RES) ?? 0
+    );
+    const booster = () => store.get(LF_BONUS_KEY, null)?.classBooster?.["2"] ?? 0;
+    const lab = (ids) => labBonus(store.get(SNAPSHOT_KEY, null)?.bodies ?? [], ids);
+    const followGame = () => {
+      const items = store.get(ITEMS_KEY, null);
+      const lf = store.get(LF_BONUS_KEY, null);
+      const res = lab(LAB_RES);
+      if (res === null || !items?.orion || !lf?.classBooster) return;
+      const expected = expectedUnits(isGeneral(), booster(), res + orionItemBoost(items, "res"));
+      const since = knownSince([lf.at, items.at, store.get(SNAPSHOT_KEY, null).fetchedAt], items.orion.map((i) => i.until), Date.now());
+      const units3 = store.get(UNITS_KEY, {});
+      const next = followBonuses(store.get(MULT_KEY, {}), units3, unitStory(units3, loadArch(), Date.now()), expected, since);
+      if (!next) return;
+      store.set(MULT_KEY, next.mults);
+      store.set(UNITS_KEY, next.units);
+    };
+    const shipRate = (units3, mode) => {
+      const p = partsOf(units3, mode);
+      return p ? SHIP_RATE * (1 + p.bonus - p.item - p.lab + (p.lab ? lab(LAB_SHIPS) ?? 0 : 0) + orionItemBoost(store.get(ITEMS_KEY, null), "ships")) / (1 + p.bonus) : SHIP_RATE;
+    };
+    const insightFacts = () => {
+      followGame();
+      const mults = store.get(MULT_KEY, {});
+      const units3 = store.get(UNITS_KEY, {});
+      const offers = store.get(OFFERS_KEY, {});
+      const story = unitStory(units3, loadArch(), Date.now());
+      const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
+      const met = new Set([...Object.keys(mults), ...Object.keys(rates)].map((k) => k.slice(0, k.lastIndexOf("|"))).concat(Object.values(offers).map((x) => x[0])));
+      const it = locale.startsWith("it");
+      const names = new Set([...met].filter((n) => !TYPE_NAMES.some((all2) => all2.includes(n))));
+      for (const all2 of TYPE_NAMES) {
+        const here = all2.filter((n) => met.has(n));
+        const name = it ? here[0] ?? all2[0] : here.at(-1);
+        if (name) names.add(name);
+      }
+      const uOf = (mode) => story[mode]?.at(-1)?.[1];
+      const rows = [...names].map((name) => {
+        const known = typeM(name);
+        const k = (mode) => {
+          const u2 = uOf(mode);
+          return known && u2 ? known * u2 : mults[multKey(name, mode)] ?? null;
+        };
+        const pvp = k("pvp");
+        const u = uOf("pvp");
+        return { name, m: known ?? (pvp && u ? Math.round(pvp / u) : null), pve: k("pve"), pvp, paid: rates[multKey(name, "pvp")] ?? rates[multKey(name, "pve")] ?? null };
+      });
+      const items = store.get(ITEMS_KEY, null);
+      const labNow = lab(LAB_RES);
+      const today = labNow !== null && items?.orion ? { general: isGeneral(), boost: booster(), lab: labNow, item: orionItemBoost(items, "res") } : null;
+      const trend = story.pvp?.length ? "pvp" : "pve";
+      return {
+        changes: yieldChanges(story[trend] ?? [], trend, today, store.get(LOG_KEY, {})),
+        doc,
+        t,
+        locale,
+        ratio,
+        rows,
+        rarity: rarityModel(offers),
+        grades: gradeModel(offers, (at) => toToday(story, story.pvp?.length ? "pvp" : "pve", at)),
+        parts: { pve: partsOf(story, "pve"), pvp: partsOf(story, "pvp") },
+        general: isGeneral(),
+        story,
+        item: ((x) => x?.orion ? orionItemBoost(x, "res") : null)(store.get(ITEMS_KEY, null))
+      };
+    };
+    const extraOf = (mults, name, mode, cost, waves, r) => r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
+    const sure = (mults, units3, name, mode) => !!typeM(name) && !!mults[multKey(name, mode)] && !!units3[mode.trim().toLowerCase()]?.length;
+    const prizeName = (p) => p.kind === "ship" ? shipName(p.id, store.get(SHIPS_INFO_KEY, {}), t) : p.kind === "other" ? p.name : p.kind === "lithium" ? t("orion.lithiumBack") : t(p.kind === "metal" || p.kind === "crystal" || p.kind === "deuterium" ? `msg.res.${p.kind}` : `orion.kind.${p.kind}`);
+    const prizePic = (p, big) => {
+      const x = el(doc, "span", `pic k-${p.kind}${big ? " big" : ""}`);
+      const size = big ? 24 : 12;
+      if (p.kind === "ship") {
+        const img = shipIcon(doc, p.id, prizeName(p), "ship");
+        img.removeAttribute("title");
+        img.setAttribute("alt", "");
+        x.append(img);
+      } else if (p.kind === "lithium") x.append(lithiumIcon());
+      else if (p.kind === "other") x.append(icon(doc, "crate", size));
+      else if (p.kind === "metal" || p.kind === "crystal" || p.kind === "deuterium") x.append(svg3(resIconSvg(p.kind, size)));
+      else x.append(icon(doc, KIND_ICON[p.kind], size));
+      return x;
+    };
+    const cardsOf = hoverCards({ locale, doc, t, fmt, ratio, pct, int: (n) => groupInt(n, locale), hoursText, lithiumIcon, prizeName, prizeAmount, prizePic: (p) => prizePic(p, false), endsIn: (r) => endsIn(r) });
+    const PRIZE_ROOM = 132;
+    const prizeWidth = (text) => 18 + 3 + 5 + textWidth(text, 6);
+    const prizeBox = (list, ready, facts) => {
+      const amount = prizeAmount;
+      const x = el(doc, "span", `fut-or-x fut-or-prize${ready ? " ready" : ""}`);
+      const word = t(ready ? "orion.prizeReady" : "orion.prizeMaybe");
+      const main2 = prizePic(list[0], true);
+      const mark2 = el(doc, "span", "mark");
+      mark2.append(icon(doc, ready ? "check" : "clock", 11));
+      main2.append(mark2);
+      const txt = el(doc, "span", "txt");
+      const top = el(doc, "span", "top");
+      if (amount(list[0])) top.append(el(doc, "b", amount(list[0]).length > 8 ? "long" : "", amount(list[0])));
+      top.append(el(doc, "small", "", word));
+      txt.append(top);
+      const others = list.slice(1);
+      if (others.length) {
+        const more = el(doc, "span", "more");
+        let room = PRIZE_ROOM;
+        let shown3 = 0;
+        for (const p of others) {
+          const need = prizeWidth(amount(p));
+          if (need > room - (shown3 + 1 < others.length ? 24 : 0)) break;
+          room -= need;
+          shown3++;
+          more.append(prizePic(p, false), el(doc, "b", "", amount(p)));
+        }
+        if (shown3 < others.length) more.append(el(doc, "span", "n", `+${others.length - shown3}`));
+        txt.append(more);
+      }
+      x.append(main2, txt);
+      x.title = [`${t(ready ? "orion.prizeReadyHint" : "orion.prizeMaybeHint")}:`, ...list.map((p) => `${prizeName(p)}${amount(p) ? ` ${amount(p)}` : ""}`)].join("\n");
+      explain(x, () => cardsOf.offer(facts));
+      x.setAttribute("role", "img");
+      x.setAttribute("aria-label", x.title.replace(/\n/g, ", ").replace(":,", ":"));
+      return x;
+    };
+    const strangers = (box, selector, shipOf) => Array.from(box.querySelectorAll(selector)).some((x) => x.querySelector("technology-icon") && !shipOf(`${x.querySelector(".rewardName")?.textContent ?? ""} ${x.querySelector(".rewardAmount")?.textContent ?? ""}`.replace(/\s+/g, " ").trim()));
+    const realOf = (card, m, shipOf, claimed, mults, units3) => {
+      const ready = m.cost && !strangers(card, ".rewardsCell .rewardLine", shipOf) ? fromWaves(m.rewards, m.cost, m.cost, shipOf) : null;
+      if (m.cost && !ready) return null;
+      const past = m.totalCost ? claimed[m.id] : void 0;
+      return realValue(
+        [...ready ? [{ msu: ready.now, cost: m.cost, res: msu(m.rewards) }] : [], ...past ? [past] : []],
+        m.totalCost || m.cost,
+        m.total,
+        (cost, res) => restValue(m.possible, extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible)?.budget ?? null, shipRate(units3, m.mode), m.totalCost, cost, res)
+      );
+    };
+    const dressDialog = () => {
+      const rows = Array.from(doc.querySelectorAll(`${COLLECT_DIALOG} .collectWaveRow:not([data-fut-or])`));
+      if (!rows.length) return;
+      const shipOf = matcher(store, locale, t);
+      const dialog = rows[0].closest(COLLECT_DIALOG);
+      dialog.querySelectorAll(".fut-or-cw").forEach((n) => n.remove());
+      const read = Array.from(dialog.querySelectorAll(".collectWaveRow")).map((row3) => {
+        row3.setAttribute("data-fut-or", "");
+        const { cost, rewards, payable } = readCollectRow(row3);
+        const blind = strangers(row3, ".cwRewards .rewardLine", shipOf);
+        const value = blind || !cost ? 0 : fromWaves(rewards, cost, cost, shipOf)?.now ?? 0;
+        return { row: row3, cost, lithium: rewards.lithium, value, payable, blind };
+      });
+      const cell = (cost, lithium2, value, blind) => {
+        const p = profit(cost, { ...noRewards(), metal: value, lithium: lithium2 }, 0);
+        const x = el(doc, "span", "fut-or-x fut-or-cw");
+        x.append(el(doc, "b", "", blind ? "×?" : p.free ? t("orion.freeWord") : `×${ratio(p.index)}`));
+        if (!blind) x.append(el(doc, "small", "", t("orion.nowMsu", { v: fmt(value) })));
+        x.title = blind ? t("orion.cwBlind") : t("orion.cwHint");
+        return { x, index: p.index, free: p.free };
+      };
+      const known = read.filter((r) => r.cost && (r.value || r.blind));
+      const cells = known.map((r) => ({ r, ...cell(r.cost, r.lithium, r.value, r.blind) }));
+      const best = Math.max(...cells.filter((c) => !c.r.blind).map((c) => c.index));
+      const shown3 = cells.filter((c) => !c.r.blind).map((c) => ({ row: c.r.row, n: Number(/\d+/.exec(c.r.row.querySelector(".cwWave")?.textContent ?? "")?.[0]) || read.indexOf(c.r) + 1, x: c.index, free: c.free }));
+      for (const c of cells) {
+        if (!c.r.blind && c.index < best * 0.95) {
+          c.x.classList.add("low");
+          c.x.title = `${t("orion.cwLow")}
+${c.x.title}`;
+        }
+        if (!c.r.blind) explain(c.x, () => cardsOf.waves(shown3, shown3.findIndex((w) => w.row === c.r.row), { msu: c.r.value, cost: c.r.cost - c.r.lithium, x: c.index, free: c.free }));
+        c.r.row.classList.add("fut-or-cwrow");
+        c.r.row.append(c.x);
+      }
+      const taken = known.filter((r) => r.payable);
+      const add = (k) => taken.reduce((s, r) => s + r[k], 0);
+      if (taken.length) {
+        const blind = taken.some((r) => r.blind);
+        const all2 = cell(add("cost"), add("lithium"), add("value"), blind);
+        if (!blind) explain(all2.x, () => cardsOf.waves(shown3, -1, { msu: add("value"), cost: add("cost") - add("lithium"), x: all2.index, free: all2.free }));
+        dialog.querySelector(".collectSummary")?.append(all2.x);
+      }
+    };
+    const endsIn = (r) => r.endAt <= Date.now() ? t("orion.over") : t("orion.endsIn", { h: hoursText((r.endAt - Date.now()) / 36e5) });
+    const recordText = (r) => `${r.name} [${r.coords}] ${fmt(r.cost)}${r.partial ? ` (${t("orion.soFar")})` : ""}${r.lithium ? ` −${fmt(r.lithium)} ${t("orion.back")}` : ""}, ${endsIn(r)}`;
+    const fingerprint = (card, rewards) => `${card.querySelector(".collectRewards .btnSub")?.textContent ?? ""}|${card.querySelector(".scannerResultRow:not(.header)")?.textContent ?? ""}|${card.querySelector(".nodeWave")?.textContent ?? ""}|${Array.from(card.querySelectorAll(rewards)).map((l) => l.textContent).join("|")}`.replace(/\s+/g, " ");
+    const KINDS2 = [
+      { card: SCAN_CARD, rewards: ".scannerResultRewardsList .rewardLine", after: ".scannerResultTable", scanner: true },
+      { card: MISSION_CARD, rewards: ".rewardsCell .rewardLine", after: ".missionActionBar", scanner: false }
+    ];
+    let rendered = [];
+    let board = [];
+    const renderKind = (kind, l, records2) => {
+      const perHour = l?.perHour ?? 0;
+      followGame();
+      let mults = store.get(MULT_KEY, {});
+      let units3 = store.get(UNITS_KEY, {});
+      const learned = kind.scanner ? learnYields(mults, units3, Array.from(doc.querySelectorAll(kind.card), (c) => readScanCard(c)), Date.now()) : null;
+      if (learned) {
+        ({ mults, units: units3 } = learned);
+        store.set(MULT_KEY, mults);
+        store.set(UNITS_KEY, units3);
+      }
+      const story = unitStory(units3, loadArch(), Date.now());
+      const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
+      const claimed = kind.scanner ? {} : claimedValues(loadArch(), Date.now());
+      const best = maxRatio(trustedMults(mults, rates));
+      const bestReal = best ? rates[multKey(best.name, best.mode)] : void 0;
+      let offers = store.get(OFFERS_KEY, {});
+      let fresh = false;
+      let rarity = null;
+      let grades = null;
+      const shipOf = kind.scanner ? null : matcher(store, locale, t);
+      const scored = [];
+      const boardRows = [];
+      for (const shownCard of Array.from(doc.querySelectorAll(kind.card))) {
+        shownCard.setAttribute("data-fut-or", fingerprint(shownCard, kind.rewards));
+        const card = quiet2 ? shownCard.cloneNode(true) : shownCard;
+        card.querySelectorAll(".fut-or-x").forEach((n) => n.remove());
+        const s = kind.scanner ? readScanCard(card, words) : null;
+        const m = kind.scanner ? null : readMissionCard(card, words);
+        card.classList.add("fut-or-card");
+        const data = s ?? m;
+        const whole = m && m.totalCost ? { cost: m.totalCost, rewards: m.possible } : { cost: data.cost, rewards: data.rewards };
+        const waves = s ? s.waves : m?.total ?? 0;
+        const typeKey = multKey(data.name, data.mode);
+        const real = whole.rewards.other.length && !sure(mults, units3, data.name, data.mode) && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : void 0;
+        const est = real ? null : extraOf(mults, s?.name ?? m?.name ?? "", s?.mode ?? m?.mode ?? "", whole.cost, waves, whole.rewards);
+        const rate = shipRate(units3, data.mode);
+        const extraMsu = est ? est.extra * rate : 0;
+        const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
+        const guess = !real && ready && whole.rewards.other.length && !est ? ready : null;
+        const known = m && shipOf ? realOf(card, m, shipOf, claimed, mults, units3) : null;
+        const seen3 = known ? { now: known.msu, whole: known.whole } : guess;
+        const paid = known ? void 0 : real ?? (!est && !seen3 && whole.rewards.other.length ? rates[typeKey] : void 0);
+        const blind = !!whole.cost && !est && !seen3 && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
+        const p = seen3 || paid ? profit(whole.cost, { ...noRewards(), metal: seen3 ? seen3.whole : paid.k * whole.cost * waveBonus(waves), lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
+        const combat = isCombat(s ? s.type : m?.kind ?? "", win2);
+        if (s && s.coords && s.name) {
+          const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...p.index >= 0 && !blind ? { x: p.index } : {} }], Date.now());
+          if (noted) {
+            offers = noted;
+            fresh = true;
+            rarity = null;
+            grades = null;
+          }
+        }
+        rarity ?? (rarity = rarityModel(offers));
+        grades ?? (grades = gradeModel(offers, (at) => toToday(story, story.pvp?.length ? "pvp" : "pve", at)));
+        const by = sortBy();
+        const rar = rarity.of(data.name);
+        const metric = rankMetric(by, p, whole.rewards, rar?.oneIn ?? null, s?.hours ?? 0);
+        const part = (tag2, cls, text) => el(doc, tag2, `fut-or-x ${cls}`, text);
+        const g = whole.cost && !blind ? p.free ? { grade: "S+", better: 0 } : grades.of(p.index) : null;
+        const share = best && whole.cost && !p.free && !blind && p.index <= best.x ? p.index / best.x : null;
+        const tier = p.free ? "free" : g ? gradeTier(g.grade) : share !== null ? shareTier(share) : "none";
+        const tag = part("span", `fut-or-tag fut-or-t-${tier}`);
+        const val = el(doc, "span", "fut-or-val");
+        const tip = [];
+        const about = m ? !known?.all : !!whole.rewards.other.length;
+        if (!whole.cost) {
+          const waiting = !!m && !msu(whole.rewards);
+          val.append(el(doc, "b", "", waiting ? "—" : `≈${fmt(p.msu)}`), el(doc, "small", "", waiting ? t("orion.waitingShort") : t("orion.msuNoCost")));
+        } else if (p.free) {
+          val.append(el(doc, "b", "", t("orion.freeWord")), el(doc, "small", "", t("orion.freeHint")));
+        } else if (blind) {
+          val.append(el(doc, "b", "", "×?"), el(doc, "small", "", t("orion.unitX")));
+          tip.push(t("orion.blindHint"));
+        } else {
+          if (about) val.append(el(doc, "i", "fut-or-about", "≈"));
+          val.append(el(doc, "b", "", `×${ratio(p.index)}`));
+          const words2 = el(doc, "small");
+          if (tier !== "none") words2.append(el(doc, "span", "fut-or-word", t(`orion.tier.${tier}`)));
+          if (m) words2.append(el(doc, "span", `fut-or-state${known?.all ? " real" : ""}`, !known ? t("orion.stateEst") : known.all ? t("orion.stateReal") : t("orion.statePart", { n: known.waves, of: known.total })));
+          else words2.append(el(doc, "span", "", t("orion.unitX")));
+          val.append(words2);
+        }
+        if (g && !p.free) {
+          const badge = el(doc, "span", `fut-or-g fut-or-g-${g.grade.replace("+", "p")}`, g.grade);
+          badge.title = t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) });
+          tag.append(badge);
+        }
+        tag.append(val);
+        if (whole.cost && !p.free && perHour > 0) {
+          const pay = el(doc, "span", "fut-or-pay");
+          pay.append(lithiumIcon(), hoursText(p.hours));
+          pay.title = t("orion.redeemHours", { h: hoursText(p.hours) });
+          tag.append(pay);
+        }
+        if (known && !p.free) tip.push(t(known.all ? "orion.realAll" : "orion.realPart", { n: known.waves, of: known.total, v: fmt(known.msu), cost: fmt(known.cost) }));
+        const extraNote = est && !known ? t("orion.extraHint", { budget: fmt(est.budget), extra: fmt(est.extra), rate: Math.round(rate * 100) }) : "";
+        const perMission = s && s.hours > 0 && p.msu ? t("orion.perMissionHour", { v: fmt(p.msu / s.hours) }) : "";
+        if (!blind) tip.push(`${paid ? `${t("orion.paidHint", { n: paid.n })}
+` : ""}${t("orion.rewards", { v: fmt(p.msu) })}${extraMsu && !known ? ` (${t("orion.withExtra", { v: fmt(extraMsu) })})` : ""}${whole.rewards.lithium ? ` · ${t("orion.paidBack", { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ""}${m ? ` · ${t("orion.wholeMission")}` : ""}`);
+        if (perMission) tip.push(perMission);
+        if (best && share !== null) {
+          const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2].toUpperCase()}` : "";
+          const from = bestReal && bestReal.n >= TRUST_CLAIMS ? t("orion.maxFromPaid", { n: bestReal.n }) : t("orion.maxFromScan");
+          tip.push(t("orion.maxHint", { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(share), from }));
+          tag.style.setProperty("--share", String(share));
+        }
+        if (g && !p.free) tip.push(t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }));
+        tag.title = tip.join("\n");
+        const extraShown = extraMsu && !known ? extraMsu : 0;
+        const worthFacts = blind || !whole.cost ? null : {
+          tier,
+          x: p.index,
+          free: p.free,
+          msu: p.msu,
+          about,
+          extra: extraShown,
+          cost: whole.cost,
+          back: whole.rewards.lithium,
+          source: m ? t(!known ? "orion.stateEst" : known.all ? "orion.stateReal" : "orion.statePart", { n: known?.waves ?? 0, of: known?.total ?? 0 }) : paid ? t("orion.hc.fromPaid", { n: paid.n }) : t(about ? "orion.stateEst" : "orion.hc.fromCard"),
+          hours: perHour > 0 ? p.hours : null,
+          perHour: s && s.hours > 0 && p.msu ? p.msu / s.hours : null,
+          grade: g && !p.free ? { ...g, n: grades.n } : null,
+          max: best && share !== null ? { x: best.x, name: best.name, waves: MAX_WAVES, share, from: bestReal && bestReal.n >= TRUST_CLAIMS ? t("orion.maxFromPaid", { n: bestReal.n }) : t("orion.maxFromScan") } : null
+        };
+        const m1 = typeM(data.name);
+        const parts = worthFacts && m1 ? partsOf(units3, data.mode) : null;
+        if (worthFacts && m1 && parts) worthFacts.how = { m: m1, mode: data.mode, general: isGeneral(), ...parts, waves };
+        if (worthFacts) explain(tag, () => cardsOf.value(worthFacts));
+        const plan2 = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records2, s.coords, Date.now()) : null;
+        const offerFacts = {
+          name: data.name,
+          sub: data.coords ? `[${data.coords}]` : "",
+          prizes: prizesOf(whole.rewards, shipOf ?? (() => null), Math.max(0, p.msu - msu(whole.rewards))),
+          msu: blind ? 0 : p.msu,
+          about,
+          cost: whole.cost,
+          back: whole.rewards.lithium,
+          hours: perHour > 0 && !p.free ? p.hours : null,
+          plan: plan2,
+          known: m && known && !known.all ? known : null
+        };
+        tag.setAttribute("role", "img");
+        tag.setAttribute("aria-label", [g && !p.free ? g.grade : "", val.textContent, tag.querySelector(".fut-or-pay")?.textContent, ...tip].filter(Boolean).join(". "));
+        const title = card.querySelector(kind.scanner ? ".scannerResultTitle" : ".missionDetailsTitle, .missionCompletedHeader") ?? card;
+        const tagbox = part("span", "fut-or-tagbox");
+        if (m && m.total > 1 && m.incoming > 0) {
+          const bar = el(doc, "span", "fut-or-waves");
+          for (let i = 1; i <= Math.min(m.total, 12); i++) bar.append(el(doc, "i", i < m.incoming ? "done" : i === m.incoming ? "now" : ""));
+          const label = t("orion.waveOf", { n: m.incoming, of: m.total });
+          bar.setAttribute("role", "img");
+          bar.setAttribute("aria-label", label);
+          bar.title = label;
+          tagbox.classList.add("fut-or-waved");
+          tagbox.append(bar);
+        }
+        const rank = by === "rarity" ? " fut-or-rank" : "";
+        if (rar) {
+          const x = part("span", `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
+          const on2 = pipsOf(rar.tier);
+          const gems = el(doc, "span", "fut-or-gems");
+          for (let i = 1; i <= RARITY_TIERS.length; i++) gems.append(el(doc, "i", i <= on2 ? "on" : ""));
+          x.append(gems, el(doc, "small", "", t(`orion.rarity.${rar.tier}`)));
+          const label = t("orion.rarity", { tier: t(`orion.rarity.${rar.tier}`), n: on2, of: RARITY_TIERS.length });
+          x.setAttribute("role", "img");
+          x.setAttribute("aria-label", label);
+          x.title = [
+            label,
+            t("orion.rarityHint", { n: groupInt(rar.oneIn, locale) }),
+            // Learned from this player's scanner; until enough offers, the source's shares fill in (and are credited).
+            rarity.seeded ? t("orion.rarityLearning", { n: groupInt(rarity.own, locale), of: groupInt(LEARN_OFFERS, locale) }) : t("orion.rarityLearned", { n: groupInt(rarity.own, locale) }),
+            on2 >= 3 && rar.count < 3 ? t("orion.rarityFew") : "",
+            rarity.seeded ? `${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : ""
+          ].filter(Boolean).join("\n");
+          const r = rar;
+          const model = rarity;
+          explain(x, () => cardsOf.rarity({ tier: r.tier, oneIn: r.oneIn, own: model.own, of: model.seeded ? LEARN_OFFERS : null, few: on2 >= 3 && r.count < 3, credit: model.seeded ? `${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : "" }));
+          tagbox.append(x);
+        } else if (rank) tagbox.append(Object.assign(el(doc, "span", "fut-or-rar fut-or-rank none", t("orion.rarityUnknown")), { title: t("orion.rarityUnknownHint") }));
+        title.classList.add("fut-or-titled");
+        tagbox.append(tag);
+        title.append(tagbox);
+        const brief = card.querySelector(".scannerResultBriefingText, .briefingCell .briefingText");
+        if (brief) {
+          brief.classList.add("fut-or-clamp");
+          brief.title = (brief.textContent ?? "").trim();
+        }
+        const worth = part("span", "fut-or-worth");
+        const pills = part("span", "fut-or-pills");
+        const pill = (key2, vars, cls = "", hint = "") => {
+          const x = rich(key2, vars);
+          x.className = `fut-or-pill${cls ? ` ${cls}` : ""}`;
+          if (hint) x.title = hint;
+          pills.append(x);
+          return x;
+        };
+        if (whole.cost && (p.msu || blind) && !card.querySelector(".missionCompleted")) {
+          const projected = !!m && about;
+          const total2 = rich("orion.msuShort", { v: blind ? "?" : fmt(p.msu) });
+          total2.className = "fut-or-total";
+          if (known?.all) total2.firstChild.remove();
+          else total2.querySelector("b").prepend(total2.firstChild);
+          total2.title = blind ? t("orion.blindHint") : [m ? "" : t("orion.msuWhole", { v: fmt(p.msu) }), projected && seen3 ? t("orion.fromWavesHint", { now: fmt(seen3.now), cost: fmt(known?.cost ?? m.cost) }) : "", est && !known ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n");
+          if (perMission && !blind) {
+            const hour = rich("orion.perHourShort", { v: fmt(p.msu / s.hours) });
+            hour.className = `fut-or-hour${by === "hour" ? " fut-or-rank" : ""}`;
+            hour.title = perMission;
+            total2.append(hour);
+          }
+          if (m) total2.append(el(doc, "span", "fut-or-of", ` ${t(projected ? "orion.ofMissionEst" : "orion.ofMission")}`));
+          explain(worth, () => cardsOf.offer(offerFacts));
+          worth.append(total2);
+        } else if (est && !known) pill("orion.extraShort", { v: fmt(extraMsu) }, "", extraNote);
+        if (by !== "lithium" && by !== "rarity" && by !== "hour" && !p.free) {
+          const kindName = t(`orion.kind.${by}`);
+          const big = metric !== null && metric >= 1;
+          pill(metric === null ? "orion.rankNone" : big ? "orion.rankPer" : "orion.rankPerM", { v: metric === null ? "" : big ? `×${ratio(metric)}` : fmt(metric * 1e6), kind: kindName }, `fut-or-rank${metric === null ? " none" : ""}`);
+        }
+        if (plan2 && s) {
+          const all2 = plan2.covered >= plan2.waves;
+          const go = el(doc, "span", `fut-or-go${all2 ? "" : " short"}`);
+          go.append(el(doc, "i", "fut-or-dot"));
+          go.firstElementChild.append(icon(doc, all2 ? "check" : "warn", 11));
+          go.append(el(doc, "strong", "", all2 ? t("orion.goYes") : t("orion.wavesK", { n: `${plan2.covered}/${plan2.waves}` })));
+          const held2 = plan2.reserved > 0 ? t("orion.held", { v: fmt(plan2.reserved), n: plan2.due.length }) : "";
+          go.title = [
+            // plan.free is the lithium there to pay it: what is left is that less the redemption (#419).
+            all2 ? t("orion.planAll", { free: fmt(plan2.free - s.cost), held: held2 }) : `${t("orion.planSome", { held: held2, covered: plan2.covered, waves: plan2.waves })}. ${plan2.wait === null ? t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves }) : t("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) })}`,
+            `${t("orion.planTitle", { h: hoursText(s.hours) })}${plan2.due.length ? `
+  ${plan2.due.map(recordText).join("\n  ")}` : ` ${t("orion.planNone")}`}`,
+            s.rewards.lithium ? t("orion.planOwnBack", { v: fmt(s.rewards.lithium) }) : ""
+          ].filter(Boolean).join("\n");
+          explain(go, () => cardsOf.launch(plan2, s.cost, s.hours, s.rewards.lithium, perHour <= 0));
+          worth.append(go);
+        }
+        if (m) {
+          const nowCell = card.querySelector(".rewardsCell");
+          if (nowCell && (m.cost || msu(m.rewards) || m.rewards.lithium)) {
+            const now = part("span", "fut-or-pills fut-or-now");
+            const x = el(doc, "span", "fut-or-pill");
+            if (ready) x.append(el(doc, "b", "", t("orion.nowMsu", { v: fmt(ready.now) })));
+            if (m.cost) x.append(el(doc, "span", "", `${ready ? " " : ""}${t("orion.nowCost", { v: fmt(m.cost) })}`));
+            const loose = m.rewards.rest ?? (REWARD_KINDS.some((k) => m.rewards[k]?.max) ? [] : m.rewards.other.filter((o2) => !shipOf?.(o2)));
+            if (loose.length) x.title = `${t("orion.notCountedHint")}: ${loose.join(", ")}`;
+            if (x.childNodes.length) {
+              now.append(x);
+              nowCell.append(now);
+            }
+          }
+          const side = card.querySelector(".missionActionBar .actionLeft");
+          if (side && shipOf && !side.childElementCount) {
+            const waiting = prizesOf(m.rewards, shipOf);
+            const prizes = waiting.length ? waiting : prizesOf(m.possible, shipOf, Math.max(0, p.msu - msu(m.possible)));
+            const now = waiting.length ? fromWaves(m.rewards, m.cost, m.cost, shipOf)?.now ?? msu(m.rewards) : 0;
+            if (prizes.length) side.append(prizeBox(prizes, !!waiting.length, waiting.length ? { name: t("orion.prizeReadyHint"), sub: data.name, prizes, msu: strangers(card, ".rewardsCell .rewardLine", shipOf) ? 0 : now, about: false, cost: m.cost, back: m.rewards.lithium, hours: null } : { ...offerFacts, name: t("orion.prizeMaybeHint"), sub: data.name }));
+          }
+          if (!combat) {
+            const waves2 = readMissionWaves(card).map((w, i) => ({ n: m.incoming + i, cap: w ? fleetCapacity(w.ships) : 0 })).filter((w) => w.cap > 0);
+            if (waves2.length) {
+              const top = waves2.reduce((a, b) => b.cap > a.cap ? b : a);
+              const ships = store.get(SHIPS_INFO_KEY, {});
+              const per = (id) => ships[String(id)]?.capacity || BASE_CARGO[id];
+              const x = pill("orion.cargoShort", { cap: fmt(top.cap), wave: String(top.n), lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }, "fut-or-cargo");
+              x.prepend(icon(doc, "deliver", 13));
+              x.title = `${t("orion.cargoNeed", { cap: fmt(top.cap), wave: top.n, lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }).replace(/<\/?b>/g, "")}
+${t("orion.cargoHint")}
+${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")}`;
+              explain(x, () => cardsOf.cargo(waves2, [203, 202].map((id) => ({ name: shipName(id, ships, t), n: shipsFor(top.cap, per(id)).toLocaleString(locale) }))));
+            }
+          }
+        }
+        if (pills.childNodes.length) (card.querySelector(".scannerResultRewardsList, .possibleRewardsList") ?? card.querySelector(kind.after) ?? card).append(pills);
+        if (worth.childNodes.length) {
+          const button4 = card.querySelector(".scannerResultButtonContainer");
+          const text = card.querySelector(".scannerResultBriefing, .briefingCell");
+          if (button4) button4.before(worth);
+          else (text ?? card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(worth);
+        }
+        boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, offer: offerFacts, worth: worthFacts, go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
+        scored.push({ card: shownCard, index: p.index, metric });
+      }
+      if (fresh) store.set(OFFERS_KEY, offers);
+      scored.sort(byRank);
+      if (!quiet2) for (const { card } of scored) card.parentElement?.append(card);
+      const shown3 = scored.filter((x) => isShown(x.card));
+      if (kind.scanner) board = scored.filter((x) => isShown(x.card)).map((x) => boardRows.find((r) => r.card === x.card)).filter(Boolean);
+      return shown3.map((x) => x.card);
+    };
+    const sortControl = (scanner) => {
+      const label = el(doc, "label", "fut-or-sort");
+      label.append(el(doc, "span", "", t("orion.sortLabel")));
+      const select = el(doc, "select");
+      const current3 = sortBy();
+      for (const by of SORTS) {
+        if (by === "hour" && !scanner) continue;
+        const opt = el(doc, "option", "", t(`orion.sort.${by}`));
+        opt.value = by;
+        opt.selected = by === current3;
+        select.append(opt);
+      }
+      select.title = t("orion.sortHint");
+      select.addEventListener("change", () => {
+        store.set(SORT_KEY, sortOf(select.value));
+        redraw();
+        doc.querySelector(".fut-or-sort select")?.focus();
+      });
+      select.addEventListener("blur", () => {
+        if (!deferred) return;
+        deferred = false;
+        redraw();
+      });
+      label.append(select);
+      return label;
+    };
+    const missionsBox = (perHour) => {
+      const cards = /* @__PURE__ */ new Map();
+      const all2 = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => {
+        const m = readMissionCard(c, words);
+        cards.set(m, c);
+        return m;
+      }).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
+      const ignored = loadIgnored();
+      const read = all2.filter((m) => !ignored[m.coords]);
+      const off = all2.length - read.length;
+      if (!read.length) return null;
+      const units3 = store.get(UNITS_KEY, {});
+      const story = unitStory(units3, loadArch(), Date.now());
+      const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
+      const mults = store.get(MULT_KEY, {});
+      const shipOf = matcher(store, locale, t);
+      const claimed = claimedValues(loadArch(), Date.now());
+      const sum = missionsTotal(read.map((m) => {
+        const known = m.totalCost ? realOf(cards.get(m), m, shipOf, claimed, mults, units3) : null;
+        if (known) return { rewards: m.possible, cost: m.totalCost, extra: known.whole - msu(m.possible) };
+        const real = rates[multKey(m.name, m.mode)];
+        if (m.possible.other.length && !sure(mults, units3, m.name, m.mode) && real && real.n >= TRUST_CLAIMS) {
+          const whole2 = real.k * m.totalCost * waveBonus(m.total);
+          return { rewards: m.possible, cost: m.totalCost, extra: Math.max(0, whole2 - msu(m.possible)) };
+        }
+        const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
+        const seen3 = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
+        const paid = est || seen3 ? void 0 : rates[multKey(m.name, m.mode)];
+        const whole = seen3 ? seen3.whole : paid ? paid.k * m.totalCost * waveBonus(m.total) : -1;
+        return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? est ? est.extra * shipRate(units3, m.mode) : whole >= 0 ? Math.max(0, whole - msu(m.possible)) : null : 0 };
+      }));
+      const box = el(doc, "div", "fut-or fut-or-sum");
+      const top = el(doc, "div", "fut-or-top");
+      top.append(el(doc, "span", "fut-or-cap", t("orion.sumTitle", { n: sum.count })));
+      const val = el(doc, "div", "fut-or-val");
+      val.append(el(doc, "b", "", `≈${fmt(sum.msu + sum.extraMsu)}`), el(doc, "small", "", t("orion.sumMsu")));
+      val.title = [
+        t("orion.sumHint"),
+        sum.extraMsu ? t("orion.sumExtra", { v: fmt(sum.extraMsu) }) : "",
+        sum.artifacts.max || sum.experience.max ? t("orion.sumApart") : ""
+      ].filter(Boolean).join("\n");
+      const totals2 = { ...noRewards(), metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] };
+      const net = profit(sum.cost, { ...noRewards(), lithium: sum.lithium }, perHour);
+      const sumCard = () => cardsOf.offer({ name: t("orion.sumTitle", { n: sum.count }), sub: sum.unvalued ? t("orion.sumUnvalued", { n: sum.unvalued }) : "", prizes: prizesOf(totals2, shipOf, sum.extraMsu), msu: sum.msu + sum.extraMsu, about: true, cost: sum.cost, back: sum.lithium, hours: perHour > 0 && !net.free ? net.hours : null });
+      explain(val, sumCard);
+      top.append(val);
+      if (sum.unvalued) {
+        const x = el(doc, "span", "fut-or-risk", t("orion.sumUnvalued", { n: sum.unvalued }));
+        x.title = t("orion.sumUnvaluedHint");
+        top.append(x);
+      }
+      if (off) {
+        const x = el(doc, "span", "fut-or-off", t(off === 1 ? "orion.sumOffOne" : "orion.sumOff", { n: off }));
+        x.title = t("orion.sumOffHint");
+        top.append(x);
+      }
+      box.append(top);
+      const chips = el(doc, "div", "fut-or-chips");
+      explain(chips, sumCard);
+      chips.append(...rewardChips({ metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, other: [], ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] }));
+      if (sum.cost) {
+        const cost = chip2("fut-or-li neg", lithiumIcon(), `−${fmt(sum.cost)}`, t("orion.redeemCost"));
+        const p = profit(sum.cost, { ...noRewards(), lithium: sum.lithium }, perHour);
+        if (!p.free && perHour > 0) {
+          cost.append(el(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
+          cost.title = `${t("orion.redeemCost")}
+${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
+        }
+        chips.append(cost);
+      }
+      if (chips.childNodes.length) box.append(chips);
+      return box;
+    };
+    let lastScanCost = null;
+    const renderBox = (l, records2) => {
+      doc.querySelectorAll(".fut-or-box, .fut-or-warn, .fut-or-sum").forEach((n) => n.remove());
+      lastScanCost = scanCost(doc);
+      if (quiet2) return;
+      const scanner = doc.querySelector("#scannerResultHolder") ?? doc.querySelector(SCAN_CARD)?.parentElement ?? null;
+      const missions = doc.querySelector(".orionTabContentWrapper.anomalyMissions");
+      const holder = scanner ?? missions;
+      if (!holder || !l) return;
+      const sorted = [...records2].sort((a, b) => a.endAt - b.endAt);
+      const scans = scanner ? scansPossible(l, sorted, scanCost(doc), Date.now()) : null;
+      const folded = store.get(FOLD_KEY, false);
+      const box = el(doc, "div", `fut-or-box${folded ? " folded" : ""}`);
+      doc.documentElement.toggleAttribute("data-fut-or-hidden", folded);
+      const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
+      const free = scans?.free ?? freeLithium(l, sorted, Date.now());
+      const head2 = el(doc, "div", "fut-or-head");
+      head2.append(lithiumIcon());
+      const freeK = el(doc, "span", `fut-or-free${free < 0 ? " neg" : ""}`);
+      freeK.append(el(doc, "b", "", fmt(free)), el(doc, "span", "", t("orion.kFree")));
+      freeK.title = `${t("orion.kFree")}: ${t("orion.kFreeSub")}`;
+      const tankCard = () => cardsOf.tank({ l, free, toPay, held: sorted.length ? t(`orion.kHeldSub${sorted.length === 1 ? "One" : ""}`, { n: sorted.length }) : "", scans });
+      explain(freeK, tankCard);
+      head2.append(freeK);
+      if (Number.isFinite(l.cap) && l.cap > 0) {
+        const bar = el(doc, "span", "fut-or-tank");
+        const seg = (cls, v) => {
+          if (v <= 0) return;
+          const i = el(doc, "i", cls);
+          i.style.width = `${Math.max(1.5, Math.min(100, v / l.cap * 100))}%`;
+          bar.append(i);
+        };
+        seg("held", Math.min(toPay, l.now));
+        seg(free < 0 ? "neg" : "free", free < 0 ? Math.min(-free, l.cap) : free);
+        bar.setAttribute("role", "img");
+        bar.setAttribute("aria-label", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`);
+        bar.title = [`${t("orion.kFree")}: ${fmt(free)}`, sorted.length ? `${t("orion.kHeld")}: ${fmt(toPay)}` : "", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`].filter(Boolean).join("\n");
+        explain(bar, tankCard);
+        head2.append(bar);
+      } else head2.append(el(doc, "span", "fut-or-grow"));
+      const tools = el(doc, "span", "fut-or-tools");
+      const boardOn = !!scanner && !folded && store.get(BOARD_KEY, false);
+      if (scanner && !folded) {
+        const b = el(doc, "button", "fut-or-tool fut-or-board-btn");
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(boardOn));
+        b.title = t("orion.boardHint");
+        b.append(icon(doc, "chart", 14), t("orion.board"));
+        b.addEventListener("click", (e) => {
+          e.preventDefault();
+          store.set(BOARD_KEY, !boardOn);
+          redraw();
+          doc.querySelector(".fut-or-board-btn")?.focus();
+        });
+        tools.append(b);
+      }
+      if (!folded) {
+        const b = el(doc, "button", "fut-or-tool fut-or-insights-btn");
+        b.type = "button";
+        b.append(icon(doc, "star", 14), t("orion.in.title"));
+        b.addEventListener("click", (e) => {
+          e.preventDefault();
+          openInsights(insightFacts(), () => doc.querySelector(".fut-or-insights-btn")?.focus());
+        });
+        tools.append(b);
+      }
+      const fold2 = el(doc, "button", "fut-or-fold");
+      fold2.type = "button";
+      fold2.title = t(folded ? "orion.showData" : "orion.hideData");
+      fold2.setAttribute("aria-label", t("orion.dataToggle"));
+      fold2.setAttribute("aria-pressed", String(!folded));
+      fold2.append(icon(doc, folded ? "eyeOff" : "eye", 16));
+      fold2.addEventListener("click", (e) => {
+        e.preventDefault();
+        store.set(FOLD_KEY, !folded);
+        redraw();
+        doc.querySelector(".fut-or-fold")?.focus();
+      });
+      tools.append(sortControl(!!scanner), fold2);
+      head2.append(tools);
+      box.append(head2);
+      const panel2 = doc.querySelector("#scannerPanelGroup");
+      if (scans && scans.count === 0 && sorted.length && panel2) {
+        const warn = el(doc, "div", "fut-or-warn");
+        warn.append(rich(scans.free < 0 ? "orion.warnShort" : "orion.warnFree", { v: fmt(-scans.free), free: fmt(scans.free), cost: fmt(scans.cost) }));
+        panel2.after(warn);
+      }
+      lastScanCost = scanCost(doc);
+      if (folded) {
+        holder.before(box);
+        return;
+      }
+      const kline = el(doc, "div", "fut-or-kline");
+      const k = (cls, key2, vars, hint, ico) => {
+        const x = el(doc, "span", `fut-or-k${cls ? ` ${cls}` : ""}`);
+        if (ico) x.append(icon(doc, ico, 13));
+        t(key2, { ...vars, v: "\0" }).split("\0").forEach((part, i) => {
+          if (i) x.append(el(doc, "b", "", String(vars.v)));
+          if (part) x.append(part);
+        });
+        x.title = hint;
+        if (cls !== "learn") explain(x, tankCard);
+        kline.append(x);
+        return x;
+      };
+      if (l.perHour > 0) {
+        k("", "orion.prod", { v: fmt(l.perHour) }, t("orion.kProd"));
+        if (Number.isFinite(l.stopsIn)) k("", "orion.stopsInK", { v: hoursText(l.stopsIn) }, t("orion.stopsIn", { h: hoursText(l.stopsIn) }), "clock");
+        if (Number.isFinite(l.cap) && l.now < l.cap) k("", "orion.fullInK", { v: hoursText((l.cap - l.now) / l.perHour) }, t("orion.fullIn", { h: hoursText((l.cap - l.now) / l.perHour) }), "clock");
+      } else k("warn", Number.isFinite(l.cap) && l.now >= l.cap ? "orion.prodFull" : "orion.prodStopped", { v: "" }, "", "warn");
+      if (scans) k(scans.count ? "" : "warn", "orion.lnScans", { v: String(scans.count), cost: fmt(scans.cost) }, t("orion.kScans"));
+      const one = sorted.length === 1 ? "One" : "";
+      const heldK = sorted.length ? k("", `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t("orion.kHeld")}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`) : null;
+      if (sorted.length && !(Number.isFinite(l.cap) && l.cap > 0)) k("", "orion.lnBar", { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : "" }, t("orion.kBar"));
+      const learnt = gradeModel(store.get(OFFERS_KEY, {})).n;
+      if (scanner && learnt < LEARN_GRADE) {
+        const x = k("learn", "orion.lnLearn", { v: `${learnt}/${LEARN_GRADE}` }, t("orion.gradeLearning", { n: learnt, of: LEARN_GRADE }));
+        const ring2 = el(doc, "span", "fut-or-ring");
+        ring2.style.setProperty("--p", String(learnt / LEARN_GRADE));
+        x.prepend(ring2);
+      }
+      if (scanner && heldK) {
+        heldK.prepend(el(doc, "i", "held"));
+        kline.append(heldK);
+      }
+      box.append(kline);
+      const all2 = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
+      const ignored = loadIgnored();
+      if (all2.length) {
+        const rows = el(doc, "div", "fut-or-rows");
+        for (const r of all2) {
+          const off = !!ignored[r.coords];
+          const row3 = countSwitch(r.coords, r.name);
+          row3.classList.toggle("off", off);
+          const n = el(doc, "span", "n", r.name);
+          const sub = el(doc, "small", "", `[${r.coords}] · `);
+          sub.append(el(doc, "span", !off && r.endAt <= Date.now() ? "over" : "", off ? t("orion.excluded") : endsIn(r)));
+          n.append(sub);
+          const v = el(doc, "span", `v${r.partial ? " partial" : ""}`, fmt(r.cost));
+          v.append(lithiumIcon());
+          v.title = r.partial ? t("orion.partial") : `${t("orion.totalCost", { v: fmt(r.cost) })}${r.lithium ? ` · ${fmt(r.lithium)} ${t("orion.back")}` : ""}`;
+          row3.append(n, v);
+          rows.append(row3);
+        }
+        box.append(rows);
+      }
+      if (boardOn && board.length) box.append(boardBox(board));
+      holder.before(box);
+      if (!scanner && missions) {
+        const sum = missionsBox(l.perHour);
+        if (sum) box.after(sum);
+      }
+    };
+    const placeSimButtons = () => {
+      for (const game of Array.from(doc.querySelectorAll(`${WAVE_SIM}:not([data-fut-sim])`))) {
+        const api = game.parentElement?.querySelector(WAVE_API) ?? game.closest("tr, .row, div")?.querySelector(WAVE_API);
+        const wave = api ? readWaveFleet(api) : null;
+        game.setAttribute("data-fut-sim", "1");
+        if (!wave) continue;
+        const tool = o.sim.tool();
+        const b = el(doc, "button", "custom_btn fut-or-sim");
+        b.append(icon(doc, "play", 16));
+        b.type = "button";
+        b.title = t("orion.simOpen", { tool: SIM_TOOLS[tool].name });
+        b.setAttribute("aria-label", b.title);
+        b.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const url = prefillLink(o.sim.tool(), o.sim.lang, waveSimPrefill(o.sim.server, wave, o.sim.player()));
+          doc.defaultView?.open(url, "_blank", "noopener");
+        });
+        game.style.display = "none";
+        game.after(b);
+      }
+    };
+    const render = () => {
+      quiet2 = silent();
+      if (quiet2) strip();
+      else {
+        dress();
+        placeSimButtons();
+        dressDialog();
+      }
+      syncMissions();
+      commitDiscovered();
+      const l = lithium();
+      const records2 = live();
+      rendered = KINDS2.flatMap((k) => renderKind(k, l, records2));
+      renderBox(l, records2);
+    };
+    const outOfDate = () => {
+      if (silent() !== quiet2) return true;
+      if (!quiet2 && doc.querySelector(`${WAVE_SIM}:not([data-fut-sim])`)) return true;
+      if (doc.querySelector("#orionMission:not([data-fut-or-synced]), .orionTabContentWrapper.anomalyMissions:not([data-fut-or-synced])")) return true;
+      if (!quiet2 && (doc.querySelector("#scannerResultHolder") || doc.querySelector(".orionTabContentWrapper.anomalyMissions")) && !doc.querySelector(".fut-or-box") && lithiumNow(doc) !== null) return true;
+      if (doc.querySelector("#scannerResultHolder") && scanCost(doc) !== lastScanCost) return true;
+      if (Object.keys(store.get(PENDING_KEY, {})).length || discovered.size) return true;
+      const shown3 = [];
+      for (const k of KINDS2)
+        for (const card of Array.from(doc.querySelectorAll(k.card))) {
+          if (card.getAttribute("data-fut-or") !== fingerprint(card, k.rewards)) return true;
+          if (isShown(card)) shown3.push(card);
+        }
+      return shown3.length !== rendered.length || shown3.some((c) => !rendered.includes(c));
+    };
+    let scheduled = false;
+    let deferred = false;
+    const watch = () => observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "hidden"] });
+    const redraw = () => {
+      observer.disconnect();
+      try {
+        if (doc.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
+        render();
+      } finally {
+        watch();
+      }
+    };
+    const observer = new MutationObserver(() => {
+      if (scheduled) return;
+      scheduled = true;
+      (typeof requestAnimationFrame === "function" ? requestAnimationFrame : (cb) => setTimeout(cb, 16))(() => {
+        scheduled = false;
+        if (doc.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
+        if (!quiet2 && doc.querySelector(`${COLLECT_DIALOG} .collectWaveRow:not([data-fut-or])`)) {
+          observer.disconnect();
+          try {
+            dressDialog();
+          } finally {
+            watch();
+          }
+        }
+        if (!outOfDate()) return;
+        if (doc.activeElement?.closest?.(".fut-or-sort")) deferred = true;
+        else redraw();
+      });
+    });
+    redraw();
     return redraw;
   }
 
@@ -19388,7 +21639,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   }
 
   // src/modules/fleet/index.ts
-  var STYLE_ID4 = "fut-fleet-style";
+  var STYLE_ID5 = "fut-fleet-style";
   var pageState = /* @__PURE__ */ new WeakMap();
   var REPEATABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave", "plan"];
   var SKIPPABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave"];
@@ -20282,9 +22533,9 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   }
   function renderFleetTools(o) {
     const { doc, t } = o;
-    if (!doc.getElementById(STYLE_ID4)) {
+    if (!doc.getElementById(STYLE_ID5)) {
       const style = el(doc, "style");
-      style.id = STYLE_ID4;
+      style.id = STYLE_ID5;
       style.textContent = FLEET_CSS;
       doc.head.append(style);
     }
@@ -21025,7 +23276,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     return fold(query).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
   }
   var OLD_TABS = { ptre: "team", ostats: "team" };
-  var CSS6 = `
+  var CSS8 = `
 :host { --panel-w: 880px; }
 .panel { height: min(760px, calc(100vh - 80px)); gap: 0; padding: 0; }
 @media (pointer: coarse) { .backdrop[style*="scale"] .panel { height: 100%; min-height: 0; } }
@@ -21240,7 +23491,7 @@ input.field { width: 190px; }
       return input;
     };
     const style = el4("style");
-    style.textContent = WINDOW_SHEET + CSS6 + (o.rules ? RULES_CSS : "");
+    style.textContent = WINDOW_SHEET + CSS8 + (o.rules ? RULES_CSS : "");
     const backdrop = el4("div", "backdrop");
     const panel2 = el4("div", "panel");
     panel2.setAttribute("role", "dialog");
@@ -22139,15 +24390,6 @@ input.field { width: 190px; }
         body.append(
           group(t("settings.msgGroup"), icon(doc, "note", 16)),
           row3(t("settings.fold"), t("settings.foldHint"), yesNo(store.get(FOLD_KEY2, true), (v) => set2(FOLD_KEY2, v))),
-          row3(
-            t("settings.expStyle"),
-            t("settings.expStyleHint"),
-            choice(
-              ["auto", "always", "never"].map((k) => [k, t(`settings.expStyle.${k}`)]),
-              store.get(EXP_STYLE_KEY, "auto"),
-              (v) => set2(EXP_STYLE_KEY, v)
-            )
-          ),
           group(t("spy.title"), icon(doc, "eye", 16)),
           row3(t("settings.sim"), t("settings.simHint"), choice(tools, simTool(store.get(SIM_KEY, "osims")), (v) => set2(SIM_KEY, v))),
           row3(t("settings.shared"), t("settings.sharedHint"), yesNo(store.get(SPY_SHARED_KEY, true), (v) => set2(SPY_SHARED_KEY, v))),
@@ -22199,7 +24441,21 @@ input.field { width: 190px; }
       } else if (s === "guide" && o.guide) {
         body.append(...o.guide(draw));
       } else if (s === "look" && o.theme) {
-        body.append(themeCards(o.theme));
+        const looks = (key2, now, done) => choice(
+          ["auto", "always", "never"].map((k) => [k, t(`settings.expStyle.${k}`)]),
+          now,
+          (v) => {
+            store.set(key2, v);
+            done?.();
+          }
+        );
+        body.append(
+          themeCards(o.theme),
+          // Side by side with another tool: who draws, Future or the other (the figures are kept anyway).
+          group(t("settings.lookGroup"), icon(doc, "orbit", 16)),
+          row3(t("settings.orionLook"), t("settings.orionLookHint"), looks(ORION_LOOK_KEY, store.get(ORION_LOOK_KEY, "always"), o.onOrionChange)),
+          row3(t("settings.expStyle"), t("settings.expStyleHint"), looks(EXP_STYLE_KEY, store.get(EXP_STYLE_KEY, "auto"), o.onMailChange))
+        );
       } else {
         if (o.backup) {
           const { onExport, onImport, onImportStats } = o.backup;
@@ -22959,7 +25215,7 @@ input.field { width: 190px; }
     }
     if (on2) delete link.dataset.futNoTip;
   }
-  var STYLE_ID5 = "fut-planet-menu-style";
+  var STYLE_ID6 = "fut-planet-menu-style";
   var ICONS2 = {
     journal: '<path d="M5 3.5h11a3 3 0 0 1 3 3V20.5H8a3 3 0 0 1-3-3z" fill="none" stroke-width="2"/><path d="M5 17.5a3 3 0 0 1 3-3h11" fill="none" stroke-width="2"/><path stroke="none" d="M9.5 6.5l1 2.2 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3L6.2 9l2.3-.3z"/>',
     planner: '<path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke-width="2.2"/><path stroke="none" d="M3 4.5h3v3H3zM3 10.5h3v3H3zM3 16.5h3v3H3z"/>',
@@ -23606,9 +25862,9 @@ input.field { width: 190px; }
     const looks = looksOf(o);
     if (drawn2.get(doc) === looks && doc.querySelector(".fut-toolbar") && o.entries.every((e) => e.element.classList.contains("fut-row"))) return;
     drawn2.set(doc, looks);
-    if (!doc.getElementById(STYLE_ID5)) {
+    if (!doc.getElementById(STYLE_ID6)) {
       const style = el3(doc, "style", "");
-      style.id = STYLE_ID5;
+      style.id = STYLE_ID6;
       style.textContent = PLANET_MENU_CSS;
       doc.head.append(style);
     }
@@ -25994,7 +28250,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
       if (age.textContent !== text) age.textContent = text;
     };
   }
-  var CSS7 = `
+  var CSS9 = `
 .fut-fsim { ${WINDOW_TOKENS} }
 .fut-fsim { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 6px; padding: 4px 8px;
   border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text);
@@ -26007,7 +28263,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
     if (!doc.getElementById("fut-fsim-style")) {
       const style = doc.createElement("style");
       style.id = "fut-fsim-style";
-      style.textContent = CSS7;
+      style.textContent = CSS9;
       doc.head.append(style);
     }
     const clock2 = phalanxClock(o);
@@ -27050,6 +29306,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     );
     let lastRoot = null;
     const check = () => {
+      if (o.quiet?.()) return;
       const details = readTechDetails(doc);
       if (!details) return;
       if (details.root === lastRoot && details.root.querySelector(".fut-tp")) return;
@@ -28329,7 +30586,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
   // src/modules/highscore/index.ts
   var ptreSeen = /* @__PURE__ */ new WeakMap();
   var isHighscorePage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "highscore";
-  var CSS8 = `
+  var CSS10 = `
 #ranks, #fut-hs-top { ${WINDOW_TOKENS} }
 #ranks { --fut-up: var(--ok); --fut-down: #E57B70; --fut-mute: var(--muted); --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
 #fut-hs-top { --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
@@ -28412,7 +30669,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
     if (!o.doc.getElementById("fut-hs-style")) {
       const style = o.doc.createElement("style");
       style.id = "fut-hs-style";
-      style.textContent = CSS8;
+      style.textContent = CSS10;
       o.doc.head.append(style);
     }
     decorateHighscore(o);
@@ -28629,7 +30886,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
     b.addEventListener("click", say);
     return b;
   }
-  var CSS9 = `
+  var CSS11 = `
 .fut-move-end { float: left; margin-left: 4px; line-height: 17px; color: #9FB4C8; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 .fut-move-obell { float: left; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin: 0 4px; padding: 0; box-sizing: border-box;
   border: 1px solid #263142; border-radius: calc(4px * var(--fut-t-round, 1)); background: #0F141B; color: #9AA3AE; cursor: pointer; }
@@ -28643,7 +30900,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
     if (!doc.getElementById("fut-move-style")) {
       const style = doc.createElement("style");
       style.id = "fut-move-style";
-      style.textContent = CSS9;
+      style.textContent = CSS11;
       doc.head.append(style);
     }
     const end = move.end - o.offset;
@@ -28654,1994 +30911,6 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
     countdown.after(label);
     const r = moveReminder(o.planetId, move, o.name, t, Date.now() + o.offset);
     if (r) label.after(moveBell(doc, o.store, t, r, "fut-move-obell"));
-  }
-
-  // src/data/orion.ts
-  var isOrionPage = (doc) => /component=orion\b/.test(doc.location?.search ?? "") || !!doc.querySelector("#orioncomponent");
-  var parseNumber = (text) => parseInt(String(text ?? "").replace(/[^\d]/g, ""), 10) || 0;
-  var clean2 = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
-  var coordsText = (text) => /\d+:\d+:\d+/.exec(String(text ?? ""))?.[0] ?? "";
-  function durationHours(text) {
-    const part = (re) => parseInt(re.exec(String(text ?? ""))?.[1] ?? "0", 10);
-    return part(/(\d+)\s*[dg]\b/) * 24 + part(/(\d+)\s*[ho]\b/) + part(/(\d+)\s*m\b/) / 60 + part(/(\d+)\s*s\b/) / 3600;
-  }
-  function parseGameDate(text) {
-    const m = /(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(text ?? ""));
-    return m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] ?? 0)).getTime() : 0;
-  }
-  function scriptValue(doc, ...res) {
-    for (const s of Array.from(doc.querySelectorAll("#orionContent script, #orioncomponent script, #orionMission script"))) {
-      for (const re of res) {
-        const m = re.exec(s.textContent ?? "");
-        if (m) return m[1];
-      }
-    }
-    return null;
-  }
-  function lithiumPerHour(doc, win2) {
-    const value = Number(win2?.lithiumProduction);
-    if (value > 0) return value;
-    return Number(scriptValue(doc, /lithiumProduction\s*=\s*([\d.]+)/, /lithiumPerHour\s*:\s*([\d.]+)/)) || 0;
-  }
-  function lithiumNow(doc) {
-    const el4 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
-    if (!el4) return null;
-    return parseNumber(el4.textContent) || Math.floor(Number(el4.getAttribute("data-value")) || 0);
-  }
-  function depletionHours(doc) {
-    const v = scriptValue(doc, /lithiumDepletionSeconds\s*=\s*(\d+)/, /depletionSeconds\s*:\s*(\d+)/);
-    return v !== null && Number(v) > 0 ? Number(v) / 3600 : Infinity;
-  }
-  function storageCap(doc) {
-    const v = Number(scriptValue(doc, /lithiumStorageCapacity\s*=\s*(\d+)/, /lithiumStorageCapacity\s*:\s*(\d+)/));
-    return v > 0 ? v : Infinity;
-  }
-  function scanCost(doc) {
-    const el4 = doc.querySelector("#scanCostValue");
-    return el4 ? parseNumber(el4.getAttribute("data-tooltip-title")) || parseNumber(el4.textContent) : 0;
-  }
-  var isLithium = (line) => !!line.querySelector("lithium-icon") || /^\s*lit(h)?i/i.test(line.querySelector(".rewardName")?.textContent ?? "");
-  var KNOWN_WORDS = {
-    artifacts: ["Manufatti", "Artefacts", "Artifacts", "Artefakte", "Artefactos", "Artefakty"],
-    experience: ["Esperienza delle Forme di vita", "Lifeform Experience", "Lifeform experience", "Lebensform-Erfahrung", "Expérience des formes de vie"]
-  };
-  function rewardWords(win2) {
-    const loca = win2?.scannerLoca ?? {};
-    return {
-      artifacts: [loca.LOCA_ALL_LIFEFORM_ARTIFACTS, ...KNOWN_WORDS.artifacts].filter((w) => !!w),
-      experience: [loca.LOCA_ORION_REWARD_TYPE_SPECIES_EXPERIENCE, ...KNOWN_WORDS.experience].filter((w) => !!w)
-    };
-  }
-  function parseSpan(text) {
-    const [a, b] = String(text ?? "").replace(/\u00a0/g, " ").split(/\s*[–—-]\s*/);
-    const min = parseNumber(a);
-    return { min, max: b === void 0 ? min : parseNumber(b) || min };
-  }
-  var kindOf = (line, name, words) => {
-    const icon2 = line.querySelector('technology-icon, [class*="artifact" i], [class*="experience" i]');
-    if (icon2?.classList.contains("randomShips")) return "ships";
-    const n = name.toLowerCase();
-    if (words.artifacts.some((w) => w.toLowerCase() === n) || /artifact/i.test(icon2?.className ?? "")) return "artifacts";
-    if (words.experience.some((w) => w.toLowerCase() === n) || /experience/i.test(icon2?.className ?? "")) return "experience";
-    return null;
-  };
-  function readRewards(box, selector, words = KNOWN_WORDS) {
-    const r = { metal: 0, crystal: 0, deuterium: 0, lithium: 0, other: [] };
-    const rest = [];
-    for (const line of Array.from(box.querySelectorAll(selector))) {
-      if (line.classList.contains("rewardLineEmpty")) continue;
-      const icon2 = line.querySelector("resource-icon");
-      const type = icon2 ? ["metal", "crystal", "deuterium"].find((k) => icon2.classList.contains(k)) : void 0;
-      const amount = clean2(line.querySelector(".rewardAmount")?.textContent);
-      const name = clean2(line.querySelector(".rewardName")?.textContent);
-      if (type) r[type] += parseNumber(amount);
-      else if (isLithium(line)) r.lithium += parseNumber(amount);
-      else {
-        const text = clean2(`${name} ${amount}`) || clean2(line.textContent);
-        if (text) r.other.push(text);
-        const kind = kindOf(line, name, words);
-        if (kind) {
-          const span = parseSpan(line.querySelector(".rewardAmount")?.textContent);
-          r[kind] = { min: (r[kind]?.min ?? 0) + span.min, max: (r[kind]?.max ?? 0) + span.max };
-        } else if (text) rest.push(text);
-      }
-    }
-    if (r.ships || r.artifacts || r.experience) r.rest = rest;
-    return r;
-  }
-  function isCombat(type, win2) {
-    const words = [win2?.scannerLoca?.LOCA_ALL_COMBAT, "Battaglia", "Combat", "Kampf", "Combate", "Walka"].filter(Boolean).map((w) => w.toLowerCase());
-    const t = clean2(type).toLowerCase();
-    return !!t && words.some((w) => t.split(/\s*\/\s*/).includes(w));
-  }
-  function modeOf(card) {
-    for (const el4 of Array.from(card.querySelectorAll("span, div"))) {
-      const t = clean2(el4.textContent);
-      if ((t === "PvP" || t === "PvE") && !el4.children.length) return t;
-    }
-    return "";
-  }
-  var SCAN_CARD = ".scannerResultCard";
-  function readScanCard(card, words) {
-    const row3 = card.querySelector(".scannerResultRow:not(.header)");
-    const cells = row3 ? Array.from(row3.querySelectorAll(":scope > .cell")) : [];
-    const costCell = cells.find((c) => c.querySelector("lithium-icon"));
-    return {
-      coords: coordsText(row3?.querySelector("a")?.textContent),
-      name: clean2(card.querySelector(".scannerResultName")?.textContent),
-      cost: parseNumber(costCell?.getAttribute("data-tooltip-title") || costCell?.getAttribute("title")),
-      rewards: readRewards(card, ".scannerResultRewardsList .rewardLine", words),
-      hours: durationHours(cells[2]?.textContent),
-      waves: parseNumber(cells[3]?.textContent),
-      level: parseNumber(cells[0]?.textContent),
-      stars: card.querySelectorAll('img[src*="star"]').length,
-      mode: modeOf(card),
-      type: clean2(cells[5]?.textContent)
-    };
-  }
-  var MISSION_CARD = ".anomalyMission";
-  function readMissionCard(card, words) {
-    const labels2 = card.querySelectorAll(".missionRouteLabels .routeLabelCell");
-    const coords = coordsText(labels2[labels2.length === 1 ? 0 : 1]?.querySelector(".nodeCoords")?.textContent) || coordsText(card.querySelector(".missionDetailsTable .cell:nth-child(3) span:last-child")?.textContent);
-    const [incoming, total2] = (/(\d+)\s*\/\s*(\d+)/.exec(clean2(card.querySelector(".nodeWave")?.textContent)) ?? []).slice(1).map(Number);
-    const tags = Array.from(card.querySelectorAll(".missionDetailsSubtitle .titleTypeIcon")).map((x) => clean2(x.textContent));
-    return {
-      id: card.getAttribute("data-space-object-id") ?? "",
-      name: clean2(card.querySelector(".missionNameText")?.textContent) || clean2(card.querySelector(".missionNameCompact")?.textContent) || coords,
-      coords,
-      // Under way the cost is on the collect button; a completed mission writes it under its rewards
-      // (.missionCompletedCost, "Costi in Litio: 37.166.059", s284-it 2026-12-09) and its button has none.
-      cost: parseNumber((card.querySelector(".collectRewards .btnSub")?.textContent ?? "").split(":").pop()) || parseNumber((card.querySelector(".missionCompletedCost")?.textContent ?? "").split(":").pop()),
-      rewards: readRewards(card, ".rewardsCell .rewardLine", words),
-      totalCost: (() => {
-        const cell = Array.from(card.querySelectorAll(".missionDetailsTable .cell")).find((c) => c.querySelector("lithium-icon"));
-        return parseNumber(cell?.querySelector("[data-tooltip-title]")?.getAttribute("data-tooltip-title") || cell?.getAttribute("data-tooltip-title")) || parseNumber(cell?.textContent);
-      })(),
-      possible: readRewards(card, ".possibleRewardsCell .rewardLine", words),
-      incoming: incoming || 0,
-      total: total2 || 0,
-      seconds: Number(card.querySelector('[id^="despawn_"]')?.getAttribute("data-seconds")) || 0,
-      level: parseNumber(card.querySelector(".missionLevel")?.textContent),
-      stars: card.querySelectorAll(".missionDifficultyStars img").length,
-      mode: tags[0] || (card.classList.contains("pvp") ? "PvP" : card.classList.contains("pve") ? "PvE" : ""),
-      kind: tags.slice(1).join(" / "),
-      spawnedAt: parseGameDate(card.querySelector(".spawnedCell")?.textContent)
-    };
-  }
-  var COLLECT_DIALOG = ".orionCollectRewards";
-  function readCollectDialog(dialog) {
-    const rows = Array.from(dialog.querySelectorAll(dialog.querySelector(".collectWaveRow.affordable") ? ".collectWaveRow.affordable" : ".collectWaveRow"));
-    const rewards = dialog.querySelector(".collectWaveRow.affordable .cwRewards .rewardLine") ? readRewards(dialog, ".collectWaveRow.affordable .cwRewards .rewardLine") : readRewards(dialog, ".collectSummaryRewards .rewardLine");
-    const cost = parseNumber(dialog.querySelector(".collectTotalValue")?.textContent) || rows.reduce((s, r) => s + parseNumber((r.querySelector(".cwCost")?.textContent ?? "").split(":").pop()), 0);
-    return {
-      id: dialog.getAttribute("data-space-object-id") ?? "",
-      waves: rows.map((r) => parseNumber(r.querySelector(".cwWave")?.textContent)).filter(Boolean),
-      rewards,
-      cost
-    };
-  }
-  function readCollectRow(row3) {
-    return {
-      cost: parseNumber((row3.querySelector(".cwCost")?.textContent ?? "").split(":").pop()),
-      rewards: readRewards(row3, ".cwRewards .rewardLine"),
-      payable: row3.classList.contains("affordable")
-    };
-  }
-  var isDisabled = (el4) => !!(el4.disabled || el4.classList.contains("disabled") || el4.getAttribute("aria-disabled") === "true");
-  var WAVE_SIM = ".waveSimButton";
-  var WAVE_API = ".waveApiButton";
-  function readWaveFleet(apiButton2) {
-    const tip = apiButton2.getAttribute("data-tooltip-title") ?? apiButton2.getAttribute("title") ?? "";
-    const raw = /value='([^']*)'/.exec(tip)?.[1] ?? /value="([^"]*)"/.exec(tip)?.[1];
-    if (!raw) return null;
-    try {
-      const decoded = raw.replace(/&quot;/g, '"').replace(/&amp;/g, "&");
-      const data = JSON.parse(decoded);
-      return data && typeof data.coords === "string" ? data : null;
-    } catch {
-      return null;
-    }
-  }
-  function readMissionWaves(card) {
-    return Array.from(card.querySelectorAll(WAVE_API)).map((b) => readWaveFleet(b));
-  }
-
-  // src/modules/orion/insights.ts
-  var ID2 = "fut-orion-insights";
-  var CSS10 = `
-:host { --panel-w: 820px; }
-.t-best, .t-top { --t: var(--accent); } .t-good { --t: var(--ok); } .t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--muted)); } .t-poor { --t: var(--muted); }
-.how { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
-.how .kpi .value { font-size: 22px; line-height: 26px; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.scale { display: flex; gap: 2px; margin-bottom: 4px; }
-.scale i { display: grid; place-items: center; height: 20px; background: var(--t); color: var(--bg); font: normal var(--fut-t-display-weight, 600) 14px/20px var(--display); }
-.cuts { position: relative; height: 16px; font-size: 12px; color: var(--text-2); }
-.cuts span { position: absolute; transform: translateX(-50%); }
-svg.trend { display: block; width: 100%; height: 48px; overflow: visible; }
-.trend path { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
-.ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
-.what { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.what > span { margin-right: 4px; }
-.what button, .cols button { font: inherit; cursor: pointer; border: 0; color: var(--text-2); background: none; }
-.what button { height: 30px; padding: 0 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); }
-.what button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-.row { display: grid; grid-template-columns: minmax(0, 1.5fr) 44px 112px minmax(0, 1fr) minmax(0, 1fr) 96px; align-items: center; gap: 4px 12px; min-height: 40px; padding: 4px 2px; border-top: 1px solid var(--line); }
-.row b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/18px var(--display); color: var(--t, var(--text)); }
-.row small { font-size: 12px; color: var(--muted); }
-.row .n { color: var(--text); overflow-wrap: anywhere; }
-.cols { border: 0; min-height: 30px; color: var(--muted); font-size: 12px; }
-.cols button { padding: 4px 0; text-align: left; color: var(--muted); }
-.cols button[aria-pressed="true"] { color: var(--accent); }
-.v { display: grid; gap: 3px; min-width: 0; }
-.v .g { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 6px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font: var(--fut-t-display-weight, 600) 13px/17px var(--display); }
-.v .bar { position: relative; height: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--line); overflow: hidden; }
-.v .bar i { position: absolute; inset: 0 auto 0 0; background: var(--t, var(--muted)); } .v .bar i + i { opacity: 0.45; }
-.pips { display: inline-flex; gap: 3px; margin-right: 8px; color: var(--muted); } .pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.5; } .pips i.on { background: currentColor; opacity: 1; }
-.pips.uncommon { color: var(--link); } .pips.rare, .pips.veryRare { color: var(--accent); }
-.lb { display: none; }
-@media (hover: hover) and (pointer: fine) { .what button:hover, .cols button:hover { color: var(--text); } .what button[aria-pressed="true"]:hover { color: var(--on-accent); } }
-:is(.what, .cols) button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@container (max-width: 640px) {
-  .how { grid-template-columns: 1fr 1fr; } .two { grid-template-columns: 1fr; }
-  .what button { height: 40px; }
-  .row { grid-template-columns: 1fr 1fr; padding: 10px 2px; }
-  .row .n { grid-column: 1 / -1; font-weight: 700; }
-  .row .v { align-content: start; }
-  .cols { grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px 18px; } .cols > span { display: none; } .cols button { min-height: 40px; }
-  .lb { display: inline; margin-right: 5px; }
-}
-`;
-  var onKey = null;
-  function closeInsights(doc) {
-    doc.getElementById(ID2)?.remove();
-    if (onKey) doc.removeEventListener("keydown", onKey);
-    onKey = null;
-  }
-  function openInsights(f, back) {
-    const { doc, t, locale, ratio } = f;
-    closeInsights(doc);
-    const h4 = (tag, cls = "", text) => el(doc, tag, cls, text);
-    const pct = (x2, digits = 0) => `+${x2.toLocaleString(locale, { style: "percent", maximumFractionDigits: digits })}`;
-    const host = h4("div");
-    host.id = ID2;
-    host.lang = locale;
-    const root = host.attachShadow({ mode: "open" });
-    const style = h4("style");
-    style.textContent = WINDOW_SHEET + CSS10;
-    const backdrop = h4("div", "backdrop");
-    const panel2 = h4("section", "panel");
-    panel2.setAttribute("role", "dialog");
-    panel2.setAttribute("aria-modal", "true");
-    panel2.setAttribute("aria-label", t("orion.in.title"));
-    backdrop.append(panel2);
-    root.append(style, backdrop);
-    const close = () => {
-      closeInsights(doc);
-      back?.();
-    };
-    onKey = (e) => {
-      if (e.key === "Escape") close();
-    };
-    doc.addEventListener("keydown", onKey);
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) close();
-    });
-    const head2 = h4("header", "head");
-    const titles = h4("div", "titles");
-    titles.append(h4("h2", "", t("orion.in.title")), h4("span", "sub", t("orion.in.sub", { n: f.rows.length })));
-    const x = h4("button", "close");
-    x.type = "button";
-    x.setAttribute("aria-label", t("dash.close"));
-    x.append(icon(doc, "close", 16));
-    x.addEventListener("click", close);
-    head2.append(titles, x);
-    const how = h4("div", "how");
-    const tile2 = (label, value, note) => {
-      const k = h4("div", "kpi");
-      k.append(h4("span", "label", label), h4("span", "value", value), h4("span", "note", note));
-      how.append(k);
-    };
-    const { pvp, pve } = f.parts;
-    const p = pvp ?? pve;
-    const ms = f.rows.flatMap((r) => r.m ? [r.m] : []);
-    tile2(t("orion.in.base"), BASE_YIELD.toLocaleString(locale), t("orion.unitX"));
-    tile2(t("orion.in.colType"), ms.length ? `×${Math.min(...ms)}–${Math.max(...ms)}` : "—", t("orion.in.typeNote"));
-    tile2(f.general ? t("orion.hc.howGeneral", { mode: pvp ? "PvP" : "PvE" }) : pvp ? "PvP" : "PvE", p ? `×${ratio(p.modeX)}` : "—", pvp && pve ? `PvE ×${ratio(pve.modeX)}` : "");
-    tile2(t("orion.in.bonus"), p ? pct(p.bonus) : "—", p && (p.item || p.lab) ? [[p.item, "orion.in.bonusItem"], [p.lab, "orion.hc.howLab"], [p.bonus - p.item - p.lab, "orion.in.bonusRest"]].flatMap(([v, k]) => Number(v) > 0.01 ? [`${pct(Number(v))} ${t(String(k))}`] : []).join(", ") : t("orion.hc.howAll"));
-    tile2(t("orion.in.waves"), pct(waveBonus(MAX_WAVES) - 1, 1), t("orion.wavesK", { n: MAX_WAVES }));
-    const two = h4("div", "two");
-    const gradeCard = h4("div", "card");
-    gradeCard.append(h4("h3", "", t("orion.in.grades")));
-    const cuts = f.grades.cuts;
-    if (cuts) {
-      const scale = h4("div", "scale");
-      for (const { g, tier, w } of GRADES) {
-        const i = h4("i", `t-${tier}`, g);
-        i.style.width = `${w}%`;
-        scale.append(i);
-      }
-      const marks = h4("div", "cuts");
-      for (const [v, beaten] of [[cuts.B, 0.3], [cuts.A, 0.7], [cuts.S, 0.9], [cuts["S+"], 0.95]]) {
-        const s = h4("span", "", `×${ratio(v)}`);
-        s.style.left = `${gradeSpot(beaten)}%`;
-        marks.append(s);
-      }
-      gradeCard.append(scale, marks);
-    } else gradeCard.append(h4("p", "hint", t("orion.in.gradesLearning", { n: f.grades.n })));
-    const trend = h4("div", "card");
-    trend.append(h4("h3", "", t("orion.in.trend")));
-    const pts = f.story.pvp ?? f.story.pve ?? [];
-    if (pts.length > 1) {
-      const ys = pts.map((q2) => q2[1]);
-      const [lo, hi, from, to] = [Math.min(...ys), Math.max(...ys), pts[0][0], pts.at(-1)[0]];
-      const px = (at) => ((at - from) / Math.max(1, to - from) * 100).toFixed(2);
-      const py = (u) => (44 - (u - lo) / Math.max(1e-9, hi - lo) * 40).toFixed(2);
-      const d = pts.map((q2, i) => i ? `H${px(q2[0])}V${py(q2[1])}` : `M0 ${py(q2[1])}`).join("");
-      const svg3 = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg3.setAttribute("class", "trend");
-      svg3.setAttribute("viewBox", "0 0 100 48");
-      svg3.setAttribute("preserveAspectRatio", "none");
-      svg3.setAttribute("role", "img");
-      const day = (at) => new Date(at).toLocaleDateString(locale, { day: "numeric", month: "short" });
-      svg3.setAttribute("aria-label", `${day(from)} ×${ratio(ys[0] * 13)}, ${day(to)} ×${ratio(ys.at(-1) * 13)}`);
-      const path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
-      path.setAttribute("d", d);
-      svg3.append(path);
-      const ends = h4("div", "ends");
-      ends.append(h4("span", "", `${day(from)} · ×${ratio(ys[0] * 13)}`), h4("span", "", `${day(to)} · ×${ratio(ys.at(-1) * 13)}`));
-      trend.append(svg3, ends);
-    } else trend.append(h4("p", "hint", t("orion.in.trendNone")));
-    two.append(gradeCard, trend);
-    const table = h4("div", "card");
-    let amp = f.item ?? 0;
-    let by = "value";
-    const kOf = (k, mode) => {
-      const q2 = f.parts[mode];
-      return f.item === null || !q2 ? k : k * (1 + q2.bonus - q2.item + amp) / (1 + q2.bonus);
-    };
-    const draw = () => {
-      table.replaceChildren();
-      if (p && f.item === null) table.append(h4("p", "hint", t("orion.in.unread")));
-      else if (p) {
-        const what = h4("div", "what");
-        what.append(h4("span", "", t("orion.in.what")));
-        for (const a of [0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4]) {
-          const name = a ? pct(a) : t("orion.in.none");
-          const b = h4("button", "", a && a === f.item ? t("orion.in.active", { v: name }) : name);
-          b.type = "button";
-          b.setAttribute("aria-pressed", String(a === amp));
-          b.addEventListener("click", () => {
-            amp = a;
-            draw();
-            table.querySelector('.what [aria-pressed="true"]')?.focus();
-          });
-          what.append(b);
-        }
-        table.append(what);
-      }
-      const cols = h4("div", "row cols");
-      const sort = (id, label) => {
-        const b = h4("button", "", `${label}${by === id ? " ▾" : ""}`);
-        b.type = "button";
-        b.setAttribute("aria-pressed", String(by === id));
-        b.addEventListener("click", () => {
-          by = id;
-          draw();
-          table.querySelector('.cols [aria-pressed="true"]')?.focus();
-        });
-        return b;
-      };
-      cols.append(h4("span", "", t("orion.in.colType")), sort("value", t("orion.in.colM")), sort("rarity", t("orion.in.colRarity")), h4("span", "", t("orion.in.colWaves", { mode: "PvE", n: MAX_WAVES })), h4("span", "", t("orion.in.colWaves", { mode: "PvP", n: MAX_WAVES })), sort("paid", t("orion.in.colPaid")));
-      table.append(cols);
-      const top = Math.max(1, ...f.rows.flatMap((r) => [r.pve ? kOf(r.pve, "pve") : 0, r.pvp ? kOf(r.pvp, "pvp") : 0])) * waveBonus(MAX_WAVES);
-      const cell = (k, mode) => {
-        const v = h4("span", "v");
-        const line = h4("span");
-        line.append(h4("small", "lb", mode === "pvp" ? "PvP" : "PvE"));
-        v.append(line);
-        if (!k) {
-          line.append(h4("small", "", t("orion.in.never")));
-          return v;
-        }
-        const now = kOf(k, mode);
-        const g = f.grades.of(now)?.grade;
-        if (g) {
-          v.classList.add(`t-${gradeTier(g)}`);
-          line.append(h4("span", "g", g));
-        }
-        line.append(h4("b", "", `×${ratio(now)}`), h4("small", "", ` → ${ratio(now * waveBonus(MAX_WAVES))}`));
-        const bar = h4("span", "bar");
-        const [one, ten] = [h4("i"), h4("i")];
-        one.style.width = `${now / top * 100}%`;
-        ten.style.left = one.style.width;
-        ten.style.width = `${now * (waveBonus(MAX_WAVES) - 1) / top * 100}%`;
-        bar.append(one, ten);
-        v.append(bar);
-        return v;
-      };
-      const rar = (r) => f.rarity.of(r.name);
-      const worth = (r) => r.m ?? 0;
-      const rows = [...f.rows].sort((a, b) => (by === "rarity" ? (rar(b)?.oneIn ?? 0) - (rar(a)?.oneIn ?? 0) : by === "paid" ? (b.paid?.n ?? 0) - (a.paid?.n ?? 0) : 0) || worth(b) - worth(a) || a.name.localeCompare(b.name, locale));
-      for (const r of rows) {
-        const row3 = h4("div", "row");
-        const m = h4("span");
-        m.append(h4("small", "lb", t("orion.in.colM")), h4("b", "", r.m ? String(r.m) : "—"));
-        const rare = h4("span");
-        const q2 = rar(r);
-        if (q2) {
-          const pips = h4("span", `pips ${q2.tier}`);
-          for (let i = 1; i <= 4; i++) pips.append(h4("i", i <= pipsOf(q2.tier) ? "on" : ""));
-          rare.append(pips, h4("b", "", `1/${q2.oneIn}`));
-          rare.title = `${t(`orion.rarity.${q2.tier}`)}: ${t("orion.hc.oneIn", { n: q2.oneIn })}`;
-        }
-        const paid = h4("span");
-        paid.append(h4("small", "lb", t("orion.in.colPaid")));
-        if (r.paid) paid.append(h4("b", "", `×${ratio(r.paid.k)}`), h4("small", "", ` · ${r.paid.n}`));
-        else paid.append(h4("small", "", "—"));
-        row3.append(h4("span", "n", r.name), m, rare, cell(r.pve, "pve"), cell(r.pvp, "pvp"), paid);
-        table.append(row3);
-      }
-      table.append(h4("p", "hint", t("orion.in.note")));
-    };
-    draw();
-    panel2.append(head2, how, two, table);
-    doc.body.append(host);
-    followViewport(doc, backdrop, "cover");
-    x.focus();
-  }
-
-  // src/modules/orion/hover.ts
-  var HOVER_CSS = `
-.fut-hc { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint("tile", 10)}; --line: ${tint("tile", 14)};
-  position: fixed; left: 0; top: 0; z-index: 2147483646; box-sizing: border-box; display: grid; gap: 9px; width: 300px; padding: 12px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--raised);
-  box-shadow: 0 0 0 1px var(--line), 0 12px 32px ${tint("shade", 60)}; color: var(--txt); font: 12px/16px Verdana, Arial, Helvetica, sans-serif; font-variant-numeric: tabular-nums; text-align: left; pointer-events: none; transform-origin: 0 0; }
-.fut-hc * { box-sizing: border-box; }
-.fut-hc b { font: var(--fut-t-display-weight, 600) 15px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--hi); white-space: nowrap; }
-.fut-hc small { font-size: 11px; line-height: 14px; color: var(--mute); }
-.fut-hc svg, .fut-hc lithium-icon { flex: none; }
-.fut-hc .hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.fut-hc .hd > span:first-child { min-width: 0; color: var(--hi); font-weight: 700; overflow-wrap: anywhere; }
-.fut-hc .hd > small { flex: none; max-width: 72%; text-align: right; }
-.fut-hc .hd b { flex: none; font-size: 26px; line-height: 26px; color: var(--t, var(--hi)); }
-.fut-hc .bar { display: flex; gap: 2px; height: 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
-.fut-hc .bar i { flex: none; min-width: 2px; height: 100%; background: var(--k, var(--mute)); }
-.fut-hc .ok { --k: var(--ok); } .fut-hc .li { --k: var(--link); } .fut-hc .bad { --k: var(--warn); } .fut-hc .tier { --k: var(--t); } .fut-hc .dim { --k: var(--mute); }
-.fut-hc .rows { display: grid; grid-template-columns: 18px max-content minmax(40px, 1fr) max-content; align-items: center; gap: 5px 8px; }
-.fut-hc .rows.two { grid-template-columns: max-content max-content minmax(40px, 1fr); }
-.fut-hc .rows > small:last-child, .fut-hc .rows > .pc { text-align: right; }
-.fut-hc :is(.rows, .foot) .on { color: var(--hi); font-weight: 700; }
-.fut-hc .nm { display: grid; gap: 2px; min-width: 0; } .fut-hc .nm small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fut-hc .nm .bar { height: 5px; }
-.fut-hc .foot { display: grid; gap: 6px; padding-top: 9px; border-top: 1px solid var(--line); }
-.fut-hc .ln { display: flex; align-items: center; gap: 7px; }
-.fut-hc .ln > .r { margin-left: auto; text-align: right; }
-.fut-hc .dot { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--k); color: var(--bg); }
-.fut-hc .grades { position: relative; display: flex; gap: 2px; padding-top: 10px; }
-.fut-hc .grades i { display: grid; place-items: center; height: 16px; background: var(--t); color: var(--bg); font: normal var(--fut-t-display-weight, 600) 13px/16px var(--display); }
-.fut-hc .grades i:first-child { border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); } .fut-hc .grades i:nth-child(5) { border-radius: 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0; }
-.fut-hc .grades u { position: absolute; top: 0; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid var(--hi); border-bottom: 0; }
-.fut-hc .dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; }
-.fut-hc .dots i { aspect-ratio: 1; border-radius: 50%; background: var(--tile); } .fut-hc .dots i:first-child { background: currentColor; }
-`;
-  function hoverCards(o) {
-    const { doc, t, fmt, ratio, pct, int: int4, hoursText: hoursText2 } = o;
-    const frame = (tier = "") => el(doc, "div", `fut-hc${tier ? ` fut-or-t-${tier}` : ""}`);
-    const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-    const share = (v) => v > 0 && v < 5e-3 ? `<${pct(0.01)}` : pct(v);
-    const about = (n, est) => `${est ? "≈" : ""}${fmt(n)}`;
-    const bar = (cls, ...shares) => {
-      const x = el(doc, "span", `bar ${cls}`);
-      for (const s of shares) {
-        const [k, v] = Array.isArray(s) ? s : ["", s];
-        if (!(v > 0)) continue;
-        const i = el(doc, "i", k);
-        i.style.width = `${Math.min(100, v * 100)}%`;
-        x.append(i);
-      }
-      return x;
-    };
-    const head2 = (title, side, big = "") => {
-      const x = el(doc, "div", "hd");
-      x.append(big ? el(doc, "b", "", big) : el(doc, "span", "", title), el(doc, "small", "", side));
-      return x;
-    };
-    const line = (label, value, note = "", mark2 = null) => {
-      const x = el(doc, "div", "ln");
-      if (mark2) x.append(mark2);
-      x.append(el(doc, "span", "", cap1(label)));
-      const r = el(doc, "span", "r");
-      if (value) r.append(el(doc, "b", "", value));
-      if (note) r.append(el(doc, "small", "", `${value ? " " : ""}${note}`));
-      x.append(r);
-      return x;
-    };
-    const dot = (good) => {
-      const x = el(doc, "span", `dot ${good ? "ok" : "bad"}`);
-      x.append(icon(doc, good ? "check" : "warn", 11));
-      return x;
-    };
-    const foot = (...lines) => {
-      const x = el(doc, "div", "foot");
-      x.append(...lines.filter((n) => n !== null));
-      return x;
-    };
-    const prodNote = (hours) => hours === null ? "" : `· ${t("orion.prodHours", { h: hoursText2(hours) })}`;
-    const prizeRows = (prizes) => {
-      const x = el(doc, "div", "rows");
-      const all2 = prizes.reduce((s, p) => s + p.msu, 0);
-      const top = Math.max(...prizes.map((p) => p.msu));
-      for (const p of prizes) {
-        const mid = el(doc, "span", "nm");
-        if (p.kind !== "metal" && p.kind !== "crystal" && p.kind !== "deuterium") mid.append(el(doc, "small", "", cap1(o.prizeName(p))));
-        if (p.msu > 0) mid.append(bar(`k-${p.kind}`, p.msu / top));
-        x.append(o.prizePic(p), el(doc, "b", "", o.prizeAmount(p)), mid, el(doc, "small", "pc", p.msu > 0 ? share(p.msu / all2) : ""));
-      }
-      return x;
-    };
-    const against = (get, spend, msu4, cost) => {
-      const x = el(doc, "div", "rows two");
-      const top = Math.max(msu4, cost, 1);
-      x.append(el(doc, "small", "", t("orion.hc.receive")), el(doc, "b", "", get), bar("tier", msu4 / top), el(doc, "small", "", t("orion.hc.spend")), el(doc, "b", "", spend), bar("li", cost / top));
-      return x;
-    };
-    const waitLine = (plan2, idle) => line(t("orion.hc.wait"), plan2.wait === null ? "" : hoursText2(plan2.wait), plan2.wait === null ? t(idle ? "orion.hc.idle" : "orion.hc.never") : "");
-    const goLines = (plan2, cost, idle) => {
-      const all2 = plan2.covered >= plan2.waves;
-      return all2 ? [line(t("orion.goYes"), fmt(plan2.free - cost), t("orion.hc.left"), dot(true))] : [line(t("orion.hc.waves"), `${plan2.covered}/${plan2.waves}`, "", dot(false)), waitLine(plan2, idle)];
-    };
-    return {
-      /** What it gives, what it costs, whether it can be launched. */
-      offer(f) {
-        const x = frame();
-        x.append(head2(f.name, f.sub));
-        if (f.prizes.length) x.append(prizeRows(f.prizes));
-        x.append(foot(
-          f.msu ? line(t("orion.hc.total"), about(f.msu, f.about), "MSU") : null,
-          f.own ? line(f.own.label, f.own.value) : null,
-          f.known ? line(t("orion.hc.now"), fmt(f.known.msu), t("orion.nowCost", { v: fmt(f.known.cost) })) : null,
-          f.cost ? line(t("orion.hc.cost"), fmt(f.cost), prodNote(f.hours), o.lithiumIcon()) : null,
-          ...f.plan ? goLines(f.plan, f.cost, f.hours === null) : [],
-          f.prizes.some((p) => !p.msu && p.kind !== "lithium" && p.kind !== "ships" && p.kind !== "ship") ? el(doc, "small", "", t("orion.hc.apart")) : null,
-          f.prizes.some((p) => !p.msu && p.kind === "ships") ? el(doc, "small", "", t("orion.blindHint")) : null,
-          f.link ? el(doc, "small", "", t("orion.hc.click")) : null
-        ));
-        return x;
-      },
-      /** The ×: what comes back for what is spent, and how good that is. */
-      value(f) {
-        const x = frame(f.tier);
-        const net = f.cost - f.back;
-        x.append(head2("", f.source, f.free ? t("orion.freeWord") : `${f.about ? "≈" : ""}×${ratio(f.x)}`), against(about(f.msu, f.about), fmt(Math.max(0, net)), f.msu, Math.max(0, net)));
-        const more = foot(
-          f.extra ? line(t("orion.hc.extra"), `≈${fmt(f.extra)}`) : null,
-          f.back ? line(t("orion.lithiumBack"), fmt(f.back), t("orion.hc.of", { v: fmt(f.cost) })) : null,
-          f.hours !== null && !f.free ? line(t("orion.hc.pays"), hoursText2(f.hours), "", o.lithiumIcon()) : null,
-          f.perHour ? line(t("orion.sort.hour"), about(f.perHour, true)) : null
-        );
-        if (f.how) {
-          const w = f.how;
-          const plus = (n) => `+${n.toLocaleString(o.locale, { style: "percent", maximumFractionDigits: 1 })}`;
-          x.append(foot(
-            el(doc, "span", "on", t("orion.hc.how")),
-            line(t("orion.hc.howType"), `×${ratio(BASE_YIELD * w.m)}`, `${w.m} × ${BASE_YIELD.toLocaleString(o.locale)}`),
-            line(w.general ? t("orion.hc.howGeneral", { mode: w.mode }) : w.mode, `×${ratio(w.modeX)}`),
-            w.item ? line(t("orion.hc.howItem"), plus(w.item)) : null,
-            w.lab ? line(t("orion.hc.howLab"), plus(w.lab)) : null,
-            w.bonus - w.item - w.lab > 0.01 ? line(t(w.item || w.lab ? "orion.hc.howRest" : "orion.hc.howAll"), plus(w.bonus - w.item - w.lab)) : null,
-            w.waves > 1 ? line(t("orion.wavesK", { n: w.waves }), plus(waveBonus(w.waves) - 1)) : null
-          ));
-        }
-        if (f.grade) {
-          const g = el(doc, "div", "grades");
-          for (const { g: k, tier, w } of GRADES) {
-            const i = el(doc, "i", `fut-or-t-${tier}`, k);
-            i.style.width = `${w}%`;
-            g.append(i);
-          }
-          const u = el(doc, "u");
-          u.style.left = `${Math.min(98, Math.max(2, gradeSpot(1 - f.grade.better)))}%`;
-          g.append(u);
-          more.append(line(t("orion.hc.grade", { g: f.grade.grade }), pct(1 - f.grade.better), t("orion.hc.beaten", { n: int4(f.grade.n) })), g);
-        }
-        if (f.max) more.append(line(t("orion.hc.max"), `×${ratio(f.max.x)}`, t("orion.hc.here", { p: pct(f.max.share) })), bar("tier", f.max.share), el(doc, "small", "", `«${f.max.name}», ${t("orion.wavesK", { n: f.max.waves })}: ${f.max.from}`));
-        if (more.childElementCount) x.append(more);
-        return x;
-      },
-      /** The lithium at the mission's end: what is held, what this one takes, what is left. */
-      launch(plan2, cost, hours, back, idle) {
-        const all2 = plan2.covered >= plan2.waves;
-        const x = frame();
-        const end = plan2.free + plan2.reserved;
-        const top = Math.max(end, cost, 1);
-        x.append(head2(t(all2 ? "orion.goYes" : "orion.goNo"), t("orion.hc.atEnd", { h: hoursText2(hours) })));
-        const waves = el(doc, "span", "bar ok");
-        for (let i = 0; i < Math.min(plan2.waves, 12); i++) {
-          const seg = el(doc, "i", i < plan2.covered ? "" : "dim");
-          seg.style.flex = "1";
-          if (i >= plan2.covered) seg.style.opacity = "0.3";
-          waves.append(seg);
-        }
-        x.append(line(t("orion.hc.waves"), `${plan2.covered}/${plan2.waves}`, "", dot(all2)), waves);
-        const rows = el(doc, "div", "rows two");
-        const row3 = (label, v, cls) => rows.append(el(doc, "small", "", label), el(doc, "b", "", fmt(v)), bar(cls, Math.max(0, v) / top));
-        row3(t("orion.hc.there"), end, "li");
-        if (plan2.reserved > 0) row3(t("orion.kHeld"), plan2.reserved, "dim");
-        row3(t("orion.hc.cost"), cost, all2 ? "ok" : "bad");
-        const f = foot(all2 ? line(t("orion.hc.left"), fmt(plan2.free - cost)) : waitLine(plan2, idle), back ? el(doc, "small", "", t("orion.planOwnBack", { v: fmt(back) })) : null);
-        for (const r of plan2.due.slice(0, 4)) f.append(line(r.name, fmt(r.cost), o.endsIn(r)));
-        if (plan2.due.length > 4) f.append(el(doc, "small", "", `+${plan2.due.length - 4}`));
-        x.append(rows, f);
-        return x;
-      },
-      /** One offer in how many: as many dots, one lit. */
-      rarity(f) {
-        const x = frame();
-        const top = head2("", t("orion.hc.offers"), t("orion.hc.oneIn", { n: int4(f.oneIn) }));
-        x.append(line(cap1(t(`orion.rarity.${f.tier}`)), ""), top);
-        x.firstElementChild.firstElementChild.className = `on fut-or-rar-${f.tier}`;
-        if (f.oneIn >= 2 && f.oneIn <= 200) {
-          const dots = el(doc, "div", `dots fut-or-rar-${f.tier}`);
-          for (let i = 0; i < Math.round(f.oneIn); i++) dots.append(el(doc, "i"));
-          x.append(dots);
-        }
-        x.append(foot(
-          line(t("orion.hc.seen"), int4(f.own), f.of ? t("orion.hc.of", { v: int4(f.of) }) : ""),
-          f.of ? bar("ok", f.own / f.of) : null,
-          f.few ? el(doc, "small", "", t("orion.rarityFew")) : null,
-          f.credit ? el(doc, "small", "", f.credit) : null
-        ));
-        return x;
-      },
-      /** The lithium: what there is, what is promised, what is free, and how it grows. */
-      tank(f) {
-        const x = frame();
-        const cap = Number.isFinite(f.l.cap) && f.l.cap > 0 ? f.l.cap : 0;
-        x.append(head2("", `${t("orion.kFree")} ${t("orion.kFreeSub")}`, fmt(f.free)));
-        if (cap) x.append(bar("", ["dim", Math.min(f.toPay, f.l.now) / cap], [f.free < 0 ? "bad" : "ok", Math.min(Math.abs(f.free), cap) / cap]));
-        const full = cap && f.l.perHour > 0 && f.l.now < cap ? hoursText2((cap - f.l.now) / f.l.perHour) : "";
-        x.append(foot(
-          line(t("orion.kBar"), fmt(f.l.now), cap ? `/ ${fmt(cap)}` : ""),
-          f.held ? line(t("orion.kHeld"), fmt(f.toPay), `· ${f.held}`) : null,
-          f.l.perHour > 0 ? line(t("orion.kProd"), `+${fmt(f.l.perHour)}`) : el(doc, "small", "", t(cap && f.l.now >= cap ? "orion.prodFull" : "orion.prodStopped")),
-          full ? line(t("orion.hc.full"), full) : null,
-          f.l.perHour > 0 && Number.isFinite(f.l.stopsIn) ? line(t("orion.hc.stops"), hoursText2(f.l.stopsIn)) : null,
-          f.scans ? line(t("orion.kScans"), String(f.scans.count), t("orion.hc.each", { v: fmt(f.scans.cost) })) : null
-        ));
-        return x;
-      },
-      /** The waves of the collect window side by side: which pays best. `at`: the one it opens on, -1 their sum. */
-      waves(list, at, sum) {
-        const x = frame("good");
-        const word = (c) => c.free ? t("orion.freeWord") : `×${ratio(c.x)}`;
-        x.append(head2("", at < 0 ? t("orion.hc.all") : t("orion.waveN", { n: list[at].n }), word(sum)), against(fmt(sum.msu), fmt(sum.cost), sum.msu, sum.cost));
-        if (list.length > 1) {
-          const rows = el(doc, "div", "rows two");
-          const top = Math.max(...list.filter((c) => !c.free).map((c) => c.x), 0);
-          list.forEach((c, i) => rows.append(el(doc, "small", i === at ? "on" : "", t("orion.waveN", { n: c.n })), el(doc, "b", "", word(c)), bar(c.free || c.x >= top * 0.95 ? "ok" : "dim", c.free || !top ? 1 : c.x / top)));
-          x.append(foot(rows));
-        }
-        x.append(el(doc, "small", "", t("orion.hc.apart")));
-        return x;
-      },
-      /** The fleets a delivery must match, wave by wave, and the ships it takes. */
-      cargo(list, ships) {
-        const x = frame();
-        const top = Math.max(...list.map((w) => w.cap));
-        x.append(head2(t("orion.hc.hold"), t("orion.hc.cargoOnly")));
-        const rows = el(doc, "div", "rows two");
-        for (const w of list) rows.append(el(doc, "small", w.cap === top ? "on" : "", t("orion.waveN", { n: w.n })), el(doc, "b", "", fmt(w.cap)), bar(w.cap === top ? "bad" : "dim", w.cap / top));
-        x.append(rows, foot(...ships.map((s) => line(s.name, s.n))));
-        return x;
-      }
-    };
-  }
-
-  // src/modules/orion/index.ts
-  var STYLE_ID6 = "fut-orion-style";
-  var CSS11 = `${HOVER_CSS}
-.fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-card, .fut-or-sim, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint("tile", 10)}; --line: ${tint("tile", 14)}; }
-.fut-or-x, .fut-or-box, .fut-or-sum { box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left; }
-.fut-or-x *, .fut-or-box *, .fut-or-sum * { box-sizing: border-box; }
-.fut-or-tag .fut-or-val b, .fut-or-pill b, .fut-or-k b, .fut-or-free b, .fut-or-board b, .fut-or-pay, .fut-or-sum .fut-or-val b, .fut-or-g {
-  font-family: var(--display); font-weight: var(--fut-t-display-weight, 600); font-stretch: var(--fut-t-display-stretch, condensed); }
-.fut-or-t-best, .fut-or-t-top, .fut-or-t-free { --t: var(--accent); }
-.fut-or-t-good { --t: var(--ok); }
-.fut-or-t-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--mute)); }
-.fut-or-t-poor { --t: var(--mute); }
-.fut-or-t-none { --t: var(--dim); }
-.fut-or-tag, .fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 20%, var(--bg)); --ring: color-mix(in srgb, var(--t) 60%, transparent); }
-.fut-or-brow .bar i { --fill: color-mix(in srgb, var(--t) 42%, var(--bg)); }
-.fut-or-tag.fut-or-t-best { --fill: color-mix(in srgb, var(--t) 34%, var(--bg)); box-shadow: inset 0 0 0 2px var(--t); }
-.fut-or-tag.fut-or-t-best .fut-or-val b { color: var(--hi); }
-
-.fut-or-titled { display: flex !important; flex-wrap: wrap; align-items: center; column-gap: 8px; }
-#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled { display: grid !important; grid-template-columns: minmax(0, max-content) minmax(16px, 1fr) auto; align-items: center; row-gap: 2px; padding-left: 10px; }
-.missionDetailsTitle.fut-or-titled > :not(.fut-or-tagbox) { grid-column: 1 / 3; }
-.missionDetailsTitle.fut-or-titled > .missionNameText { grid-column: 1; grid-row: 1; }
-.missionDetailsTitle.fut-or-titled > .missionNameEdit { grid-column: 2; grid-row: 1; justify-self: start; }
-.missionDetailsTitle.fut-or-titled > .fut-or-tagbox { grid-column: 3; grid-row: 1 / span 2; }
-#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionNameText { white-space: normal; overflow-wrap: anywhere; }
-#orioncomponent .anomalyMission .missionDetailsTitle.fut-or-titled .missionDetailsSubtitle { flex-wrap: wrap; justify-content: flex-start; gap: 2px 6px; margin: 0; white-space: nowrap; }
-.fut-or-tagbox, .fut-or-tagbox * { text-shadow: none !important; }
-.fut-or-tagbox { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 3px 0; }
-.fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
-.fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--t); }
-.fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font-size: 15px; line-height: 20px; text-align: center; }
-.fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
-.fut-or-tag .fut-or-val b { font-size: 23px; line-height: 1; color: var(--t); }
-.fut-or-t-none .fut-or-val b, .fut-or-t-poor .fut-or-val b { color: var(--hi); }
-.fut-or-tag .fut-or-val small { display: flex; flex-direction: column; font: 400 10px/12px Verdana, Arial, sans-serif; }
-.fut-or-tag .fut-or-val small { color: var(--mute); }
-.fut-or-tag .fut-or-val small .fut-or-word { font-size: 11px; font-weight: 700; color: var(--t); }
-.fut-or-prize { display: flex; align-items: center; gap: 9px; height: 40px; max-width: 179px; margin-left: 10px; }
-.anomalyMission.expanded .fut-or-prize { display: none; }
-:is(.fut-or-prize, .fut-hc) .pic { --k: var(--mute); position: relative; flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--k) 18%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); color: var(--k); }
-:is(.fut-or-prize, .fut-hc) .pic img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
-:is(.fut-or-prize, .fut-hc) .pic > svg { width: 64%; height: 64%; }
-:is(.fut-or-prize, .fut-hc) .k-metal { --k: ${RES_COLORS.metal}; } :is(.fut-or-prize, .fut-hc) .k-crystal { --k: ${RES_COLORS.crystal}; } :is(.fut-or-prize, .fut-hc) .k-deuterium { --k: ${RES_COLORS.deuterium}; }
-:is(.fut-or-prize, .fut-hc) .k-artifacts { --k: var(--warn); } :is(.fut-or-prize, .fut-hc) .k-experience { --k: ${RARITY_COLORS[0]}; } :is(.fut-or-prize, .fut-hc) .k-ships, :is(.fut-or-prize, .fut-hc) .k-ship { --k: var(--hi); }
-:is(.fut-or-prize, .fut-hc) .pic.big { width: 38px; height: 38px; border-radius: calc(9px * var(--fut-t-round, 1)); }
-.fut-or-prize .mark { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); color: var(--txt); }
-.fut-or-prize.ready .pic { box-shadow: 0 0 0 1.5px var(--ok); }
-.fut-or-prize.ready .mark { background: var(--ok); color: var(--bg); }
-.fut-or-prize .txt { display: grid; gap: 2px; min-width: 0; }
-.fut-or-prize b { font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--txt); white-space: nowrap; }
-.fut-or-prize .top { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
-.fut-or-prize .top b { font-size: 19px; line-height: 19px; color: var(--hi); }
-.fut-or-prize .top b.long { font-size: 16px; }
-.fut-or-prize .top small { font-size: 12px; line-height: 14px; color: var(--mute); }
-.fut-or-prize.ready .top small { color: var(--ok); }
-.fut-or-prize .more { display: flex; align-items: center; gap: 3px; }
-.fut-or-prize .more b + .pic, .fut-or-prize .more b + .n { margin-left: 2px; }
-.fut-or-prize .more .n { padding: 0 5px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); }
-@media (hover: hover) and (pointer: fine) { :is(.fut-or-prize, .fut-hc) .pic.big { transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1); } .fut-or-prize:hover .pic.big { transform: scale(1.06); } }
-@media (prefers-reduced-motion: reduce) { :is(.fut-or-prize, .fut-hc) .pic.big { transition: none; } .fut-or-prize:hover .pic.big { transform: none; } }
-.fut-or-tag .fut-or-val .fut-or-about { margin-right: -5px; font: 400 15px/1 Verdana, Arial, sans-serif; color: var(--mute); }
-.fut-or-tag .fut-or-val small .fut-or-state.real { color: var(--ok); }
-.collectWaveRow.fut-or-cwrow { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
-.fut-or-cwrow > .cwWave { grid-area: 1 / 1 / 3 / 2; }
-.fut-or-cwrow > .cwRewards { grid-area: 1 / 2 / 3 / 3; }
-.fut-or-cwrow > .cwCost { grid-area: 1 / 3; align-self: end; }
-.fut-or-cwrow > .fut-or-cw { grid-area: 2 / 3; align-self: start; }
-.fut-or-cw { flex: none; display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; white-space: nowrap; }
-.fut-or-cw b { font: var(--fut-t-display-weight, 600) 17px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--hi); }
-.fut-or-cw small { font-size: 10px; color: var(--mute); }
-.fut-or-cw.low b { color: var(--warn); }
-.fut-or-pay lithium-icon { flex: none; }
-@media (pointer: coarse) { .anomalyMission .fut-or-tag .fut-or-val .fut-or-about { display: none; } }
-@media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word, .fut-or-state) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
-.fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed var(--ring); color: var(--hi); font-size: 17px; }
-.fut-or-pips { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 32px; padding: 0 9px; border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, currentColor 14%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); color: var(--mute); cursor: default; }
-.fut-or-gems { display: inline-flex; gap: 4px; }
-.fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.5; }
-.fut-or-pips i.on { background: currentColor; opacity: 1; }
-.fut-or-pips small { font: 700 10px/11px Verdana, Arial, sans-serif; white-space: nowrap; }
-${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RARITY_COLORS[1], RARITY_COLORS[0], OUTCOME_COLORS.artefact][i]}; }`).join(" ")}
-.fut-or-tagbox.fut-or-waved { position: relative; padding: 0 0 6px; }
-.fut-or-waves { position: absolute; left: 0; right: 0; bottom: -6px; display: flex; gap: 3px; padding: 4px 0; }
-.fut-or-waves i { flex: 1; height: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: ${tint("tile", 30)}; }
-.fut-or-waves i.done { background: var(--mute); }
-.fut-or-waves i.now { background: var(--accent); }
-.fut-or-pips.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
-.fut-or-rar.fut-or-rank.none { color: var(--dim); }
-
-.fut-or-worth { display: grid; flex: 0 0 auto; box-sizing: border-box; width: 206px; grid-template-columns: auto auto 1fr; grid-auto-rows: 18px; align-content: center; align-items: center; column-gap: 4px; padding: 1px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); font: 11px/18px Verdana, Arial, sans-serif; white-space: nowrap; }
-.fut-or-worth .fut-or-total, .fut-or-worth .fut-or-hour { display: contents; }
-.fut-or-worth .fut-or-total b { justify-self: end; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/18px var(--display); font-variant-numeric: tabular-nums; }
-.fut-or-worth .fut-or-hour b { grid-column: 1; }
-.fut-or-worth .fut-or-hour.fut-or-rank b { box-shadow: inset 0 -2px 0 var(--accent); }
-.fut-or-worth .fut-or-of { grid-column: 1 / -1; }
-.fut-or-worth .fut-or-go { grid-column: 3; grid-row: 1 / span 2; justify-self: end; margin-left: 10px; }
-.anomalyMission .fut-or-worth { width: 212px; }
-#orioncomponent .anomalyMission.fut-or-card .possibleRewardsList { justify-content: flex-start; }
-.fut-or-pills { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
-.fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
-.fut-or-pill.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
-.fut-or-pill.fut-or-rank.none { box-shadow: none; color: var(--dim); }
-.fut-or-pill.fut-or-cargo svg { color: var(--mute); }
-.fut-or-now { display: flex; margin: 4px 0 0; justify-content: flex-start; }
-.fut-or-go { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; line-height: 12px; }
-.fut-or-go strong { color: var(--hi); font-weight: 700; }
-.fut-or-dot { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ok); color: var(--bg); flex: none; }
-.fut-or-go.short .fut-or-dot { background: var(--warn); color: var(--bg); }
-.fut-or-go.short strong { color: var(--warn); }
-html:not([data-fut-or-hidden]) .fut-or-clamp { display: -webkit-box !important; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden !important; }
-html[data-fut-or-hidden] .fut-or-x { display: none !important; }
-
-.fut-or-box { margin: 6px 0 10px; padding: 10px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
-.fut-or-head { display: flex; align-items: center; gap: 10px; }
-.fut-or-free { display: inline-flex; align-items: baseline; gap: 6px; flex: none; color: var(--mute); }
-.fut-or-free b { font-size: 28px; line-height: 1; color: var(--ok); }
-.fut-or-free.neg b { color: var(--neg); }
-.fut-or-tank, .fut-or-grow { flex: 1 1 auto; min-width: 48px; }
-.fut-or-tank { display: flex; height: 10px; border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
-.fut-or-tank i { display: block; height: 100%; }
-.fut-or-tank .held { background: var(--dim); } .fut-or-tank .free { background: var(--ok); } .fut-or-tank .neg { background: var(--neg); }
-.fut-or-tools { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-.fut-or-tool, .fut-or-fold { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 9px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; cursor: pointer;
-  transition: transform 160ms var(--ease-out), box-shadow 140ms ease; }
-.fut-or-fold { width: 26px; padding: 0; }
-.fut-or-tool[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
-.fut-or-fold[aria-pressed="false"] { color: var(--mute); }
-@media (hover: hover) and (pointer: fine) { .fut-or-tool:hover, .fut-or-fold:hover { box-shadow: inset 0 0 0 1px ${tint("tile", 55)}; } .fut-or-tool[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--accent); } }
-.fut-or-tool:active, .fut-or-fold:active { transform: scale(0.96); }
-.fut-or-tool:focus-visible, .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-@media (pointer: coarse) { .fut-or-tool, .fut-or-fold, .fut-or-sort select { height: 40px; } .fut-or-fold { width: 40px; } }
-.fut-or-tool, .fut-or-fold, .fut-or-brow, .fut-or-sort select, .fut-or-sw { -webkit-tap-highlight-color: transparent; }
-.fut-or-sort { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
-.fut-or-sort select { height: 26px; padding: 0 6px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: inherit; cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { box-shadow: inset 0 0 0 1px ${tint("tile", 55)}; } }
-.fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fut-or-kline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; }
-.fut-or-k { display: inline-flex; align-items: center; color: var(--mute); white-space: pre; }
-.fut-or-k svg { margin-right: 4px; color: var(--dim); }
-.fut-or-k .fut-or-ring { margin-right: 5px; }
-.fut-or-k b { font-size: 15px; line-height: 1; color: var(--hi); }
-.fut-or-k.warn, .fut-or-k.warn b, .fut-or-k.warn svg { color: var(--warn); }
-.fut-or-ring { width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--mute) calc(var(--p) * 360deg), ${tint("tile", 25)} 0); -webkit-mask: radial-gradient(circle 4px, transparent 98%, black); mask: radial-gradient(circle 4px, transparent 98%, black); }
-.fut-or-box.folded .fut-or-free b { font-size: 20px; }
-.fut-or-board { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
-.fut-or-brow { display: grid; grid-template-columns: 18px minmax(0, 1fr) 80px 196px 78px 16px; align-items: center; column-gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
-  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
-@media (hover: hover) and (pointer: fine) { .fut-or-brow:hover { background: var(--hover); } }
-.fut-or-brow:active { background: var(--hover); transform: scale(0.99); }
-.fut-or-brow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fut-or-brow .rk { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/1 var(--display); color: var(--dim); text-align: center; }
-.fut-or-brow:first-child .rk { color: var(--accent); }
-.fut-or-brow .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
-.fut-or-brow .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
-.fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
-.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--t); }
-.fut-or-brow .bar i[hidden] { display: none; }
-.fut-or-brow .bar b { position: relative; padding-left: 9px; font-size: 15px; line-height: 1; color: var(--t); }
-.fut-or-brow .bar b svg { margin-right: 4px; vertical-align: -1px; }
-.fut-or-brow .bar b em { margin-left: 2px; font: 400 10px/1 Verdana, Arial, sans-serif; }
-.fut-or-brow .bar small { position: relative; margin-left: auto; padding: 0 7px 0 6px; font-size: 11px; line-height: 1; color: var(--hi); }
-.fut-or-t-none .bar b, .fut-or-t-poor .bar b { color: var(--hi); }
-.fut-or-brow .bar.hour i { min-width: 66px; }
-.fut-or-brow.hour { grid-template-columns: 18px minmax(0, 1fr) 116px 196px 78px 16px; }
-.fut-or-brow .bar.none b { color: var(--mute); }
-.fut-or-brow .rw { display: flex; align-items: center; gap: 9px; min-width: 0; white-space: nowrap; }
-.fut-or-brow .rw b { font-size: 14px; line-height: 16px; }
-.fut-or-brow .rw .n { flex: none; padding: 0 6px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); }
-.fut-or-brow .rw .slim { display: none; }
-.fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
-
-.fut-or-brow .go { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
-.fut-or-brow .go:not(:empty) { background: var(--ok); color: var(--bg); }
-.fut-or-brow .go.short { background: var(--warn); color: var(--bg); }
-.fut-or-m { --dot: ${RES_COLORS.metal}; } .fut-or-c { --dot: ${RES_COLORS.crystal}; } .fut-or-d { --dot: ${RES_COLORS.deuterium}; } .fut-or-li { --dot: var(--accent-hi); }
-.fut-or-ships { --dot: var(--hi); } .fut-or-artifacts { --dot: ${OUTCOME_COLORS.artefact}; } .fut-or-experience { --dot: ${OUTCOME_COLORS.lifeform}; }
-.fut-or-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.fut-or-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--dot, var(--hi)); white-space: nowrap; }
-.fut-or-chip.neg { color: var(--neg); }
-.fut-or-chip.fut-or-note { font-weight: 400; color: var(--mute); white-space: normal; }
-.fut-or-chip svg { flex: none; }
-.fut-or-chip small { margin-left: 2px; font-size: 11px; font-weight: 400; color: var(--mute); }
-.fut-or-k .held { width: 10px; height: 10px; margin-right: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--dim); }
-.fut-or-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
-.fut-or-row.fut-or-sw { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); text-align: left;
-  transition: background-color 140ms ease, transform 160ms var(--ease-out); }
-.fut-or-row:last-child:nth-child(odd) { grid-column: 1 / -1; }
-@media (hover: hover) and (pointer: fine) { .fut-or-row.fut-or-sw:hover { background: var(--hover); } }
-.fut-or-row.fut-or-sw:active { transform: scale(0.99); }
-.fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
-.fut-or-row .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
-.fut-or-row .n .over { color: var(--warn); }
-.fut-or-row .v { display: inline-flex; align-items: center; gap: 4px; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1 var(--display); white-space: nowrap; }
-.fut-or-row .v.partial { color: var(--warn); }
-.fut-or-row.off { background: transparent; box-shadow: inset 0 0 0 1px ${tint("tile", 12)}; }
-.fut-or-row.off .n { color: var(--mute); }
-.fut-or-row.off .v { color: var(--mute); text-decoration: line-through; }
-.fut-or-row.off .v svg { opacity: 0.5; }
-.fut-or-sw { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--txt); font: inherit; cursor: pointer; }
-.fut-or-sw i { position: relative; width: 26px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: #3A4756; flex: none; transition: background-color 140ms ease; }
-.fut-or-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--txt); transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
-.fut-or-sw[aria-checked="true"] i { background: var(--accent); }
-.fut-or-sw[aria-checked="true"] i::after { transform: translateX(12px); background: var(--bg); }
-.fut-or-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
-@media (hover: hover) and (pointer: fine) { .fut-or-sw:hover i { background: #4A5768; } .fut-or-sw[aria-checked="true"]:hover i { background: var(--accent); } }
-.fut-or-sum { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 10px; padding: 8px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
-.fut-or-sum .fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.fut-or-sum .fut-or-cap { color: var(--hi); font-weight: 700; }
-.fut-or-sum .fut-or-val { display: inline-flex; align-items: baseline; gap: 6px; }
-.fut-or-sum .fut-or-val b { font-size: 20px; line-height: 1; color: var(--hi); }
-.fut-or-sum .fut-or-val small { color: var(--mute); }
-.fut-or-sum .fut-or-risk { margin-left: auto; color: var(--warn); }
-.fut-or-sum .fut-or-off { color: var(--mute); }
-.fut-or-sum .fut-or-off:not(.fut-or-risk ~ *) { margin-left: auto; }
-.fut-or-sum > .fut-or-chips { padding-top: 6px; border-top: 1px solid var(--line); }
-.fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
-@media (hover: hover) and (pointer: fine) { .fut-or-sim:hover { color: var(--text); } }
-.scannerResultCard.fut-or-card .scannerResultTable { display: grid !important; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr) max-content !important; column-gap: 6px !important; row-gap: 0 !important; }
-.scannerResultCard.fut-or-card .scannerResultRow { display: contents !important; }
-.scannerResultCard.fut-or-card .scannerResultRow > .cell { display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 4px !important; min-width: 0 !important; margin: 0 !important; background: var(--tile) !important; text-align: left !important; white-space: nowrap !important; }
-.scannerResultCard.fut-or-card .scannerResultRow.header > .cell { padding: 6px 9px 1px !important; border-radius: calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0 0 !important; color: var(--mute) !important; font: 400 10px/13px Verdana, Arial, sans-serif !important; }
-.scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell { padding: 2px 9px 7px !important; border-radius: 0 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) !important; color: var(--hi) !important; font: 700 13px/17px Verdana, Arial, sans-serif !important; font-variant-numeric: tabular-nums !important; }
-.scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell a { color: var(--link, ${themed("link")}) !important; text-decoration: none !important; }
-@media (hover: hover) and (pointer: fine) { .scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell a:hover { color: var(--hi) !important; text-decoration: underline !important; } }
-.scannerResultCard.fut-or-card .scannerResultRow .headerLabelWithInfo { display: inline-flex !important; align-items: center !important; gap: 3px !important; }
-.anomalyMission.fut-or-card .missionDetailsRow > .cell { align-items: flex-start !important; justify-content: flex-start !important; padding: 6px 9px 7px !important; border-radius: calc(4px * var(--fut-t-round, 1)) !important; background: var(--tile) !important; text-align: left !important; color: var(--hi) !important; font-weight: 700 !important; font-variant-numeric: tabular-nums !important; }
-.anomalyMission.fut-or-card .missionDetailsRow > .cell .cellLabel { margin: 0 0 4px !important; color: var(--mute) !important; font: 400 10px/13px Verdana, Arial, sans-serif !important; text-align: left !important; }
-.anomalyMission.fut-or-card .missionDetailsRow > .cell.briefingCell, .anomalyMission.fut-or-card .missionDetailsRow > .cell.possibleRewardsCell { font-weight: 400 !important; }
-.fut-or-warn { margin: 6px 0; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg, var(--bad)) 16%, var(--raised)); box-shadow: inset 0 0 0 1px var(--bad); color: #FFD7D2; font: 12px/16px Verdana, Arial, sans-serif; }
-.fut-or-warn b { color: ${themed("glare")}; }
-@media (max-width: 640px) {
-  .fut-or-head { flex-wrap: wrap; } .fut-or-tools { margin-left: auto; }
-  .fut-or-brow, .fut-or-brow.hour { grid-template-columns: 14px minmax(0, 1fr) 72px max-content 16px; column-gap: 7px; } .fut-or-brow .pay, .fut-or-brow .bar.hour small { display: none; }
-  .fut-or-brow .rw { gap: 5px; justify-content: flex-end; } .fut-or-brow .rw > :not(:first-child) { display: none; } .fut-or-brow .rw > .slim { display: block; }
-  .fut-or-rows { grid-template-columns: minmax(0, 1fr); }
-}
-`;
-  var hoursText = (hours) => {
-    const minutes = Math.round(hours * 60);
-    if (minutes >= 24 * 60) return `${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h`;
-    return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-  };
-  var isShown = (el4) => el4.isConnected && el4.getClientRects().length > 0;
-  function watchOrion(o) {
-    const { doc, store, t, locale } = o;
-    const win2 = pageWindow();
-    const fmt = (n) => formatUnits(n, locale);
-    const ratio = (x) => x < 100 ? x.toLocaleString(locale, { maximumFractionDigits: 1 }) : fmt(x);
-    const pct = (x) => x.toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
-    const words = rewardWords(win2);
-    const sortBy = () => sortOf(store.get(SORT_KEY, "lithium"));
-    const spanText = (x) => x.min === x.max ? fmt(x.min) : `${fmt(x.min)}–${fmt(x.max)}`;
-    const KIND_ICON = { ships: "fleet", artifacts: "star", experience: "chart" };
-    const rich = (key2, vars) => {
-      const span = el(doc, "span");
-      const text = t(key2, Object.fromEntries(Object.keys(vars).map((k) => [k, `\0${k}\0`])));
-      text.split("\0").forEach((part, i) => {
-        if (i % 2) span.append(part === "held" ? String(vars[part] ?? "") : el(doc, "b", "", String(vars[part] ?? "")));
-        else if (part) span.append(part);
-      });
-      return span;
-    };
-    const lithiumIcon = () => {
-      const i = doc.createElement("lithium-icon");
-      i.setAttribute("sq16", "");
-      i.setAttribute("icon-blue", "");
-      return i;
-    };
-    const svg3 = (html) => {
-      const s = el(doc, "span");
-      s.innerHTML = html;
-      return s.firstElementChild ?? s;
-    };
-    if (!doc.getElementById(STYLE_ID6)) {
-      const style = el(doc, "style");
-      style.id = STYLE_ID6;
-      style.textContent = CSS11;
-      doc.head.append(style);
-    }
-    const loadLedger = () => store.get(LEDGER_KEY, {});
-    const loadIgnored = () => store.get(IGNORED_KEY, {});
-    const loadArch = () => loadArchive(store.get(ARCHIVE_KEY, null));
-    const live = () => {
-      const p = pruneLedger(loadLedger(), Date.now());
-      if (p.changed) store.set(LEDGER_KEY, p.ledger);
-      return counted(p.ledger, loadIgnored());
-    };
-    const lithium = () => {
-      const now = lithiumNow(doc);
-      return now === null ? null : { now, perHour: lithiumPerHour(doc, win2), stopsIn: depletionHours(doc), cap: storageCap(doc) };
-    };
-    const CSS_ESCAPE = (s) => s.replace(/["\\]/g, "");
-    let lastPrint = null;
-    const syncMissions = () => {
-      const tab2 = doc.querySelector("#orionMission, .orionTabContentWrapper.anomalyMissions");
-      if (!tab2) return;
-      tab2.setAttribute("data-fut-or-synced", "1");
-      const read = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => readMissionCard(c));
-      const pending3 = store.get(PENDING_KEY, {});
-      const print = read.map((m) => `${m.id}:${m.cost}:${cardValue(m.rewards)}:${m.incoming}/${m.total}`).join("#");
-      const listed = read.map((m) => m.coords).filter(Boolean).sort().join("|");
-      const heldNow = Object.values(loadLedger()).filter((r) => r.source === "mission").map((r) => r.coords).sort().join("|");
-      if (print === lastPrint && listed === heldNow && !Object.keys(pending3).length) return;
-      lastPrint = print;
-      const now = Date.now();
-      const ledger = syncLedger(loadLedger(), read.map((m) => ({ ...m, lithium: m.rewards.lithium })), now);
-      store.set(LEDGER_KEY, ledger);
-      const ignored = loadIgnored();
-      if (Object.keys(ignored).some((c) => !ledger[c])) store.set(IGNORED_KEY, Object.fromEntries(Object.keys(ignored).filter((c) => ledger[c]).map((c) => [c, true])));
-      let archive = syncArchive(loadArch(), read.filter((m) => m.id).map((m) => ({ id: m.id, name: m.name, coords: m.coords, level: m.level, stars: m.stars, mode: m.mode, kind: m.kind, spawnedAt: m.spawnedAt, wave: m.incoming, waves: m.total })), now);
-      const states = new Map(read.filter((m) => m.id).map((m) => [m.id, { cost: m.cost, value: cardValue(m.rewards), rewards: m.rewards }]));
-      const s = settle(pending3, archive, states, (id) => !!doc.querySelector(`${COLLECT_DIALOG}[data-space-object-id="${CSS_ESCAPE(id)}"]`), now);
-      archive = s.archive;
-      if (s.changed) store.set(PENDING_KEY, s.pending);
-      store.set(ARCHIVE_KEY, archive);
-    };
-    const discovered = /* @__PURE__ */ new Map();
-    const DISCOVER_TTL = 15e3;
-    doc.addEventListener(
-      "click",
-      (e) => {
-        const target = e.target;
-        const card = target?.closest?.(SCAN_CARD);
-        if (!card || !target?.closest(".discoverButton")) return;
-        const c = readScanCard(card);
-        if (!c.coords || !c.cost) return;
-        discovered.set(c.coords, { coords: c.coords, name: c.name || c.coords, cost: c.cost, lithium: c.rewards.lithium, msu: msu(c.rewards), endAt: Date.now() + c.hours * 36e5, source: "scanner", at: Date.now() });
-      },
-      true
-    );
-    const commitDiscovered = () => {
-      if (!discovered.size) return;
-      const onScreen = new Set(Array.from(doc.querySelectorAll(SCAN_CARD)).filter(isShown).map((c) => readScanCard(c).coords));
-      const ledger = { ...loadLedger() };
-      let changed = false;
-      for (const [coords, r] of [...discovered]) {
-        if (!onScreen.has(coords)) {
-          if (ledger[coords]?.source !== "mission") ledger[coords] = r;
-          discovered.delete(coords);
-          changed = true;
-        } else if (Date.now() - r.at > DISCOVER_TTL) discovered.delete(coords);
-      }
-      if (changed) store.set(LEDGER_KEY, ledger);
-    };
-    let dialogSeen = 0;
-    const addPending = (id, p) => store.set(PENDING_KEY, { ...store.get(PENDING_KEY, {}), [id]: p });
-    const cardOf = (id) => doc.querySelector(`${MISSION_CARD}[data-space-object-id="${CSS_ESCAPE(id)}"]`);
-    doc.addEventListener(
-      "click",
-      (e) => {
-        const target = e.target;
-        if (target?.closest?.(COLLECT_DIALOG) || target?.closest?.(".ui-dialog")?.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
-        const confirm = target?.closest?.(".orionCollectConfirm");
-        const dialog = confirm?.closest(COLLECT_DIALOG);
-        if (confirm && dialog && !isDisabled(confirm)) {
-          const d = readCollectDialog(dialog);
-          if (!d.id) return;
-          const el4 = cardOf(d.id);
-          const m2 = el4 ? readMissionCard(el4) : null;
-          addPending(d.id, { at: Date.now(), via: "dialog", cost: d.cost, rewards: d.rewards, before: m2?.rewards ?? null, cardCost: m2?.cost ?? 0, cardValue: m2 ? cardValue(m2.rewards) : 0, wave: d.waves.length ? Math.max(...d.waves) : m2?.incoming ?? 0, waves: d.waves.length });
-          return;
-        }
-        const button4 = target?.closest?.(".collectRewards");
-        const card = button4?.closest(MISSION_CARD);
-        if (!button4 || !card || isDisabled(button4)) return;
-        const m = readMissionCard(card);
-        if (!m.id) return;
-        const at = Date.now();
-        const p = { at, via: "card", cost: m.cost, rewards: m.rewards, before: m.rewards, cardCost: m.cost, cardValue: cardValue(m.rewards), wave: m.incoming, waves: 0 };
-        setTimeout(() => {
-          if (!doc.querySelector(COLLECT_DIALOG) && dialogSeen < at) addPending(m.id, p);
-        }, 1500);
-      },
-      true
-    );
-    const countSwitch = (coords, name) => {
-      const on2 = !loadIgnored()[coords];
-      const b = el(doc, "button", "fut-or-row fut-or-sw");
-      b.type = "button";
-      b.setAttribute("role", "switch");
-      b.setAttribute("aria-checked", String(on2));
-      b.title = t("orion.toggleHint");
-      b.append(el(doc, "i"));
-      b.setAttribute("aria-label", `${t("orion.countSwitch")}: ${name} [${coords}]`);
-      b.dataset.coords = coords;
-      b.addEventListener("click", (e) => {
-        e.preventDefault();
-        const ignored = { ...loadIgnored() };
-        if (ignored[coords]) delete ignored[coords];
-        else ignored[coords] = true;
-        store.set(IGNORED_KEY, ignored);
-        b.setAttribute("aria-checked", String(!ignored[coords]));
-        setTimeout(() => {
-          redraw();
-          doc.querySelector(`.fut-or-sw[data-coords="${CSS_ESCAPE(coords)}"]`)?.focus();
-        }, 140);
-      });
-      return b;
-    };
-    const chip2 = (cls, icon2, amount, label, name) => {
-      const x = el(doc, "span", `fut-or-chip ${cls}`);
-      if (icon2) x.append(icon2);
-      x.append(amount);
-      if (name) x.append(el(doc, "small", "", name));
-      x.title = label;
-      return x;
-    };
-    const rewardChips = (r) => {
-      const out = [];
-      for (const [k, cls] of [["metal", "fut-or-m"], ["crystal", "fut-or-c"], ["deuterium", "fut-or-d"]])
-        if (r[k]) out.push(chip2(cls, svg3(resIconSvg(k, 12)), fmt(r[k]), t(`msg.res.${k}`)));
-      for (const k of REWARD_KINDS) {
-        const x = r[k];
-        if (x && x.max) out.push(chip2(`fut-or-${k}`, icon(doc, KIND_ICON[k], 12), spanText(x), t(`orion.kind.${k}`), t(`orion.kind.${k}`)));
-      }
-      if (r.lithium) out.push(chip2("fut-or-li", lithiumIcon(), `+${fmt(r.lithium)}`, t("orion.lithiumBack")));
-      const rest = r.rest ?? (REWARD_KINDS.some((k) => r[k]) ? [] : r.other);
-      if (rest.length) out.push(chip2("fut-or-note", null, rest.join(", "), t("orion.notCountedHint")));
-      return out;
-    };
-    const prizeAmount = (p) => p.span.max ? spanText(p.span) : "";
-    const textWidth = (text, digit) => [...text].reduce((w, c) => w + (/[.,]/.test(c) ? digit / 2 : c === "M" ? digit * 1.3 : digit), 0);
-    const BOARD_ROOM = 196 + 9;
-    const prizeChip = (p) => {
-      const res = p.kind === "metal" || p.kind === "crystal" || p.kind === "deuterium" ? p.kind : null;
-      const cls = res ? `fut-or-${res[0]}` : p.kind === "lithium" ? "fut-or-li" : p.kind === "ship" ? "fut-or-ships" : `fut-or-${p.kind}`;
-      const pic = res ? svg3(resIconSvg(res, 12)) : p.kind === "lithium" ? lithiumIcon() : icon(doc, p.kind === "other" ? "crate" : p.kind === "ship" ? "fleet" : KIND_ICON[p.kind], 12);
-      const x = el(doc, "span", `fut-or-chip ${cls}`);
-      x.append(pic, el(doc, "b", "", prizeAmount(p)));
-      return x;
-    };
-    const boardBox = (rows) => {
-      const wrap = el(doc, "div", "fut-or-board");
-      const by = sortBy();
-      const own2 = by !== "lithium" && by !== "rarity";
-      const figure3 = (r) => !own2 ? r.x : r.free && by !== "hour" ? null : r.metric;
-      const max = Math.max(0, ...rows.map((r) => figure3(r) ?? 0));
-      rows.forEach((r, i) => {
-        const row3 = el(doc, "button", `fut-or-brow fut-or-t-${r.tier}${by === "hour" ? " hour" : ""}`);
-        row3.type = "button";
-        row3.append(el(doc, "span", "rk", String(i + 1)));
-        const n = el(doc, "span", "n", r.name);
-        const sub = el(doc, "small", "", [`${r.stars ? `${r.stars}★` : ""}${r.mode ? ` ${r.mode}` : ""}`.trim(), r.waves > 1 ? t("orion.wavesK", { n: r.waves }) : ""].filter(Boolean).join(" · "));
-        if (r.rarity) sub.append(sub.textContent ? " · " : "", el(doc, "span", `fut-or-rar-${r.rarity}`, t(`orion.rarity.${r.rarity}`)));
-        sub.append(sub.textContent ? " · " : "", `[${r.coords}]`);
-        n.append(sub);
-        const bar = el(doc, "span", "bar");
-        const fill = el(doc, "i");
-        const f = figure3(r);
-        bar.classList.toggle("hour", by === "hour");
-        if (own2 && r.metric === null) bar.classList.add("none");
-        fill.style.width = `${f !== null && max ? Math.max(6, f / max * 100) : 0}%`;
-        if (f === null || !max) fill.hidden = true;
-        const perLithium = r.value.querySelector("b")?.textContent ?? "";
-        const main2 = el(doc, "b", "", perLithium);
-        if (own2) {
-          const perM = by !== "hour" && f !== null && f < 1;
-          main2.textContent = r.metric === null ? "–" : f === null ? perLithium : by === "hour" ? t("orion.perHourShort", { v: fmt(f) }) : perM ? fmt(f * 1e6) : `×${ratio(f)}`;
-          if (perM) main2.append(el(doc, "em", "", "/1M"));
-          if (by !== "hour" && f !== null) main2.prepend(by === "metal" || by === "crystal" || by === "deuterium" ? svg3(resIconSvg(by, 11)) : icon(doc, KIND_ICON[by], 11));
-        }
-        bar.append(fill, main2);
-        if (by === "hour" && r.x !== null) bar.append(el(doc, "small", "", perLithium));
-        const rw = el(doc, "span", "rw");
-        const prizes = [...r.offer.prizes].sort((a, b) => Number(b.kind === by) - Number(a.kind === by));
-        let room = BOARD_ROOM;
-        let fit = 0;
-        for (const p of prizes) {
-          const need = 12 + 4 + textWidth(prizeAmount(p), 7) + 9;
-          if (need > room - (fit + 1 < prizes.length ? 30 : 0)) break;
-          room -= need;
-          fit++;
-          rw.append(prizeChip(p));
-        }
-        if (fit < prizes.length) rw.append(el(doc, "span", "n", `+${prizes.length - fit}`));
-        if (prizes.length > 1) rw.append(el(doc, "span", "n slim", `+${prizes.length - 1}`));
-        const pay = el(doc, "span", "pay");
-        if (r.hours !== null) pay.append(lithiumIcon(), hoursText(r.hours));
-        const go = el(doc, "span", `go${r.go === false ? " short" : ""}`);
-        if (r.go !== null) {
-          go.append(icon(doc, r.go ? "check" : "warn", 11));
-          go.title = t(r.go ? "orion.goYes" : "orion.goNo");
-          go.setAttribute("role", "img");
-          go.setAttribute("aria-label", go.title);
-        }
-        row3.append(n, bar, rw, pay, go);
-        const figures2 = own2 ? [`${t(`orion.sort.${by}`)}: ${main2.textContent}`, `${t("orion.sort.lithium")}: ${perLithium}`] : [];
-        row3.title = [`${r.name} [${r.coords}]`, ...figures2, ...prizes.map((p) => prizeAmount(p) ? `${prizeName(p)}: ${prizeAmount(p)}` : prizeName(p)), t("orion.boardGo")].join("\n");
-        explain(row3, () => cardsOf.offer({ ...r.offer, own: own2 ? { label: t(`orion.sort.${by}`), value: main2.textContent ?? "" } : null, link: true }));
-        if (r.worth) explain(bar, () => cardsOf.value(r.worth));
-        row3.addEventListener("click", (e) => {
-          e.preventDefault();
-          const still = doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          r.card.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
-          r.card.animate?.([{ boxShadow: `0 0 0 2px ${themed("accent")}` }, { boxShadow: "0 0 0 2px transparent" }], { duration: 1200, easing: "ease-out", delay: still ? 0 : 250 });
-        });
-        wrap.append(row3);
-      });
-      return wrap;
-    };
-    const isGeneral = () => doc.querySelector('meta[name="ogame-player-characterclass-id"]')?.getAttribute("content") === "2";
-    const partsOf = (units3, mode) => yieldParts(
-      units3[mode.trim().toLowerCase()]?.at(-1)?.[1],
-      mode,
-      isGeneral(),
-      booster(),
-      orionItemBoost(store.get(ITEMS_KEY, null), "res"),
-      lab(LAB_RES) ?? 0
-    );
-    const booster = () => store.get(LF_BONUS_KEY, null)?.classBooster?.["2"] ?? 0;
-    const lab = (ids) => labBonus(store.get(SNAPSHOT_KEY, null)?.bodies ?? [], ids);
-    const followGame = () => {
-      const items = store.get(ITEMS_KEY, null);
-      const lf = store.get(LF_BONUS_KEY, null);
-      const res = lab(LAB_RES);
-      if (res === null || !items?.orion || !lf?.classBooster) return;
-      const expected = expectedUnits(isGeneral(), booster(), res + orionItemBoost(items, "res"));
-      const since = knownSince([lf.at, items.at, store.get(SNAPSHOT_KEY, null).fetchedAt], items.orion.map((i) => i.until), Date.now());
-      const units3 = store.get(UNITS_KEY, {});
-      const next = followBonuses(store.get(MULT_KEY, {}), units3, unitStory(units3, loadArch(), Date.now()), expected, since);
-      if (!next) return;
-      store.set(MULT_KEY, next.mults);
-      store.set(UNITS_KEY, next.units);
-    };
-    const shipRate = (units3, mode) => {
-      const p = partsOf(units3, mode);
-      return p ? SHIP_RATE * (1 + p.bonus - p.item - p.lab + (p.lab ? lab(LAB_SHIPS) ?? 0 : 0) + orionItemBoost(store.get(ITEMS_KEY, null), "ships")) / (1 + p.bonus) : SHIP_RATE;
-    };
-    const insightFacts = () => {
-      followGame();
-      const mults = store.get(MULT_KEY, {});
-      const units3 = store.get(UNITS_KEY, {});
-      const offers = store.get(OFFERS_KEY, {});
-      const story = unitStory(units3, loadArch(), Date.now());
-      const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
-      const met = new Set([...Object.keys(mults), ...Object.keys(rates)].map((k) => k.slice(0, k.lastIndexOf("|"))).concat(Object.values(offers).map((x) => x[0])));
-      const it = locale.startsWith("it");
-      const names = new Set([...met].filter((n) => !TYPE_NAMES.some((all2) => all2.includes(n))));
-      for (const all2 of TYPE_NAMES) {
-        const here = all2.filter((n) => met.has(n));
-        const name = it ? here[0] ?? all2[0] : here.at(-1);
-        if (name) names.add(name);
-      }
-      const uOf = (mode) => story[mode]?.at(-1)?.[1];
-      const rows = [...names].map((name) => {
-        const known = typeM(name);
-        const k = (mode) => {
-          const u2 = uOf(mode);
-          return known && u2 ? known * u2 : mults[multKey(name, mode)] ?? null;
-        };
-        const pvp = k("pvp");
-        const u = uOf("pvp");
-        return { name, m: known ?? (pvp && u ? Math.round(pvp / u) : null), pve: k("pve"), pvp, paid: rates[multKey(name, "pvp")] ?? rates[multKey(name, "pve")] ?? null };
-      });
-      return {
-        doc,
-        t,
-        locale,
-        ratio,
-        rows,
-        rarity: rarityModel(offers),
-        grades: gradeModel(offers, (at) => toToday(story, story.pvp?.length ? "pvp" : "pve", at)),
-        parts: { pve: partsOf(story, "pve"), pvp: partsOf(story, "pvp") },
-        general: isGeneral(),
-        story,
-        item: ((x) => x?.orion ? orionItemBoost(x, "res") : null)(store.get(ITEMS_KEY, null))
-      };
-    };
-    const extraOf = (mults, name, mode, cost, waves, r) => r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;
-    const sure = (mults, units3, name, mode) => !!typeM(name) && !!mults[multKey(name, mode)] && !!units3[mode.trim().toLowerCase()]?.length;
-    const prizeName = (p) => p.kind === "ship" ? shipName(p.id, store.get(SHIPS_INFO_KEY, {}), t) : p.kind === "other" ? p.name : p.kind === "lithium" ? t("orion.lithiumBack") : t(p.kind === "metal" || p.kind === "crystal" || p.kind === "deuterium" ? `msg.res.${p.kind}` : `orion.kind.${p.kind}`);
-    const prizePic = (p, big) => {
-      const x = el(doc, "span", `pic k-${p.kind}${big ? " big" : ""}`);
-      const size = big ? 24 : 12;
-      if (p.kind === "ship") {
-        const img = shipIcon(doc, p.id, prizeName(p), "ship");
-        img.removeAttribute("title");
-        img.setAttribute("alt", "");
-        x.append(img);
-      } else if (p.kind === "lithium") x.append(lithiumIcon());
-      else if (p.kind === "other") x.append(icon(doc, "crate", size));
-      else if (p.kind === "metal" || p.kind === "crystal" || p.kind === "deuterium") x.append(svg3(resIconSvg(p.kind, size)));
-      else x.append(icon(doc, KIND_ICON[p.kind], size));
-      return x;
-    };
-    const cardsOf = hoverCards({ locale, doc, t, fmt, ratio, pct, int: (n) => groupInt(n, locale), hoursText, lithiumIcon, prizeName, prizeAmount, prizePic: (p) => prizePic(p, false), endsIn: (r) => endsIn(r) });
-    const PRIZE_ROOM = 132;
-    const prizeWidth = (text) => 18 + 3 + 5 + textWidth(text, 6);
-    const prizeBox = (list, ready, facts) => {
-      const amount = prizeAmount;
-      const x = el(doc, "span", `fut-or-x fut-or-prize${ready ? " ready" : ""}`);
-      const word = t(ready ? "orion.prizeReady" : "orion.prizeMaybe");
-      const main2 = prizePic(list[0], true);
-      const mark2 = el(doc, "span", "mark");
-      mark2.append(icon(doc, ready ? "check" : "clock", 11));
-      main2.append(mark2);
-      const txt = el(doc, "span", "txt");
-      const top = el(doc, "span", "top");
-      if (amount(list[0])) top.append(el(doc, "b", amount(list[0]).length > 8 ? "long" : "", amount(list[0])));
-      top.append(el(doc, "small", "", word));
-      txt.append(top);
-      const others = list.slice(1);
-      if (others.length) {
-        const more = el(doc, "span", "more");
-        let room = PRIZE_ROOM;
-        let shown3 = 0;
-        for (const p of others) {
-          const need = prizeWidth(amount(p));
-          if (need > room - (shown3 + 1 < others.length ? 24 : 0)) break;
-          room -= need;
-          shown3++;
-          more.append(prizePic(p, false), el(doc, "b", "", amount(p)));
-        }
-        if (shown3 < others.length) more.append(el(doc, "span", "n", `+${others.length - shown3}`));
-        txt.append(more);
-      }
-      x.append(main2, txt);
-      x.title = [`${t(ready ? "orion.prizeReadyHint" : "orion.prizeMaybeHint")}:`, ...list.map((p) => `${prizeName(p)}${amount(p) ? ` ${amount(p)}` : ""}`)].join("\n");
-      explain(x, () => cardsOf.offer(facts));
-      x.setAttribute("role", "img");
-      x.setAttribute("aria-label", x.title.replace(/\n/g, ", ").replace(":,", ":"));
-      return x;
-    };
-    const strangers = (box, selector, shipOf) => Array.from(box.querySelectorAll(selector)).some((x) => x.querySelector("technology-icon") && !shipOf(`${x.querySelector(".rewardName")?.textContent ?? ""} ${x.querySelector(".rewardAmount")?.textContent ?? ""}`.replace(/\s+/g, " ").trim()));
-    const realOf = (card, m, shipOf, claimed, mults, units3) => {
-      const ready = m.cost && !strangers(card, ".rewardsCell .rewardLine", shipOf) ? fromWaves(m.rewards, m.cost, m.cost, shipOf) : null;
-      if (m.cost && !ready) return null;
-      const past = m.totalCost ? claimed[m.id] : void 0;
-      return realValue(
-        [...ready ? [{ msu: ready.now, cost: m.cost, res: msu(m.rewards) }] : [], ...past ? [past] : []],
-        m.totalCost || m.cost,
-        m.total,
-        (cost, res) => restValue(m.possible, extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible)?.budget ?? null, shipRate(units3, m.mode), m.totalCost, cost, res)
-      );
-    };
-    const dressDialog = () => {
-      const rows = Array.from(doc.querySelectorAll(`${COLLECT_DIALOG} .collectWaveRow:not([data-fut-or])`));
-      if (!rows.length) return;
-      const shipOf = matcher(store, locale, t);
-      const dialog = rows[0].closest(COLLECT_DIALOG);
-      dialog.querySelectorAll(".fut-or-cw").forEach((n) => n.remove());
-      const read = Array.from(dialog.querySelectorAll(".collectWaveRow")).map((row3) => {
-        row3.setAttribute("data-fut-or", "");
-        const { cost, rewards, payable } = readCollectRow(row3);
-        const blind = strangers(row3, ".cwRewards .rewardLine", shipOf);
-        const value = blind || !cost ? 0 : fromWaves(rewards, cost, cost, shipOf)?.now ?? 0;
-        return { row: row3, cost, lithium: rewards.lithium, value, payable, blind };
-      });
-      const cell = (cost, lithium2, value, blind) => {
-        const p = profit(cost, { ...noRewards(), metal: value, lithium: lithium2 }, 0);
-        const x = el(doc, "span", "fut-or-x fut-or-cw");
-        x.append(el(doc, "b", "", blind ? "×?" : p.free ? t("orion.freeWord") : `×${ratio(p.index)}`));
-        if (!blind) x.append(el(doc, "small", "", t("orion.nowMsu", { v: fmt(value) })));
-        x.title = blind ? t("orion.cwBlind") : t("orion.cwHint");
-        return { x, index: p.index, free: p.free };
-      };
-      const known = read.filter((r) => r.cost && (r.value || r.blind));
-      const cells = known.map((r) => ({ r, ...cell(r.cost, r.lithium, r.value, r.blind) }));
-      const best = Math.max(...cells.filter((c) => !c.r.blind).map((c) => c.index));
-      const shown3 = cells.filter((c) => !c.r.blind).map((c) => ({ row: c.r.row, n: Number(/\d+/.exec(c.r.row.querySelector(".cwWave")?.textContent ?? "")?.[0]) || read.indexOf(c.r) + 1, x: c.index, free: c.free }));
-      for (const c of cells) {
-        if (!c.r.blind && c.index < best * 0.95) {
-          c.x.classList.add("low");
-          c.x.title = `${t("orion.cwLow")}
-${c.x.title}`;
-        }
-        if (!c.r.blind) explain(c.x, () => cardsOf.waves(shown3, shown3.findIndex((w) => w.row === c.r.row), { msu: c.r.value, cost: c.r.cost - c.r.lithium, x: c.index, free: c.free }));
-        c.r.row.classList.add("fut-or-cwrow");
-        c.r.row.append(c.x);
-      }
-      const taken = known.filter((r) => r.payable);
-      const add = (k) => taken.reduce((s, r) => s + r[k], 0);
-      if (taken.length) {
-        const blind = taken.some((r) => r.blind);
-        const all2 = cell(add("cost"), add("lithium"), add("value"), blind);
-        if (!blind) explain(all2.x, () => cardsOf.waves(shown3, -1, { msu: add("value"), cost: add("cost") - add("lithium"), x: all2.index, free: all2.free }));
-        dialog.querySelector(".collectSummary")?.append(all2.x);
-      }
-    };
-    const endsIn = (r) => r.endAt <= Date.now() ? t("orion.over") : t("orion.endsIn", { h: hoursText((r.endAt - Date.now()) / 36e5) });
-    const recordText = (r) => `${r.name} [${r.coords}] ${fmt(r.cost)}${r.partial ? ` (${t("orion.soFar")})` : ""}${r.lithium ? ` −${fmt(r.lithium)} ${t("orion.back")}` : ""}, ${endsIn(r)}`;
-    const fingerprint = (card, rewards) => `${card.querySelector(".collectRewards .btnSub")?.textContent ?? ""}|${card.querySelector(".scannerResultRow:not(.header)")?.textContent ?? ""}|${card.querySelector(".nodeWave")?.textContent ?? ""}|${Array.from(card.querySelectorAll(rewards)).map((l) => l.textContent).join("|")}`.replace(/\s+/g, " ");
-    const KINDS2 = [
-      { card: SCAN_CARD, rewards: ".scannerResultRewardsList .rewardLine", after: ".scannerResultTable", scanner: true },
-      { card: MISSION_CARD, rewards: ".rewardsCell .rewardLine", after: ".missionActionBar", scanner: false }
-    ];
-    let rendered = [];
-    let board = [];
-    const renderKind = (kind, l, records2) => {
-      const perHour = l?.perHour ?? 0;
-      followGame();
-      let mults = store.get(MULT_KEY, {});
-      let units3 = store.get(UNITS_KEY, {});
-      const learned = kind.scanner ? learnYields(mults, units3, Array.from(doc.querySelectorAll(kind.card), (c) => readScanCard(c)), Date.now()) : null;
-      if (learned) {
-        ({ mults, units: units3 } = learned);
-        store.set(MULT_KEY, mults);
-        store.set(UNITS_KEY, units3);
-      }
-      const story = unitStory(units3, loadArch(), Date.now());
-      const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
-      const claimed = kind.scanner ? {} : claimedValues(loadArch(), Date.now());
-      const best = maxRatio(trustedMults(mults, rates));
-      const bestReal = best ? rates[multKey(best.name, best.mode)] : void 0;
-      let offers = store.get(OFFERS_KEY, {});
-      let fresh = false;
-      let rarity = null;
-      let grades = null;
-      const shipOf = kind.scanner ? null : matcher(store, locale, t);
-      const scored = [];
-      const boardRows = [];
-      for (const card of Array.from(doc.querySelectorAll(kind.card))) {
-        card.setAttribute("data-fut-or", fingerprint(card, kind.rewards));
-        card.querySelectorAll(".fut-or-x").forEach((n) => n.remove());
-        const s = kind.scanner ? readScanCard(card, words) : null;
-        const m = kind.scanner ? null : readMissionCard(card, words);
-        card.classList.add("fut-or-card");
-        const data = s ?? m;
-        const whole = m && m.totalCost ? { cost: m.totalCost, rewards: m.possible } : { cost: data.cost, rewards: data.rewards };
-        const waves = s ? s.waves : m?.total ?? 0;
-        const typeKey = multKey(data.name, data.mode);
-        const real = whole.rewards.other.length && !sure(mults, units3, data.name, data.mode) && rates[typeKey] && rates[typeKey].n >= TRUST_CLAIMS ? rates[typeKey] : void 0;
-        const est = real ? null : extraOf(mults, s?.name ?? m?.name ?? "", s?.mode ?? m?.mode ?? "", whole.cost, waves, whole.rewards);
-        const rate = shipRate(units3, data.mode);
-        const extraMsu = est ? est.extra * rate : 0;
-        const ready = m && shipOf ? fromWaves(m.rewards, m.cost, whole.cost, shipOf) : null;
-        const guess = !real && ready && whole.rewards.other.length && !est ? ready : null;
-        const known = m && shipOf ? realOf(card, m, shipOf, claimed, mults, units3) : null;
-        const seen3 = known ? { now: known.msu, whole: known.whole } : guess;
-        const paid = known ? void 0 : real ?? (!est && !seen3 && whole.rewards.other.length ? rates[typeKey] : void 0);
-        const blind = !!whole.cost && !est && !seen3 && !paid && !!whole.rewards.other.length && !msu(whole.rewards);
-        const p = seen3 || paid ? profit(whole.cost, { ...noRewards(), metal: seen3 ? seen3.whole : paid.k * whole.cost * waveBonus(waves), lithium: whole.rewards.lithium }, perHour) : profit(whole.cost, { ...whole.rewards, metal: whole.rewards.metal + extraMsu }, perHour);
-        const combat = isCombat(s ? s.type : m?.kind ?? "", win2);
-        if (s && s.coords && s.name) {
-          const noted = noteOffers(offers, [{ key: `${s.coords}|${s.name}|${s.level}|${s.cost}`, name: s.name, ...p.index >= 0 && !blind ? { x: p.index } : {} }], Date.now());
-          if (noted) {
-            offers = noted;
-            fresh = true;
-            rarity = null;
-            grades = null;
-          }
-        }
-        rarity ?? (rarity = rarityModel(offers));
-        grades ?? (grades = gradeModel(offers, (at) => toToday(story, story.pvp?.length ? "pvp" : "pve", at)));
-        const by = sortBy();
-        const rar = rarity.of(data.name);
-        const metric = rankMetric(by, p, whole.rewards, rar?.oneIn ?? null, s?.hours ?? 0);
-        const part = (tag2, cls, text) => el(doc, tag2, `fut-or-x ${cls}`, text);
-        const g = whole.cost && !blind ? p.free ? { grade: "S+", better: 0 } : grades.of(p.index) : null;
-        const share = best && whole.cost && !p.free && !blind && p.index <= best.x ? p.index / best.x : null;
-        const tier = p.free ? "free" : g ? gradeTier(g.grade) : share !== null ? shareTier(share) : "none";
-        const tag = part("span", `fut-or-tag fut-or-t-${tier}`);
-        const val = el(doc, "span", "fut-or-val");
-        const tip = [];
-        const about = m ? !known?.all : !!whole.rewards.other.length;
-        if (!whole.cost) {
-          const waiting = !!m && !msu(whole.rewards);
-          val.append(el(doc, "b", "", waiting ? "—" : `≈${fmt(p.msu)}`), el(doc, "small", "", waiting ? t("orion.waitingShort") : t("orion.msuNoCost")));
-        } else if (p.free) {
-          val.append(el(doc, "b", "", t("orion.freeWord")), el(doc, "small", "", t("orion.freeHint")));
-        } else if (blind) {
-          val.append(el(doc, "b", "", "×?"), el(doc, "small", "", t("orion.unitX")));
-          tip.push(t("orion.blindHint"));
-        } else {
-          if (about) val.append(el(doc, "i", "fut-or-about", "≈"));
-          val.append(el(doc, "b", "", `×${ratio(p.index)}`));
-          const words2 = el(doc, "small");
-          if (tier !== "none") words2.append(el(doc, "span", "fut-or-word", t(`orion.tier.${tier}`)));
-          if (m) words2.append(el(doc, "span", `fut-or-state${known?.all ? " real" : ""}`, !known ? t("orion.stateEst") : known.all ? t("orion.stateReal") : t("orion.statePart", { n: known.waves, of: known.total })));
-          else words2.append(el(doc, "span", "", t("orion.unitX")));
-          val.append(words2);
-        }
-        if (g && !p.free) {
-          const badge = el(doc, "span", `fut-or-g fut-or-g-${g.grade.replace("+", "p")}`, g.grade);
-          badge.title = t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) });
-          tag.append(badge);
-        }
-        tag.append(val);
-        if (whole.cost && !p.free && perHour > 0) {
-          const pay = el(doc, "span", "fut-or-pay");
-          pay.append(lithiumIcon(), hoursText(p.hours));
-          pay.title = t("orion.redeemHours", { h: hoursText(p.hours) });
-          tag.append(pay);
-        }
-        if (known && !p.free) tip.push(t(known.all ? "orion.realAll" : "orion.realPart", { n: known.waves, of: known.total, v: fmt(known.msu), cost: fmt(known.cost) }));
-        const extraNote = est && !known ? t("orion.extraHint", { budget: fmt(est.budget), extra: fmt(est.extra), rate: Math.round(rate * 100) }) : "";
-        const perMission = s && s.hours > 0 && p.msu ? t("orion.perMissionHour", { v: fmt(p.msu / s.hours) }) : "";
-        if (!blind) tip.push(`${paid ? `${t("orion.paidHint", { n: paid.n })}
-` : ""}${t("orion.rewards", { v: fmt(p.msu) })}${extraMsu && !known ? ` (${t("orion.withExtra", { v: fmt(extraMsu) })})` : ""}${whole.rewards.lithium ? ` · ${t("orion.paidBack", { paid: fmt(whole.cost), back: fmt(whole.rewards.lithium) })}` : ""}${m ? ` · ${t("orion.wholeMission")}` : ""}`);
-        if (perMission) tip.push(perMission);
-        if (best && share !== null) {
-          const mode = best.mode.length === 3 ? `, P${best.mode[1]}${best.mode[2].toUpperCase()}` : "";
-          const from = bestReal && bestReal.n >= TRUST_CLAIMS ? t("orion.maxFromPaid", { n: bestReal.n }) : t("orion.maxFromScan");
-          tip.push(t("orion.maxHint", { v: ratio(best.x), name: best.name, mode, waves: MAX_WAVES, p: pct(share), from }));
-          tag.style.setProperty("--share", String(share));
-        }
-        if (g && !p.free) tip.push(t("orion.gradeHint", { g: g.grade, p: pct(1 - g.better), n: groupInt(grades.n, locale) }));
-        tag.title = tip.join("\n");
-        const extraShown = extraMsu && !known ? extraMsu : 0;
-        const worthFacts = blind || !whole.cost ? null : {
-          tier,
-          x: p.index,
-          free: p.free,
-          msu: p.msu,
-          about,
-          extra: extraShown,
-          cost: whole.cost,
-          back: whole.rewards.lithium,
-          source: m ? t(!known ? "orion.stateEst" : known.all ? "orion.stateReal" : "orion.statePart", { n: known?.waves ?? 0, of: known?.total ?? 0 }) : paid ? t("orion.hc.fromPaid", { n: paid.n }) : t(about ? "orion.stateEst" : "orion.hc.fromCard"),
-          hours: perHour > 0 ? p.hours : null,
-          perHour: s && s.hours > 0 && p.msu ? p.msu / s.hours : null,
-          grade: g && !p.free ? { ...g, n: grades.n } : null,
-          max: best && share !== null ? { x: best.x, name: best.name, waves: MAX_WAVES, share, from: bestReal && bestReal.n >= TRUST_CLAIMS ? t("orion.maxFromPaid", { n: bestReal.n }) : t("orion.maxFromScan") } : null
-        };
-        const m1 = typeM(data.name);
-        const parts = worthFacts && m1 ? partsOf(units3, data.mode) : null;
-        if (worthFacts && m1 && parts) worthFacts.how = { m: m1, mode: data.mode, general: isGeneral(), ...parts, waves };
-        if (worthFacts) explain(tag, () => cardsOf.value(worthFacts));
-        const plan2 = s && l ? launchPlan({ cost: s.cost, lithium: s.rewards.lithium, msu: p.msu }, s.hours, s.waves, l, records2, s.coords, Date.now()) : null;
-        const offerFacts = {
-          name: data.name,
-          sub: data.coords ? `[${data.coords}]` : "",
-          prizes: prizesOf(whole.rewards, shipOf ?? (() => null), Math.max(0, p.msu - msu(whole.rewards))),
-          msu: blind ? 0 : p.msu,
-          about,
-          cost: whole.cost,
-          back: whole.rewards.lithium,
-          hours: perHour > 0 && !p.free ? p.hours : null,
-          plan: plan2,
-          known: m && known && !known.all ? known : null
-        };
-        tag.setAttribute("role", "img");
-        tag.setAttribute("aria-label", [g && !p.free ? g.grade : "", val.textContent, tag.querySelector(".fut-or-pay")?.textContent, ...tip].filter(Boolean).join(". "));
-        const title = card.querySelector(kind.scanner ? ".scannerResultTitle" : ".missionDetailsTitle, .missionCompletedHeader") ?? card;
-        const tagbox = part("span", "fut-or-tagbox");
-        if (m && m.total > 1 && m.incoming > 0) {
-          const bar = el(doc, "span", "fut-or-waves");
-          for (let i = 1; i <= Math.min(m.total, 12); i++) bar.append(el(doc, "i", i < m.incoming ? "done" : i === m.incoming ? "now" : ""));
-          const label = t("orion.waveOf", { n: m.incoming, of: m.total });
-          bar.setAttribute("role", "img");
-          bar.setAttribute("aria-label", label);
-          bar.title = label;
-          tagbox.classList.add("fut-or-waved");
-          tagbox.append(bar);
-        }
-        const rank = by === "rarity" ? " fut-or-rank" : "";
-        if (rar) {
-          const x = part("span", `fut-or-rar fut-or-pips fut-or-rar-${rar.tier}${rank}`);
-          const on2 = pipsOf(rar.tier);
-          const gems = el(doc, "span", "fut-or-gems");
-          for (let i = 1; i <= RARITY_TIERS.length; i++) gems.append(el(doc, "i", i <= on2 ? "on" : ""));
-          x.append(gems, el(doc, "small", "", t(`orion.rarity.${rar.tier}`)));
-          const label = t("orion.rarity", { tier: t(`orion.rarity.${rar.tier}`), n: on2, of: RARITY_TIERS.length });
-          x.setAttribute("role", "img");
-          x.setAttribute("aria-label", label);
-          x.title = [
-            label,
-            t("orion.rarityHint", { n: groupInt(rar.oneIn, locale) }),
-            // Learned from this player's scanner; until enough offers, the source's shares fill in (and are credited).
-            rarity.seeded ? t("orion.rarityLearning", { n: groupInt(rarity.own, locale), of: groupInt(LEARN_OFFERS, locale) }) : t("orion.rarityLearned", { n: groupInt(rarity.own, locale) }),
-            on2 >= 3 && rar.count < 3 ? t("orion.rarityFew") : "",
-            rarity.seeded ? `${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : ""
-          ].filter(Boolean).join("\n");
-          const r = rar;
-          const model = rarity;
-          explain(x, () => cardsOf.rarity({ tier: r.tier, oneIn: r.oneIn, own: model.own, of: model.seeded ? LEARN_OFFERS : null, few: on2 >= 3 && r.count < 3, credit: model.seeded ? `${t("orion.rarityCredit")} ${RARITY_SOURCE.name} (${RARITY_SOURCE.url})` : "" }));
-          tagbox.append(x);
-        } else if (rank) tagbox.append(Object.assign(el(doc, "span", "fut-or-rar fut-or-rank none", t("orion.rarityUnknown")), { title: t("orion.rarityUnknownHint") }));
-        title.classList.add("fut-or-titled");
-        tagbox.append(tag);
-        title.append(tagbox);
-        const brief = card.querySelector(".scannerResultBriefingText, .briefingCell .briefingText");
-        if (brief) {
-          brief.classList.add("fut-or-clamp");
-          brief.title = (brief.textContent ?? "").trim();
-        }
-        const worth = part("span", "fut-or-worth");
-        const pills = part("span", "fut-or-pills");
-        const pill = (key2, vars, cls = "", hint = "") => {
-          const x = rich(key2, vars);
-          x.className = `fut-or-pill${cls ? ` ${cls}` : ""}`;
-          if (hint) x.title = hint;
-          pills.append(x);
-          return x;
-        };
-        if (whole.cost && (p.msu || blind)) {
-          const projected = !!m && about;
-          const total2 = rich("orion.msuShort", { v: blind ? "?" : fmt(p.msu) });
-          total2.className = "fut-or-total";
-          if (known?.all) total2.firstChild.remove();
-          else total2.querySelector("b").prepend(total2.firstChild);
-          total2.title = blind ? t("orion.blindHint") : [m ? "" : t("orion.msuWhole", { v: fmt(p.msu) }), projected && seen3 ? t("orion.fromWavesHint", { now: fmt(seen3.now), cost: fmt(known?.cost ?? m.cost) }) : "", est && !known ? `${t("orion.extraShort", { v: fmt(extraMsu) })}. ${extraNote}` : ""].filter(Boolean).join("\n");
-          if (perMission && !blind) {
-            const hour = rich("orion.perHourShort", { v: fmt(p.msu / s.hours) });
-            hour.className = `fut-or-hour${by === "hour" ? " fut-or-rank" : ""}`;
-            hour.title = perMission;
-            total2.append(hour);
-          }
-          if (m) total2.append(el(doc, "span", "fut-or-of", ` ${t(projected ? "orion.ofMissionEst" : "orion.ofMission")}`));
-          explain(worth, () => cardsOf.offer(offerFacts));
-          worth.append(total2);
-        } else if (est && !known) pill("orion.extraShort", { v: fmt(extraMsu) }, "", extraNote);
-        if (by !== "lithium" && by !== "rarity" && by !== "hour" && !p.free) {
-          const kindName = t(`orion.kind.${by}`);
-          const big = metric !== null && metric >= 1;
-          pill(metric === null ? "orion.rankNone" : big ? "orion.rankPer" : "orion.rankPerM", { v: metric === null ? "" : big ? `×${ratio(metric)}` : fmt(metric * 1e6), kind: kindName }, `fut-or-rank${metric === null ? " none" : ""}`);
-        }
-        if (plan2 && s) {
-          const all2 = plan2.covered >= plan2.waves;
-          const go = el(doc, "span", `fut-or-go${all2 ? "" : " short"}`);
-          go.append(el(doc, "i", "fut-or-dot"));
-          go.firstElementChild.append(icon(doc, all2 ? "check" : "warn", 11));
-          go.append(el(doc, "strong", "", all2 ? t("orion.goYes") : t("orion.wavesK", { n: `${plan2.covered}/${plan2.waves}` })));
-          const held2 = plan2.reserved > 0 ? t("orion.held", { v: fmt(plan2.reserved), n: plan2.due.length }) : "";
-          go.title = [
-            // plan.free is the lithium there to pay it: what is left is that less the redemption (#419).
-            all2 ? t("orion.planAll", { free: fmt(plan2.free - s.cost), held: held2 }) : `${t("orion.planSome", { held: held2, covered: plan2.covered, waves: plan2.waves })}. ${plan2.wait === null ? t(perHour > 0 ? "orion.planNever" : "orion.planNoProd", { waves: plan2.waves }) : t("orion.planWait", { waves: plan2.waves, h: hoursText(plan2.wait) })}`,
-            `${t("orion.planTitle", { h: hoursText(s.hours) })}${plan2.due.length ? `
-  ${plan2.due.map(recordText).join("\n  ")}` : ` ${t("orion.planNone")}`}`,
-            s.rewards.lithium ? t("orion.planOwnBack", { v: fmt(s.rewards.lithium) }) : ""
-          ].filter(Boolean).join("\n");
-          explain(go, () => cardsOf.launch(plan2, s.cost, s.hours, s.rewards.lithium, perHour <= 0));
-          worth.append(go);
-        }
-        if (m) {
-          const nowCell = card.querySelector(".rewardsCell");
-          if (nowCell && (m.cost || msu(m.rewards) || m.rewards.lithium)) {
-            const now = part("span", "fut-or-pills fut-or-now");
-            const x = el(doc, "span", "fut-or-pill");
-            if (ready) x.append(el(doc, "b", "", t("orion.nowMsu", { v: fmt(ready.now) })));
-            if (m.cost) x.append(el(doc, "span", "", `${ready ? " " : ""}${t("orion.nowCost", { v: fmt(m.cost) })}`));
-            const loose = m.rewards.rest ?? (REWARD_KINDS.some((k) => m.rewards[k]?.max) ? [] : m.rewards.other.filter((o2) => !shipOf?.(o2)));
-            if (loose.length) x.title = `${t("orion.notCountedHint")}: ${loose.join(", ")}`;
-            if (x.childNodes.length) {
-              now.append(x);
-              nowCell.append(now);
-            }
-          }
-          const side = card.querySelector(".missionActionBar .actionLeft");
-          if (side && shipOf && !side.childElementCount) {
-            const waiting = prizesOf(m.rewards, shipOf);
-            const prizes = waiting.length ? waiting : prizesOf(m.possible, shipOf, Math.max(0, p.msu - msu(m.possible)));
-            const now = waiting.length ? fromWaves(m.rewards, m.cost, m.cost, shipOf)?.now ?? msu(m.rewards) : 0;
-            if (prizes.length) side.append(prizeBox(prizes, !!waiting.length, waiting.length ? { name: t("orion.prizeReadyHint"), sub: data.name, prizes, msu: strangers(card, ".rewardsCell .rewardLine", shipOf) ? 0 : now, about: false, cost: m.cost, back: m.rewards.lithium, hours: null } : { ...offerFacts, name: t("orion.prizeMaybeHint"), sub: data.name }));
-          }
-          if (!combat) {
-            const waves2 = readMissionWaves(card).map((w, i) => ({ n: m.incoming + i, cap: w ? fleetCapacity(w.ships) : 0 })).filter((w) => w.cap > 0);
-            if (waves2.length) {
-              const top = waves2.reduce((a, b) => b.cap > a.cap ? b : a);
-              const ships = store.get(SHIPS_INFO_KEY, {});
-              const per = (id) => ships[String(id)]?.capacity || BASE_CARGO[id];
-              const x = pill("orion.cargoShort", { cap: fmt(top.cap), wave: String(top.n), lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }, "fut-or-cargo");
-              x.prepend(icon(doc, "deliver", 13));
-              x.title = `${t("orion.cargoNeed", { cap: fmt(top.cap), wave: top.n, lc: shipsFor(top.cap, per(203)).toLocaleString(locale), sc: shipsFor(top.cap, per(202)).toLocaleString(locale) }).replace(/<\/?b>/g, "")}
-${t("orion.cargoHint")}
-${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")}`;
-              explain(x, () => cardsOf.cargo(waves2, [203, 202].map((id) => ({ name: shipName(id, ships, t), n: shipsFor(top.cap, per(id)).toLocaleString(locale) }))));
-            }
-          }
-        }
-        if (pills.childNodes.length) (card.querySelector(".scannerResultRewardsList, .possibleRewardsList") ?? card.querySelector(kind.after) ?? card).append(pills);
-        if (worth.childNodes.length) {
-          const button4 = card.querySelector(".scannerResultButtonContainer");
-          const text = card.querySelector(".scannerResultBriefing, .briefingCell");
-          if (button4) button4.before(worth);
-          else (text ?? card.querySelector(kind.after) ?? card.lastElementChild ?? card).after(worth);
-        }
-        boardRows.push({ card, name: data.name, coords: data.coords, stars: data.stars, mode: data.mode, waves, tier, value: val.cloneNode(true), x: !p.free && !blind && whole.cost ? p.index : null, metric, free: p.free, hours: whole.cost && !p.free && perHour > 0 ? p.hours : null, offer: offerFacts, worth: worthFacts, go: plan2 ? plan2.covered >= plan2.waves : null, rarity: rar?.tier ?? null });
-        scored.push({ card, index: p.index, metric });
-      }
-      if (fresh) store.set(OFFERS_KEY, offers);
-      scored.sort(byRank);
-      for (const { card } of scored) card.parentElement?.append(card);
-      const shown3 = scored.filter((x) => isShown(x.card));
-      if (kind.scanner) board = scored.filter((x) => isShown(x.card)).map((x) => boardRows.find((r) => r.card === x.card)).filter(Boolean);
-      return shown3.map((x) => x.card);
-    };
-    const sortControl = (scanner) => {
-      const label = el(doc, "label", "fut-or-sort");
-      label.append(el(doc, "span", "", t("orion.sortLabel")));
-      const select = el(doc, "select");
-      const current3 = sortBy();
-      for (const by of SORTS) {
-        if (by === "hour" && !scanner) continue;
-        const opt = el(doc, "option", "", t(`orion.sort.${by}`));
-        opt.value = by;
-        opt.selected = by === current3;
-        select.append(opt);
-      }
-      select.title = t("orion.sortHint");
-      select.addEventListener("change", () => {
-        store.set(SORT_KEY, sortOf(select.value));
-        redraw();
-        doc.querySelector(".fut-or-sort select")?.focus();
-      });
-      select.addEventListener("blur", () => {
-        if (!deferred) return;
-        deferred = false;
-        redraw();
-      });
-      label.append(select);
-      return label;
-    };
-    const missionsBox = (perHour) => {
-      const cards = /* @__PURE__ */ new Map();
-      const all2 = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => {
-        const m = readMissionCard(c, words);
-        cards.set(m, c);
-        return m;
-      }).filter((m) => m.totalCost || msu(m.possible) || m.possible.other.length);
-      const ignored = loadIgnored();
-      const read = all2.filter((m) => !ignored[m.coords]);
-      const off = all2.length - read.length;
-      if (!read.length) return null;
-      const units3 = store.get(UNITS_KEY, {});
-      const story = unitStory(units3, loadArch(), Date.now());
-      const rates = paidRates(loadArch(), Date.now(), (mode, at) => toToday(story, mode, at));
-      const mults = store.get(MULT_KEY, {});
-      const shipOf = matcher(store, locale, t);
-      const claimed = claimedValues(loadArch(), Date.now());
-      const sum = missionsTotal(read.map((m) => {
-        const known = m.totalCost ? realOf(cards.get(m), m, shipOf, claimed, mults, units3) : null;
-        if (known) return { rewards: m.possible, cost: m.totalCost, extra: known.whole - msu(m.possible) };
-        const real = rates[multKey(m.name, m.mode)];
-        if (m.possible.other.length && !sure(mults, units3, m.name, m.mode) && real && real.n >= TRUST_CLAIMS) {
-          const whole2 = real.k * m.totalCost * waveBonus(m.total);
-          return { rewards: m.possible, cost: m.totalCost, extra: Math.max(0, whole2 - msu(m.possible)) };
-        }
-        const est = extraOf(mults, m.name, m.mode, m.totalCost, m.total, m.possible);
-        const seen3 = est ? null : fromWaves(m.rewards, m.cost, m.totalCost, shipOf);
-        const paid = est || seen3 ? void 0 : rates[multKey(m.name, m.mode)];
-        const whole = seen3 ? seen3.whole : paid ? paid.k * m.totalCost * waveBonus(m.total) : -1;
-        return { rewards: m.possible, cost: m.totalCost, extra: m.possible.other.length ? est ? est.extra * shipRate(units3, m.mode) : whole >= 0 ? Math.max(0, whole - msu(m.possible)) : null : 0 };
-      }));
-      const box = el(doc, "div", "fut-or fut-or-sum");
-      const top = el(doc, "div", "fut-or-top");
-      top.append(el(doc, "span", "fut-or-cap", t("orion.sumTitle", { n: sum.count })));
-      const val = el(doc, "div", "fut-or-val");
-      val.append(el(doc, "b", "", `≈${fmt(sum.msu + sum.extraMsu)}`), el(doc, "small", "", t("orion.sumMsu")));
-      val.title = [
-        t("orion.sumHint"),
-        sum.extraMsu ? t("orion.sumExtra", { v: fmt(sum.extraMsu) }) : "",
-        sum.artifacts.max || sum.experience.max ? t("orion.sumApart") : ""
-      ].filter(Boolean).join("\n");
-      const totals2 = { ...noRewards(), metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] };
-      const net = profit(sum.cost, { ...noRewards(), lithium: sum.lithium }, perHour);
-      const sumCard = () => cardsOf.offer({ name: t("orion.sumTitle", { n: sum.count }), sub: sum.unvalued ? t("orion.sumUnvalued", { n: sum.unvalued }) : "", prizes: prizesOf(totals2, shipOf, sum.extraMsu), msu: sum.msu + sum.extraMsu, about: true, cost: sum.cost, back: sum.lithium, hours: perHour > 0 && !net.free ? net.hours : null });
-      explain(val, sumCard);
-      top.append(val);
-      if (sum.unvalued) {
-        const x = el(doc, "span", "fut-or-risk", t("orion.sumUnvalued", { n: sum.unvalued }));
-        x.title = t("orion.sumUnvaluedHint");
-        top.append(x);
-      }
-      if (off) {
-        const x = el(doc, "span", "fut-or-off", t(off === 1 ? "orion.sumOffOne" : "orion.sumOff", { n: off }));
-        x.title = t("orion.sumOffHint");
-        top.append(x);
-      }
-      box.append(top);
-      const chips = el(doc, "div", "fut-or-chips");
-      explain(chips, sumCard);
-      chips.append(...rewardChips({ metal: sum.metal, crystal: sum.crystal, deuterium: sum.deuterium, lithium: sum.lithium, other: [], ships: sum.ships, artifacts: sum.artifacts, experience: sum.experience, rest: [] }));
-      if (sum.cost) {
-        const cost = chip2("fut-or-li neg", lithiumIcon(), `−${fmt(sum.cost)}`, t("orion.redeemCost"));
-        const p = profit(sum.cost, { ...noRewards(), lithium: sum.lithium }, perHour);
-        if (!p.free && perHour > 0) {
-          cost.append(el(doc, "small", "", t("orion.prodHours", { h: hoursText(p.hours) })));
-          cost.title = `${t("orion.redeemCost")}
-${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
-        }
-        chips.append(cost);
-      }
-      if (chips.childNodes.length) box.append(chips);
-      return box;
-    };
-    let lastScanCost = null;
-    const renderBox = (l, records2) => {
-      doc.querySelectorAll(".fut-or-box, .fut-or-warn, .fut-or-sum").forEach((n) => n.remove());
-      const scanner = doc.querySelector("#scannerResultHolder") ?? doc.querySelector(SCAN_CARD)?.parentElement ?? null;
-      const missions = doc.querySelector(".orionTabContentWrapper.anomalyMissions");
-      const holder = scanner ?? missions;
-      if (!holder || !l) return;
-      const sorted = [...records2].sort((a, b) => a.endAt - b.endAt);
-      const scans = scanner ? scansPossible(l, sorted, scanCost(doc), Date.now()) : null;
-      const folded = store.get(FOLD_KEY, false);
-      const box = el(doc, "div", `fut-or-box${folded ? " folded" : ""}`);
-      doc.documentElement.toggleAttribute("data-fut-or-hidden", folded);
-      const toPay = sorted.reduce((s, r) => s + (r.cost || 0) - (r.lithium || 0), 0);
-      const free = scans?.free ?? freeLithium(l, sorted, Date.now());
-      const head2 = el(doc, "div", "fut-or-head");
-      head2.append(lithiumIcon());
-      const freeK = el(doc, "span", `fut-or-free${free < 0 ? " neg" : ""}`);
-      freeK.append(el(doc, "b", "", fmt(free)), el(doc, "span", "", t("orion.kFree")));
-      freeK.title = `${t("orion.kFree")}: ${t("orion.kFreeSub")}`;
-      const tankCard = () => cardsOf.tank({ l, free, toPay, held: sorted.length ? t(`orion.kHeldSub${sorted.length === 1 ? "One" : ""}`, { n: sorted.length }) : "", scans });
-      explain(freeK, tankCard);
-      head2.append(freeK);
-      if (Number.isFinite(l.cap) && l.cap > 0) {
-        const bar = el(doc, "span", "fut-or-tank");
-        const seg = (cls, v) => {
-          if (v <= 0) return;
-          const i = el(doc, "i", cls);
-          i.style.width = `${Math.max(1.5, Math.min(100, v / l.cap * 100))}%`;
-          bar.append(i);
-        };
-        seg("held", Math.min(toPay, l.now));
-        seg(free < 0 ? "neg" : "free", free < 0 ? Math.min(-free, l.cap) : free);
-        bar.setAttribute("role", "img");
-        bar.setAttribute("aria-label", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`);
-        bar.title = [`${t("orion.kFree")}: ${fmt(free)}`, sorted.length ? `${t("orion.kHeld")}: ${fmt(toPay)}` : "", `${t("orion.kBar")}: ${fmt(l.now)} / ${fmt(l.cap)}`].filter(Boolean).join("\n");
-        explain(bar, tankCard);
-        head2.append(bar);
-      } else head2.append(el(doc, "span", "fut-or-grow"));
-      const tools = el(doc, "span", "fut-or-tools");
-      const boardOn = !!scanner && !folded && store.get(BOARD_KEY, false);
-      if (scanner && !folded) {
-        const b = el(doc, "button", "fut-or-tool fut-or-board-btn");
-        b.type = "button";
-        b.setAttribute("aria-pressed", String(boardOn));
-        b.title = t("orion.boardHint");
-        b.append(icon(doc, "chart", 14), t("orion.board"));
-        b.addEventListener("click", (e) => {
-          e.preventDefault();
-          store.set(BOARD_KEY, !boardOn);
-          redraw();
-          doc.querySelector(".fut-or-board-btn")?.focus();
-        });
-        tools.append(b);
-      }
-      if (!folded) {
-        const b = el(doc, "button", "fut-or-tool fut-or-insights-btn");
-        b.type = "button";
-        b.append(icon(doc, "star", 14), t("orion.in.title"));
-        b.addEventListener("click", (e) => {
-          e.preventDefault();
-          openInsights(insightFacts(), () => doc.querySelector(".fut-or-insights-btn")?.focus());
-        });
-        tools.append(b);
-      }
-      const fold2 = el(doc, "button", "fut-or-fold");
-      fold2.type = "button";
-      fold2.title = t(folded ? "orion.showData" : "orion.hideData");
-      fold2.setAttribute("aria-label", t("orion.dataToggle"));
-      fold2.setAttribute("aria-pressed", String(!folded));
-      fold2.append(icon(doc, folded ? "eyeOff" : "eye", 16));
-      fold2.addEventListener("click", (e) => {
-        e.preventDefault();
-        store.set(FOLD_KEY, !folded);
-        redraw();
-        doc.querySelector(".fut-or-fold")?.focus();
-      });
-      tools.append(sortControl(!!scanner), fold2);
-      head2.append(tools);
-      box.append(head2);
-      const panel2 = doc.querySelector("#scannerPanelGroup");
-      if (scans && scans.count === 0 && sorted.length && panel2) {
-        const warn = el(doc, "div", "fut-or-warn");
-        warn.append(rich(scans.free < 0 ? "orion.warnShort" : "orion.warnFree", { v: fmt(-scans.free), free: fmt(scans.free), cost: fmt(scans.cost) }));
-        panel2.after(warn);
-      }
-      lastScanCost = scanCost(doc);
-      if (folded) {
-        holder.before(box);
-        return;
-      }
-      const kline = el(doc, "div", "fut-or-kline");
-      const k = (cls, key2, vars, hint, ico) => {
-        const x = el(doc, "span", `fut-or-k${cls ? ` ${cls}` : ""}`);
-        if (ico) x.append(icon(doc, ico, 13));
-        t(key2, { ...vars, v: "\0" }).split("\0").forEach((part, i) => {
-          if (i) x.append(el(doc, "b", "", String(vars.v)));
-          if (part) x.append(part);
-        });
-        x.title = hint;
-        if (cls !== "learn") explain(x, tankCard);
-        kline.append(x);
-        return x;
-      };
-      if (l.perHour > 0) {
-        k("", "orion.prod", { v: fmt(l.perHour) }, t("orion.kProd"));
-        if (Number.isFinite(l.stopsIn)) k("", "orion.stopsInK", { v: hoursText(l.stopsIn) }, t("orion.stopsIn", { h: hoursText(l.stopsIn) }), "clock");
-        if (Number.isFinite(l.cap) && l.now < l.cap) k("", "orion.fullInK", { v: hoursText((l.cap - l.now) / l.perHour) }, t("orion.fullIn", { h: hoursText((l.cap - l.now) / l.perHour) }), "clock");
-      } else k("warn", Number.isFinite(l.cap) && l.now >= l.cap ? "orion.prodFull" : "orion.prodStopped", { v: "" }, "", "warn");
-      if (scans) k(scans.count ? "" : "warn", "orion.lnScans", { v: String(scans.count), cost: fmt(scans.cost) }, t("orion.kScans"));
-      const one = sorted.length === 1 ? "One" : "";
-      const heldK = sorted.length ? k("", `orion.lnHeld${one}`, { v: fmt(toPay), n: sorted.length }, `${t("orion.kHeld")}: ${t(`orion.kHeldSub${one}`, { n: sorted.length })}`) : null;
-      if (sorted.length && !(Number.isFinite(l.cap) && l.cap > 0)) k("", "orion.lnBar", { v: fmt(l.now), cap: Number.isFinite(l.cap) ? fmt(l.cap) : "" }, t("orion.kBar"));
-      const learnt = gradeModel(store.get(OFFERS_KEY, {})).n;
-      if (scanner && learnt < LEARN_GRADE) {
-        const x = k("learn", "orion.lnLearn", { v: `${learnt}/${LEARN_GRADE}` }, t("orion.gradeLearning", { n: learnt, of: LEARN_GRADE }));
-        const ring2 = el(doc, "span", "fut-or-ring");
-        ring2.style.setProperty("--p", String(learnt / LEARN_GRADE));
-        x.prepend(ring2);
-      }
-      if (scanner && heldK) {
-        heldK.prepend(el(doc, "i", "held"));
-        kline.append(heldK);
-      }
-      box.append(kline);
-      const all2 = scanner ? Object.values(loadLedger()).sort((a, b) => a.endAt - b.endAt) : [];
-      const ignored = loadIgnored();
-      if (all2.length) {
-        const rows = el(doc, "div", "fut-or-rows");
-        for (const r of all2) {
-          const off = !!ignored[r.coords];
-          const row3 = countSwitch(r.coords, r.name);
-          row3.classList.toggle("off", off);
-          const n = el(doc, "span", "n", r.name);
-          const sub = el(doc, "small", "", `[${r.coords}] · `);
-          sub.append(el(doc, "span", !off && r.endAt <= Date.now() ? "over" : "", off ? t("orion.excluded") : endsIn(r)));
-          n.append(sub);
-          const v = el(doc, "span", `v${r.partial ? " partial" : ""}`, fmt(r.cost));
-          v.append(lithiumIcon());
-          v.title = r.partial ? t("orion.partial") : `${t("orion.totalCost", { v: fmt(r.cost) })}${r.lithium ? ` · ${fmt(r.lithium)} ${t("orion.back")}` : ""}`;
-          row3.append(n, v);
-          rows.append(row3);
-        }
-        box.append(rows);
-      }
-      if (boardOn && board.length) box.append(boardBox(board));
-      holder.before(box);
-      if (!scanner && missions) {
-        const sum = missionsBox(l.perHour);
-        if (sum) box.after(sum);
-      }
-    };
-    const placeSimButtons = () => {
-      for (const game of Array.from(doc.querySelectorAll(`${WAVE_SIM}:not([data-fut-sim])`))) {
-        const api = game.parentElement?.querySelector(WAVE_API) ?? game.closest("tr, .row, div")?.querySelector(WAVE_API);
-        const wave = api ? readWaveFleet(api) : null;
-        game.setAttribute("data-fut-sim", "1");
-        if (!wave) continue;
-        const tool = o.sim.tool();
-        const b = el(doc, "button", "custom_btn fut-or-sim");
-        b.append(icon(doc, "play", 16));
-        b.type = "button";
-        b.title = t("orion.simOpen", { tool: SIM_TOOLS[tool].name });
-        b.setAttribute("aria-label", b.title);
-        b.addEventListener("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const url = prefillLink(o.sim.tool(), o.sim.lang, waveSimPrefill(o.sim.server, wave, o.sim.player()));
-          doc.defaultView?.open(url, "_blank", "noopener");
-        });
-        game.style.display = "none";
-        game.after(b);
-      }
-    };
-    const render = () => {
-      placeSimButtons();
-      dressDialog();
-      syncMissions();
-      commitDiscovered();
-      const l = lithium();
-      const records2 = live();
-      rendered = KINDS2.flatMap((k) => renderKind(k, l, records2));
-      renderBox(l, records2);
-    };
-    const outOfDate = () => {
-      if (doc.querySelector(`${WAVE_SIM}:not([data-fut-sim])`)) return true;
-      if (doc.querySelector("#orionMission:not([data-fut-or-synced]), .orionTabContentWrapper.anomalyMissions:not([data-fut-or-synced])")) return true;
-      if ((doc.querySelector("#scannerResultHolder") || doc.querySelector(".orionTabContentWrapper.anomalyMissions")) && !doc.querySelector(".fut-or-box") && lithiumNow(doc) !== null) return true;
-      if (doc.querySelector("#scannerResultHolder") && scanCost(doc) !== lastScanCost) return true;
-      if (Object.keys(store.get(PENDING_KEY, {})).length || discovered.size) return true;
-      const shown3 = [];
-      for (const k of KINDS2)
-        for (const card of Array.from(doc.querySelectorAll(k.card))) {
-          if (card.getAttribute("data-fut-or") !== fingerprint(card, k.rewards)) return true;
-          if (isShown(card)) shown3.push(card);
-        }
-      return shown3.length !== rendered.length || shown3.some((c) => !rendered.includes(c));
-    };
-    let scheduled = false;
-    let deferred = false;
-    const watch = () => observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "hidden"] });
-    const redraw = () => {
-      observer.disconnect();
-      try {
-        if (doc.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
-        render();
-      } finally {
-        watch();
-      }
-    };
-    const observer = new MutationObserver(() => {
-      if (scheduled) return;
-      scheduled = true;
-      (typeof requestAnimationFrame === "function" ? requestAnimationFrame : (cb) => setTimeout(cb, 16))(() => {
-        scheduled = false;
-        if (doc.querySelector(COLLECT_DIALOG)) dialogSeen = Date.now();
-        if (doc.querySelector(`${COLLECT_DIALOG} .collectWaveRow:not([data-fut-or])`)) {
-          observer.disconnect();
-          try {
-            dressDialog();
-          } finally {
-            watch();
-          }
-        }
-        if (!outOfDate()) return;
-        if (doc.activeElement?.closest?.(".fut-or-sort")) deferred = true;
-        else redraw();
-      });
-    });
-    redraw();
   }
 
   // src/assets/fonts/barlow-semi-condensed-400.woff2
@@ -30852,6 +31121,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       return gap ? gap.metal + gap.crystal * 1.5 + gap.deuterium * 3 : null;
     };
     let refreshInbox = null;
+    let refreshOrion = null;
     let refreshSpyTable = null;
     let refreshFleet = null;
     let menuCtx = { colonies: "" };
@@ -30860,6 +31130,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
       draw();
       drawDock?.();
       refreshInbox?.();
+      refreshOrion?.();
       refreshFleet?.();
     };
     const openFutureSettings = (section3) => {
@@ -30919,6 +31190,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         },
         notes: [menuCtx.colonies, snapshot ? t("toolbar.lastSync", { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }) : ""].filter(Boolean),
         onMailChange: () => refreshInbox?.(),
+        onOrionChange: () => refreshOrion?.(),
         sync: {
           state: () => loadSyncState(gm),
           start: (picked2) => startSync({ guard, kv: gm, open: openAccount }, picked2),
@@ -31140,6 +31412,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     });
     if (currentId) safely("tech", () => {
       const techOptions = {
+        quiet: () => isOrionPage(document) && store.get(ORION_LOOK_KEY, "always") === "never",
         doc: document,
         store,
         bodyId: currentId,
@@ -31275,25 +31548,46 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         recordError("orion.import", error);
       }
     }
-    if (isOrionPage(document)) safely("orion", () => watchOrion({
-      doc: document,
-      store,
-      t,
-      locale,
-      // The waves' simulator links: the player's side as for the inbox reports (research from the last sync).
-      sim: {
-        server: pageMeta("ogame-universe").split(".")[0] ?? "",
-        lang: pageMeta("ogame-ui-language") || pageMeta("ogame-language"),
-        tool: () => simTool(store.get(SIM_KEY, "osims")),
-        player: () => ({
-          coords: "0:0:0",
-          researches: snapshot?.researches ?? {},
-          classId: Number(pageMeta("ogame-player-characterclass-id")) || 0,
-          allianceClass: Number(pageMeta("ogame-allianceclass-id")) || 0,
-          lf: store.get(LF_BONUS_KEY, null) ?? void 0
-        })
+    safely("orion-log", () => {
+      const now = Date.now();
+      const read = [];
+      const cls = Number(pageMeta("ogame-player-characterclass-id"));
+      if (cls) read.push(["cls", now, cls]);
+      const active = store.get(ITEMS_KEY, null);
+      for (const [field, kind] of [["res", "res"], ["ships", "ships"]]) {
+        if (!active?.orion) continue;
+        for (const at of [active.at, ...active.orion.flatMap((i) => i.kind === kind && i.until && i.until <= now ? [i.until] : [])]) read.push([field, at, orionItemBoost(active, kind, at)]);
       }
-    }));
+      const lf = store.get(LF_BONUS_KEY, null);
+      if (lf?.classBooster) read.push(["boost", lf.at, lf.classBooster["2"] ?? 0]);
+      const lab = snapshot ? labBonus(snapshot.bodies, LAB_RES) : null;
+      if (snapshot && lab !== null) read.push(["lab", snapshot.fetchedAt, lab]);
+      const scan = Math.max(0, ...(snapshot?.bodies ?? []).map((b) => b.levels["45"] ?? 0));
+      if (snapshot && scan) read.push(["scan", snapshot.fetchedAt, scan]);
+      const log = noteAccount(store.get(LOG_KEY, {}), read);
+      if (log) store.set(LOG_KEY, log);
+    });
+    if (isOrionPage(document)) safely("orion", () => {
+      refreshOrion = watchOrion({
+        doc: document,
+        store,
+        t,
+        locale,
+        // The waves' simulator links: the player's side as for the inbox reports (research from the last sync).
+        sim: {
+          server: pageMeta("ogame-universe").split(".")[0] ?? "",
+          lang: pageMeta("ogame-ui-language") || pageMeta("ogame-language"),
+          tool: () => simTool(store.get(SIM_KEY, "osims")),
+          player: () => ({
+            coords: "0:0:0",
+            researches: snapshot?.researches ?? {},
+            classId: Number(pageMeta("ogame-player-characterclass-id")) || 0,
+            allianceClass: Number(pageMeta("ogame-allianceclass-id")) || 0,
+            lf: store.get(LF_BONUS_KEY, null) ?? void 0
+          })
+        }
+      });
+    });
     safely("fleet-sim", () => {
       const units3 = [...SHIPS, ...DEFENCES];
       watchFleetSim({
