@@ -24,6 +24,8 @@ export interface InsightFacts {
   rarity: RarityModel;
   grades: GradeModel;
   parts: Record<Mode, YieldParts | null>;
+  /** The resource amplifier in effect (0 none); null until the overview's buff bar was read. */
+  item: number | null;
   general: boolean;
   story: Units;
 }
@@ -179,20 +181,23 @@ export function openInsights(f: InsightFacts, back?: () => void): void {
 
   // ---------- the types ----------
   const table = h('div', 'card');
-  let amp: number | null = null;
+  let amp = f.item ?? 0;
   let by: 'value' | 'rarity' | 'paid' = 'value';
-  /** Today's k, or with the amplifier picked in place of the active one: bonuses add up. */
+  /** Today's k, with the amplifier picked in place of the active one: bonuses add up. */
   const kOf = (k: number, mode: Mode) => {
     const q = f.parts[mode];
-    return amp === null || !q ? k : (k * (1 + q.bonus - q.item + amp)) / (1 + q.bonus);
+    return f.item === null || !q ? k : (k * (1 + q.bonus - q.item + amp)) / (1 + q.bonus);
   };
   const draw = () => {
     table.replaceChildren();
-    if (p) {
+    // Not known which is active: a choice would add to it instead of taking its place.
+    if (p && f.item === null) table.append(h('p', 'hint', t('orion.in.unread')));
+    else if (p) {
       const what = h('div', 'what');
       what.append(h('span', '', t('orion.in.what')));
-      for (const a of [null, 0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4]) {
-        const b = h('button', '', a === null ? t('orion.in.today') : a ? pct(a) : t('orion.in.none'));
+      for (const a of [0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4]) {
+        const name = a ? pct(a) : t('orion.in.none');
+        const b = h('button', '', a && a === f.item ? t('orion.in.active', { v: name }) : name);
         b.type = 'button';
         b.setAttribute('aria-pressed', String(a === amp));
         b.addEventListener('click', () => {

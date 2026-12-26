@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.50.0
+// @version      1.50.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -4274,6 +4274,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.50.1",
+      date: "2026-12-26",
+      items: [
+        ["fix", {
+          it: "Orion, «Approfondimenti»: si vede quale potenziatore risorse è attivo, e sceglierne un altro lo sostituisce invece di sommarsi. Apri la Panoramica una volta per farlo leggere.",
+          en: "Orion, “Insights”: you can see which resource amplifier is active, and picking another one replaces it instead of adding to it. Open the Overview once to have it read.",
+          fr: "Orion, « Analyses » : on voit quel amplificateur de ressources est actif, et en choisir un autre le remplace au lieu de s’y ajouter. Ouvre une fois la Vue d’ensemble pour qu’il soit lu.",
+          de: "Orion, „Einblicke“: Du siehst, welcher Ressourcen-Verstärker aktiv ist, und ein anderer ersetzt ihn, statt dazuzukommen. Öffne einmal die Übersicht, damit er gelesen wird."
+        }]
+      ]
+    },
+    {
       version: "1.50.0",
       date: "2026-12-26",
       items: [
@@ -4396,18 +4408,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Fleet: the explanation shown when you point at a button no longer overlaps «Pick what to prepare».",
           fr: "Flotte : l’explication affichée au survol d’un bouton ne chevauche plus le message de la barre.",
           de: "Flotte: Die Erklärung beim Zeigen auf eine Taste überdeckt sich nicht mehr mit der Meldung der Leiste."
-        }]
-      ]
-    },
-    {
-      version: "1.45.0",
-      date: "2026-12-25",
-      items: [
-        ["new", {
-          it: "OStats: ogni sistema che apri in galassia arriva subito ai tuoi team, mai i tuoi pianeti. Se avevi già collegato OStats, conferma una volta in Impostazioni › Team.",
-          en: "OStats: every system you open in the galaxy goes to your teams at once, never your own planets. If OStats was already connected, confirm once in Settings › Team.",
-          fr: "OStats : chaque système ouvert dans la galaxie part aussitôt vers tes équipes, jamais tes planètes. Si OStats était déjà connecté, confirme une fois dans Paramètres › Équipe.",
-          de: "OStats: Jedes System, das du in der Galaxie öffnest, geht sofort an deine Teams, nie deine Planeten. War OStats schon verbunden, bestätige einmal unter Einstellungen › Team."
         }]
       ]
     }
@@ -8545,7 +8545,6 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "orion.in.trend": ["Your yield over time", "La tua resa nel tempo", "Ton rendement au fil du temps", "Dein Ertrag im Lauf der Zeit"],
     "orion.in.trendNone": ["It starts with your next claims and scans.", "Nasce con i prossimi riscatti e scansioni.", "Il démarre avec tes prochaines récoltes et analyses.", "Es beginnt mit deinen nächsten Abholungen und Scans."],
     "orion.in.what": ["Resource amplifier:", "Potenziatore risorse:", "Amplificateur de ressources :", "Ressourcen-Verstärker:"],
-    "orion.in.today": ["Today", "Oggi", "Aujourd’hui", "Heute"],
     "orion.in.none": ["None", "Nessuno", "Aucun", "Keiner"],
     "orion.in.colType": ["Type", "Tipo", 0, "Typ"],
     "orion.in.colM": ["Mult.", "Molt.", 0, 0],
@@ -8558,6 +8557,13 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "× = MSU per litio; livello e stelle non la cambiano. Riscatti: la resa vera di quel tipo, ai bonus di oggi, e quante volte. Il potenziatore risorse non tocca le navi.",
       "× = MSU par lithium ; niveau et étoiles ne le changent pas. Récoltes : le vrai rendement de ce type, aux bonus du jour, et combien de fois. L’amplificateur de ressources ne touche pas les vaisseaux.",
       "× = MSU pro Lithium; Stufe und Sterne ändern es nicht. Abholungen: der echte Ertrag dieses Typs mit den heutigen Boni, und wie oft. Der Ressourcen-Verstärker wirkt nicht auf Schiffe."
+    ],
+    "orion.in.active": ["{v} (active)", "{v} (attivo)", "{v} (actif)", "{v} (aktiv)"],
+    "orion.in.unread": [
+      "Open the Overview once: Future reads the active amplifier, and here you can compare it with the others.",
+      "Apri la Panoramica una volta: Future legge il potenziatore attivo e qui puoi confrontarlo con gli altri.",
+      "Ouvre la Vue d’ensemble une fois : Future lit l’amplificateur actif et tu peux le comparer ici aux autres.",
+      "Öffne einmal die Übersicht: Future liest den aktiven Verstärker, und hier kannst du ihn mit den anderen vergleichen."
     ]
   };
 
@@ -28914,19 +28920,21 @@ svg.trend { display: block; width: 100%; height: 48px; overflow: visible; }
     } else trend.append(h4("p", "hint", t("orion.in.trendNone")));
     two.append(gradeCard, trend);
     const table = h4("div", "card");
-    let amp = null;
+    let amp = f.item ?? 0;
     let by = "value";
     const kOf = (k, mode) => {
       const q2 = f.parts[mode];
-      return amp === null || !q2 ? k : k * (1 + q2.bonus - q2.item + amp) / (1 + q2.bonus);
+      return f.item === null || !q2 ? k : k * (1 + q2.bonus - q2.item + amp) / (1 + q2.bonus);
     };
     const draw = () => {
       table.replaceChildren();
-      if (p) {
+      if (p && f.item === null) table.append(h4("p", "hint", t("orion.in.unread")));
+      else if (p) {
         const what = h4("div", "what");
         what.append(h4("span", "", t("orion.in.what")));
-        for (const a of [null, 0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4]) {
-          const b = h4("button", "", a === null ? t("orion.in.today") : a ? pct(a) : t("orion.in.none"));
+        for (const a of [0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4]) {
+          const name = a ? pct(a) : t("orion.in.none");
+          const b = h4("button", "", a && a === f.item ? t("orion.in.active", { v: name }) : name);
           b.type = "button";
           b.setAttribute("aria-pressed", String(a === amp));
           b.addEventListener("click", () => {
@@ -29800,7 +29808,8 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
         grades: gradeModel(offers, (at) => toToday(story, story.pvp?.length ? "pvp" : "pve", at)),
         parts: { pve: partsOf(story, "pve"), pvp: partsOf(story, "pvp") },
         general: isGeneral(),
-        story
+        story,
+        item: ((x) => x?.orion ? orionItemBoost(x, "res") : null)(store.get(ITEMS_KEY, null))
       };
     };
     const extraOf = (mults, name, mode, cost, waves, r) => r.other.length ? budgetOf(mults[multKey(name, mode)], cost, waves, r) : null;

@@ -1686,7 +1686,6 @@
   "orion.in.trend": "Dein Ertrag im Lauf der Zeit",
   "orion.in.trendNone": "Es beginnt mit deinen nächsten Abholungen und Scans.",
   "orion.in.what": "Ressourcen-Verstärker:",
-  "orion.in.today": "Heute",
   "orion.in.none": "Keiner",
   "orion.in.colType": "Typ",
   "orion.in.colM": "Mult.",
@@ -1694,5 +1693,7 @@
   "orion.in.colWaves": "{mode}, 1 → {n} Wellen",
   "orion.in.colPaid": "Abholungen",
   "orion.in.never": "nie gesehen",
-  "orion.in.note": "× = MSU pro Lithium; Stufe und Sterne ändern es nicht. Abholungen: der echte Ertrag dieses Typs mit den heutigen Boni, und wie oft. Der Ressourcen-Verstärker wirkt nicht auf Schiffe."
+  "orion.in.note": "× = MSU pro Lithium; Stufe und Sterne ändern es nicht. Abholungen: der echte Ertrag dieses Typs mit den heutigen Boni, und wie oft. Der Ressourcen-Verstärker wirkt nicht auf Schiffe.",
+  "orion.in.active": "{v} (aktiv)",
+  "orion.in.unread": "Öffne einmal die Übersicht: Future liest den aktiven Verstärker, und hier kannst du ihn mit den anderen vergleichen."
 }
