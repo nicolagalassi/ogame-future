@@ -38,7 +38,7 @@ import {
   type Cost,
 } from '../../engines/tech';
 import { extraConsumption, perSatellite, satellitesFor, type SatelliteBook } from '../../engines/energy';
-import { addToPlan, holdQueued, inPlan, PLAN_KEY, prune, QUEUED_KEY, queuedLevel, queueKindOf, releaseQueued, removeFromPlan, startBuild, type Plan, type PlanItem, type Queued, type QueueKind } from '../../engines/planner';
+import { addToPlan, holdQueued, inPlan, isResearch, PLAN_KEY, prune, QUEUED_KEY, queuedLevel, queueKindOf, releaseQueued, removeFromPlan, startBuild, type Plan, type PlanItem, type Queued, type QueueKind } from '../../engines/planner';
 import { QUEUES_KEY, type QueueSnapshot } from '../../data/queues';
 import { TECH_CSS } from './style';
 import type { T } from '../../core/i18n';
@@ -750,11 +750,12 @@ export function watchTechPages(o: TechOptions): void {
   syncTechList(o);
   injectStyle(doc);
   // "Sviluppa" (in the panel or on the list), also with dark matter: the started level, or
-  // the units ordered, leave the plan at once. The page reload after it prunes again.
+  // the units ordered, leave the plan at once. The page reload after it prunes again. "+5" and "+10" on the
+  // list (`buildmulti`) send that many levels: the first may start, the others wait in the game's queue.
   doc.addEventListener(
     'click',
     (e) => {
-      const b = (e.target as Element | null)?.closest?.<HTMLButtonElement>('#technologydetails .build-it_wrap button, #technologies button.upgrade[data-technology]');
+      const b = (e.target as Element | null)?.closest?.<HTMLButtonElement>('#technologydetails .build-it_wrap button, #technologies button.upgrade[data-technology], #technologies button.buildmulti[data-technology]');
       if (!b || b.disabled) return;
       const id = Number(b.getAttribute('data-technology') ?? readTechDetails(doc)?.id);
       if (!id) return;
@@ -764,18 +765,26 @@ export function watchTechPages(o: TechOptions): void {
       const kind = isLevelled(id) ? queueKindOf(id) : null;
       // Levels already waiting in the game's queue come before this one.
       const level = Math.max(entry?.level ?? 0, queuedLevel(queued, o.bodyId, id)) + 1;
+      const levels = isLevelled(id) && b.matches('.buildmulti') ? Math.max(1, Number(/\d+/.exec(b.textContent ?? '')?.[0] ?? 1)) : 1;
+      const plan = loadPlan(o.store);
       const change = isLevelled(id)
-        ? startBuild(loadPlan(o.store), o.bodyId, id, { level })
-        : startBuild(loadPlan(o.store), o.bodyId, id, { amount: Math.max(1, Math.floor(Number(amountInput?.value) || 1)) });
+        ? startBuild(plan, o.bodyId, id, { level: level + levels - 1 })
+        : startBuild(plan, o.bodyId, id, { amount: Math.max(1, Math.floor(Number(amountInput?.value) || 1)) });
       if (change.changed) o.store.set(PLAN_KEY, change.plan);
       // Something of its kind is running already: the game queues this level and takes its
       // resources only when it starts. Until then they are held back here (plan and transports).
-      if (kind && queueBusy(doc, o.store, o.bodyId, kind, Date.now())) {
-        const planned = change.removed.find((x) => x.level === level);
+      // With nothing running the first level starts now, and is paid for.
+      const first = kind && queueBusy(doc, o.store, o.bodyId, kind, Date.now()) ? 0 : 1;
+      if (kind && first < levels) {
+        const own = isResearch(id) ? Object.values(plan).flat() : (plan[String(o.bodyId)] ?? []);
         const details = readTechDetails(doc);
         const discount = details && details.id === id ? startLevel(details, entry?.level, entry?.built).discount : 0;
-        const item = { id, level, kind, name: planned?.name ?? entry?.name ?? String(id), cost: planned?.cost ?? levelCost(id, level, discount), added: planned?.added ?? Date.now(), queuedAt: Date.now() };
-        o.store.set(QUEUED_KEY, holdQueued(queued, o.bodyId, item));
+        let held = queued;
+        for (let l = level + first; l < level + levels; l++) {
+          const planned = own.find((x) => x.id === id && x.level === l);
+          held = holdQueued(held, o.bodyId, { id, level: l, kind, name: planned?.name ?? entry?.name ?? String(id), cost: planned?.cost ?? levelCost(id, l, discount), added: planned?.added ?? Date.now(), queuedAt: Date.now() });
+        }
+        o.store.set(QUEUED_KEY, held);
       }
       if (change.changed || kind) o.onPlanChange?.();
     },
