@@ -16,6 +16,30 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.53.2',
+    date: '2026-12-27',
+    items: [
+      ['fix', {
+        it: 'Piano: «in coda» mostra solo quello che è davvero in coda nel gioco. Le voci annullate o già partite escono da sole, e quelle tolte con la X non tornano.',
+        en: 'Plan: “queued” only shows what is really in the game’s queue. Levels cancelled or already started leave by themselves, and those you remove do not come back.',
+        fr: 'Plan : « en file » montre seulement ce qui est vraiment dans la file du jeu. Les niveaux annulés ou déjà lancés partent seuls, et ceux que tu retires ne reviennent pas.',
+        de: 'Plan: „In der Warteschlange“ zeigt nur, was im Spiel wirklich wartet. Abgebrochene oder gestartete Stufen verschwinden von selbst, und entfernte kommen nicht zurück.',
+      }],
+      ['fix', {
+        it: 'Piano: i tasti «+5» e «+10» del gioco contano tutti i livelli avviati. Quelli in attesa tengono da parte le loro risorse.',
+        en: 'Plan: the game’s “+5” and “+10” buttons now count every level started. Those waiting keep their resources aside.',
+        fr: 'Plan : les boutons « +5 » et « +10 » du jeu comptent tous les niveaux lancés. Ceux en attente gardent leurs ressources de côté.',
+        de: 'Plan: Die Knöpfe „+5“ und „+10“ des Spiels zählen jetzt alle gestarteten Stufen. Wartende Stufen halten ihre Rohstoffe zurück.',
+      }],
+      ['fix', {
+        it: 'Code: per le ricerche delle forme di vita si vede il livello in corso, non quello di partenza.',
+        en: 'Queues: lifeform research shows the level being researched, not the one it starts from.',
+        fr: 'Files : les recherches de formes de vie montrent le niveau en cours, pas celui de départ.',
+        de: 'Warteschlangen: Bei Lebensform-Forschungen steht die laufende Stufe, nicht die Ausgangsstufe.',
+      }],
+    ],
+  },
+  {
     version: '1.53.1',
     date: '2026-12-26',
     items: [
@@ -138,18 +162,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Orion: rest the mouse on a figure, or tap it, and a small window opens with bars and numbers. What each reward weighs, what you get for what you spend, whether you can launch it and which wave pays best.',
         fr: 'Orion : passe la souris sur une donnée, ou touche-la, et une petite fenêtre s’ouvre avec barres et chiffres. Le poids de chaque récompense, ce que tu reçois pour ta dépense, si tu peux la lancer et quelle vague rapporte le plus.',
         de: 'Orion: Fahr mit der Maus über einen Wert oder tippe ihn an, und ein kleines Fenster mit Balken und Zahlen öffnet sich. Wie viel jede Belohnung zählt, was du für deinen Einsatz bekommst, ob du starten kannst und welche Welle am meisten bringt.',
-      }],
-    ],
-  },
-  {
-    version: '1.48.1',
-    date: '2026-12-26',
-    items: [
-      ['fix', {
-        it: 'Orion, classifica: ogni ricompensa si legge intera, quella che vale di più davanti, e «+N» conta le altre. Anche sul telefono.',
-        en: 'Orion, ranking: every reward reads whole, the one worth most first, and “+N” counts the others. On phones too.',
-        fr: 'Orion, classement : chaque récompense se lit en entier, la plus précieuse devant, et « +N » compte les autres. Sur téléphone aussi.',
-        de: 'Orion, Rangliste: Jede Belohnung ist ganz lesbar, die wertvollste zuerst, und „+N“ zählt die übrigen. Auch auf dem Handy.',
       }],
     ],
   },

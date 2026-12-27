@@ -843,6 +843,28 @@ describe('levels queued in the game', () => {
     expect(store.get<Queued>('plan.queued', {})['10']!.map((x) => [x.level, x.cost.metal])).toEqual([[32, 777], [33, rawCost(1, 33).metal]]);
   });
 
+  it('«+5» on the list sends five levels: those that wait are held back, the one that starts is not', () => {
+    for (const busy of [false, true]) {
+      const raw = rawCost(1, 31);
+      techPage({ id: 1, built: 30, target: busy ? 31 : 30, shown: { metal: raw.metal, crystal: raw.crystal } });
+      const li = document.querySelector('#technologies .technology')!;
+      li.setAttribute('data-status', busy ? 'active' : 'on');
+      li.insertAdjacentHTML('beforeend', '<button class="buildmulti" data-technology="1">+5 </button>');
+      const store = new Store(new MemoryStore(), 'test');
+      const from = busy ? 32 : 31;
+      store.set('planner', addToPlan({}, 10, [from + 1, 40].map((level) => ({ id: 1, level, name: 'Miniera di metallo', cost: c(777), added: 1 }))));
+      // A document of its own: the page before listens on the same one.
+      const doc = document.implementation.createHTMLDocument('');
+      doc.body.innerHTML = document.body.innerHTML;
+      watchTechPages({ doc, store, bodyId: 10, t, locale: 'it', have: () => null, energy: () => null, maxTemp: null });
+      doc.querySelector<HTMLButtonElement>('.buildmulti')!.click();
+      expect(store.get<Plan>('planner', {})['10']!.map((x) => x.level)).toEqual([40]);
+      const held = store.get<Queued>('plan.queued', {})['10']!;
+      expect(held.map((x) => x.level)).toEqual(busy ? [32, 33, 34, 35, 36] : [32, 33, 34, 35]);
+      expect(held.find((x) => x.level === from + 1)!.cost.metal).toBe(777);
+    }
+  });
+
   it('the plan window counts them as spoken for, and opens on the body asked for', () => {
     document.body.innerHTML = '';
     const store = new Store(new MemoryStore(), 'test');

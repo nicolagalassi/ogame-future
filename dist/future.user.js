@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.53.1
+// @version      1.53.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3295,6 +3295,285 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return merge && mine !== void 0 && mine !== null ? merge(mine, theirs) : theirs;
   }
 
+  // src/engines/planner.ts
+  var PLAN_KEY = "planner";
+  var isResearch = (id) => id > 100 && id < 200;
+  function addToPlan(plan2, bodyId, items) {
+    const key2 = String(bodyId);
+    const list = [...plan2[key2] ?? []];
+    for (const item of items) {
+      const same = item.level !== void 0 ? list.findIndex((x) => x.id === item.id && x.level === item.level) : -1;
+      if (same >= 0) list[same] = item;
+      else list.push(item);
+    }
+    list.sort((a, b) => a.added - b.added || a.id - b.id || (a.level ?? 0) - (b.level ?? 0));
+    return { ...plan2, [key2]: list };
+  }
+  function copyPlan(plan2, from, to, o) {
+    if (from === to) return { plan: plan2, added: 0 };
+    const there = plan2[String(to)] ?? [];
+    const items = (plan2[String(from)] ?? []).filter((item, index) => {
+      if (o.only?.size && !o.only.has(index)) return false;
+      if (isResearch(item.id)) return false;
+      if (item.id > 1e4 && !o.sameSpecies) return false;
+      if (item.level === void 0) return !there.some((x) => x.id === item.id && x.level === void 0);
+      if ((o.levels[String(item.id)] ?? 0) >= item.level) return false;
+      return !there.some((x) => x.id === item.id && x.level === item.level);
+    });
+    if (!items.length) return { plan: plan2, added: 0 };
+    return { plan: addToPlan(plan2, to, items.map((item) => ({ ...item, cost: { ...item.cost } }))), added: items.length };
+  }
+  function removeFromPlan(plan2, bodyId, index) {
+    const key2 = String(bodyId);
+    const list = (plan2[key2] ?? []).filter((_, i) => i !== index);
+    const next = { ...plan2 };
+    if (list.length) next[key2] = list;
+    else delete next[key2];
+    return next;
+  }
+  function clearBody(plan2, bodyId) {
+    const next = { ...plan2 };
+    delete next[String(bodyId)];
+    return next;
+  }
+  function prune(plan2, bodyId, levels2) {
+    let changed = false;
+    const next = {};
+    for (const [key2, list] of Object.entries(plan2)) {
+      const kept = list.filter((item) => {
+        if (item.level === void 0) return true;
+        const here = key2 === String(bodyId) || isResearch(item.id);
+        const reached = levels2[item.id];
+        if (here && reached !== void 0 && reached >= item.level) {
+          changed = true;
+          return false;
+        }
+        return true;
+      });
+      if (kept.length) next[key2] = kept;
+    }
+    return { plan: changed ? next : plan2, changed };
+  }
+  function planTotal(items) {
+    return items.reduce((sum, item) => addCost(sum, item.cost), { ...ZERO_COST });
+  }
+  function planCount(plan2) {
+    return Object.values(plan2).reduce((n, list) => n + list.length, 0);
+  }
+  function planMissing(items, have) {
+    return missing(planTotal(items), have);
+  }
+  function readyItems(items, have) {
+    if (!have) return [];
+    const out = [];
+    let spent = { ...ZERO_COST };
+    for (const item of items) {
+      spent = addCost(spent, item.cost);
+      const short = missing(spent, have);
+      if (short.metal || short.crystal || short.deuterium) break;
+      out.push(item);
+    }
+    return out;
+  }
+  function planLines(items) {
+    const lines = [];
+    for (const i of items) {
+      const last2 = lines[lines.length - 1];
+      if (last2 && last2.name === i.name && i.level !== void 0 && last2.to !== void 0 && i.level === last2.to + 1) last2.to = i.level;
+      else lines.push({ name: i.name, from: i.level, to: i.level, amount: i.amount });
+    }
+    return lines;
+  }
+  function planLineText(l, t, locale) {
+    return l.amount !== void 0 ? `${l.name} ×${l.amount.toLocaleString(locale)}` : `${l.name} ${l.from === l.to ? t("plan.level", { level: l.from ?? 0 }) : t("plan.levels", { from: l.from ?? 0, to: l.to ?? 0 })}`;
+  }
+  function inPlan(plan2, bodyId, id, level2) {
+    return (plan2[String(bodyId)] ?? []).some((x) => x.id === id && (level2 === void 0 || x.level === level2));
+  }
+  var SENT_KEY = "plan.sent";
+  function pendingFor(list, target, seenAt2) {
+    const out = { metal: 0, crystal: 0, deuterium: 0, arriveAt: 0 };
+    for (const s of list) {
+      if (s.target !== target || s.arriveAt <= seenAt2) continue;
+      out.metal += s.cargo.metal;
+      out.crystal += s.cargo.crystal;
+      out.deuterium += s.cargo.deuterium;
+      out.arriveAt = Math.max(out.arriveAt, s.arriveAt);
+    }
+    return out;
+  }
+  function planStatus(items, have, pending3, now) {
+    if (!have) return { state: "unknown", lack: null };
+    const total2 = planTotal(items);
+    const now0 = missing(total2, have);
+    if (!now0.metal && !now0.crystal && !now0.deuterium) return { state: "ready", lack: null };
+    const lack = missing(total2, { metal: have.metal + pending3.metal, crystal: have.crystal + pending3.crystal, deuterium: have.deuterium + pending3.deuterium });
+    if (lack.metal || lack.crystal || lack.deuterium) return { state: "missing", lack };
+    return { state: pending3.arriveAt > now ? "arriving" : "arrived", lack: null };
+  }
+  function prunePending(list, plan2, seenAtOf) {
+    return list.filter((s) => (plan2[String(s.target)]?.length ?? 0) > 0 && s.arriveAt > seenAtOf(s.target));
+  }
+  var norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  function pruneByQueues(plan2, queues2) {
+    let changed = false;
+    const started = [];
+    for (const [body, items] of Object.entries(queues2)) for (const q2 of items) if (q2.level > 0 && q2.name) started.push({ body, name: norm(q2.name), level: q2.level });
+    const next = {};
+    for (const [key2, list] of Object.entries(plan2)) {
+      const kept = list.filter((item) => {
+        if (item.level === void 0) return true;
+        const hit = started.some((s) => (s.body === key2 || isResearch(item.id)) && s.name === norm(item.name) && s.level >= item.level);
+        if (hit) changed = true;
+        return !hit;
+      });
+      if (kept.length) next[key2] = kept;
+    }
+    return { plan: changed ? next : plan2, changed };
+  }
+  function startBuild(plan2, bodyId, id, o) {
+    const key2 = String(bodyId);
+    let changed = false;
+    const removed = [];
+    const next = {};
+    for (const [k, list] of Object.entries(plan2)) {
+      let left = o.amount ?? 0;
+      const kept = [];
+      for (const item of list) {
+        if (item.id !== id || k !== key2 && !isResearch(id)) {
+          kept.push(item);
+          continue;
+        }
+        if (item.level !== void 0 && o.level !== void 0 && item.level <= o.level) {
+          changed = true;
+          if (item.level === o.level) removed.push(item);
+          continue;
+        }
+        if (item.amount !== void 0 && left > 0 && k === key2) {
+          changed = true;
+          if (item.amount <= left) {
+            left -= item.amount;
+            continue;
+          }
+          const keep = item.amount - left;
+          const share = keep / item.amount;
+          kept.push({ ...item, amount: keep, cost: { metal: Math.round(item.cost.metal * share), crystal: Math.round(item.cost.crystal * share), deuterium: Math.round(item.cost.deuterium * share), energy: item.cost.energy } });
+          left = 0;
+          continue;
+        }
+        kept.push(item);
+      }
+      if (kept.length) next[k] = kept;
+    }
+    return { plan: changed ? next : plan2, changed, removed };
+  }
+  function groupByTech(plan2, haveOf) {
+    const groups = /* @__PURE__ */ new Map();
+    for (const [key2, items] of Object.entries(plan2)) {
+      const bodyId = Number(key2);
+      const have = haveOf(bodyId);
+      let spent = { ...ZERO_COST };
+      let before = have ? missing(spent, have) : null;
+      items.forEach((item, index) => {
+        spent = addCost(spent, item.cost);
+        const after = have ? missing(spent, have) : null;
+        const short = after && before ? { metal: after.metal - before.metal, crystal: after.crystal - before.crystal, deuterium: after.deuterium - before.deuterium, energy: 0 } : null;
+        before = after;
+        let g = groups.get(item.id);
+        if (!g) groups.set(item.id, g = { id: item.id, name: item.name, cost: { ...ZERO_COST }, rows: [], added: item.added });
+        g.cost = addCost(g.cost, item.cost);
+        g.added = Math.min(g.added, item.added);
+        const last2 = g.rows[g.rows.length - 1];
+        if (last2 && last2.bodyId === bodyId && item.level !== void 0 && last2.to !== void 0 && item.level === last2.to + 1) {
+          last2.to = item.level;
+          last2.cost = addCost(last2.cost, item.cost);
+          last2.indexes.push(index);
+          last2.short = last2.short && short ? addCost(last2.short, short) : null;
+        } else g.rows.push({ bodyId, from: item.level, to: item.level, amount: item.amount, cost: { ...item.cost }, indexes: [index], short });
+      });
+    }
+    return [...groups.values()].sort((a, b) => a.added - b.added || a.id - b.id);
+  }
+  function accountGap(plan2, account) {
+    const total2 = Object.values(plan2).reduce((sum, items) => addCost(sum, planTotal(items)), { ...ZERO_COST });
+    return { total: total2, missing: account ? missing(total2, account) : null };
+  }
+  var QUEUED_KEY = "plan.queued";
+  function queueKindOf(id) {
+    if (id < 100) return "building";
+    if (id < 200) return "research";
+    if (id < 5e3) return null;
+    return Math.floor(id % 1e3 / 100) === 1 ? "lfbuilding" : "lfresearch";
+  }
+  function reservedFor(queued2, bodyId) {
+    const out = { metal: 0, crystal: 0, deuterium: 0 };
+    for (const q2 of queued2[String(bodyId)] ?? []) {
+      out.metal += q2.cost.metal;
+      out.crystal += q2.cost.crystal;
+      out.deuterium += q2.cost.deuterium;
+    }
+    return out;
+  }
+  function lessReserved(have, hold) {
+    return { metal: have.metal - hold.metal, crystal: have.crystal - hold.crystal, deuterium: have.deuterium - hold.deuterium };
+  }
+  function queuedLevel(queued2, bodyId, id) {
+    const list = isResearch(id) ? Object.values(queued2).flat() : queued2[String(bodyId)] ?? [];
+    return list.reduce((top, q2) => q2.id === id ? Math.max(top, q2.level) : top, 0);
+  }
+  function holdQueued(queued2, bodyId, item) {
+    const key2 = String(bodyId);
+    const list = (queued2[key2] ?? []).filter((q2) => !(q2.id === item.id && q2.level === item.level));
+    return { ...queued2, [key2]: [...list, item].sort((a, b) => a.queuedAt - b.queuedAt) };
+  }
+  function dropQueued(queued2, bodyId, index) {
+    const key2 = String(bodyId);
+    const list = (queued2[key2] ?? []).filter((_, i) => i !== index);
+    const next = { ...queued2 };
+    if (list.length) next[key2] = list;
+    else delete next[key2];
+    return next;
+  }
+  function releaseQueued(queued2, o) {
+    let changed = false;
+    const next = {};
+    const running2 = (key2, kind, at) => {
+      const lists = kind === "research" ? Object.values(o.queues?.bodies ?? {}) : [o.queues?.bodies[key2] ?? []];
+      return lists.flat().filter((r) => r.kind === kind && r.end > at);
+    };
+    for (const [key2, list] of Object.entries(queued2)) {
+      const kept = list.filter((q2) => {
+        const box = o.page && o.page.at > q2.queuedAt && (o.page.bodyId === Number(key2) || isResearch(q2.id)) ? o.page.boxes[q2.kind] : void 0;
+        if (box && (box.running?.id === q2.id && box.running.level >= q2.level || box.waiting && !box.waiting.includes(q2.id))) return changed = true, false;
+        const built = o.built && (o.built.bodyId === Number(key2) || isResearch(q2.id)) ? o.built.levels[q2.id] : void 0;
+        if (built !== void 0 && built >= q2.level) return changed = true, false;
+        const snap = o.queues;
+        if (!snap || snap.at <= q2.queuedAt) return true;
+        const now = running2(key2, q2.kind, snap.at);
+        if (!now.length || now.some((r) => norm(r.name) === norm(q2.name) && r.level >= q2.level)) return changed = true, false;
+        return true;
+      });
+      if (kept.length) next[key2] = kept;
+    }
+    return { queued: changed ? next : queued2, changed };
+  }
+  var queuedId = (body, q2) => `${body}|${q2.id}|${q2.level}|${q2.queuedAt}`;
+  var queuedIds = (queued2) => Object.entries(queued2).flatMap(([body, list]) => list.map((q2) => queuedId(body, q2))).sort();
+  function joinQueued(mine, theirs, was) {
+    const [m, t] = [new Set(queuedIds(mine)), new Set(queuedIds(theirs))];
+    const gone = new Set(was.filter((id) => !m.has(id) || !t.has(id)));
+    let out = {};
+    for (const side of [mine, theirs]) {
+      for (const [body, list] of Object.entries(side)) for (const q2 of list) if (!gone.has(queuedId(body, q2))) out = holdQueued(out, Number(body), q2);
+    }
+    return out;
+  }
+  function withQueued(plan2, queued2) {
+    const out = { ...plan2 };
+    for (const [key2, list] of Object.entries(queued2)) if (list.length) out[key2] = [...out[key2] ?? [], ...list];
+    return out;
+  }
+
   // src/engines/news-keys.ts
   var NEWS = /^(future:[^:]+:\d+:)synced\.new\.[a-z0-9]+\.(.+)$/;
   var newsName = (name, device) => name.replace(/^(future:[^:]+:\d+:)/, `$1synced.new.${device}.`);
@@ -3554,7 +3833,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return addOnly(name) && isMap3(value) && Object.keys(base3.f ?? {}).some((k) => !k.includes(PATH) && !Object.hasOwn(value, k));
   }
   var addOnly = (name) => name === ACCOUNTS_KEY || name === ACCOUNT_NAMES_KEY || shortName(name) === ERASED_KEY;
+  var isQueued = (name, value) => shortName(name) === QUEUED_KEY && isPlain(value) && Object.values(value).every(Array.isArray);
   function idsOf(name, value) {
+    if (isQueued(name, value)) return queuedIds(value);
     const r = records(name, value);
     return r ? Object.keys(r).sort() : void 0;
   }
@@ -3600,6 +3881,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const [l, r] = [records(name, local) ?? {}, records(name, remote) ?? {}];
       const gone = new Set((base3?.ids ?? []).filter((id) => !Object.hasOwn(l, id) || !Object.hasOwn(r, id)));
       const out = gone.size && isMap3(joined) ? only(name, joined, (id) => !gone.has(id)) : joined;
+      return { write: out, base: next, pending: hashOf(out) !== next.h };
+    }
+    if (isQueued(name, local) && isQueued(name, remote) && base3?.ids) {
+      const out = joinQueued(local, remote, base3.ids);
       return { write: out, base: next, pending: hashOf(out) !== next.h };
     }
     const theirsWins = joining || ctx.mineAt !== void 0 && ctx.theirsAt !== void 0 && ctx.theirsAt > ctx.mineAt;
@@ -4430,6 +4715,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.53.2",
+      date: "2026-12-27",
+      items: [
+        ["fix", {
+          it: "Piano: «in coda» mostra solo quello che è davvero in coda nel gioco. Le voci annullate o già partite escono da sole, e quelle tolte con la X non tornano.",
+          en: "Plan: “queued” only shows what is really in the game’s queue. Levels cancelled or already started leave by themselves, and those you remove do not come back.",
+          fr: "Plan : « en file » montre seulement ce qui est vraiment dans la file du jeu. Les niveaux annulés ou déjà lancés partent seuls, et ceux que tu retires ne reviennent pas.",
+          de: "Plan: „In der Warteschlange“ zeigt nur, was im Spiel wirklich wartet. Abgebrochene oder gestartete Stufen verschwinden von selbst, und entfernte kommen nicht zurück."
+        }],
+        ["fix", {
+          it: "Piano: i tasti «+5» e «+10» del gioco contano tutti i livelli avviati. Quelli in attesa tengono da parte le loro risorse.",
+          en: "Plan: the game’s “+5” and “+10” buttons now count every level started. Those waiting keep their resources aside.",
+          fr: "Plan : les boutons « +5 » et « +10 » du jeu comptent tous les niveaux lancés. Ceux en attente gardent leurs ressources de côté.",
+          de: "Plan: Die Knöpfe „+5“ und „+10“ des Spiels zählen jetzt alle gestarteten Stufen. Wartende Stufen halten ihre Rohstoffe zurück."
+        }],
+        ["fix", {
+          it: "Code: per le ricerche delle forme di vita si vede il livello in corso, non quello di partenza.",
+          en: "Queues: lifeform research shows the level being researched, not the one it starts from.",
+          fr: "Files : les recherches de formes de vie montrent le niveau en cours, pas celui de départ.",
+          de: "Warteschlangen: Bei Lebensform-Forschungen steht die laufende Stufe, nicht die Ausgangsstufe."
+        }]
+      ]
+    },
+    {
       version: "1.53.1",
       date: "2026-12-26",
       items: [
@@ -4552,18 +4861,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Orion: rest the mouse on a figure, or tap it, and a small window opens with bars and numbers. What each reward weighs, what you get for what you spend, whether you can launch it and which wave pays best.",
           fr: "Orion : passe la souris sur une donnée, ou touche-la, et une petite fenêtre s’ouvre avec barres et chiffres. Le poids de chaque récompense, ce que tu reçois pour ta dépense, si tu peux la lancer et quelle vague rapporte le plus.",
           de: "Orion: Fahr mit der Maus über einen Wert oder tippe ihn an, und ein kleines Fenster mit Balken und Zahlen öffnet sich. Wie viel jede Belohnung zählt, was du für deinen Einsatz bekommst, ob du starten kannst und welche Welle am meisten bringt."
-        }]
-      ]
-    },
-    {
-      version: "1.48.1",
-      date: "2026-12-26",
-      items: [
-        ["fix", {
-          it: "Orion, classifica: ogni ricompensa si legge intera, quella che vale di più davanti, e «+N» conta le altre. Anche sul telefono.",
-          en: "Orion, ranking: every reward reads whole, the one worth most first, and “+N” counts the others. On phones too.",
-          fr: "Orion, classement : chaque récompense se lit en entier, la plus précieuse devant, et « +N » compte les autres. Sur téléphone aussi.",
-          de: "Orion, Rangliste: Jede Belohnung ist ganz lesbar, die wertvollste zuerst, und „+N“ zählt die übrigen. Auch auf dem Handy."
         }]
       ]
     }
@@ -14491,7 +14788,8 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
         seen3.add(time);
         const details = time.closest(".productionDetails") ?? time.closest(".planetQueues");
         const name = (details?.querySelector(".productionName") ?? details?.querySelector(".researchName"))?.childNodes[0]?.textContent?.trim() ?? "";
-        const level2 = Number(details?.querySelector(".productionLevel")?.textContent?.replace(/\D/g, "") || 0);
+        const listed = Number(details?.querySelector(".productionLevel")?.textContent?.replace(/\D/g, "") || 0);
+        const level2 = kind === "lfresearch" && details?.querySelector(".productionLevel") ? listed + 1 : listed;
         const end = Number(time.getAttribute("data-end")) * 1e3;
         if (Number.isFinite(end) && end > 0) items.push(mecha ? { kind, name, level: level2, end, mecha } : { kind, name, level: level2, end });
       }
@@ -14519,6 +14817,30 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
   }
   function syncQueuesOnUserClick(deps) {
     return fetchQueues(deps, "user-sync");
+  }
+
+  // src/data/queue-box.ts
+  var KINDS2 = ["building", "research", "lfbuilding", "lfresearch"];
+  var CANCEL = /\bcancel\w*\(\s*(\d+)\s*,/;
+  function readQueueBoxes(doc) {
+    const out = {};
+    for (const kind of KINDS2) {
+      const content = doc.querySelector(`#productionbox${kind}component .content`);
+      const now = content?.querySelector(":scope > table.construction");
+      if (!content || !now) continue;
+      const cancel = CANCEL.exec(now.querySelector('[onclick*="cancel"]')?.getAttribute("onclick") ?? "");
+      const level2 = Number(now.querySelector(".level")?.textContent?.replace(/\D/g, "") || 0);
+      const running2 = cancel && level2 ? { id: Number(cancel[1]), level: level2 } : null;
+      if (!running2 && !now.querySelector(".idle")) continue;
+      const rest = [...content.children].filter((e) => e !== now && !/^(SCRIPT|STYLE)$/.test(e.tagName));
+      const waiting = /* @__PURE__ */ new Set();
+      for (const e of rest.flatMap((r) => [r, ...r.querySelectorAll("[onclick]")])) {
+        const m = CANCEL.exec(e.getAttribute("onclick") ?? "");
+        if (m) waiting.add(Number(m[1]));
+      }
+      out[kind] = { running: running2, waiting: rest.length && !waiting.size ? null : [...waiting] };
+    }
+    return out;
   }
 
   // src/data/events.ts
@@ -18551,7 +18873,7 @@ ${c.x.title}`;
     const endsIn = (r) => r.endAt <= Date.now() ? t("orion.over") : t("orion.endsIn", { h: hoursText((r.endAt - Date.now()) / 36e5) });
     const recordText = (r) => `${r.name} [${r.coords}] ${fmt(r.cost)}${r.partial ? ` (${t("orion.soFar")})` : ""}${r.lithium ? ` −${fmt(r.lithium)} ${t("orion.back")}` : ""}, ${endsIn(r)}`;
     const fingerprint = (card, rewards) => `${card.querySelector(".collectRewards .btnSub")?.textContent ?? ""}|${card.querySelector(".scannerResultRow:not(.header)")?.textContent ?? ""}|${card.querySelector(".nodeWave")?.textContent ?? ""}|${Array.from(card.querySelectorAll(rewards)).map((l) => l.textContent).join("|")}`.replace(/\s+/g, " ");
-    const KINDS2 = [
+    const KINDS3 = [
       { card: SCAN_CARD, rewards: ".scannerResultRewardsList .rewardLine", after: ".scannerResultTable", scanner: true },
       { card: MISSION_CARD, rewards: ".rewardsCell .rewardLine", after: ".missionActionBar", scanner: false }
     ];
@@ -19133,7 +19455,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       commitDiscovered();
       const l = lithium();
       const records2 = live();
-      rendered = KINDS2.flatMap((k) => renderKind(k, l, records2));
+      rendered = KINDS3.flatMap((k) => renderKind(k, l, records2));
       renderBox(l, records2);
     };
     const outOfDate = () => {
@@ -19144,7 +19466,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       if (doc.querySelector("#scannerResultHolder") && scanCost(doc) !== lastScanCost) return true;
       if (Object.keys(store.get(PENDING_KEY, {})).length || discovered.size) return true;
       const shown3 = [];
-      for (const k of KINDS2)
+      for (const k of KINDS3)
         for (const card of Array.from(doc.querySelectorAll(k.card))) {
           if (card.getAttribute("data-fut-or") !== fingerprint(card, k.rewards)) return true;
           if (isShown(card)) shown3.push(card);
@@ -19791,272 +20113,6 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 .fut-plan-tip .fut-pt-metal { color: var(--m); } .fut-plan-tip .fut-pt-crystal { color: var(--c); } .fut-plan-tip .fut-pt-deuterium { color: var(--d); }
 
 ${CARD_CSS2}`;
-
-  // src/engines/planner.ts
-  var PLAN_KEY = "planner";
-  var isResearch = (id) => id > 100 && id < 200;
-  function addToPlan(plan2, bodyId, items) {
-    const key2 = String(bodyId);
-    const list = [...plan2[key2] ?? []];
-    for (const item of items) {
-      const same = item.level !== void 0 ? list.findIndex((x) => x.id === item.id && x.level === item.level) : -1;
-      if (same >= 0) list[same] = item;
-      else list.push(item);
-    }
-    list.sort((a, b) => a.added - b.added || a.id - b.id || (a.level ?? 0) - (b.level ?? 0));
-    return { ...plan2, [key2]: list };
-  }
-  function copyPlan(plan2, from, to, o) {
-    if (from === to) return { plan: plan2, added: 0 };
-    const there = plan2[String(to)] ?? [];
-    const items = (plan2[String(from)] ?? []).filter((item, index) => {
-      if (o.only?.size && !o.only.has(index)) return false;
-      if (isResearch(item.id)) return false;
-      if (item.id > 1e4 && !o.sameSpecies) return false;
-      if (item.level === void 0) return !there.some((x) => x.id === item.id && x.level === void 0);
-      if ((o.levels[String(item.id)] ?? 0) >= item.level) return false;
-      return !there.some((x) => x.id === item.id && x.level === item.level);
-    });
-    if (!items.length) return { plan: plan2, added: 0 };
-    return { plan: addToPlan(plan2, to, items.map((item) => ({ ...item, cost: { ...item.cost } }))), added: items.length };
-  }
-  function removeFromPlan(plan2, bodyId, index) {
-    const key2 = String(bodyId);
-    const list = (plan2[key2] ?? []).filter((_, i) => i !== index);
-    const next = { ...plan2 };
-    if (list.length) next[key2] = list;
-    else delete next[key2];
-    return next;
-  }
-  function clearBody(plan2, bodyId) {
-    const next = { ...plan2 };
-    delete next[String(bodyId)];
-    return next;
-  }
-  function prune(plan2, bodyId, levels2) {
-    let changed = false;
-    const next = {};
-    for (const [key2, list] of Object.entries(plan2)) {
-      const kept = list.filter((item) => {
-        if (item.level === void 0) return true;
-        const here = key2 === String(bodyId) || isResearch(item.id);
-        const reached = levels2[item.id];
-        if (here && reached !== void 0 && reached >= item.level) {
-          changed = true;
-          return false;
-        }
-        return true;
-      });
-      if (kept.length) next[key2] = kept;
-    }
-    return { plan: changed ? next : plan2, changed };
-  }
-  function planTotal(items) {
-    return items.reduce((sum, item) => addCost(sum, item.cost), { ...ZERO_COST });
-  }
-  function planCount(plan2) {
-    return Object.values(plan2).reduce((n, list) => n + list.length, 0);
-  }
-  function planMissing(items, have) {
-    return missing(planTotal(items), have);
-  }
-  function readyItems(items, have) {
-    if (!have) return [];
-    const out = [];
-    let spent = { ...ZERO_COST };
-    for (const item of items) {
-      spent = addCost(spent, item.cost);
-      const short = missing(spent, have);
-      if (short.metal || short.crystal || short.deuterium) break;
-      out.push(item);
-    }
-    return out;
-  }
-  function planLines(items) {
-    const lines = [];
-    for (const i of items) {
-      const last2 = lines[lines.length - 1];
-      if (last2 && last2.name === i.name && i.level !== void 0 && last2.to !== void 0 && i.level === last2.to + 1) last2.to = i.level;
-      else lines.push({ name: i.name, from: i.level, to: i.level, amount: i.amount });
-    }
-    return lines;
-  }
-  function planLineText(l, t, locale) {
-    return l.amount !== void 0 ? `${l.name} ×${l.amount.toLocaleString(locale)}` : `${l.name} ${l.from === l.to ? t("plan.level", { level: l.from ?? 0 }) : t("plan.levels", { from: l.from ?? 0, to: l.to ?? 0 })}`;
-  }
-  function inPlan(plan2, bodyId, id, level2) {
-    return (plan2[String(bodyId)] ?? []).some((x) => x.id === id && (level2 === void 0 || x.level === level2));
-  }
-  var SENT_KEY = "plan.sent";
-  function pendingFor(list, target, seenAt2) {
-    const out = { metal: 0, crystal: 0, deuterium: 0, arriveAt: 0 };
-    for (const s of list) {
-      if (s.target !== target || s.arriveAt <= seenAt2) continue;
-      out.metal += s.cargo.metal;
-      out.crystal += s.cargo.crystal;
-      out.deuterium += s.cargo.deuterium;
-      out.arriveAt = Math.max(out.arriveAt, s.arriveAt);
-    }
-    return out;
-  }
-  function planStatus(items, have, pending3, now) {
-    if (!have) return { state: "unknown", lack: null };
-    const total2 = planTotal(items);
-    const now0 = missing(total2, have);
-    if (!now0.metal && !now0.crystal && !now0.deuterium) return { state: "ready", lack: null };
-    const lack = missing(total2, { metal: have.metal + pending3.metal, crystal: have.crystal + pending3.crystal, deuterium: have.deuterium + pending3.deuterium });
-    if (lack.metal || lack.crystal || lack.deuterium) return { state: "missing", lack };
-    return { state: pending3.arriveAt > now ? "arriving" : "arrived", lack: null };
-  }
-  function prunePending(list, plan2, seenAtOf) {
-    return list.filter((s) => (plan2[String(s.target)]?.length ?? 0) > 0 && s.arriveAt > seenAtOf(s.target));
-  }
-  var norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  function pruneByQueues(plan2, queues2) {
-    let changed = false;
-    const started = [];
-    for (const [body, items] of Object.entries(queues2)) for (const q2 of items) if (q2.level > 0 && q2.name) started.push({ body, name: norm(q2.name), level: q2.level });
-    const next = {};
-    for (const [key2, list] of Object.entries(plan2)) {
-      const kept = list.filter((item) => {
-        if (item.level === void 0) return true;
-        const hit = started.some((s) => (s.body === key2 || isResearch(item.id)) && s.name === norm(item.name) && s.level >= item.level);
-        if (hit) changed = true;
-        return !hit;
-      });
-      if (kept.length) next[key2] = kept;
-    }
-    return { plan: changed ? next : plan2, changed };
-  }
-  function startBuild(plan2, bodyId, id, o) {
-    const key2 = String(bodyId);
-    let changed = false;
-    const removed = [];
-    const next = {};
-    for (const [k, list] of Object.entries(plan2)) {
-      let left = o.amount ?? 0;
-      const kept = [];
-      for (const item of list) {
-        if (item.id !== id || k !== key2 && !isResearch(id)) {
-          kept.push(item);
-          continue;
-        }
-        if (item.level !== void 0 && o.level !== void 0 && item.level <= o.level) {
-          changed = true;
-          if (item.level === o.level) removed.push(item);
-          continue;
-        }
-        if (item.amount !== void 0 && left > 0 && k === key2) {
-          changed = true;
-          if (item.amount <= left) {
-            left -= item.amount;
-            continue;
-          }
-          const keep = item.amount - left;
-          const share = keep / item.amount;
-          kept.push({ ...item, amount: keep, cost: { metal: Math.round(item.cost.metal * share), crystal: Math.round(item.cost.crystal * share), deuterium: Math.round(item.cost.deuterium * share), energy: item.cost.energy } });
-          left = 0;
-          continue;
-        }
-        kept.push(item);
-      }
-      if (kept.length) next[k] = kept;
-    }
-    return { plan: changed ? next : plan2, changed, removed };
-  }
-  function groupByTech(plan2, haveOf) {
-    const groups = /* @__PURE__ */ new Map();
-    for (const [key2, items] of Object.entries(plan2)) {
-      const bodyId = Number(key2);
-      const have = haveOf(bodyId);
-      let spent = { ...ZERO_COST };
-      let before = have ? missing(spent, have) : null;
-      items.forEach((item, index) => {
-        spent = addCost(spent, item.cost);
-        const after = have ? missing(spent, have) : null;
-        const short = after && before ? { metal: after.metal - before.metal, crystal: after.crystal - before.crystal, deuterium: after.deuterium - before.deuterium, energy: 0 } : null;
-        before = after;
-        let g = groups.get(item.id);
-        if (!g) groups.set(item.id, g = { id: item.id, name: item.name, cost: { ...ZERO_COST }, rows: [], added: item.added });
-        g.cost = addCost(g.cost, item.cost);
-        g.added = Math.min(g.added, item.added);
-        const last2 = g.rows[g.rows.length - 1];
-        if (last2 && last2.bodyId === bodyId && item.level !== void 0 && last2.to !== void 0 && item.level === last2.to + 1) {
-          last2.to = item.level;
-          last2.cost = addCost(last2.cost, item.cost);
-          last2.indexes.push(index);
-          last2.short = last2.short && short ? addCost(last2.short, short) : null;
-        } else g.rows.push({ bodyId, from: item.level, to: item.level, amount: item.amount, cost: { ...item.cost }, indexes: [index], short });
-      });
-    }
-    return [...groups.values()].sort((a, b) => a.added - b.added || a.id - b.id);
-  }
-  function accountGap(plan2, account) {
-    const total2 = Object.values(plan2).reduce((sum, items) => addCost(sum, planTotal(items)), { ...ZERO_COST });
-    return { total: total2, missing: account ? missing(total2, account) : null };
-  }
-  var QUEUED_KEY = "plan.queued";
-  function queueKindOf(id) {
-    if (id < 100) return "building";
-    if (id < 200) return "research";
-    if (id < 5e3) return null;
-    return Math.floor(id % 1e3 / 100) === 1 ? "lfbuilding" : "lfresearch";
-  }
-  function reservedFor(queued2, bodyId) {
-    const out = { metal: 0, crystal: 0, deuterium: 0 };
-    for (const q2 of queued2[String(bodyId)] ?? []) {
-      out.metal += q2.cost.metal;
-      out.crystal += q2.cost.crystal;
-      out.deuterium += q2.cost.deuterium;
-    }
-    return out;
-  }
-  function lessReserved(have, hold) {
-    return { metal: have.metal - hold.metal, crystal: have.crystal - hold.crystal, deuterium: have.deuterium - hold.deuterium };
-  }
-  function queuedLevel(queued2, bodyId, id) {
-    const list = isResearch(id) ? Object.values(queued2).flat() : queued2[String(bodyId)] ?? [];
-    return list.reduce((top, q2) => q2.id === id ? Math.max(top, q2.level) : top, 0);
-  }
-  function holdQueued(queued2, bodyId, item) {
-    const key2 = String(bodyId);
-    const list = (queued2[key2] ?? []).filter((q2) => !(q2.id === item.id && q2.level === item.level));
-    return { ...queued2, [key2]: [...list, item].sort((a, b) => a.queuedAt - b.queuedAt) };
-  }
-  function dropQueued(queued2, bodyId, index) {
-    const key2 = String(bodyId);
-    const list = (queued2[key2] ?? []).filter((_, i) => i !== index);
-    const next = { ...queued2 };
-    if (list.length) next[key2] = list;
-    else delete next[key2];
-    return next;
-  }
-  function releaseQueued(queued2, o) {
-    let changed = false;
-    const next = {};
-    const running2 = (key2, kind, at) => {
-      const lists = kind === "research" ? Object.values(o.queues?.bodies ?? {}) : [o.queues?.bodies[key2] ?? []];
-      return lists.flat().filter((r) => r.kind === kind && r.end > at);
-    };
-    for (const [key2, list] of Object.entries(queued2)) {
-      const kept = list.filter((q2) => {
-        const built = o.built && (o.built.bodyId === Number(key2) || isResearch(q2.id)) ? o.built.levels[q2.id] : void 0;
-        if (built !== void 0 && built >= q2.level) return changed = true, false;
-        const snap = o.queues;
-        if (!snap || snap.at <= q2.queuedAt) return true;
-        const now = running2(key2, q2.kind, snap.at);
-        if (!now.length || now.some((r) => norm(r.name) === norm(q2.name) && r.level >= q2.level)) return changed = true, false;
-        return true;
-      });
-      if (kept.length) next[key2] = kept;
-    }
-    return { queued: changed ? next : queued2, changed };
-  }
-  function withQueued(plan2, queued2) {
-    const out = { ...plan2 };
-    for (const [key2, list] of Object.entries(queued2)) if (list.length) out[key2] = [...out[key2] ?? [], ...list];
-    return out;
-  }
 
   // src/engines/account.ts
   var KEYS4 = ["metal", "crystal", "deuterium"];
@@ -29292,7 +29348,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     doc.addEventListener(
       "click",
       (e) => {
-        const b = e.target?.closest?.("#technologydetails .build-it_wrap button, #technologies button.upgrade[data-technology]");
+        const b = e.target?.closest?.("#technologydetails .build-it_wrap button, #technologies button.upgrade[data-technology], #technologies button.buildmulti[data-technology]");
         if (!b || b.disabled) return;
         const id = Number(b.getAttribute("data-technology") ?? readTechDetails(doc)?.id);
         if (!id) return;
@@ -29301,14 +29357,21 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const queued2 = o.store.get(QUEUED_KEY, {});
         const kind = isLevelled(id) ? queueKindOf(id) : null;
         const level2 = Math.max(entry?.level ?? 0, queuedLevel(queued2, o.bodyId, id)) + 1;
-        const change = isLevelled(id) ? startBuild(loadPlan(o.store), o.bodyId, id, { level: level2 }) : startBuild(loadPlan(o.store), o.bodyId, id, { amount: Math.max(1, Math.floor(Number(amountInput?.value) || 1)) });
+        const levels2 = isLevelled(id) && b.matches(".buildmulti") ? Math.max(1, Number(/\d+/.exec(b.textContent ?? "")?.[0] ?? 1)) : 1;
+        const plan2 = loadPlan(o.store);
+        const change = isLevelled(id) ? startBuild(plan2, o.bodyId, id, { level: level2 + levels2 - 1 }) : startBuild(plan2, o.bodyId, id, { amount: Math.max(1, Math.floor(Number(amountInput?.value) || 1)) });
         if (change.changed) o.store.set(PLAN_KEY, change.plan);
-        if (kind && queueBusy(doc, o.store, o.bodyId, kind, Date.now())) {
-          const planned = change.removed.find((x) => x.level === level2);
+        const first2 = kind && queueBusy(doc, o.store, o.bodyId, kind, Date.now()) ? 0 : 1;
+        if (kind && first2 < levels2) {
+          const own2 = isResearch(id) ? Object.values(plan2).flat() : plan2[String(o.bodyId)] ?? [];
           const details = readTechDetails(doc);
           const discount2 = details && details.id === id ? startLevel(details, entry?.level, entry?.built).discount : 0;
-          const item = { id, level: level2, kind, name: planned?.name ?? entry?.name ?? String(id), cost: planned?.cost ?? levelCost(id, level2, discount2), added: planned?.added ?? Date.now(), queuedAt: Date.now() };
-          o.store.set(QUEUED_KEY, holdQueued(queued2, o.bodyId, item));
+          let held2 = queued2;
+          for (let l = level2 + first2; l < level2 + levels2; l++) {
+            const planned = own2.find((x) => x.id === id && x.level === l);
+            held2 = holdQueued(held2, o.bodyId, { id, level: l, kind, name: planned?.name ?? entry?.name ?? String(id), cost: planned?.cost ?? levelCost(id, l, discount2), added: planned?.added ?? Date.now(), queuedAt: Date.now() });
+          }
+          o.store.set(QUEUED_KEY, held2);
         }
         if (change.changed || kind) o.onPlanChange?.();
       },
@@ -31047,11 +31110,13 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     };
     pageResources();
     if (bodyId) store.set(VISITED_KEY, markVisited(store.get(VISITED_KEY, {}), bodyId, Date.now()));
+    const boxes = bodyId ? { bodyId, at: Date.now(), boxes: readQueueBoxes(document) } : void 0;
     const pruneQueued = () => {
-      if (!queues2) return;
-      const pruned = pruneByQueues(store.get(PLAN_KEY, {}), queues2.bodies);
-      if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
-      const released = releaseQueued(store.get(QUEUED_KEY, {}), { queues: queues2 });
+      if (queues2) {
+        const pruned = pruneByQueues(store.get(PLAN_KEY, {}), queues2.bodies);
+        if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
+      }
+      const released = releaseQueued(store.get(QUEUED_KEY, {}), { queues: queues2, page: boxes });
       if (released.changed) store.set(QUEUED_KEY, released.queued);
     };
     pruneQueued();

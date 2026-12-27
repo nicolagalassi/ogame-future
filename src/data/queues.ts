@@ -58,7 +58,10 @@ export function parseProductionQueue(html: string, ids: number[], now: number): 
       // name in `.researchName`, "Livello: 26"), not in a `.productionDetails` (seen on s277-it, 2026-12-06).
       const details = time.closest('.productionDetails') ?? time.closest('.planetQueues');
       const name = (details?.querySelector('.productionName') ?? details?.querySelector('.researchName'))?.childNodes[0]?.textContent?.trim() ?? '';
-      const level = Number(details?.querySelector('.productionLevel')?.textContent?.replace(/\D/g, '') || 0);
+      const listed = Number(details?.querySelector('.productionLevel')?.textContent?.replace(/\D/g, '') || 0);
+      // For a lifeform research the game lists the level it starts from: "(11)" while level 12 is running
+      // (s284-it, 2026-12-27). The other kinds list the level being built.
+      const level = kind === 'lfresearch' && details?.querySelector('.productionLevel') ? listed + 1 : listed;
       const end = Number(time.getAttribute('data-end')) * 1000;
       if (Number.isFinite(end) && end > 0) items.push(mecha ? { kind, name, level, end, mecha } : { kind, name, level, end });
     }

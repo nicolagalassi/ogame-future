@@ -15,6 +15,7 @@
  * COMPLIANCE (AGENTS.md §1.9): local data only, no network.
  */
 import { isStatsKey, mergeStored } from './merge';
+import { joinQueued, QUEUED_KEY, queuedIds, type Queued } from './planner';
 import { ARCHIVE_KEY } from './orion';
 import { HISTORY_KEY } from './history';
 import { JOURNAL_KEY, KEEP_MS, MAX_ENTRIES } from './expeditions';
@@ -232,8 +233,12 @@ export function vanished(name: string, value: unknown, base: BaseEntry | undefin
 /** Objects nothing is ever taken out of: the accounts' choices and names, and the deletions themselves. */
 const addOnly = (name: string) => name === ACCOUNTS_KEY || name === ACCOUNT_NAMES_KEY || shortName(name) === ERASED_KEY;
 
-/** The record ids a base keeps for a statistics value (none for the others). */
+/** The levels waiting in the game's queues: lists of records too, but Future lets go of them by itself. */
+const isQueued = (name: string, value: unknown): value is Queued => shortName(name) === QUEUED_KEY && isPlain(value) && Object.values(value).every(Array.isArray);
+
+/** The record ids a base keeps for a statistics value and the queued levels (none for the others). */
 export function idsOf(name: string, value: unknown): string[] | undefined {
+  if (isQueued(name, value)) return queuedIds(value);
   const r = records(name, value);
   return r ? Object.keys(r).sort() : undefined;
 }
@@ -322,6 +327,11 @@ export function settle(name: string, mine: unknown, theirs: unknown, rev: number
     const [l, r] = [records(name, local) ?? {}, records(name, remote) ?? {}];
     const gone = new Set((base?.ids ?? []).filter((id) => !Object.hasOwn(l, id) || !Object.hasOwn(r, id)));
     const out = gone.size && isMap(joined) ? only(name, joined, (id) => !gone.has(id)) : joined;
+    return { write: out, base: next, pending: hashOf(out) !== next.h };
+  }
+  // Level by level: one let go of on a device does not come back with the other's list of that planet.
+  if (isQueued(name, local) && isQueued(name, remote) && base?.ids) {
+    const out = joinQueued(local, remote, base.ids);
     return { write: out, base: next, pending: hashOf(out) !== next.h };
   }
   // Both sides chose: the later choice, when the time of both is known.
