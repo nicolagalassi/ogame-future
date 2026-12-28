@@ -89,6 +89,34 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
+## Note di rilascio: dalla 1.53.1 alla 1.57.0
+
+### Italiano
+
+**Sincronizza**
+- Scegli cosa passa su ogni dispositivo: Diario, Orion, storico, bersagli, piani, e quali impostazioni.
+- I rapporti nuovi di spedizioni, raid e anomalie partono appena li leggi, senza aspettare la pagina dopo.
+
+**Guide**
+- Tre nuove: Project Orion, Bersagli e Sincronizza. Le altre sono riviste con le finestre di oggi.
+- In galassia e nelle Impostazioni sul telefono la guida mostra di nuovo tutti i passi.
+
+**Piano e code**
+- «In coda» segue la vera coda del gioco e conta tutti i livelli avviati con «+5» e «+10».
+- Le ricerche delle forme di vita mostrano il livello in corso.
+
+**Aggiornamenti (solo userscript)**
+- In Impostazioni, Dati, «Verifica aggiornamenti» dice se c'è una versione nuova e la apre da installare. Solo quando premi.
+
+### English (stores)
+
+```text
+Sync: choose what goes across on each device: journal, Orion, history, targets, plans, and which settings. New expedition, raid and anomaly reports go as soon as you read them, without waiting for the next page.
+Guides: three new ones, for Project Orion, Targets and Sync; the others are up to date with today's windows. In the galaxy, and in the settings on a phone, the guide shows all its steps again.
+Plan and queues: "queued" follows the game's real queue and counts every level started with "+5" and "+10". Lifeform research shows the level being researched.
+Updates (userscript only): in Settings, Data, "Check for updates" tells you if a new version is out and opens it to install. Only when you press it.
+```
+
 ## Note di rilascio: dalla 1.44.1 alla 1.53.1
 
 ### Italiano
