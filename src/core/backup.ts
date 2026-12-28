@@ -15,8 +15,8 @@ const VERSION = 1;
  * the player save (removed in 0.3.223): it may still sit in their storage, so it stays out of backups too.
  */
 // 'ostatsSync.token': this device's OStats Sync token (data/ostats-sync), one per device, never copied to another.
-// 'sync.state': the device sync's code (data/device-sync), which opens the player's synced data; 'sync.lock' is about this device.
-export const SECRETS = ['ptre.teamKey', 'ostats.key', 'ostatsSync.token', 'sync.state', 'sync.lock', 'sync.inbox'];
+// 'sync.state': the device sync's code (data/device-sync), which opens the player's synced data; 'sync.lock' and 'sync.off' (what it keeps out of the sync) are about this device.
+export const SECRETS = ['ptre.teamKey', 'ostats.key', 'ostatsSync.token', 'sync.state', 'sync.lock', 'sync.inbox', 'sync.off'];
 // 'future:sync.inbox:…': values from the other devices waiting to be joined here (data/device-sync).
 // 'future:sync.dirty:…': keys written since the last sync, for this device only; 'sync.gone' and 'sync.kept': what was deleted here, and copies of it.
 const secret = (key: string) => SECRETS.some((s) => key.endsWith(`:${s}`)) || ['inbox', 'dirty', 'gone', 'kept'].some((s) => key.startsWith(`future:sync.${s}:`));

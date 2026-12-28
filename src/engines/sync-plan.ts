@@ -76,18 +76,62 @@ export const accountOf = (name: string): string | null => ACCOUNT.exec(name)?.[1
 export const loadAccounts = (value: unknown): Accounts =>
   isPlain(value) ? Object.fromEntries(Object.entries(value).filter(([, on]) => typeof on === 'boolean')) as Accounts : {};
 
-/** Whether a stored key goes to the player's other devices; with `accounts`, only an account chosen there. */
-export function isSynced(name: string, accounts?: Accounts): boolean {
+/** What the player can keep out of the sync on a device (Settings › Sync): the data, then the settings. */
+export const DATA_PARTS = ['journal', 'orion', 'history', 'marks', 'plans'] as const;
+export const SETTING_PARTS = ['menu', 'fleet', 'inbox', 'galaxy', 'keys'] as const;
+export const PARTS = [...DATA_PARTS, ...SETTING_PARTS] as const;
+export type Part = (typeof PARTS)[number];
+
+/**
+ * The part each key belongs to, the first that matches. A key in none always travels: what the sync itself needs
+ * (synced.*) and what was already shown once (news, tours, welcome). tests/sync-plan.test.ts fails on a new one.
+ */
+const PART_OF: [RegExp, Part][] = [
+  [/^exp\.journal$/, 'journal'],
+  [/^orion\.(sort|folded|board|look)$/, 'inbox'],
+  [/^orion\./, 'orion'],
+  [/^account\.history$/, 'history'],
+  [/^(marks|galaxy\.targets|rivals\..+|spy\.dismissed)$/, 'marks'],
+  [/^(planner|plan\..+|reminders)$/, 'plans'],
+  [/^(planetMenu|dock)\./, 'menu'],
+  [/^fleet\./, 'fleet'],
+  [/^((msg|spy|exp)\..+|sim\.tool)$/, 'inbox'],
+  [/^(galaxy\.bigDebris|marks\.view|dash\..+)$/, 'galaxy'],
+  [/^keys\.map$/, 'keys'],
+];
+/** A statistic's news (engines/news-keys) go with it. */
+const NEWS_LEAD = /^synced\.new\.[a-z0-9]+\./;
+export function partOf(name: string): Part | null {
+  const short = shortName(name).replace(NEWS_LEAD, '');
+  return PART_OF.find(([re]) => re.test(short))?.[1] ?? null;
+}
+
+/** The parts off on this device (a list of them; `sync.` keys never travel, so each device has its own). */
+export const OFF_KEY = 'sync.off';
+export type Off = ReadonlySet<Part>;
+export const loadOff = (value: unknown): Off => new Set(Array.isArray(value) ? PARTS.filter((p) => value.includes(p)) : []);
+export const isOff = (name: string, off: Off | undefined): boolean => {
+  if (!off?.size) return false;
+  const part = partOf(name);
+  return part !== null && off.has(part);
+};
+
+/** Whether a stored key goes to the player's other devices; with `accounts`, only an account chosen there; with `off`, no part off here. */
+export function isSynced(name: string, accounts?: Accounts, off?: Off): boolean {
   if (!name.startsWith('future:')) return false;
   const short = shortName(name);
   if (DEVICE_ONLY.has(short) || DEVICE_PREFIXES.some((p) => short.startsWith(p))) return false;
+  if (isOff(name, off)) return false;
   const account = accounts && accountOf(name);
   return !account || accounts[account] === true;
 }
 
-/** The base without the keys of accounts not synced: they are not followed, and never read as deleted here. */
-export const baseFor = (base: Base, accounts: Accounts): Base =>
-  Object.fromEntries(Object.entries(base).filter(([name]) => isSynced(name, accounts)));
+/**
+ * The base without the keys not synced: they are not followed, and never read as deleted here. Of a part off here
+ * the statistics keep theirs: once it is on again, it still tells what the player deleted elsewhere meanwhile.
+ */
+export const baseFor = (base: Base, accounts: Accounts, off?: Off): Base =>
+  Object.fromEntries(Object.entries(base).filter(([name]) => isSynced(name, accounts) && (isKept(name) || !isOff(name, off))));
 
 /** While a sync runs, each value's hash is worked out once: the values it reads are its own copies, never changed. */
 let memo: WeakMap<object, string> | null = null;

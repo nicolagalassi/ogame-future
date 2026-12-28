@@ -49,7 +49,9 @@ Lo script compilato (non minificato) è `dist/future.user.js`.
   (AES-GCM, chiave derivata dal codice con HKDF, nomi delle chiavi nascosti con HMAC); il codice si copia o si condivide dalla
   maschera. Server: Worker Cloudflare `future-sync` con un Durable Object SQLite per cassetta (`sync/`, deploy con
   `npx wrangler deploy -c sync/wrangler.jsonc`, dominio `future-sync.ovalue.net`). Client in `src/data/device-sync.ts`,
-  regole di unione in `src/engines/sync-plan.ts` (chiavi del solo dispositivo in `DEVICE_ONLY`). Zona grigia: resta su `fixes`
+  regole di unione in `src/engines/sync-plan.ts` (chiavi del solo dispositivo in `DEVICE_ONLY`).
+  Dalla 1.54.0 ogni dispositivo sceglie le voci che sincronizza (`PARTS` in `sync-plan.ts`, scelta in `future:sync.off`, mai
+  sincronizzata): una chiave nuova va assegnata a una voce in `PART_OF`, il test lo controlla. Zona grigia: resta su `fixes`
   e va dichiarata nella richiesta di toleration prima di arrivare su main.
 - Scheda «Future» nella posta (1.31.0, Nicola, 2026-12-21): le novità di ogni versione, testi in `src/data/news.ts`, da
   aggiornare a ogni versione che cambia qualcosa di visibile.
