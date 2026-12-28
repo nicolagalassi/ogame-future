@@ -56,9 +56,11 @@ class Browser extends MemoryStore {
   }
 }
 
-async function history(seed: number, old: Sync | null): Promise<string[]> {
+async function history(seed: number, old: Sync | null, parts = false): Promise<string[]> {
   const rnd = random(seed);
   const int = (n: number) => Math.floor(rnd() * n);
+  // Its own dice, so the histories without it stay the same.
+  const dice = random(seed + 7919);
   let clock = Date.UTC(2026, 11, 1);
   const db = new DatabaseSync(':memory:');
   const sql: Sql = { exec: (q, ...b) => { const rows = db.prepare(q).all(...b) as Record<string, unknown>[]; return { toArray: () => rows }; } };
@@ -160,6 +162,11 @@ async function history(seed: number, old: Sync | null): Promise<string[]> {
     for (const x of devices) for (const id of ids(x)) x.seen.add(id);
     const d = devices[int(devices.length)]!;
     const store = new Store(d.kv, NS);
+    // A part of the sync turned off or on again on this device.
+    if (parts && dice() < 0.25) {
+      const part = (['journal', 'orion', 'history', 'marks', 'fleet'] as const)[Math.floor(dice() * 5)]!;
+      current.choosePart(d.kv, part, current.partsOff(d.raw).has(part));
+    }
     const what = rnd();
     if (what < 0.34) log(d);
     else if (what < 0.44) d.kv.set(F, { ...d.raw.get<object>(F, {}), [`f${int(3)}`]: n++ });
@@ -208,6 +215,7 @@ async function history(seed: number, old: Sync | null): Promise<string[]> {
       });
     }
   }
+  if (parts) for (const d of devices) for (const p of current.partsOff(d.raw)) current.choosePart(d.kv, p, true);
   // A quiet week: every device opens the game a few times a day.
   for (let round = 0; round < 6; round++) {
     for (const d of devices) {
@@ -236,5 +244,11 @@ it(`${RUNS} random histories: no record is lost, every device ends alike`, async
   // With the default run, the histories that found a loss while this was written.
   const seeds = [...Array.from({ length: RUNS }, (_, i) => FROM + i), ...(env.SYNC_SIM_RUNS ? [] : [149, 194, 829, 1061, 1537, 1630, 4268, 6890])];
   for (const seed of seeds) wrong.push(...(await history(seed, old)));
+  expect(wrong).toEqual([]);
+}, 600_000);
+
+it(`${RUNS} random histories with parts turned off and on again: once all are on, the same promise`, async () => {
+  const wrong: string[] = [];
+  for (let i = 0; i < RUNS; i++) wrong.push(...(await history(FROM + i, null, true)));
   expect(wrong).toEqual([]);
 }, 600_000);

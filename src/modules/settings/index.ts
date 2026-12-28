@@ -32,6 +32,7 @@ import { followViewport } from '../../core/viewport';
 import { helpButton } from '../../core/tour';
 import type { ResetKind } from '../../engines/reset';
 import type { SyncPhases } from '../../data/device-sync';
+import { DATA_PARTS, PARTS, SETTING_PARTS, type Off, type Part } from '../../engines/sync-plan';
 import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ERRORS_KEY as PTRE_ERRORS_KEY, normalTeamKey, TEAM_KEY as PTRE_TEAM_KEY, type PtreError } from '../../data/ptre';
 
 export const SETTINGS_ID = 'fut-settings-window';
@@ -125,6 +126,9 @@ export interface SettingsOptions {
     accounts: () => { id: string; name: string; records: number; last: number; open: boolean; synced: boolean }[];
     /** An account in or out of the sync, for every device. */
     choose: (id: string, on: boolean) => void;
+    /** What this device keeps out of the sync, and one of those parts on or off here (engines/sync-plan PARTS). */
+    off?: () => Off;
+    choosePart?: (part: Part, on: boolean) => void;
     /** Everything of an account deleted on this device (it stops syncing; the other devices keep theirs); how many keys. */
     forget: (id: string) => number;
     join: (code: string) => Promise<SyncResult>;
@@ -680,6 +684,8 @@ export function openSettings(o: SettingsOptions): void {
   /** An account switched while a sync was under way: one more sync takes it to the other devices. */
   let syncAgain = false;
   let wipeAsk = false;
+  /** «What to sync here», before the sync is on: open once the player opened it. */
+  let partsOpen = false;
   /** The accounts picked for a new code: the open one and those played in the last month, until the player changes them. */
   let pickedForCode: Set<string> | null = null;
   const RECENT = 30 * 86_400_000;
@@ -751,7 +757,26 @@ export function openSettings(o: SettingsOptions): void {
         })));
       }
     };
+    // What this device syncs: data, then settings, a switch each. For this device only, so also before a code is entered.
+    const off = sy.off?.() ?? new Set<Part>();
+    const partRows = (into: (...e: HTMLElement[]) => void) => {
+      if (!sy.choosePart) return;
+      const of = (parts: readonly Part[]) => parts.map((p) => row(t(`dsync.part.${p}`), t(`dsync.part.${p}Hint`), yesNo(!off.has(p), (on) => {
+        sy.choosePart?.(p, on);
+        // One turned on brings what the other devices have at once; one turned off has nothing to ask.
+        if (!state || !on) return;
+        if (syncBusy) syncAgain = true;
+        else run(sy.now);
+      })));
+      into(group(t('dsync.partsData'), icon(doc, 'chart', 14)), el('div', 'notes', t('dsync.partsHint')), ...of(DATA_PARTS), group(t('dsync.partsSettings'), fleetGlyph('settings')), ...of(SETTING_PARTS));
+    };
     if (!state) {
+      if (sy.choosePart) {
+        const pick = fold(t('dsync.parts', { n: PARTS.length - off.size, all: PARTS.length }), partsOpen, 'fut-sync-parts');
+        pick.addEventListener('toggle', () => { partsOpen = pick.open; });
+        partRows((...e) => pick.append(...e));
+        rows.push(pick);
+      }
       const join = el('span', 'control');
       const input = el('input', 'field fut-sync-code');
       input.type = 'text';
@@ -834,6 +859,7 @@ export function openSettings(o: SettingsOptions): void {
       }
       rows.push(row(t('dsync.wipe'), t('dsync.wipeHint'), wipe));
       accountRows();
+      partRows((...e) => rows.push(...e));
     }
     const st = el('div', 'status', syncStatus);
     st.setAttribute('role', 'status');
@@ -1676,6 +1702,8 @@ export function openSettings(o: SettingsOptions): void {
           // Looked up at the click: a panel (Riserve: Planets or Moons) may have drawn its headings again.
           a.addEventListener('click', () => {
             const now = page.querySelectorAll<HTMLElement>('.group, h5.fut-fsec')[i];
+            const folded = now?.closest('details');
+            if (folded) folded.open = true;
             if (now) page.scrollTop = now.offsetTop - 8;
           });
           subs.append(a);

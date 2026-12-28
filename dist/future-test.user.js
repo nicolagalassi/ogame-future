@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.53.2
+// @version      1.54.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -1476,6 +1476,10 @@
     delete(key2) {
       this.kv.delete(`${this.namespace}:${key2}`);
     }
+    /** A key of the whole browser (`future:…`), only read here: it is written where it belongs. */
+    shared(key2, fallback) {
+      return this.kv.get(`future:${key2}`, fallback);
+    }
     /** The keys held of this universe and player, by their short name. */
     keys() {
       const mine = `${this.namespace}:`;
@@ -1680,7 +1684,7 @@
   // src/core/backup.ts
   var PREFIX = "future:";
   var VERSION = 1;
-  var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox"];
+  var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox", "sync.off"];
   var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`)) || ["inbox", "dirty", "gone", "kept"].some((s) => key2.startsWith(`future:sync.${s}:`));
   var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}` || key2.endsWith(":exp.recent");
   function exportBackup(kv, now) {
@@ -3658,6 +3662,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return out;
   }
   function noteErased(store, key2, now, ids = [ALL]) {
+    if (isOff(`${store.namespace}:${key2}`, loadOff(store.shared(OFF_KEY, null)))) return;
     const all2 = ids.includes(ALL) ? [...ids, ...newsSeen(store, key2)] : ids;
     store.set(ERASED_KEY, joinErased(loadErased(store.get(ERASED_KEY, null)), { [key2]: Object.fromEntries(all2.map((id) => [id, now])) }));
     if (ids.includes(ALL)) store.set(EMPTIED_KEY, { ...store.get(EMPTIED_KEY, {}), [key2]: now });
@@ -3714,14 +3719,43 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var ACCOUNT = /^future:([^:]+:\d+):/;
   var accountOf = (name) => ACCOUNT.exec(name)?.[1] ?? null;
   var loadAccounts = (value) => isPlain(value) ? Object.fromEntries(Object.entries(value).filter(([, on2]) => typeof on2 === "boolean")) : {};
-  function isSynced(name, accounts) {
+  var DATA_PARTS = ["journal", "orion", "history", "marks", "plans"];
+  var SETTING_PARTS = ["menu", "fleet", "inbox", "galaxy", "keys"];
+  var PARTS = [...DATA_PARTS, ...SETTING_PARTS];
+  var PART_OF = [
+    [/^exp\.journal$/, "journal"],
+    [/^orion\.(sort|folded|board|look)$/, "inbox"],
+    [/^orion\./, "orion"],
+    [/^account\.history$/, "history"],
+    [/^(marks|galaxy\.targets|rivals\..+|spy\.dismissed)$/, "marks"],
+    [/^(planner|plan\..+|reminders)$/, "plans"],
+    [/^(planetMenu|dock)\./, "menu"],
+    [/^fleet\./, "fleet"],
+    [/^((msg|spy|exp)\..+|sim\.tool)$/, "inbox"],
+    [/^(galaxy\.bigDebris|marks\.view|dash\..+)$/, "galaxy"],
+    [/^keys\.map$/, "keys"]
+  ];
+  var NEWS_LEAD = /^synced\.new\.[a-z0-9]+\./;
+  function partOf(name) {
+    const short = shortName(name).replace(NEWS_LEAD, "");
+    return PART_OF.find(([re]) => re.test(short))?.[1] ?? null;
+  }
+  var OFF_KEY = "sync.off";
+  var loadOff = (value) => new Set(Array.isArray(value) ? PARTS.filter((p) => value.includes(p)) : []);
+  var isOff = (name, off) => {
+    if (!off?.size) return false;
+    const part = partOf(name);
+    return part !== null && off.has(part);
+  };
+  function isSynced(name, accounts, off) {
     if (!name.startsWith("future:")) return false;
     const short = shortName(name);
     if (DEVICE_ONLY.has(short) || DEVICE_PREFIXES.some((p) => short.startsWith(p))) return false;
+    if (isOff(name, off)) return false;
     const account = accounts && accountOf(name);
     return !account || accounts[account] === true;
   }
-  var baseFor = (base3, accounts) => Object.fromEntries(Object.entries(base3).filter(([name]) => isSynced(name, accounts)));
+  var baseFor = (base3, accounts, off) => Object.fromEntries(Object.entries(base3).filter(([name]) => isSynced(name, accounts) && (isKept(name) || !isOff(name, off))));
   var memo = null;
   var memoUsers = 0;
   function memoHashes(on2) {
@@ -4257,10 +4291,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
   }
   var chosen = (accounts) => Object.keys(accounts).filter((a) => accounts[a]).sort();
+  var partsOff = (kv) => loadOff(kv.get(`future:${OFF_KEY}`, null));
+  var partsOn = (off) => PARTS.filter((p) => !off.has(p));
+  function choosePart(kv, part, on2) {
+    const off = new Set(partsOff(kv));
+    if (on2) off.delete(part);
+    else off.add(part);
+    kv.set(`future:${OFF_KEY}`, [...off]);
+    const state = loadSyncState(kv);
+    if (on2 && state) kv.set(SYNC_STATE_KEY, { ...state, pending: true });
+  }
   async function syncRound(d, keys, s, reason, readOnly, deadline) {
     let accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
     const followed2 = new Set(s.accounts ?? []);
     let since = chosen(accounts).some((a) => !followed2.has(a)) ? 0 : s.since;
+    const off = partsOff(d.kv);
+    const back = new Set(s.parts ? partsOn(off).filter((p) => !s.parts.includes(p)) : []);
+    if (back.size) since = 0;
+    const joining = (name) => s.joining || back.size > 0 && back.has(partOf(name));
     const at = (d.now ?? Date.now)();
     const full = since === 0 || !s.full || s.fullFrom !== void 0 || at - s.full >= FULL_EVERY;
     const marked = readOnly ? [] : markNames(d.kv);
@@ -4290,13 +4338,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       return true;
     };
     for (const name of marked) {
-      if (waits.has(name) || local.has(name)) continue;
+      if (waits.has(name) || local.has(name) || isOff(name, off)) continue;
       if (isSynced(name, accounts)) await tell(name) || await read(name);
       else d.kv.delete(MARK_PREFIX + name);
     }
     let fullFrom;
     if (full && !readOnly) {
-      const all2 = [.../* @__PURE__ */ new Set([...d.kv.keys(), ...Object.keys(s.base)])].filter((n) => isSynced(n, accounts)).sort();
+      const all2 = [.../* @__PURE__ */ new Set([...d.kv.keys(), ...Object.keys(s.base)])].filter((n) => isSynced(n, accounts, off)).sort();
       const from = since === 0 ? "" : s.fullFrom ?? "";
       const t = performance.now();
       let done = 0;
@@ -4322,7 +4370,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const t = writtenAt(d.kv, name);
       return t === void 0 ? void 0 : Math.max(t, (s.base[name]?.t ?? 0) + 1);
     };
-    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts, [...local.keys()].filter((n) => !lost.has(n)));
+    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts, off), accounts, [...local.keys()].filter((n) => !lost.has(n)));
     const times2 = new Map(pushes.map((p) => [p.name, at0(p.name)]));
     const names = /* @__PURE__ */ new Map();
     const items = [];
@@ -4385,7 +4433,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       for (const [a, on2] of Object.entries(loadAccounts(incoming?.value))) keep[a] = keep[a] || on2;
       const sized = opened2.map((o) => ({ ...o, size: o.it.v?.length ?? 0 })).sort((a, b) => first(b.name) - first(a.name) || a.size - b.size);
       for (const { it, name, value, t } of sized) {
-        if (!isSynced(name, keep)) continue;
+        if (!isSynced(name, keep, off)) continue;
         const waiting = readKept(d.kv.get(INBOX_PREFIX + name, null));
         if (waiting && waiting.rev >= it.rev || (base3[name]?.rev ?? 0) >= it.rev) continue;
         const theirs = await own(value);
@@ -4396,7 +4444,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           continue;
         }
         const ctx = context(d.kv, name, mine, base3[name], t, at, erasedIn, wroteAt);
-        const r = timed("merge", () => settle2(name, mine, theirs, it.rev, base3[name], s.joining, ctx));
+        const r = timed("merge", () => settle2(name, mine, theirs, it.rev, base3[name], joining(name), ctx));
         if (r.removed !== void 0) keepCopy(d.kv, name, r.removed, at);
         const ready = { rev: it.rev, base: r.base, pending: r.pending, ...ctx.mineAt === void 0 ? {} : { t: ctx.mineAt }, ...r.write !== void 0 ? { v: r.write } : {} };
         if (r.write !== theirs && (it.v?.length ?? 0) <= SMALL) {
@@ -4410,7 +4458,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         await breathe();
       }
     } else {
-      const r = await joinReceived(d.kv, opened2.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev, t: o.t })), base3, s.joining, accounts, at);
+      const r = await joinReceived(d.kv, opened2.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev, t: o.t })), base3, joining, accounts, off, at);
       got = r.got;
       pending3 = r.pending;
       again = r.pending;
@@ -4434,7 +4482,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       again = true;
       pending3 = true;
     }
-    const state = { ...s, since: stuck ? 0 : answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || fullFrom !== void 0 || d.background && s.joining, accounts: before, ...full && !readOnly ? { fullFrom, ...fullFrom === void 0 ? { full: at, sweep: true } : {} } : {}, whole: [...whole] };
+    const state = { ...s, since: stuck ? 0 : answer.rev, base: baseFor(base3, accounts, off), parts: partsOn(off), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || fullFrom !== void 0 || d.background && s.joining, accounts: before, ...full && !readOnly ? { fullFrom, ...fullFrom === void 0 ? { full: at, sweep: true } : {} } : {}, whole: [...whole] };
     return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
   }
   var first = (name) => name === ACCOUNTS_KEY ? 2 : shortName(name) === ERASED_KEY ? 1 : newsOf(name) ? -1 : 0;
@@ -4478,17 +4526,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (state && kept.length) kv.set(SYNC_STATE_KEY, { ...state, pending: true, whole: [.../* @__PURE__ */ new Set([...state.whole ?? [], ...kept.map((k) => k.slice(COPY_PREFIX.length)).filter(isKept)])] });
     return kept.length;
   }
-  async function joinReceived(kv, items, base3, joining, accounts, now) {
+  async function joinReceived(kv, items, base3, joining, accounts, off, now) {
     let pending3 = false;
     let got = 0;
     const ordered = [...items].sort((a, b) => first(b.name) - first(a.name));
     for (const { name, value, rev, t } of ordered) {
-      if (!isSynced(name, accounts)) continue;
+      if (!isSynced(name, accounts, off)) continue;
       const theirs = await own(value);
       let { mine, wroteAt } = await readMine(kv, name);
       for (let i = 0; i < 3 && isWritten(kv, name) && markOf(kv, name) !== JOINING; i++) ({ mine, wroteAt } = await readMine(kv, name));
       const ctx = context(kv, name, mine, base3[name], t, now, void 0, wroteAt);
-      const settled2 = timed("merge", () => settle2(name, mine, theirs, rev, base3[name], joining, ctx));
+      const settled2 = timed("merge", () => settle2(name, mine, theirs, rev, base3[name], joining(name), ctx));
       if (settled2.removed !== void 0) keepCopy(kv, name, settled2.removed, now);
       if (settled2.write !== void 0 && timed("hash", () => hashOf(settled2.write) !== hashOf(mine))) {
         if (settled2.write === null) kv.delete(name);
@@ -4548,7 +4596,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const state = loadSyncState(kv);
     if (!names.length) {
       if (state?.sweep) {
-        for (const name of kv.keys()) if (newsOf(name)) takeNews(kv, name, kv.get(name, null));
+        const off2 = partsOff(kv);
+        for (const name of kv.keys()) if (newsOf(name) && !isOff(name, off2)) takeNews(kv, name, kv.get(name, null));
         kv.set(SYNC_STATE_KEY, { ...state, sweep: false });
       }
       return null;
@@ -4560,6 +4609,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const t0 = performance.now();
     const base3 = { ...state.base };
     let accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
+    const off = partsOff(kv);
     let got = 0;
     let pending3 = false;
     let done = 0;
@@ -4581,7 +4631,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
             continue;
           }
           if (isReady(it)) {
-            const taken = isSynced(name, accounts);
+            const taken = isSynced(name, accounts, off);
             if (taken && it.v !== void 0 && isWritten(kv, name)) {
               const theirs = it.theirs !== void 0 ? it.theirs : JSON.stringify(it.v).length <= SMALL && !it.pending ? it.v : void 0;
               if (theirs === void 0) {
@@ -4611,7 +4661,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
             }
           }
           over.push(name);
-          const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev, t: it.t }], base3, state.joining, accounts, Date.now());
+          const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev, t: it.t }], base3, () => state.joining, accounts, off, Date.now());
           got += r.got;
           pending3 || (pending3 = r.pending);
           accounts = r.accounts;
@@ -4626,7 +4676,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       memoHashes(false);
     }
     const left = names.length - done;
-    const next = { ...state, since, base: baseFor(base3, accounts), joining: state.joining && (left > 0 || state.since === 0), pending: state.pending || pending3 || left > 0, boot: { ms: Math.round(performance.now() - t0), longest: Math.round(longest), n: done } };
+    const next = { ...state, since, base: baseFor(base3, accounts, off), parts: (state.parts ?? [...PARTS]).filter((p) => !off.has(p)), joining: state.joining && (left > 0 || state.since === 0), pending: state.pending || pending3 || left > 0, boot: { ms: Math.round(performance.now() - t0), longest: Math.round(longest), n: done } };
     kv.set(SYNC_STATE_KEY, next);
     for (const name of over) kv.delete(INBOX_PREFIX + name);
     return { state: next, got, left };
@@ -4714,6 +4764,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS2 = [
+    {
+      version: "1.54.0",
+      date: "2026-12-28",
+      items: [
+        ["new", {
+          it: "Sincronizza: scegli cosa passa su ogni dispositivo. Diario, Orion, storico, bersagli e piani, e quali impostazioni: menu pianeti, flotta, messaggi, galassia, tasti.",
+          en: "Sync: choose what goes across on each device. Journal, Orion, history, targets and plans, and which settings: planet menu, fleet, messages, galaxy, keys.",
+          fr: "Synchro : choisis ce qui passe sur chaque appareil. Journal, Orion, historique, cibles et plans, et quels réglages : menu des planètes, flotte, messages, galaxie, touches.",
+          de: "Sync: Wähle auf jedem Gerät, was übertragen wird. Tagebuch, Orion, Verlauf, Ziele und Pläne, und welche Einstellungen: Planetenmenü, Flotte, Nachrichten, Galaxie, Tasten."
+        }]
+      ]
+    },
     {
       version: "1.53.2",
       date: "2026-12-27",
@@ -4849,18 +4911,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Orion: when a bonus changes the rewards, the estimated ×, the S–C grades and the highest possible follow today’s yield at once. Absurd yields saved by mistake put themselves right.",
           fr: "Orion : quand un bonus change les récompenses, le × estimé, les classes S–C et le maximum possible suivent aussitôt le rendement du jour. Les rendements absurdes enregistrés par erreur se corrigent seuls.",
           de: "Orion: Ändert ein Bonus die Belohnungen, richten sich das geschätzte ×, die Klassen S–C und das mögliche Maximum sofort nach dem heutigen Ertrag. Versehentlich gespeicherte absurde Erträge korrigieren sich selbst."
-        }]
-      ]
-    },
-    {
-      version: "1.49.0",
-      date: "2026-12-26",
-      items: [
-        ["new", {
-          it: "Orion: passa il mouse su un dato, o toccalo, e si apre una finestrella con barre e numeri. Quanto pesa ogni premio, cosa ricevi per ciò che spendi, se puoi lanciarla e quale ondata rende di più.",
-          en: "Orion: rest the mouse on a figure, or tap it, and a small window opens with bars and numbers. What each reward weighs, what you get for what you spend, whether you can launch it and which wave pays best.",
-          fr: "Orion : passe la souris sur une donnée, ou touche-la, et une petite fenêtre s’ouvre avec barres et chiffres. Le poids de chaque récompense, ce que tu reçois pour ta dépense, si tu peux la lancer et quelle vague rapporte le plus.",
-          de: "Orion: Fahr mit der Maus über einen Wert oder tippe ihn an, und ein kleines Fenster mit Balken und Zahlen öffnet sich. Wie viel jede Belohnung zählt, was du für deinen Einsatz bekommst, ob du starten kannst und welche Welle am meisten bringt."
         }]
       ]
     }
@@ -8769,10 +8819,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "movement.recallAt": ["Back home if recalled now", "Rientro se la richiami adesso", "Retour si rappelée maintenant", "Zurück, wenn jetzt zurückgerufen"],
     "settings.section.sync": ["Sync", "Sincronizza", "Synchro", 0],
     "dsync.consent": [
-      "Keeps Future's data the same on your devices (expeditions, Orion, scanner, marks, plans and settings) in the universes you choose.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs on page load, at most every 5 minutes, without holding the page: what comes from your other devices shows from the next page. Or at once, with «Sync now».",
-      "Tiene uguali sui tuoi dispositivi i dati di Future (spedizioni, Orion, scanner, segni, piani e impostazioni) negli universi che scegli.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza a ogni caricamento di pagina, al massimo ogni 5 minuti, senza fermarla: quello che arriva dagli altri dispositivi si vede dalla pagina dopo. Oppure subito, con «Sincronizza ora».",
-      "Garde identiques sur tes appareils les données de Future (expéditions, Orion, scanner, marques, plans et réglages) dans les univers que tu choisis.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d’une page, au plus toutes les 5 minutes, sans la bloquer : ce qui arrive des autres appareils se voit à la page suivante. Ou tout de suite, avec «Synchroniser».",
-      "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nDer Sync läuft beim Laden einer Seite, höchstens alle 5 Minuten, ohne sie aufzuhalten: Was von anderen Geräten kommt, zeigt sich ab der nächsten Seite. Oder sofort mit «Jetzt synchronisieren»."
+      "Keeps Future's data the same on your devices (expeditions, Orion, scanner, marks, plans and settings) in the universes and for the items you choose.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs on page load, at most every 5 minutes, without holding the page: what comes from your other devices shows from the next page. Or at once, with «Sync now».",
+      "Tiene uguali sui tuoi dispositivi i dati di Future (spedizioni, Orion, scanner, segni, piani e impostazioni) negli universi e nelle voci che scegli.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza a ogni caricamento di pagina, al massimo ogni 5 minuti, senza fermarla: quello che arriva dagli altri dispositivi si vede dalla pagina dopo. Oppure subito, con «Sincronizza ora».",
+      "Garde identiques sur tes appareils les données de Future (expéditions, Orion, scanner, marques, plans et réglages) dans les univers et pour les éléments que tu choisis.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d’une page, au plus toutes les 5 minutes, sans la bloquer : ce qui arrive des autres appareils se voit à la page suivante. Ou tout de suite, avec «Synchroniser».",
+      "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen und für die Punkte, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nDer Sync läuft beim Laden einer Seite, höchstens alle 5 Minuten, ohne sie aufzuhalten: Was von anderen Geräten kommt, zeigt sich ab der nächsten Seite. Oder sofort mit «Jetzt synchronisieren»."
     ],
     "dsync.what": ["What is synced", "Cosa viene sincronizzato", "Ce qui est synchronisé", "Was synchronisiert wird"],
     "dsync.create": ["New code", "Nuovo codice", "Nouveau code", "Neuer Code"],
@@ -8893,6 +8943,55 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dsync.accountRecords": ["expeditions and raids: {n}", "spedizioni e raid: {n}", "expéditions et raids : {n}", "Expeditionen und Raids: {n}"],
     "dsync.accountNone": ["no expeditions or raids", "nessuna spedizione né raid", "aucune expédition ni raid", "keine Expeditionen oder Raids"],
     "dsync.accountLast": ["last active {date}", "ultima attività {date}", "dernière activité {date}", "zuletzt aktiv {date}"],
+    "dsync.parts": ["What to sync here: {n} of {all} items", "Cosa sincronizzare qui: {n} voci su {all}", "Quoi synchroniser ici : {n} éléments sur {all}", "Was hier synchronisiert wird: {n} von {all} Punkten"],
+    "dsync.partsData": ["Data to sync here", "Dati da sincronizzare qui", "Données à synchroniser ici", "Daten für dieses Gerät"],
+    "dsync.partsSettings": ["Settings to sync here", "Impostazioni da sincronizzare qui", "Réglages à synchroniser ici", "Einstellungen für dieses Gerät"],
+    "dsync.partsHint": [
+      "Only for this device: an item turned off neither leaves from here nor arrives here. Nothing is deleted, not even from the server. If you turn it back on, the data are joined; for settings, those already shared win.",
+      "Vale solo per questo dispositivo: una voce spenta non parte da qui e non arriva qui. Niente viene cancellato, nemmeno dal server. Se la riaccendi, i dati si uniscono; per le impostazioni vincono quelle già condivise.",
+      "Seulement pour cet appareil : un élément désactivé ne part pas d’ici et n’arrive pas ici. Rien n’est supprimé, même sur le serveur. Si tu le réactives, les données sont réunies ; pour les réglages, ceux déjà partagés l’emportent.",
+      "Gilt nur für dieses Gerät: Ein ausgeschalteter Punkt geht von hier nicht raus und kommt hier nicht an. Nichts wird gelöscht, auch nicht auf dem Server. Schaltest du ihn wieder ein, werden die Daten vereint; bei Einstellungen gelten die bereits geteilten."
+    ],
+    "dsync.part.journal": ["Journal", "Diario", 0, "Tagebuch"],
+    "dsync.part.journalHint": ["Expeditions, raids and discoveries.", "Spedizioni, raid e scoperte.", "Expéditions, raids et découvertes.", "Expeditionen, Raids und Entdeckungen."],
+    "dsync.part.orion": ["Orion", 0, 0, 0],
+    "dsync.part.orionHint": ["Anomalies, battles, rewards and yields.", "Anomalie, battaglie, ricompense e rese.", "Anomalies, batailles, récompenses et rendements.", "Anomalien, Kämpfe, Belohnungen und Erträge."],
+    "dsync.part.history": ["Account history", "Storico dell’account", "Historique du compte", "Kontoverlauf"],
+    "dsync.part.historyHint": ["Points, rank and production day by day.", "Punti, posizione e produzione giorno per giorno.", "Points, rang et production jour par jour.", "Punkte, Rang und Produktion Tag für Tag."],
+    "dsync.part.marks": ["Targets and marks", "Bersagli e segni", "Cibles et marques", "Ziele und Markierungen"],
+    "dsync.part.marksHint": ["Marked players, notes and targets.", "Giocatori segnati, note e bersagli.", "Joueurs marqués, notes et cibles.", "Markierte Spieler, Notizen und Ziele."],
+    "dsync.part.plans": ["Plans and reminders", "Piani e promemoria", "Plans et rappels", "Pläne und Erinnerungen"],
+    "dsync.part.plansHint": ["Planned levels, deliveries and reminders.", "Livelli in piano, consegne e promemoria.", "Niveaux prévus, livraisons et rappels.", "Geplante Stufen, Lieferungen und Erinnerungen."],
+    "dsync.part.menu": ["Planet menu", "Menu pianeti", "Menu des planètes", "Planetenmenü"],
+    "dsync.part.menuHint": [
+      "Rows, totals, planet card and side boxes.",
+      "Righe, totali, scheda del pianeta e riquadri a lato.",
+      "Lignes, totaux, fiche de la planète et encadrés latéraux.",
+      "Zeilen, Summen, Planetenkarte und Felder an der Seite."
+    ],
+    "dsync.part.fleet": ["Fleet", "Flotta", "Flotte", "Flotte"],
+    "dsync.part.fleetHint": [
+      "Sending, expeditions, fleetsave, profiles and rules for planets and moons.",
+      "Invio, spedizioni, fleetsave, profili e regole di pianeti e lune.",
+      "Envoi, expéditions, fleetsave, profils et règles des planètes et lunes.",
+      "Versand, Expeditionen, Fleetsave, Profile und Regeln für Planeten und Monde."
+    ],
+    "dsync.part.inbox": ["Messages, Journal and Orion", "Messaggi, Diario e Orion", "Messages, Journal et Orion", "Nachrichten, Tagebuch und Orion"],
+    "dsync.part.inboxHint": [
+      "Filters, order and look of the lists, simulator.",
+      "Filtri, ordine e aspetto delle liste, simulatore.",
+      "Filtres, ordre et aspect des listes, simulateur.",
+      "Filter, Reihenfolge und Aussehen der Listen, Simulator."
+    ],
+    "dsync.part.galaxy": ["Galaxy and dashboard", "Galassia e dashboard", "Galaxie et tableau de bord", "Galaxie und Dashboard"],
+    "dsync.part.galaxyHint": [
+      "Targets view, highlighted debris and exchange rates.",
+      "Vista dei bersagli, detriti in evidenza e tassi di cambio.",
+      "Vue des cibles, débris mis en évidence et taux d’échange.",
+      "Zielansicht, hervorgehobene Trümmer und Wechselkurse."
+    ],
+    "dsync.part.keys": ["Keys", "Tasti", "Touches", "Tasten"],
+    "dsync.part.keysHint": ["The shortcuts you chose.", "Le scorciatoie scelte da te.", "Les raccourcis que tu as choisis.", "Die von dir gewählten Tastenkürzel."],
     "settings.dataAccounts": ["Other universes on this device", "Altri universi su questo dispositivo", "Autres univers sur cet appareil", "Andere Universen auf diesem Gerät"],
     "settings.forgetHint": [
       "«Delete» removes everything Future keeps of a universe on this device and takes it out of the sync on every device. The others keep their copy.",
@@ -23805,6 +23904,7 @@ input.field { width: 190px; }
     let syncBusy = false;
     let syncAgain = false;
     let wipeAsk = false;
+    let partsOpen = false;
     let pickedForCode = null;
     const RECENT = 30 * 864e5;
     let forgetAsk = null;
@@ -23872,7 +23972,26 @@ input.field { width: 190px; }
           })));
         }
       };
+      const off = sy.off?.() ?? /* @__PURE__ */ new Set();
+      const partRows = (into) => {
+        if (!sy.choosePart) return;
+        const of = (parts) => parts.map((p) => row3(t(`dsync.part.${p}`), t(`dsync.part.${p}Hint`), yesNo(!off.has(p), (on2) => {
+          sy.choosePart?.(p, on2);
+          if (!state || !on2) return;
+          if (syncBusy) syncAgain = true;
+          else run(sy.now);
+        })));
+        into(group(t("dsync.partsData"), icon(doc, "chart", 14)), el4("div", "notes", t("dsync.partsHint")), ...of(DATA_PARTS), group(t("dsync.partsSettings"), fleetGlyph("settings")), ...of(SETTING_PARTS));
+      };
       if (!state) {
+        if (sy.choosePart) {
+          const pick = fold2(t("dsync.parts", { n: PARTS.length - off.size, all: PARTS.length }), partsOpen, "fut-sync-parts");
+          pick.addEventListener("toggle", () => {
+            partsOpen = pick.open;
+          });
+          partRows((...e) => pick.append(...e));
+          rows.push(pick);
+        }
         const join = el4("span", "control");
         const input = el4("input", "field fut-sync-code");
         input.type = "text";
@@ -23957,6 +24076,7 @@ input.field { width: 190px; }
         }
         rows.push(row3(t("dsync.wipe"), t("dsync.wipeHint"), wipe));
         accountRows();
+        partRows((...e) => rows.push(...e));
       }
       const st = el4("div", "status", syncStatus);
       st.setAttribute("role", "status");
@@ -24742,6 +24862,8 @@ input.field { width: 190px; }
             a.type = "button";
             a.addEventListener("click", () => {
               const now = page.querySelectorAll(".group, h5.fut-fsec")[i];
+              const folded = now?.closest("details");
+              if (folded) folded.open = true;
               if (now) page.scrollTop = now.offsetTop - 8;
             });
             subs.append(a);
@@ -31271,6 +31393,8 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           start: (picked2) => startSync({ guard, kv: gm, open: openAccount }, picked2),
           accounts: () => describeAccounts(gm, openAccount).map((a) => ({ ...a, open: a.id === openAccount, synced: syncedAccount(gm, a.id) })),
           choose: (id, on2) => chooseAccount(gm, id, on2),
+          off: () => partsOff(gm),
+          choosePart: (part, on2) => choosePart(gm, part, on2),
           forget: (id) => forgetAccount(gm, id),
           join: (code) => joinSync({ guard, kv: gm, open: openAccount }, code),
           now: () => runSync({ guard, kv: gm, open: openAccount }, "user-sync"),

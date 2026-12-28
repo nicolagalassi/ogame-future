@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NetworkGuard } from '../src/core/guard';
 import { exportBackup } from '../src/core/backup';
 import { MemoryStore } from '../src/core/storage';
-import { accountsHere, applyInbox, chooseAccount, inboxNames, followOpenAccount, forgetAccount, hiddenName, joinSync, leaveSync, loadSyncState, markWrites, MARK_PREFIX, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
+import { accountsHere, applyInbox, chooseAccount, choosePart, partsOff, inboxNames, followOpenAccount, forgetAccount, hiddenName, joinSync, leaveSync, loadSyncState, markWrites, MARK_PREFIX, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
 import { parseRequest, Vault, type Sql } from '../sync/vault';
 import { Store } from '../src/core/storage';
 import { noteErased } from '../src/engines/erased';
@@ -840,6 +840,117 @@ describe('nothing is lost that the player did not delete (issues 477, 478)', () 
         expect(d.kv.get(`${NS}planetMenu.mode`, null)).toBe('narrow');
       }
     }
+  });
+
+  describe('what each device syncs (Settings › Sync)', () => {
+    const MENU = `${NS}planetMenu.mode`;
+
+    it('a part off neither leaves nor arrives, on that device only; the rest goes on', async () => {
+      const { pc, phone } = await pair({ [J]: { a: rec(1) }, [F]: { speed: 5 }, [MENU]: 'auto' });
+      choosePart(phone.kv, 'journal', false);
+      choosePart(phone.kv, 'fleet', false);
+      pc.kv.set(J, { a: rec(1), pc: rec(2) });
+      pc.kv.set(F, { speed: 7 });
+      pc.kv.set(MENU, 'wide');
+      phone.kv.set(J, { a: rec(1), phone: rec(3) });
+      phone.kv.set(F, { speed: 1 });
+      await later(phone, pc);
+      expect(idsOn(pc)).toEqual(['a', 'pc']);
+      expect(idsOn(phone)).toEqual(['a', 'phone']);
+      expect(pc.kv.get(F, null)).toEqual({ speed: 7 });
+      expect(phone.kv.get(F, null)).toEqual({ speed: 1 });
+      expect(phone.kv.get(MENU, null)).toBe('wide');
+      expect([...partsOff(pc.kv)]).toEqual([]);
+    });
+
+    it('on again: every record of both, and the settings already shared win', async () => {
+      const { pc, phone } = await pair({ [J]: { a: rec(1) }, [F]: { speed: 5, own: 1 } });
+      choosePart(phone.kv, 'journal', false);
+      choosePart(phone.kv, 'fleet', false);
+      await later(phone, pc);
+      pc.kv.set(J, { a: rec(1), pc: rec(2) });
+      pc.kv.set(F, { speed: 7, own: 1 });
+      phone.tick(60_000);
+      phone.kv.set(J, { a: rec(1), phone: rec(3) });
+      phone.kv.set(F, { speed: 1, own: 1 });
+      await later(phone, pc);
+      choosePart(phone.kv, 'journal', true);
+      choosePart(phone.kv, 'fleet', true);
+      expect(syncDue(phone.kv, phone.now())).toBe(true);
+      await later(phone, pc);
+      for (const d of [pc, phone]) {
+        expect(idsOn(d)).toEqual(['a', 'pc', 'phone']);
+        expect(d.kv.get(F, null)).toEqual({ speed: 7, own: 1 });
+      }
+    });
+
+    it('emptied or reset here while off: the other device keeps its own, and it comes back once on', async () => {
+      const { pc, phone } = await pair({ [J]: { a: rec(1), b: rec(2) }, [F]: { speed: 5 } });
+      choosePart(phone.kv, 'journal', false);
+      choosePart(phone.kv, 'fleet', false);
+      await later(phone);
+      noteErased(new Store(phone.kv, NS.slice(0, -1)), 'exp.journal', phone.now());
+      phone.kv.set(J, {});
+      phone.kv.delete(F);
+      await later(phone, pc);
+      expect(idsOn(pc)).toEqual(['a', 'b']);
+      expect(pc.kv.get(F, null)).toEqual({ speed: 5 });
+      choosePart(phone.kv, 'journal', true);
+      choosePart(phone.kv, 'fleet', true);
+      await later(phone, pc);
+      for (const d of [pc, phone]) {
+        expect(idsOn(d)).toEqual(['a', 'b']);
+        expect(d.kv.get(F, null)).toEqual({ speed: 5 });
+      }
+    });
+
+    it('what the other device deleted meanwhile is deleted here too once on', async () => {
+      const { pc, phone } = await pair({ [J]: { a: rec(1), b: rec(2) } });
+      choosePart(phone.kv, 'journal', false);
+      await later(phone);
+      noteErased(new Store(pc.kv, NS.slice(0, -1)), 'exp.journal', pc.now(), ['a']);
+      pc.kv.set(J, { b: rec(2) });
+      await later(pc, phone);
+      expect(idsOn(phone)).toEqual(['a', 'b']);
+      choosePart(phone.kv, 'journal', true);
+      await later(phone, pc);
+      for (const d of [pc, phone]) expect(idsOn(d)).toEqual(['b']);
+    });
+
+    it('chosen before the code is entered: that part never comes in, nor goes up', async () => {
+      const srv = server();
+      const make = () => { const raw = new MemoryStore(); return { ...device(srv), raw, kv: markWrites(raw) }; };
+      const [pc, phone] = [make(), make()];
+      pc.kv.set(J, { a: rec(1) });
+      pc.kv.set(F, { speed: 7 });
+      phone.kv.set(J, { b: rec(2) });
+      phone.kv.set(F, { speed: 1 });
+      choosePart(phone.kv, 'fleet', false);
+      await startSync(pc);
+      await joinSync(phone, loadSyncState(pc.kv)!.code);
+      await later(pc);
+      expect(idsOn(phone)).toEqual(['a', 'b']);
+      expect(phone.kv.get(F, null)).toEqual({ speed: 1 });
+      expect(pc.kv.get(F, null)).toEqual({ speed: 7 });
+      choosePart(phone.kv, 'fleet', true);
+      await later(phone, pc);
+      for (const d of [pc, phone]) expect(d.kv.get(F, null)).toEqual({ speed: 7 });
+    });
+
+    it('received in the background, turned off before the next page: not written; on again, it is asked for', async () => {
+      const { pc, phone } = await pair({ [F]: { speed: 5 } });
+      pc.kv.set(F, { speed: 7 });
+      await later(pc);
+      phone.tick(SYNC_EVERY);
+      await runSync({ ...phone, background: true }, 'page-load');
+      expect(inboxNames(phone.kv)).toContain(F);
+      choosePart(phone.kv, 'fleet', false);
+      await applyInbox(phone.kv);
+      expect(phone.kv.get(F, null)).toEqual({ speed: 5 });
+      choosePart(phone.kv, 'fleet', true);
+      await later(phone);
+      expect(phone.kv.get(F, null)).toEqual({ speed: 7 });
+    });
   });
 
   describe('between two daily wholes only the news travel (engines/news-keys)', () => {

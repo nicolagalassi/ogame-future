@@ -13,7 +13,7 @@ import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
 import { watchHoverCards } from './core/hover-card';
 import { watchTapTips } from './core/tap-tip';
-import { applyInbox, BOOT_BUDGET, chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, markWrites, releaseSyncLock, rememberAccountName, removedAt, restoreRemoved, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
+import { applyInbox, BOOT_BUDGET, chooseAccount, choosePart, partsOff, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, markWrites, releaseSyncLock, rememberAccountName, removedAt, restoreRemoved, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
 import { mountNewsTab } from './modules/news';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
@@ -414,6 +414,8 @@ async function bootstrap(): Promise<void> {
         start: (picked) => startSync({ guard, kv: gm, open: openAccount }, picked),
         accounts: () => describeAccounts(gm, openAccount).map((a) => ({ ...a, open: a.id === openAccount, synced: syncedAccount(gm, a.id) })),
         choose: (id, on) => chooseAccount(gm, id, on),
+        off: () => partsOff(gm),
+        choosePart: (part, on) => choosePart(gm, part, on),
         forget: (id) => forgetAccount(gm, id),
         join: (code) => joinSync({ guard, kv: gm, open: openAccount }, code),
         now: () => runSync({ guard, kv: gm, open: openAccount }, 'user-sync'),
