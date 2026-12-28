@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.56.0',
+    date: '2026-12-28',
+    items: [
+      ['better', {
+        it: 'Sincronizza: i rapporti nuovi di spedizioni, raid e anomalie partono appena li leggi. Puoi chiudere e ritrovarli sull’altro dispositivo.',
+        en: 'Sync: new expedition, raid and anomaly reports go as soon as you read them. Close the game and find them on your other device.',
+        fr: 'Synchro : les nouveaux rapports d’expédition, de raid et d’anomalie partent dès que tu les lis. Ferme le jeu et retrouve-les sur l’autre appareil.',
+        de: 'Sync: Neue Berichte zu Expeditionen, Raids und Anomalien gehen raus, sobald du sie liest. Schließ das Spiel, auf dem anderen Gerät sind sie da.',
+      }],
+    ],
+  },
+  {
     version: '1.55.0',
     date: '2026-12-28',
     items: [
@@ -78,54 +90,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Orion: S+ has a star and a full block, S only an outline. You can tell them apart without looking at the colour.',
         fr: 'Orion : S+ a une étoile et un bloc plein, S seulement un contour. On les distingue même sans regarder la couleur.',
         de: 'Orion: S+ hat einen Stern und einen vollen Block, S nur eine Umrandung. So sind sie auch ohne Farbe zu unterscheiden.',
-      }],
-    ],
-  },
-  {
-    version: '1.53.0',
-    date: '2026-12-26',
-    items: [
-      ['new', {
-        it: 'Orion, Approfondimenti: la resa nel tempo dice che cosa l’ha cambiata: classe, potenziatore, Centro controllo, forme di vita. Anche per il passato, quando i conti tornano.',
-        en: 'Orion, Insights: your yield over time now says what changed it: class, amplifier, control centre, lifeforms. For the past too, when the figures add up.',
-        fr: 'Orion, Analyses : le rendement au fil du temps dit ce qui l’a changé : classe, amplificateur, centre de contrôle, formes de vie. Pour le passé aussi, quand les chiffres concordent.',
-        de: 'Orion, Einblicke: Der Ertrag im Lauf der Zeit zeigt, was ihn verändert hat: Klasse, Verstärker, Kontrollzentrum, Lebensformen. Auch rückwirkend, wenn die Zahlen passen.',
-      }],
-      ['new', {
-        it: 'Impostazioni, Aspetto: la grafica di Orion si può spegnere, per chi usa un altro strumento. I dati si registrano lo stesso.',
-        en: 'Settings, Look: Orion’s graphics can be switched off, if you use another tool. The data is still recorded.',
-        fr: 'Réglages, Apparence : l’affichage d’Orion peut être désactivé, si tu utilises un autre outil. Les données sont enregistrées quand même.',
-        de: 'Einstellungen, Aussehen: Die Orion-Anzeige lässt sich abschalten, falls du ein anderes Tool nutzt. Die Daten werden trotzdem erfasst.',
-      }],
-      ['fix', {
-        it: 'Orion: in una missione completata il valore intero è scritto una volta sola e non tocca più i premi.',
-        en: 'Orion: on a completed mission the whole value is written once and no longer touches the prizes.',
-        fr: 'Orion : sur une mission terminée, la valeur totale est écrite une seule fois et ne touche plus les récompenses.',
-        de: 'Orion: Bei einer abgeschlossenen Mission steht der Gesamtwert nur einmal da und berührt die Belohnungen nicht mehr.',
-      }],
-    ],
-  },
-  {
-    version: '1.52.0',
-    date: '2026-12-26',
-    items: [
-      ['new', {
-        it: 'Orion: nuova classe S+ per il 5% migliore delle offerte viste. La S resta per quelle subito sotto, fino al 10%.',
-        en: 'Orion: a new S+ grade for the best 5% of the offers you saw. S stays for the ones right below, up to 10%.',
-        fr: 'Orion : nouvelle classe S+ pour les 5 % meilleures offres vues. La classe S reste pour celles juste en dessous, jusqu’à 10 %.',
-        de: 'Orion: neue Klasse S+ für die besten 5 % der gesehenen Angebote. S bleibt für die direkt darunter, bis 10 %.',
-      }],
-    ],
-  },
-  {
-    version: '1.51.1',
-    date: '2026-12-26',
-    items: [
-      ['fix', {
-        it: 'Orion: la × di una missione in corso non estende più le prime ondate a tutte le altre. Conta le risorse ancora in arrivo e le navi alla loro resa, che è più bassa.',
-        en: 'Orion: the × of a mission under way no longer takes its first waves for all the others. It counts the resources still to come, and the ships at their own lower yield.',
-        fr: 'Orion : le × d’une mission en cours n’étend plus les premières vagues à toutes les autres. Il compte les ressources encore à venir, et les vaisseaux à leur rendement, plus faible.',
-        de: 'Orion: Das × einer laufenden Mission überträgt die ersten Wellen nicht mehr auf alle anderen. Es zählt die noch kommenden Ressourcen und die Schiffe mit ihrem geringeren Ertrag.',
       }],
     ],
   },

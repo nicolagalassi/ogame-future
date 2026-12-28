@@ -12,7 +12,7 @@ import { parseRequest, Vault, VaultError, type Sql } from './vault';
 
 interface Env {
   VAULTS: { idFromName(name: string): unknown; get(id: unknown): { fetch(req: Request): Promise<Response> } };
-  /** Requests per address and minute (wrangler.jsonc): a device syncs at most every few minutes. */
+  /** Requests per address and minute (wrangler.jsonc): a device syncs every few minutes, and at each reading of new reports (20 a minute at most, core/guard REPORTS_PER_MINUTE). */
   PER_ADDRESS: { limit(o: { key: string }): Promise<{ success: boolean }> };
 }
 

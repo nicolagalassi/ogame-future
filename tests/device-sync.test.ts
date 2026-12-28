@@ -2,10 +2,10 @@
 import { DatabaseSync } from 'node:sqlite';
 import { ACCOUNTS_KEY } from '../src/engines/sync-plan';
 import { describe, expect, it, vi } from 'vitest';
-import { NetworkGuard } from '../src/core/guard';
+import { NetworkGuard, REPORTS_PER_MINUTE } from '../src/core/guard';
 import { exportBackup } from '../src/core/backup';
 import { MemoryStore } from '../src/core/storage';
-import { accountsHere, applyInbox, chooseAccount, choosePart, partsOff, inboxNames, followOpenAccount, forgetAccount, hiddenName, joinSync, leaveSync, loadSyncState, markWrites, MARK_PREFIX, newCode, parseCode, runSync, seal, startSync, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
+import { accountsHere, applyInbox, chooseAccount, choosePart, partsOff, inboxNames, followOpenAccount, forgetAccount, hiddenName, joinSync, leaveSync, loadSyncState, markWrites, MARK_PREFIX, newCode, parseCode, runSync, seal, startSync, syncAfterReading, SYNC_EVERY, SYNC_STATE_KEY, syncDue, unseal, vaultKeys } from '../src/data/device-sync';
 import { parseRequest, Vault, type Sql } from '../sync/vault';
 import { Store } from '../src/core/storage';
 import { noteErased } from '../src/engines/erased';
@@ -1061,5 +1061,150 @@ describe('nothing is lost that the player did not delete (issues 477, 478)', () 
       await applyInbox(phone.kv);
       expect(idsOn(phone)).toEqual(['a', 'b']);
     });
+  });
+});
+
+describe('reports just read go to the other devices at once (issue 552)', () => {
+  const J = `${NS}exp.journal`;
+  const A = `${NS}orion.archive`;
+  const FLEET = `${NS}fleet.settings`;
+  const SYNC = `https://future-sync.ovalue.net/v1/vault/${'0'.repeat(32)}/sync`;
+  const post = { method: 'POST', body: '{"since":0,"items":[]}' };
+  type D = ReturnType<typeof device>;
+  const read = (d: D, id: string) => {
+    d.kv.set(J, { ...d.kv.get<object>(J, {}), [id]: { at: d.now(), kind: 'exp', res: { metal: 1 } } });
+    return syncAfterReading(d);
+  };
+  /** PC and phone on one code, both up to date, the page of both loaded. */
+  const pair = async () => {
+    const srv = server();
+    const calls: RequestInit[] = [];
+    const slow = { gate: null as Promise<void> | null, status: 200 };
+    const net = { ...srv, fetchImpl: async (url: string, init?: RequestInit) => {
+      calls.push(init!);
+      await slow.gate;
+      return slow.status === 200 ? srv.fetchImpl(url, init) : new Response('{}', { status: slow.status });
+    } };
+    const [pc, phone] = [device(net), device(net)];
+    pc.kv.set(J, { a: { at: 1, kind: 'exp', res: {} } });
+    await startSync(pc, ['s1-it.ogame.gameforge.com:42']);
+    await joinSync(phone, loadSyncState(pc.kv)!.code);
+    for (const d of [pc, phone, pc]) await runSync(d, 'user-sync');
+    pc.guard.closePageLoadWindow();
+    phone.guard.closePageLoadWindow();
+    calls.length = 0;
+    return { srv, calls, slow, pc, phone };
+  };
+
+  it('read a second after a sync, the page closed: the phone has it at its next sync', async () => {
+    const { calls, pc, phone } = await pair();
+    pc.tick(1000);
+    expect(syncDue(pc.kv, pc.now())).toBe(false);
+    expect((await read(pc, 'b'))?.ok).toBe(true);
+    expect(calls).toHaveLength(1);
+    // The browser finishes the call of a page that is closed.
+    expect(calls[0]!.keepalive).toBe(true);
+    await runSync(phone, 'user-sync');
+    expect(Object.keys(phone.kv.get<object>(J, {})).sort()).toEqual(['a', 'b']);
+    // Nothing left to say: the next page load keeps its pace.
+    expect(syncDue(pc.kv, pc.now())).toBe(false);
+  });
+
+  it('only the Journal and Orion go; the rest waits for its page load, no later than before', async () => {
+    const { pc, phone } = await pair();
+    const at = loadSyncState(pc.kv)!.at;
+    pc.tick(60_000);
+    pc.kv.set(FLEET, { speed: 7 });
+    pc.kv.set(A, { entries: {}, fuel: [], battles: { x: { at: 5, coords: '', entry: '', lost: {}, won: true, draw: false } }, rewards: {} });
+    expect((await syncAfterReading(pc))?.sent).toBe(1);
+    expect(loadSyncState(pc.kv)!.at).toBe(at);
+    await runSync(phone, 'user-sync');
+    expect(phone.kv.get<unknown>(FLEET, null)).toBeNull();
+    expect(Object.keys(phone.kv.get<{ battles: object }>(A, { battles: {} }).battles)).toEqual(['x']);
+    pc.tick(SYNC_EVERY);
+    await runSync(pc, 'user-sync');
+    await runSync(phone, 'user-sync');
+    expect(phone.kv.get<unknown>(FLEET, null)).toEqual({ speed: 7 });
+  });
+
+  it('nothing new, sync off, the Journal off here or the universe left out: no call', async () => {
+    const { calls, pc } = await pair();
+    expect(await syncAfterReading(pc)).toBeNull();
+    pc.kv.set(FLEET, { speed: 3 });
+    expect(await syncAfterReading(pc)).toBeNull();
+    choosePart(pc.kv, 'journal', false);
+    expect(await read(pc, 'b')).toBeNull();
+    choosePart(pc.kv, 'journal', true);
+    chooseAccount(pc.kv, 's1-it.ogame.gameforge.com:42', false);
+    expect(await read(pc, 'c')).toBeNull();
+    const alone = device(server());
+    expect(await read(alone, 'd')).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('pages of messages gone through while one goes: a single one after it, never two together', async () => {
+    const { calls, slow, pc, phone } = await pair();
+    let open = () => {};
+    slow.gate = new Promise((r) => (open = r));
+    const all = [read(pc, 'b')];
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    for (let i = 0; i < 20; i++) all.push(read(pc, `p${i}`));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls).toHaveLength(1);
+    open();
+    await Promise.all(all);
+    expect(calls).toHaveLength(2);
+    await runSync(phone, 'user-sync');
+    expect(Object.keys(phone.kv.get<object>(J, {}))).toHaveLength(22);
+  });
+
+  it('left before the call goes: the next page load syncs at once; refused by the server: at its usual pace, nothing retried', async () => {
+    const { calls, slow, pc } = await pair();
+    const real = pc.guard.reportRead;
+    pc.guard.reportRead = () => false;
+    await read(pc, 'b');
+    expect(syncDue(pc.kv, pc.now())).toBe(true);
+    pc.guard.reportRead = real;
+    slow.status = 429;
+    expect((await read(pc, 'c'))?.error).toBe('HTTP 429');
+    expect(calls).toHaveLength(1);
+    expect(syncDue(pc.kv, pc.now())).toBe(false);
+    pc.tick(SYNC_EVERY);
+    slow.status = 200;
+    expect(syncDue(pc.kv, pc.now())).toBe(true);
+    expect((await runSync(pc, 'user-sync')).sent).toBeGreaterThan(0);
+  });
+
+  it('read after the journal was emptied: the other device gets both from the next page load, which syncs at once', async () => {
+    const { pc, phone } = await pair();
+    pc.tick(1000);
+    noteErased(new Store(pc.kv, NS.slice(0, -1)), 'exp.journal', pc.now());
+    pc.kv.set(J, {});
+    pc.tick(1000);
+    await read(pc, 'b');
+    expect(syncDue(pc.kv, pc.now())).toBe(true);
+    await applyInbox(pc.kv);
+    await runSync({ ...pc, background: true }, 'user-sync');
+    expect(syncDue(pc.kv, pc.now())).toBe(false);
+    await runSync(phone, 'user-sync');
+    expect(Object.keys(phone.kv.get<object>(J, {}))).toEqual(['b']);
+  });
+
+  it('the guard: one call per reading, only to the sync, never the game, another service or the deletion', async () => {
+    let now = 0;
+    const g = new NetworkGuard(server().fetchImpl, GAME, () => now);
+    g.closePageLoadWindow();
+    await expect(g.request(SYNC, 'report-read', post)).rejects.toThrow('one sync for each reading');
+    expect(g.reportRead()).toBe(true);
+    for (const url of [`${GAME}/game/index.php?page=messages`, `${GAME}/api/players.xml`, 'https://ptre.chez.gg/scripts/api_get_ranks.php', 'https://sync.ostats.eu/v1/ingest/galaxy-scan', 'https://example.org/']) {
+      await expect(g.request(url, 'report-read', post)).rejects.toThrow("only Future's sync server");
+    }
+    await expect(g.request(SYNC.replace('/sync', ''), 'report-read', { method: 'DELETE' })).rejects.toThrow('only on the player');
+    expect((await g.request(SYNC, 'report-read', post)).ok).toBe(true);
+    await expect(g.request(SYNC, 'report-read', post)).rejects.toThrow('one sync for each reading');
+    for (let i = 1; i < REPORTS_PER_MINUTE; i++) expect(g.reportRead()).toBe(true);
+    expect(g.reportRead()).toBe(false);
+    now = 60_000;
+    expect(g.reportRead()).toBe(true);
   });
 });

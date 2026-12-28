@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.55.0
+// @version      1.56.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -780,6 +780,7 @@
   }
 
   // src/core/guard.ts
+  var REPORTS_PER_MINUTE = 20;
   var PTRE_BASE = "https://ptre.chez.gg/scripts/";
   var PTRE_RANKS = `${PTRE_BASE}api_get_ranks.php`;
   var PTRE_SCRIPTS = {
@@ -848,6 +849,9 @@
       this.pageLoadOpen = true;
       /** The device sync started by this page load and still under way (openSyncPass). */
       this.syncPass = false;
+      /** When each sync for reports just read was granted (reportRead), and those not used yet. */
+      this.readings = [];
+      this.readingsLeft = 0;
       this.log = [];
       this.sessionQueue = Promise.resolve();
       /** How long a call to the game may take (GAME_CALL_WAIT; shorter in tests). */
@@ -878,6 +882,18 @@
         this.syncPass = false;
       };
     }
+    /**
+     * A report the player just opened was new to Future: grants one 'report-read' call to the sync server.
+     * False when this minute has had its share: the news then wait for the next page load.
+     */
+    reportRead() {
+      const now = this.now();
+      this.readings = this.readings.filter((at) => now - at < 6e4);
+      if (this.readings.length >= REPORTS_PER_MINUTE) return false;
+      this.readings.push(now);
+      this.readingsLeft = 1;
+      return true;
+    }
     async request(url, reason, init = {}) {
       const refusal = this.check(url, reason, init.method ?? "GET");
       this.log.push({ at: this.now(), url: redactUrl(url), reason, allowed: refusal === null, why: refusal ?? void 0 });
@@ -906,6 +922,7 @@
       if (reason === "page-load" && !this.pageLoadOpen && !(this.syncPass && this.isDeviceSync(url))) {
         return "Background call refused: the page has finished loading (AGENTS.md §4).";
       }
+      if (reason === "report-read" && !this.isDeviceSync(url)) return "Call refused: 'report-read' reaches only Future's sync server.";
       if (reason === "user-view" && !this.isPublicApi(url) && !this.isPtre(url)) {
         return "Call refused: 'user-view' reaches only the universe's public API and PTRE (AGENTS.md §6).";
       }
@@ -945,6 +962,9 @@
     /** Future's sync server: a vault's sync while the page loads or on a click, its deletion only on a click. */
     checkDeviceSync(url, reason, method) {
       const call = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(DEVICE_SYNC_BASE).pathname.length)}`;
+      if (DEVICE_SYNC_CALLS.sync.test(call) && reason === "report-read") {
+        return this.readingsLeft-- > 0 ? null : (this.readingsLeft = 0, "Call refused: one sync for each reading of new reports.");
+      }
       if (DEVICE_SYNC_CALLS.sync.test(call)) return reason === "page-load" || reason === "user-sync" ? null : "Call refused: the device sync goes while the page loads or on the player's click.";
       if (DEVICE_SYNC_CALLS.wipe.test(call)) return reason === "user-sync" ? null : "Call refused: a vault is deleted only on the player's click.";
       return `Call refused: ${call} is not a call of Future's sync server.`;
@@ -1684,7 +1704,7 @@
   // src/core/backup.ts
   var PREFIX = "future:";
   var VERSION = 1;
-  var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox", "sync.off"];
+  var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox", "sync.off", "sync.read"];
   var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`)) || ["inbox", "dirty", "gone", "kept"].some((s) => key2.startsWith(`future:sync.${s}:`));
   var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}` || key2.endsWith(":exp.recent");
   function exportBackup(kv, now) {
@@ -4002,6 +4022,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     for (const name of inboxNames(kv)) kv.delete(INBOX_PREFIX + name);
   }
   var MARK_PREFIX = "future:sync.dirty:";
+  var READ_KEY = "future:sync.read";
   var FULL_EVERY = 24 * 36e5;
   var FULL_SLICE = 150;
   var track = (kv, on2) => {
@@ -4211,7 +4232,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   };
   function syncDue(kv, now) {
     const s = loadSyncState(kv);
-    return !!s && (!!s.pending || now - (s.at || 0) >= SYNC_EVERY);
+    return !!s && (!!s.pending || kv.get(READ_KEY, 0) > 0 || now - (s.at || 0) >= SYNC_EVERY);
   }
   var LOAD_WAIT = 4e3;
   var CLICK_WAIT = 3e4;
@@ -4227,6 +4248,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       if (running === run) running = null;
     }
   }
+  var toTell = (kv) => {
+    const accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
+    const off = partsOff(kv);
+    return markNames(kv).filter((n) => isReport(n) && isSynced(n, accounts, off));
+  };
+  var isReport = (name) => ["journal", "orion"].includes(partOf(name) ?? "");
+  var waiting = false;
+  async function syncAfterReading(d) {
+    if (!loadSyncState(d.kv) || !toTell(d.kv).length) return null;
+    d.kv.set(READ_KEY, d.kv.get(READ_KEY, 0) + 1);
+    if (waiting) return null;
+    waiting = true;
+    await settled();
+    waiting = false;
+    if (!toTell(d.kv).length) d.kv.delete(READ_KEY);
+    else if (d.guard.reportRead()) return runSync({ ...d, background: true, read: true }, "report-read");
+    return null;
+  }
   var running = null;
   async function settled() {
     while (running) await running.catch(() => void 0);
@@ -4239,6 +4278,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const lock = d.kv.get(LOCK_KEY, null);
     if (lock !== null && now() - lock < LOCK_FOR) return { ok: false, sent: 0, got: 0, error: "busy" };
     d.kv.set(LOCK_KEY, now());
+    const readings = d.kv.get(READ_KEY, 0);
+    let more = false;
     const t0 = performance.now();
     meter = newMeter();
     track(d.kv, true);
@@ -4277,16 +4318,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         readOnly = false;
       }
       const took = Math.round(performance.now() - t0);
-      d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), ok: now(), ...total2, took, phases: rounded(meter), error: void 0 });
+      d.kv.set(SYNC_STATE_KEY, { ...s, at: d.read ? state.at : now(), ok: now(), ...total2, took, phases: rounded(meter), error: void 0 });
+      more = !!d.read && toTell(d.kv).length > 0;
       return { ok: true, sent: total2.sent, got: total2.got };
     } catch (e) {
       const error = deadline.aborted ? "timeout" : e instanceof Error ? e.message : String(e);
       for (const name of markNames(d.kv)) mark(d.kv, name);
-      if (stillOn(d.kv, state.code)) d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error });
+      if (stillOn(d.kv, state.code)) d.kv.set(SYNC_STATE_KEY, { ...s, at: d.read ? state.at : now(), error });
       return { ok: false, sent: 0, got: total2.got, error };
     } finally {
       memoHashes(false);
       meter = null;
+      if (readings && !more && d.kv.get(READ_KEY, 0) === readings) d.kv.delete(READ_KEY);
       d.kv.delete(LOCK_KEY);
     }
   }
@@ -4310,7 +4353,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     if (back.size) since = 0;
     const joining = (name) => s.joining || back.size > 0 && back.has(partOf(name));
     const at = (d.now ?? Date.now)();
-    const full = since === 0 || !s.full || s.fullFrom !== void 0 || at - s.full >= FULL_EVERY;
+    const full = since === 0 || !d.read && (!s.full || s.fullFrom !== void 0 || at - s.full >= FULL_EVERY);
     const marked = readOnly ? [] : markNames(d.kv);
     const local = /* @__PURE__ */ new Map();
     const read = async (name) => {
@@ -4337,7 +4380,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       told.set(name, to);
       return true;
     };
+    const reportsOnly = d.read && !marked.some((n) => shortName(n) === ERASED_KEY);
     for (const name of marked) {
+      if (reportsOnly && !isReport(name)) continue;
       if (waits.has(name) || local.has(name) || isOff(name, off)) continue;
       if (isSynced(name, accounts)) await tell(name) || await read(name);
       else d.kv.delete(MARK_PREFIX + name);
@@ -4386,7 +4431,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       // Plain text, not JSON: a "simple" request goes without the browser's preflight, one round trip less.
       headers: { "Content-Type": "text/plain;charset=UTF-8" },
       body,
-      signal: deadline
+      signal: deadline,
+      // Reports just read: the browser finishes the call even if the page is closed (it takes 64 KB at most).
+      ...d.read && body.length < 6e4 ? { keepalive: true } : {}
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
@@ -4434,8 +4481,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const sized = opened2.map((o) => ({ ...o, size: o.it.v?.length ?? 0 })).sort((a, b) => first(b.name) - first(a.name) || a.size - b.size);
       for (const { it, name, value, t } of sized) {
         if (!isSynced(name, keep, off)) continue;
-        const waiting = readKept(d.kv.get(INBOX_PREFIX + name, null));
-        if (waiting && waiting.rev >= it.rev || (base3[name]?.rev ?? 0) >= it.rev) continue;
+        const waiting2 = readKept(d.kv.get(INBOX_PREFIX + name, null));
+        if (waiting2 && waiting2.rev >= it.rev || (base3[name]?.rev ?? 0) >= it.rev) continue;
         const theirs = await own(value);
         const { mine, wroteAt } = await readMine(d.kv, name);
         if (hashOf(mine) === hashOf(theirs)) {
@@ -4482,7 +4529,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       again = true;
       pending3 = true;
     }
-    const state = { ...s, since: stuck ? 0 : answer.rev, base: baseFor(base3, accounts, off), parts: partsOn(off), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || fullFrom !== void 0 || d.background && s.joining, accounts: before, ...full && !readOnly ? { fullFrom, ...fullFrom === void 0 ? { full: at, sweep: true } : {} } : {}, whole: [...whole] };
+    const state = { ...s, since: stuck ? 0 : answer.rev, base: baseFor(base3, accounts, off), parts: partsOn(off), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || fullFrom !== void 0 || d.background && s.joining || !!d.read && !!s.pending, accounts: before, ...full && !readOnly ? { fullFrom, ...fullFrom === void 0 ? { full: at, sweep: true } : {} } : {}, whole: [...whole] };
     return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
   }
   var first = (name) => name === ACCOUNTS_KEY ? 2 : shortName(name) === ERASED_KEY ? 1 : newsOf(name) ? -1 : 0;
@@ -4490,8 +4537,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const account = accountOf(name);
     if (!account || !isStatsKey(name)) return {};
     const key2 = `future:${account}:${ERASED_KEY}`;
-    const waiting = readKept(kv.get(INBOX_PREFIX + key2, null));
-    return joinErased(loadErased(kv.get(key2, null)), loadErased(waiting?.v), received?.get(key2) ?? {});
+    const waiting2 = readKept(kv.get(INBOX_PREFIX + key2, null));
+    return joinErased(loadErased(kv.get(key2, null)), loadErased(waiting2?.v), received?.get(key2) ?? {});
   }
   function context(kv, name, mine, base3, theirsAt, now, received, at = writtenAt(kv, name)) {
     const erased = erasedFor(kv, name, received);
@@ -4765,6 +4812,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.56.0",
+      date: "2026-12-28",
+      items: [
+        ["better", {
+          it: "Sincronizza: i rapporti nuovi di spedizioni, raid e anomalie partono appena li leggi. Puoi chiudere e ritrovarli sull’altro dispositivo.",
+          en: "Sync: new expedition, raid and anomaly reports go as soon as you read them. Close the game and find them on your other device.",
+          fr: "Synchro : les nouveaux rapports d’expédition, de raid et d’anomalie partent dès que tu les lis. Ferme le jeu et retrouve-les sur l’autre appareil.",
+          de: "Sync: Neue Berichte zu Expeditionen, Raids und Anomalien gehen raus, sobald du sie liest. Schließ das Spiel, auf dem anderen Gerät sind sie da."
+        }]
+      ]
+    },
+    {
       version: "1.55.0",
       date: "2026-12-28",
       items: [
@@ -4827,54 +4886,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Orion: S+ has a star and a full block, S only an outline. You can tell them apart without looking at the colour.",
           fr: "Orion : S+ a une étoile et un bloc plein, S seulement un contour. On les distingue même sans regarder la couleur.",
           de: "Orion: S+ hat einen Stern und einen vollen Block, S nur eine Umrandung. So sind sie auch ohne Farbe zu unterscheiden."
-        }]
-      ]
-    },
-    {
-      version: "1.53.0",
-      date: "2026-12-26",
-      items: [
-        ["new", {
-          it: "Orion, Approfondimenti: la resa nel tempo dice che cosa l’ha cambiata: classe, potenziatore, Centro controllo, forme di vita. Anche per il passato, quando i conti tornano.",
-          en: "Orion, Insights: your yield over time now says what changed it: class, amplifier, control centre, lifeforms. For the past too, when the figures add up.",
-          fr: "Orion, Analyses : le rendement au fil du temps dit ce qui l’a changé : classe, amplificateur, centre de contrôle, formes de vie. Pour le passé aussi, quand les chiffres concordent.",
-          de: "Orion, Einblicke: Der Ertrag im Lauf der Zeit zeigt, was ihn verändert hat: Klasse, Verstärker, Kontrollzentrum, Lebensformen. Auch rückwirkend, wenn die Zahlen passen."
-        }],
-        ["new", {
-          it: "Impostazioni, Aspetto: la grafica di Orion si può spegnere, per chi usa un altro strumento. I dati si registrano lo stesso.",
-          en: "Settings, Look: Orion’s graphics can be switched off, if you use another tool. The data is still recorded.",
-          fr: "Réglages, Apparence : l’affichage d’Orion peut être désactivé, si tu utilises un autre outil. Les données sont enregistrées quand même.",
-          de: "Einstellungen, Aussehen: Die Orion-Anzeige lässt sich abschalten, falls du ein anderes Tool nutzt. Die Daten werden trotzdem erfasst."
-        }],
-        ["fix", {
-          it: "Orion: in una missione completata il valore intero è scritto una volta sola e non tocca più i premi.",
-          en: "Orion: on a completed mission the whole value is written once and no longer touches the prizes.",
-          fr: "Orion : sur une mission terminée, la valeur totale est écrite une seule fois et ne touche plus les récompenses.",
-          de: "Orion: Bei einer abgeschlossenen Mission steht der Gesamtwert nur einmal da und berührt die Belohnungen nicht mehr."
-        }]
-      ]
-    },
-    {
-      version: "1.52.0",
-      date: "2026-12-26",
-      items: [
-        ["new", {
-          it: "Orion: nuova classe S+ per il 5% migliore delle offerte viste. La S resta per quelle subito sotto, fino al 10%.",
-          en: "Orion: a new S+ grade for the best 5% of the offers you saw. S stays for the ones right below, up to 10%.",
-          fr: "Orion : nouvelle classe S+ pour les 5 % meilleures offres vues. La classe S reste pour celles juste en dessous, jusqu’à 10 %.",
-          de: "Orion: neue Klasse S+ für die besten 5 % der gesehenen Angebote. S bleibt für die direkt darunter, bis 10 %."
-        }]
-      ]
-    },
-    {
-      version: "1.51.1",
-      date: "2026-12-26",
-      items: [
-        ["fix", {
-          it: "Orion: la × di una missione in corso non estende più le prime ondate a tutte le altre. Conta le risorse ancora in arrivo e le navi alla loro resa, che è più bassa.",
-          en: "Orion: the × of a mission under way no longer takes its first waves for all the others. It counts the resources still to come, and the ships at their own lower yield.",
-          fr: "Orion : le × d’une mission en cours n’étend plus les premières vagues à toutes les autres. Il compte les ressources encore à venir, et les vaisseaux à leur rendement, plus faible.",
-          de: "Orion: Das × einer laufenden Mission überträgt die ersten Wellen nicht mehr auf alle anderen. Es zählt die noch kommenden Ressourcen und die Schiffe mit ihrem geringeren Ertrag."
         }]
       ]
     }
@@ -8008,10 +8019,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Dein Code|Gib ihn auf deinen anderen Geräten ein. Wer ihn hat, kann deine Daten lesen: Gib ihn nicht weiter."
     ],
     "tour.sync.5": [
-      "Last sync|It runs by itself when you open a page, at most every 5 minutes. «Sync now» runs it at once.",
-      "Ultima sincronizzazione|Parte da sola quando apri una pagina, al massimo ogni 5 minuti. «Sincronizza ora» la fa partire subito.",
-      "Dernière synchro|Elle part toute seule quand tu ouvres une page, au plus toutes les 5 minutes. « Synchroniser » la lance tout de suite.",
-      "Letzter Abgleich|Er läuft von selbst, wenn du eine Seite öffnest, höchstens alle 5 Minuten. «Jetzt synchronisieren» startet ihn sofort."
+      "Last sync|It runs by itself when you open a page, at most every 5 minutes, and at once when you read new reports. «Sync now» runs it whenever you like.",
+      "Ultima sincronizzazione|Parte da sola quando apri una pagina, al massimo ogni 5 minuti, e subito quando leggi rapporti nuovi. «Sincronizza ora» la fa partire quando vuoi.",
+      "Dernière synchro|Elle part toute seule quand tu ouvres une page, au plus toutes les 5 minutes, et tout de suite quand tu lis de nouveaux rapports. « Synchroniser » la lance quand tu veux.",
+      "Letzter Abgleich|Er läuft von selbst, wenn du eine Seite öffnest, höchstens alle 5 Minuten, und sofort, wenn du neue Berichte liest. «Jetzt synchronisieren» startet ihn jederzeit."
     ],
     "tour.orion.0": [
       "Free lithium|What you can spend, less the anomalies under way. Below: production, when the storage is full and how many scans you can make.",
@@ -8900,10 +8911,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "movement.recallAt": ["Back home if recalled now", "Rientro se la richiami adesso", "Retour si rappelée maintenant", "Zurück, wenn jetzt zurückgerufen"],
     "settings.section.sync": ["Sync", "Sincronizza", "Synchro", 0],
     "dsync.consent": [
-      "Keeps Future's data the same on your devices (expeditions, Orion, scanner, marks, plans and settings) in the universes and for the items you choose.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs on page load, at most every 5 minutes, without holding the page: what comes from your other devices shows from the next page. Or at once, with «Sync now».",
-      "Tiene uguali sui tuoi dispositivi i dati di Future (spedizioni, Orion, scanner, segni, piani e impostazioni) negli universi e nelle voci che scegli.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza a ogni caricamento di pagina, al massimo ogni 5 minuti, senza fermarla: quello che arriva dagli altri dispositivi si vede dalla pagina dopo. Oppure subito, con «Sincronizza ora».",
-      "Garde identiques sur tes appareils les données de Future (expéditions, Orion, scanner, marques, plans et réglages) dans les univers et pour les éléments que tu choisis.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d’une page, au plus toutes les 5 minutes, sans la bloquer : ce qui arrive des autres appareils se voit à la page suivante. Ou tout de suite, avec «Synchroniser».",
-      "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen und für die Punkte, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nDer Sync läuft beim Laden einer Seite, höchstens alle 5 Minuten, ohne sie aufzuhalten: Was von anderen Geräten kommt, zeigt sich ab der nächsten Seite. Oder sofort mit «Jetzt synchronisieren»."
+      "Keeps Future's data the same on your devices (expeditions, Orion, scanner, marks, plans and settings) in the universes and for the items you choose.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs on page load, at most every 5 minutes, without holding the page. New expedition, raid and anomaly reports go as soon as you read them: what comes from your other devices shows from the next page. Or at once, with «Sync now».",
+      "Tiene uguali sui tuoi dispositivi i dati di Future (spedizioni, Orion, scanner, segni, piani e impostazioni) negli universi e nelle voci che scegli.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza a ogni caricamento di pagina, al massimo ogni 5 minuti, senza fermarla. I rapporti nuovi di spedizioni, raid e anomalie partono appena li leggi: quello che arriva dagli altri dispositivi si vede dalla pagina dopo. Oppure subito, con «Sincronizza ora».",
+      "Garde identiques sur tes appareils les données de Future (expéditions, Orion, scanner, marques, plans et réglages) dans les univers et pour les éléments que tu choisis.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d’une page, au plus toutes les 5 minutes, sans la bloquer. Les nouveaux rapports d’expédition, de raid et d’anomalie partent dès que tu les lis : ce qui arrive des autres appareils se voit à la page suivante. Ou tout de suite, avec «Synchroniser».",
+      "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen und für die Punkte, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nDer Sync läuft beim Laden einer Seite, höchstens alle 5 Minuten, ohne sie aufzuhalten. Neue Berichte zu Expeditionen, Raids und Anomalien gehen raus, sobald du sie liest: Was von anderen Geräten kommt, zeigt sich ab der nächsten Seite. Oder sofort mit «Jetzt synchronisieren»."
     ],
     "dsync.what": ["What is synced", "Cosa viene sincronizzato", "Ce qui est synchronisé", "Was synchronisiert wird"],
     "dsync.create": ["New code", "Nuovo codice", "Nouveau code", "Neuer Code"],
@@ -15016,12 +15027,12 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
       const running2 = cancel && level2 ? { id: Number(cancel[1]), level: level2 } : null;
       if (!running2 && !now.querySelector(".idle")) continue;
       const rest = [...content.children].filter((e) => e !== now && !/^(SCRIPT|STYLE)$/.test(e.tagName));
-      const waiting = /* @__PURE__ */ new Set();
+      const waiting2 = /* @__PURE__ */ new Set();
       for (const e of rest.flatMap((r) => [r, ...r.querySelectorAll("[onclick]")])) {
         const m = CANCEL.exec(e.getAttribute("onclick") ?? "");
-        if (m) waiting.add(Number(m[1]));
+        if (m) waiting2.add(Number(m[1]));
       }
-      out[kind] = { running: running2, waiting: rest.length && !waiting.size ? null : [...waiting] };
+      out[kind] = { running: running2, waiting: rest.length && !waiting2.size ? null : [...waiting2] };
     }
     return out;
   }
@@ -17527,6 +17538,7 @@ ${key2}`;
       store.set(JOURNAL_KEY, trim(journal, o.now?.() ?? Date.now()));
       o.onJournal?.(added);
     }
+    if (added || archiveChanged) o.onReport?.();
     if (fresh.length) showFreshExpeditions({ doc, store, t, locale }, fresh);
     return added;
   }
@@ -19131,8 +19143,8 @@ ${c.x.title}`;
         const tip = [];
         const about = m ? !known?.all : !!whole.rewards.other.length;
         if (!whole.cost) {
-          const waiting = !!m && !msu(whole.rewards);
-          val.append(el(doc, "b", "", waiting ? "—" : `≈${fmt(p.msu)}`), el(doc, "small", "", waiting ? t("orion.waitingShort") : t("orion.msuNoCost")));
+          const waiting2 = !!m && !msu(whole.rewards);
+          val.append(el(doc, "b", "", waiting2 ? "—" : `≈${fmt(p.msu)}`), el(doc, "small", "", waiting2 ? t("orion.waitingShort") : t("orion.msuNoCost")));
         } else if (p.free) {
           val.append(el(doc, "b", "", t("orion.freeWord")), el(doc, "small", "", t("orion.freeHint")));
         } else if (blind) {
@@ -19315,10 +19327,10 @@ ${c.x.title}`;
           }
           const side = card.querySelector(".missionActionBar .actionLeft");
           if (side && shipOf && !side.childElementCount) {
-            const waiting = prizesOf(m.rewards, shipOf);
-            const prizes = waiting.length ? waiting : prizesOf(m.possible, shipOf, Math.max(0, p.msu - msu(m.possible)));
-            const now = waiting.length ? fromWaves(m.rewards, m.cost, m.cost, shipOf)?.now ?? msu(m.rewards) : 0;
-            if (prizes.length) side.append(prizeBox(prizes, !!waiting.length, waiting.length ? { name: t("orion.prizeReadyHint"), sub: data.name, prizes, msu: strangers(card, ".rewardsCell .rewardLine", shipOf) ? 0 : now, about: false, cost: m.cost, back: m.rewards.lithium, hours: null } : { ...offerFacts, name: t("orion.prizeMaybeHint"), sub: data.name }));
+            const waiting2 = prizesOf(m.rewards, shipOf);
+            const prizes = waiting2.length ? waiting2 : prizesOf(m.possible, shipOf, Math.max(0, p.msu - msu(m.possible)));
+            const now = waiting2.length ? fromWaves(m.rewards, m.cost, m.cost, shipOf)?.now ?? msu(m.rewards) : 0;
+            if (prizes.length) side.append(prizeBox(prizes, !!waiting2.length, waiting2.length ? { name: t("orion.prizeReadyHint"), sub: data.name, prizes, msu: strangers(card, ".rewardsCell .rewardLine", shipOf) ? 0 : now, about: false, cost: m.cost, back: m.rewards.lithium, hours: null } : { ...offerFacts, name: t("orion.prizeMaybeHint"), sub: data.name }));
           }
           if (!combat) {
             const waves2 = readMissionWaves(card).map((w, i) => ({ n: m.incoming + i, cap: w ? fleetCapacity(w.ships) : 0 })).filter((w) => w.cap > 0);
@@ -25116,10 +25128,10 @@ input.field { width: 190px; }
     if (!d.store.get(OFFER_KEY, true)) return;
     if (doc.getElementById(INVITE_ID) || tourOpen(doc)) return;
     const done = seen2(d);
-    const waiting = (pending2.get(doc) ?? []).filter((id2) => !done[id2] && !putOff(d, id2));
-    const id = waiting.find((g) => guideHere(doc, g) && liveSteps(doc, guideSteps(g, t)).length > 1);
+    const waiting2 = (pending2.get(doc) ?? []).filter((id2) => !done[id2] && !putOff(d, id2));
+    const id = waiting2.find((g) => guideHere(doc, g) && liveSteps(doc, guideSteps(g, t)).length > 1);
     if (!id) {
-      if (waiting.length) watchFor(d);
+      if (waiting2.length) watchFor(d);
       return;
     }
     const host = doc.createElement("div");
@@ -29914,7 +29926,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     };
     const bodyTile = (bodyId, plan2, haveOf, pendingOf, save, numbers, queued2) => {
       const items = plan2[String(bodyId)] ?? [];
-      const waiting = queued2[String(bodyId)] ?? [];
+      const waiting2 = queued2[String(bodyId)] ?? [];
       const have = haveOf(bodyId);
       const chosen2 = picked.get(bodyId) ?? /* @__PURE__ */ new Set();
       const rows = [];
@@ -29961,8 +29973,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         chip2.addEventListener("click", () => toggle(r, on2));
         chips.append(chip2);
       }
-      for (const q2 of waiting) chips.append(queuedChip(q2));
-      const many = rows.length + waiting.length > 1;
+      for (const q2 of waiting2) chips.append(queuedChip(q2));
+      const many = rows.length + waiting2.length > 1;
       const open2 = many && opened.has(bodyId);
       if (many) {
         const caret = h3("button", "ib");
@@ -30051,7 +30063,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           row3.append(a);
           list.append(row3);
         }
-        waiting.forEach((q2, index) => {
+        waiting2.forEach((q2, index) => {
           const row3 = h3("div", "grow queued");
           const label2 = h3("span", "gbody");
           label2.append(techIconEl(doc, icons[String(q2.id)], 20), h3("span", "", q2.name), h3("span", "lv", what({ from: q2.level, to: q2.level })), h3("span", "qtag", t("plan.queued")));
@@ -31321,6 +31333,11 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
     rememberAccountName(gm, openAccount, [meta("ogame-universe-name"), meta("ogame-player-name")].filter(Boolean).join(" · "));
     followOpenAccount(gm, openAccount);
+    const untilLeft = (sync) => {
+      const leave = () => releaseSyncLock(gm);
+      window.addEventListener("pagehide", leave);
+      return sync.catch((e) => recordError("sync", e)).finally(() => window.removeEventListener("pagehide", leave));
+    };
     try {
       const boot = Promise.allSettled([
         hydrateAccountOncePerSession({ guard, store, session: window.sessionStorage }),
@@ -31976,6 +31993,8 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         t,
         // "Diario oggi" in the toolbar follows the reports as they are read.
         onJournal: () => draw(),
+        // The reports just logged go to the player's other devices at once (Settings › Sync, after a code).
+        onReport: () => void untilLeft(syncAfterReading({ guard, kv: gm, open: openAccount })),
         ptre: ptreDeps,
         spy
       });
@@ -32019,12 +32038,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     });
     if (endSyncPass) {
       const end = endSyncPass;
-      const leave = () => releaseSyncLock(gm);
-      window.addEventListener("pagehide", leave);
-      void runSync({ guard, kv: gm, open: openAccount, background: true }, "page-load").catch((e) => recordError("sync", e)).finally(() => {
-        window.removeEventListener("pagehide", leave);
-        end();
-      });
+      void untilLeft(runSync({ guard, kv: gm, open: openAccount, background: true }, "page-load")).finally(end);
     }
   }
   var start = () => {
