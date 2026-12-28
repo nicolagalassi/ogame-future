@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.56.0
+// @version      1.57.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -540,12 +540,12 @@
     s.netMsu = msu(s.res) + msu(s.shipsValue) - msu(s.lostValue);
     return s;
   }
-  var UNSIZED = /* @__PURE__ */ new Set(["nothing", "trader", "blackhole", "lifeform", "unknown"]);
+  var UNSIZED = new Set(["nothing", "trader", "blackhole", "lifeform", "unknown"]);
   var row = () => ({ n: [0, 0, 0], value: [0, 0, 0], unsized: 0 });
   function breakdown(entries) {
     var _a, _b;
     const b = { outcomes: {}, plain: {}, res: { metal: row(), crystal: row(), deuterium: row() }, items: [], unsized: 0 };
-    const items = /* @__PURE__ */ new Map();
+    const items = new Map();
     for (const e of entries) {
       if (e.kind !== "expedition" || e.combat || e.debris) continue;
       if (e.summary) {
@@ -601,7 +601,7 @@
     return Object.values(journal).filter((e) => e.at >= from && e.at < to).sort((a, b) => b.at - a.at);
   }
   function byDay(entries, limit = 14) {
-    const days2 = /* @__PURE__ */ new Map();
+    const days2 = new Map();
     for (const e of entries) {
       if (e.kind === "raid") continue;
       const key2 = dayStart(e.at);
@@ -643,7 +643,7 @@
     return starts.map((start2) => ({ start: start2, stats: raidStats(lists.get(start2)) }));
   }
   function raidTargets(entries) {
-    const by = /* @__PURE__ */ new Map();
+    const by = new Map();
     for (const e of entries) {
       if (e.kind !== "raid" || e.debris || e.summary || e.suffered || !e.coords) continue;
       const t = by.get(e.coords) ?? { coords: e.coords, count: 0, msu: 0 };
@@ -694,7 +694,7 @@
   }
   function dayTotals(entries, orion, [from, to]) {
     const blank2 = (day) => ({ day, expedition: 0, raid: 0, orion: 0, artefacts: 0, total: 0, res: { metal: 0, crystal: 0, deuterium: 0 } });
-    const byDay2 = /* @__PURE__ */ new Map();
+    const byDay2 = new Map();
     const at = (t) => {
       const key2 = dayStart(t);
       let d = byDay2.get(key2);
@@ -792,7 +792,7 @@
     "api_galaxy_get_infos.php": "a player's planets known to the team, when the player opens that player's sheet",
     "oglight_get_player_infos.php": "one player's activity and best spy report in the team's data, when the player asks for them"
   };
-  var PTRE_BROWSE = /* @__PURE__ */ new Set(["oglight_import_player_activity.php", "api_galaxy_import_infos.php", "api_galaxy_get_infos.php"]);
+  var PTRE_BROWSE = new Set(["oglight_import_player_activity.php", "api_galaxy_import_infos.php", "api_galaxy_get_infos.php"]);
   var OSYNC_MATRIX_CALL = "GET userscript/intel/teams/{team}/players/{player}/activity-matrix";
   var OSYNC_MATRIX_PATH = /^GET userscript\/intel\/teams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/players\/\d{1,12}\/activity-matrix$/;
   var OSTATS_SYNC_BASE = "https://sync.ostats.eu/v1/";
@@ -807,9 +807,10 @@
     "GET ingest/team-streams": "which of the player's teams follow this universe (their ids), before a player's hours are read on the player's click",
     [OSYNC_MATRIX_CALL]: "a player's hours of activity as the player's teams saw them, on the player's click in that player's sheet (with the browser's time zone)"
   };
-  var OSTATS_SYNC_BROWSE = /* @__PURE__ */ new Set(["GET ingest/player-planets", "POST ingest/galaxy-scan"]);
+  var OSTATS_SYNC_BROWSE = new Set(["GET ingest/player-planets", "POST ingest/galaxy-scan"]);
   var DEVICE_SYNC_BASE = "https://future-sync.ovalue.net/v1/";
   var DEVICE_SYNC_CALLS = { sync: /^POST vault\/[0-9a-f]{32}\/sync$/, wipe: /^DELETE vault\/[0-9a-f]{32}$/ };
+  var SCRIPT_INFO_URL = "https://api.greasyfork.org/en/scripts/609808.json";
   function redactUrl(url) {
     return url.replace(/([?&]team_?key=)[^&#]*/gi, "$1***");
   }
@@ -928,6 +929,9 @@
       }
       if (this.isOstatsSync(url)) return this.checkOstatsSync(url, reason, method);
       if (this.isDeviceSync(url)) return this.checkDeviceSync(url, reason, method);
+      if (url === SCRIPT_INFO_URL) {
+        return reason === "user-sync" && method.toUpperCase() === "GET" ? null : "Call refused: the published version is read only on the player's click.";
+      }
       if (this.isOutside(url) && !this.isPtre(url)) {
         return "Call refused: no outside service but the PTRE scripts and the OStats Sync calls Future lists (PTRE_SCRIPTS, OSTATS_SYNC_CALLS).";
       }
@@ -993,6 +997,15 @@
     }
   };
 
+  // src/data/updates.ts
+  var SCRIPT_URL = "https://update.greasyfork.org/scripts/609808/Future.user.js";
+  async function publishedVersion(guard) {
+    const res = await guard.request(SCRIPT_INFO_URL, "user-sync", { cache: "no-store", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(15e3) });
+    const { version } = await res.json();
+    if (!res.ok || typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`no version (${res.status})`);
+    return version;
+  }
+
   // src/data/galaxy.ts
   var KNOWN = ["vacation", "banned", "longinactive", "inactive", "noob", "strong", "honorableTarget", "outlaw", "admin", "active"];
   var int = (text) => {
@@ -1007,7 +1020,7 @@
     return d.metal + d.crystal + d.deuterium > 0 ? d : null;
   }
   function statusesOf(cell) {
-    const found = /* @__PURE__ */ new Set();
+    const found = new Set();
     for (const node of cell?.querySelectorAll('[class*="status_abbr_"]') ?? []) {
       for (const cls of node.classList) {
         const s = cls.replace("status_abbr_", "");
@@ -1216,7 +1229,7 @@
     const d = data;
     const list = Array.isArray(d) ? d : ["notes", "targets", "items", "data"].map((k) => d?.[k]).find(Array.isArray) ?? [];
     const out = [];
-    const seen3 = /* @__PURE__ */ new Set();
+    const seen3 = new Set();
     for (const raw of list) {
       if (!raw || typeof raw !== "object") continue;
       const id = Number(raw.player_id ?? raw.target_player_id ?? raw.targetPlayerId ?? raw.playerId);
@@ -1256,7 +1269,7 @@
   var TEAMS_MAX = 3;
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   var OSYNC_SCOPES = ["all", 0, 1, 2, 3, 4, 5, 6];
-  function parseOsyncMatrix(data, seen3 = /* @__PURE__ */ new Set()) {
+  function parseOsyncMatrix(data, seen3 = new Set()) {
     const d = data;
     if (!d || typeof d !== "object" || !Array.isArray(d.bodies)) return null;
     const hours = Array.from({ length: 24 }, () => ({ active: 0, seen: 0 }));
@@ -1317,7 +1330,7 @@
       });
       let out = null;
       let failed = "";
-      const looks = /* @__PURE__ */ new Set();
+      const looks = new Set();
       const answers = await Promise.all(teams.map((team) => get(`${OSTATS_SYNC_BASE}userscript/intel/teams/${team}/players/${playerId}/activity-matrix?${params}`)));
       for (const r of answers) {
         const one = r.status === 200 ? parseOsyncMatrix(r.data, looks) : null;
@@ -1419,14 +1432,14 @@
     }
     return out;
   }
-  var queues = /* @__PURE__ */ new WeakMap();
+  var queues = new WeakMap();
   async function osyncSendGalaxy(deps, s, own2, at) {
     const { store, guard } = deps;
     const universe = osyncUniverse(deps.host);
     if (!universe || !guard.canReachOstatsSync || !osyncGalaxyOn(store)) return;
     const events = galaxyEvents(universe, s, own2, at);
     if (!events.length) return;
-    const q2 = queues.get(store) ?? { busy: false, waiting: /* @__PURE__ */ new Map() };
+    const q2 = queues.get(store) ?? { busy: false, waiting: new Map() };
     queues.set(store, q2);
     const system = `${s.galaxy}:${s.system}`;
     q2.waiting.delete(system);
@@ -1806,7 +1819,7 @@
   var HOVER_CARD_ID = "fut-hovercard";
   var REST = 160;
   var EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
-  var builders = /* @__PURE__ */ new WeakMap();
+  var builders = new WeakMap();
   var explain = (at, build) => void builders.set(at, build);
   function explained(from) {
     for (let n = from; n; n = n.parentElement) if (builders.has(n)) return n;
@@ -2379,14 +2392,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   function rarityModel(offers) {
     const typeOf = (name) => ID.get(key(name)) ?? key(name);
-    const own2 = /* @__PURE__ */ new Map();
+    const own2 = new Map();
     const list = Object.values(offers);
     for (const [name] of list) own2.set(typeOf(name), (own2.get(typeOf(name)) ?? 0) + 1);
     const fill = Math.max(0, LEARN_OFFERS - list.length);
     const total2 = list.length + fill;
     const eff = new Map(own2);
     if (fill) TYPES.forEach(([count3], i) => eff.set(String(i), (eff.get(String(i)) ?? 0) + count3 * fill / SOURCE_OFFERS));
-    const tiers = /* @__PURE__ */ new Map();
+    const tiers = new Map();
     let before = 0;
     let last2 = -1;
     let tier = "common";
@@ -2534,7 +2547,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const entries = { ...archive.entries };
     const reported = reportedEntries(archive, now);
     const claimed = (e) => e.collections.length > 0 || reported.has(e.id);
-    const listed = /* @__PURE__ */ new Set();
+    const listed = new Set();
     for (const s of seen3) {
       if (!s.id) continue;
       listed.add(s.id);
@@ -2696,7 +2709,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   function collectionsOf(e, reports) {
     const notes2 = e.collections.filter((c) => c.note);
-    const used = /* @__PURE__ */ new Set();
+    const used = new Set();
     const out = e.collections.filter((c) => !c.note);
     for (const r of [...reports].sort((a, b) => a.at - b.at)) {
       const note = notes2.filter((c) => !used.has(c) && c.at <= r.at + PAIR_EARLY && r.at - c.at <= PAIR_WINDOW).sort((a, b) => a.at - b.at)[0];
@@ -2712,7 +2725,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const located = Object.values(archive.entries).filter((e) => e.located);
     const entryAt = (coords, at) => (matchEntry(located, coords, at, now) ?? matchEntry(inferred, coords, at, now))?.id ?? "";
     const out = [];
-    const byEntry = /* @__PURE__ */ new Map();
+    const byEntry = new Map();
     for (const r of Object.values(archive.rewards)) {
       const id = entryAt(r.coords, r.at);
       byEntry.set(id, [...byEntry.get(id) ?? [], r]);
@@ -2794,7 +2807,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     };
   }
   function otherSummary(list, locale) {
-    const sums = /* @__PURE__ */ new Map();
+    const sums = new Map();
     for (const text of list) {
       const x = splitCount(text);
       const key2 = x ? x[0] : text.replace(/\s+/g, " ").trim();
@@ -2866,7 +2879,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function paidRates(archive, now, toNow = () => 1) {
     var _a;
     const ks = {};
-    for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
+    for (const ev of orionEvents(archive, new Set(), now)) {
       const e = archive.entries[ev.entry];
       if (ev.kind !== "collect" || !e?.name || !ev.c.ships || !ev.c.cost) continue;
       (ks[_a = multKey(e.name, e.mode)] ?? (ks[_a] = [])).push((msu(ev.c) + unitsMsu(ev.c.ships)) / (ev.c.cost * waveBonus(e.waves)) * toNow(e.mode, ev.c.at));
@@ -2931,7 +2944,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function claimedValues(archive, now) {
     var _a;
     const out = {};
-    for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
+    for (const ev of orionEvents(archive, new Set(), now)) {
       if (ev.kind !== "collect" || !ev.c.ships || !ev.c.cost) continue;
       const o = out[_a = ev.entry] ?? (out[_a] = { msu: 0, cost: 0, res: 0 });
       o.msu += msu(ev.c) + unitsMsu(ev.c.ships);
@@ -3035,7 +3048,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function unitStory(units3, archive, now) {
     var _a;
     const out = Object.fromEntries(Object.entries(units3).map(([k, v]) => [k, [...v]]));
-    for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
+    for (const ev of orionEvents(archive, new Set(), now)) {
       const e = archive.entries[ev.entry];
       if (ev.kind !== "collect" || !e || !ev.c.cost || ev.c.other.length || Object.keys(ev.c.ships ?? {}).length) continue;
       const m = typeM(e.name);
@@ -3057,7 +3070,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   function mergeUnits(a, b) {
     const out = {};
-    for (const mode of /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])) {
+    for (const mode of new Set([...Object.keys(a), ...Object.keys(b)])) {
       const at = new Map([...b[mode] ?? [], ...a[mode] ?? []].map((p) => [p[0], p]));
       out[mode] = [...at.values()].sort((x, y) => x[0] - y[0]).slice(-MAX_POINTS);
     }
@@ -3117,7 +3130,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   function mergeLog(a, b) {
     const out = {};
-    for (const k of /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])) out[k] = tidy([...a[k] ?? [], ...b[k] ?? []]);
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) out[k] = tidy([...a[k] ?? [], ...b[k] ?? []]);
     return out;
   }
   var AMPLIFIERS = [0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4];
@@ -3141,7 +3154,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     };
     const at = (k, t) => (log[k] ?? []).filter((p) => p[0] <= t).at(-1)?.[1];
     const said = (k, from2, to) => (log[k] ?? []).flatMap((p, i, all2) => i && p[0] > from2 && p[0] <= to ? [{ at: p[0], from: all2[i - 1][1], to: p[1] }] : []);
-    const used = /* @__PURE__ */ new Set();
+    const used = new Set();
     const out = [];
     let state = today && points.length && near(unit(today), points.at(-1)[1], 0.015) ? today : null;
     for (let i = points.length - 1; i > 0; i--) {
@@ -3207,7 +3220,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var isTime = (v) => typeof v === "number" && Number.isFinite(v);
   var summaryOf = (id) => id.startsWith("ogl-expe-") || id.startsWith("ogl-disc-");
   var ownByDay = (j) => {
-    const out = /* @__PURE__ */ new Map();
+    const out = new Map();
     for (const [id, e] of Object.entries(j)) {
       if (id.startsWith("ogl-") || !isMap(e) || e.kind === "raid" || !isTime(e.at)) continue;
       const day = dayStart(e.at);
@@ -3241,7 +3254,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return next;
   }
   function mergeHistory(mine, theirs) {
-    const days2 = /* @__PURE__ */ new Map();
+    const days2 = new Map();
     for (const d of [...theirs, ...mine]) {
       if (!isMap(d) || typeof d.day !== "string") continue;
       const prev = days2.get(d.day);
@@ -3259,7 +3272,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var fuelKey = (f) => `${f.at}|${f.coords}|${f.deut}|${f.mission}`;
   function mergeEntry(a, b) {
     const [late, early] = seenAt(a) > seenAt(b) || seenAt(a) === seenAt(b) && a.collections.length >= b.collections.length ? [a, b] : [b, a];
-    const collections = /* @__PURE__ */ new Map();
+    const collections = new Map();
     for (const c of [...early.collections, ...late.collections]) collections.set(collectionKey(c), c);
     const firsts = [a.firstSeen, b.firstSeen].filter((t) => t > 0);
     const located = late.located ? late : early.located ? early : null;
@@ -3285,7 +3298,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function mergeArchive(mine, theirs) {
     const entries = { ...theirs.entries };
     for (const [id, e] of Object.entries(mine.entries)) entries[id] = entries[id] ? mergeEntry(e, entries[id]) : e;
-    const fuel = /* @__PURE__ */ new Map();
+    const fuel = new Map();
     for (const f of [...mine.fuel, ...theirs.fuel]) if (!fuel.has(fuelKey(f))) fuel.set(fuelKey(f), f);
     return { entries, fuel: [...fuel.values()].sort((x, y) => x.at - y.at), battles: { ...theirs.battles, ...mine.battles }, rewards: { ...theirs.rewards ?? {}, ...mine.rewards ?? {} } };
   }
@@ -3492,7 +3505,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return { plan: changed ? next : plan2, changed, removed };
   }
   function groupByTech(plan2, haveOf) {
-    const groups = /* @__PURE__ */ new Map();
+    const groups = new Map();
     for (const [key2, items] of Object.entries(plan2)) {
       const bodyId = Number(key2);
       const have = haveOf(bodyId);
@@ -3615,8 +3628,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const ids = Object.keys(here);
     const agreed = new Set(base3.ids);
     let shared = 0;
-    const fresh = /* @__PURE__ */ new Set();
-    const edits = /* @__PURE__ */ new Set();
+    const fresh = new Set();
+    const edits = new Set();
     const since = base3.at - DAY3;
     const told = others.map(loadNews).flatMap((o) => [records(name, o.fresh) ?? {}, records(name, o.edits) ?? {}]);
     let oldest = Infinity;
@@ -3691,7 +3704,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/engines/sync-plan.ts
   var DELETED = "-";
   var isPlain = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-  var DEVICE_ONLY = /* @__PURE__ */ new Set([
+  var DEVICE_ONLY = new Set([
     "errors",
     "exp.recent",
     "theme",
@@ -3781,7 +3794,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function memoHashes(on2) {
     memoUsers = Math.max(0, memoUsers + (on2 ? 1 : -1));
     if (!memoUsers) memo = null;
-    else memo ?? (memo = /* @__PURE__ */ new WeakMap());
+    else memo ?? (memo = new WeakMap());
   }
   function hashOf(value) {
     if (value === void 0 || value === null) return DELETED;
@@ -3963,7 +3976,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const at = timeOf(record3);
       return known[id] !== void 0 || at <= all2 && (here || emptiedHere) || journal && (full || at < oldest);
     };
-    const gone = /* @__PURE__ */ new Set();
+    const gone = new Set();
     for (const id of base3?.ids ?? []) {
       const here = Object.hasOwn(mine, id);
       if (here !== Object.hasOwn(theirs, id) && deleted(id, here ? mine[id] : theirs[id], here)) gone.add(id);
@@ -3992,7 +4005,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   function joinFields(local, remote, was, joining, prefix = "", depth = 1) {
     const out = {};
-    for (const k of /* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(remote)])) {
+    for (const k of new Set([...Object.keys(local), ...Object.keys(remote)])) {
       const mine = k in local ? hashOf(local[k]) : DELETED;
       const theirs = k in remote ? hashOf(remote[k]) : DELETED;
       const before = was ? was[prefix + k] ?? DELETED : mine === DELETED || theirs === DELETED ? DELETED : void 0;
@@ -4355,14 +4368,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const at = (d.now ?? Date.now)();
     const full = since === 0 || !d.read && (!s.full || s.fullFrom !== void 0 || at - s.full >= FULL_EVERY);
     const marked = readOnly ? [] : markNames(d.kv);
-    const local = /* @__PURE__ */ new Map();
+    const local = new Map();
     const read = async (name) => {
       markRead(d.kv, name);
       local.set(name, await own(d.kv.get(name, null)));
     };
     const waits = new Set(inboxNames(d.kv));
     const whole = new Set(s.whole);
-    const told = /* @__PURE__ */ new Map();
+    const told = new Map();
     const tell = async (name) => {
       if (!isKept(name) || !since || whole.has(name) || marked.includes(`future:${accountOf(name)}:${ERASED_KEY}`)) return false;
       const to = newsName(name, s.device);
@@ -4389,7 +4402,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
     let fullFrom;
     if (full && !readOnly) {
-      const all2 = [.../* @__PURE__ */ new Set([...d.kv.keys(), ...Object.keys(s.base)])].filter((n) => isSynced(n, accounts, off)).sort();
+      const all2 = [...new Set([...d.kv.keys(), ...Object.keys(s.base)])].filter((n) => isSynced(n, accounts, off)).sort();
       const from = since === 0 ? "" : s.fullFrom ?? "";
       const t = performance.now();
       let done = 0;
@@ -4403,7 +4416,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
       if (fullFrom === all2.at(-1)) fullFrom = void 0;
     }
-    const lost = /* @__PURE__ */ new Set();
+    const lost = new Set();
     for (const [name, value] of local) {
       if (!changedHere(value, s.base[name]) || !vanished(name, value, s.base[name], erasedFor(d.kv, name), goneOf(d.kv, name))) continue;
       lost.add(name);
@@ -4417,7 +4430,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     };
     const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts, off), accounts, [...local.keys()].filter((n) => !lost.has(n)));
     const times2 = new Map(pushes.map((p) => [p.name, at0(p.name)]));
-    const names = /* @__PURE__ */ new Map();
+    const names = new Map();
     const items = [];
     for (const p of pushes) {
       const k = await hiddenName(keys, p.name);
@@ -4570,7 +4583,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       kv.delete(k);
     }
     const state = loadSyncState(kv);
-    if (state && kept.length) kv.set(SYNC_STATE_KEY, { ...state, pending: true, whole: [.../* @__PURE__ */ new Set([...state.whole ?? [], ...kept.map((k) => k.slice(COPY_PREFIX.length)).filter(isKept)])] });
+    if (state && kept.length) kv.set(SYNC_STATE_KEY, { ...state, pending: true, whole: [...new Set([...state.whole ?? [], ...kept.map((k) => k.slice(COPY_PREFIX.length)).filter(isKept)])] });
     return kept.length;
   }
   async function joinReceived(kv, items, base3, joining, accounts, off, now) {
@@ -4729,11 +4742,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return { state: next, got, left };
   }
   var releaseSyncLock = (kv) => kv.delete(LOCK_KEY);
-  var hidden = /* @__PURE__ */ new WeakMap();
+  var hidden = new WeakMap();
   async function knownNames(keys, base3) {
     let known = hidden.get(base3);
     if (!known) {
-      known = /* @__PURE__ */ new Map();
+      known = new Map();
       for (const name of Object.keys(base3)) known.set(await hiddenName(keys, name), name);
       hidden.set(base3, known);
     }
@@ -4743,7 +4756,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     await settled();
     const all2 = accountsHere(d.kv);
     const take = new Set(picked2 ?? all2);
-    d.kv.set(ACCOUNTS_KEY, Object.fromEntries([.../* @__PURE__ */ new Set([...all2, ...take])].map((a) => [a, take.has(a)])));
+    d.kv.set(ACCOUNTS_KEY, Object.fromEntries([...new Set([...all2, ...take])].map((a) => [a, take.has(a)])));
     clearInbox(d.kv);
     d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: false, at: 0 });
     return runSync(d, "user-sync");
@@ -4812,6 +4825,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.57.0",
+      date: "2026-12-28",
+      items: [
+        ["new", {
+          it: "Impostazioni, Dati: «Verifica aggiornamenti» ti dice se c’è una versione nuova e la apre da installare.",
+          en: "Settings, Data: “Check for updates” tells you if a new version is out and opens it to install.",
+          fr: "Réglages, Données : « Vérifier les mises à jour » te dit si une nouvelle version est sortie et l’ouvre à installer.",
+          de: "Einstellungen, Daten: „Nach Updates suchen“ sagt dir, ob es eine neue Version gibt, und öffnet sie zum Installieren."
+        }]
+      ]
+    },
+    {
       version: "1.56.0",
       date: "2026-12-28",
       items: [
@@ -4832,12 +4857,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Guides: three new ones, for Project Orion, Targets and Sync. Start them from the window’s ? or from Settings, Guide.",
           fr: "Guides : trois nouveaux, pour Project Orion, Cibles et Synchro. Ils partent du ? de la fenêtre ou de Réglages, Guide.",
           de: "Anleitungen: drei neue, für Project Orion, Ziele und Sync. Start über das ? im Fenster oder unter Einstellungen, Anleitung."
-        }],
-        ["better", {
-          it: "Guide: riviste con le finestre di oggi, dal Diario ai Bersagli sopra i pianeti.",
-          en: "Guides: brought up to date with today’s windows, from the Journal to Targets above the planets.",
-          fr: "Guides : mis à jour avec les fenêtres d’aujourd’hui, du Journal aux Cibles au-dessus des planètes.",
-          de: "Anleitungen: auf dem Stand der heutigen Fenster, vom Tagebuch bis zu den Zielen über den Planeten."
         }]
       ]
     },
@@ -4850,42 +4869,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Sync: choose what goes across on each device. Journal, Orion, history, targets and plans, and which settings: planet menu, fleet, messages, galaxy, keys.",
           fr: "Synchro : choisis ce qui passe sur chaque appareil. Journal, Orion, historique, cibles et plans, et quels réglages : menu des planètes, flotte, messages, galaxie, touches.",
           de: "Sync: Wähle auf jedem Gerät, was übertragen wird. Tagebuch, Orion, Verlauf, Ziele und Pläne, und welche Einstellungen: Planetenmenü, Flotte, Nachrichten, Galaxie, Tasten."
-        }]
-      ]
-    },
-    {
-      version: "1.53.2",
-      date: "2026-12-27",
-      items: [
-        ["fix", {
-          it: "Piano: «in coda» mostra solo quello che è davvero in coda nel gioco. Le voci annullate o già partite escono da sole, e quelle tolte con la X non tornano.",
-          en: "Plan: “queued” only shows what is really in the game’s queue. Levels cancelled or already started leave by themselves, and those you remove do not come back.",
-          fr: "Plan : « en file » montre seulement ce qui est vraiment dans la file du jeu. Les niveaux annulés ou déjà lancés partent seuls, et ceux que tu retires ne reviennent pas.",
-          de: "Plan: „In der Warteschlange“ zeigt nur, was im Spiel wirklich wartet. Abgebrochene oder gestartete Stufen verschwinden von selbst, und entfernte kommen nicht zurück."
-        }],
-        ["fix", {
-          it: "Piano: i tasti «+5» e «+10» del gioco contano tutti i livelli avviati. Quelli in attesa tengono da parte le loro risorse.",
-          en: "Plan: the game’s “+5” and “+10” buttons now count every level started. Those waiting keep their resources aside.",
-          fr: "Plan : les boutons « +5 » et « +10 » du jeu comptent tous les niveaux lancés. Ceux en attente gardent leurs ressources de côté.",
-          de: "Plan: Die Knöpfe „+5“ und „+10“ des Spiels zählen jetzt alle gestarteten Stufen. Wartende Stufen halten ihre Rohstoffe zurück."
-        }],
-        ["fix", {
-          it: "Code: per le ricerche delle forme di vita si vede il livello in corso, non quello di partenza.",
-          en: "Queues: lifeform research shows the level being researched, not the one it starts from.",
-          fr: "Files : les recherches de formes de vie montrent le niveau en cours, pas celui de départ.",
-          de: "Warteschlangen: Bei Lebensform-Forschungen steht die laufende Stufe, nicht die Ausgangsstufe."
-        }]
-      ]
-    },
-    {
-      version: "1.53.1",
-      date: "2026-12-26",
-      items: [
-        ["better", {
-          it: "Orion: la S+ ha una stella e un blocco pieno, la S solo il contorno. Si distinguono anche senza guardare il colore.",
-          en: "Orion: S+ has a star and a full block, S only an outline. You can tell them apart without looking at the colour.",
-          fr: "Orion : S+ a une étoile et un bloc plein, S seulement un contour. On les distingue même sans regarder la couleur.",
-          de: "Orion: S+ hat einen Stern und einen vollen Block, S nur eine Umrandung. So sind sie auch ohne Farbe zu unterscheiden."
         }]
       ]
     }
@@ -4951,10 +4934,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     recycle: '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/>',
     orbit: '<ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="2.8"/>'
   };
-  var parsed = /* @__PURE__ */ new WeakMap();
+  var parsed = new WeakMap();
   function svgOnce(doc, key2, build) {
     let known = parsed.get(doc);
-    if (!known) parsed.set(doc, known = /* @__PURE__ */ new Map());
+    if (!known) parsed.set(doc, known = new Map());
     let svg3 = known.get(key2);
     if (!svg3) known.set(key2, svg3 = build());
     return svg3.cloneNode(true);
@@ -5426,7 +5409,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       if (unread) title.title = t("news.unseen");
       head2.append(title);
       if (entry.version === d.version) head2.append(el(doc, "span", "now", t("news.current")));
-      head2.append(el(doc, "div", "msgDate", (/* @__PURE__ */ new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
+      head2.append(el(doc, "div", "msgDate", (new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
       const list = el(doc, "ul");
       for (const [kind, text] of entry.items) {
         const li = el(doc, "li", kind);
@@ -6213,6 +6196,31 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "galaxy.apiAge": ["Public API, {time}", "API pubblica, ore {time}", "API publique, {time}", "Öffentliche API, {time}"],
     "settings.dataBackup": ["Backup and import", "Backup e import", "Sauvegarde et import", "Sicherung und Import"],
     "settings.dataReset": ["Start over", "Ripartire da zero", "Repartir de zéro", "Neu anfangen"],
+    "settings.update": ["Updates", "Aggiornamenti", "Mises à jour", 0],
+    "settings.updateHint": [
+      "Asks Greasy Fork for the latest version. Only when you press.",
+      "Chiede a Greasy Fork l’ultima versione. Solo quando premi.",
+      "Demande la dernière version à Greasy Fork. Seulement quand tu appuies.",
+      "Fragt Greasy Fork nach der neuesten Version. Nur wenn du drückst."
+    ],
+    "settings.updateStore": ["Your browser updates it, from the store.", "La aggiorna il browser, dallo store.", "Ton navigateur la met à jour, depuis le store.", "Dein Browser aktualisiert sie über den Store."],
+    "settings.updateCheck": ["Check for updates", "Verifica aggiornamenti", "Vérifier les mises à jour", "Nach Updates suchen"],
+    "settings.updateBusy": ["Checking…", "Verifico…", "Vérification…", "Suche läuft…"],
+    "settings.updateSame": ["This is the latest version.", "È l’ultima versione.", "C’est la dernière version.", "Das ist die neueste Version."],
+    "settings.updateAhead": ["Newer than the one on Greasy Fork ({v}).", "Più recente di quella su Greasy Fork ({v}).", "Plus récente que celle de Greasy Fork ({v}).", "Neuer als die auf Greasy Fork ({v})."],
+    "settings.updateNew": [
+      "{v} is out. Confirm on the page that opens, then reload the game.",
+      "C’è la {v}. Conferma nella pagina che si apre, poi ricarica il gioco.",
+      "La {v} est sortie. Confirme sur la page qui s’ouvre, puis recharge le jeu.",
+      "{v} ist da. Bestätige auf der Seite, die sich öffnet, und lade das Spiel neu."
+    ],
+    "settings.updateGet": ["Update", "Aggiorna", "Mettre à jour", "Aktualisieren"],
+    "settings.updateFailed": [
+      "Greasy Fork is not answering. Try again shortly.",
+      "Greasy Fork non risponde. Riprova tra poco.",
+      "Greasy Fork ne répond pas. Réessaie dans un instant.",
+      "Greasy Fork antwortet nicht. Versuch es gleich noch einmal."
+    ],
     "settings.diag": ["Diagnostics", "Diagnostica", "Diagnostic", "Diagnose"],
     "settings.diagHint": [
       "Future's errors on this device, to paste into a report. Never sent on their own.",
@@ -9369,7 +9377,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     const data = json3 ?? {};
     const lists = [...Object.values(data.planets ?? {}), ...Object.values(data.moons ?? {})].flatMap((b) => Array.isArray(b?.buffs) ? [b.buffs] : []);
     if (!lists.length) return null;
-    const on2 = /* @__PURE__ */ new Map();
+    const on2 = new Map();
     for (const b of lists.flat()) {
       const end = Number(b.effectEnd) || 0;
       if (typeof b.itemUuid === "string" && (!end || end * 1e3 > now)) on2.set(b.itemUuid, b);
@@ -9649,14 +9657,14 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   }
 
   // src/core/page-watch.ts
-  var watchers = /* @__PURE__ */ new WeakMap();
+  var watchers = new WeakMap();
   var isText = (n) => n.nodeType === 3;
   var TICKING = ".OGameClock, .countdown";
   var elementsChanged = (records2) => records2.some((r) => (![...r.addedNodes].every(isText) || ![...r.removedNodes].every(isText)) && !r.target.matches?.(TICKING));
   function onPageChange(doc, delay, run) {
     let set2 = watchers.get(doc);
     if (!set2) {
-      const all2 = set2 = /* @__PURE__ */ new Set();
+      const all2 = set2 = new Set();
       watchers.set(doc, all2);
       new MutationObserver((records2) => {
         if (![...all2].some((w) => !w.queued) || !elementsChanged(records2)) return;
@@ -9704,7 +9712,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   function readEventFlights(doc, offset) {
     const table = doc.getElementById("eventContent");
     if (!table || !table.querySelector("tr")) return null;
-    const groups = /* @__PURE__ */ new Map();
+    const groups = new Map();
     for (const row3 of table.querySelectorAll("tr.eventFleet")) {
       if (!row3.querySelector("td.countDown.friendly, td.countDown .friendly")) continue;
       const arrival = Number(row3.dataset.arrivalTime) * 1e3 - offset;
@@ -10608,7 +10616,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   }
   var doubtful = (seen3, sure) => !!seen3 && !seen3.ptre && !seen3.ostats && seen3.at < sure;
   function planetsOf(id, api, db, sure = 0) {
-    const out = /* @__PURE__ */ new Map();
+    const out = new Map();
     const apiAt = api?.updated ?? api?.at ?? 0;
     const lost = lostSince(api);
     for (const p of api?.planets ?? []) {
@@ -10623,7 +10631,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     return [...out.values()].sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
   }
   function planetsByPlayer(db, sure = 0) {
-    const own2 = /* @__PURE__ */ new Map();
+    const own2 = new Map();
     for (const [coords, seen3] of Object.entries(db)) {
       if (!seen3.player) continue;
       const mine = own2.get(seen3.player) ?? {};
@@ -10782,7 +10790,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   }
 
   // src/core/format.ts
-  var formatters = /* @__PURE__ */ new Map();
+  var formatters = new Map();
   function formatter(locale, kind) {
     const id = `${locale}|${kind}`;
     let f = formatters.get(id);
@@ -11454,7 +11462,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   function resetKeys2(store) {
     store.set(KEYMAP_KEY, {});
   }
-  var runs = /* @__PURE__ */ new Map();
+  var runs = new Map();
   var installed = null;
   var current = null;
   var isField = (n) => {
@@ -11585,7 +11593,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 #${TOUCH_ID} .${TOUCH_NOTE} button { width: auto; height: 38px; padding: 0 16px; }
 #${TOUCH_ID} .${TOUCH_NOTE} button.yes { background: var(--accent); color: var(--on-accent); }
 `;
-  var notes = /* @__PURE__ */ new WeakMap();
+  var notes = new WeakMap();
   function setTouchNote(doc, node) {
     doc.getElementById(TOUCH_ID)?.querySelector(`:scope > .${TOUCH_NOTE}`)?.remove();
     if (!node) {
@@ -11832,7 +11840,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     }
     return Object.keys(ranks).length || allowEmpty ? { at: now, ranks } : null;
   }
-  var asked = /* @__PURE__ */ new Map();
+  var asked = new Map();
   async function universeRanks(deps, type = "total") {
     const now = deps.now ?? Date.now();
     const key2 = ranksKey(type);
@@ -11880,7 +11888,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
         left++;
         continue;
       }
-      const taken = /* @__PURE__ */ new Set();
+      const taken = new Set();
       for (const p of planets(player)) {
         const system = systemOf(p.coords);
         if (taken.has(system)) continue;
@@ -11899,7 +11907,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
       const known = board[e.id];
       if (!known || known.at < e.at) board[e.id] = e;
     }
-    const byApiKey = /* @__PURE__ */ new Map();
+    const byApiKey = new Map();
     for (const [k, e] of Object.entries(board)) {
       if (!e.apiKey) continue;
       const other = byApiKey.get(e.apiKey);
@@ -11924,7 +11932,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     return out;
   }
   function latestSpies(board, playerId, now) {
-    const out = /* @__PURE__ */ new Map();
+    const out = new Map();
     for (const e of Object.values(board)) {
       if (e.playerId !== playerId || now - e.at > SPY_MAX_AGE) continue;
       const key2 = spyKey(e.coords, e.moon);
@@ -12028,7 +12036,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   }
   function targetRows(board, bases, o) {
     const live = Object.values(board).filter((e) => o.now - e.at <= SPY_MAX_AGE);
-    const newest = /* @__PURE__ */ new Map();
+    const newest = new Map();
     for (const e of live) {
       const n = newest.get(e.key);
       if (!n || e.at > n.at || e.at === n.at && e.id > n.id) newest.set(e.key, e);
@@ -12116,18 +12124,18 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   var last = null;
   var ptreOpen = null;
   var ptreFrame = "week";
-  var ptreAnswers = /* @__PURE__ */ new Map();
+  var ptreAnswers = new Map();
   var ptreSync = null;
   var hoursOpen = null;
   var hoursScope = "all";
-  var hoursAnswers = /* @__PURE__ */ new Map();
+  var hoursAnswers = new Map();
   var osyncSync = null;
-  var sheetData = /* @__PURE__ */ new Map();
+  var sheetData = new Map();
   var uni = null;
-  var uniAsked = /* @__PURE__ */ new WeakSet();
-  var osyncBusy = /* @__PURE__ */ new Set();
-  var osyncAdded = /* @__PURE__ */ new Map();
-  var goneOpen = /* @__PURE__ */ new Set();
+  var uniAsked = new WeakSet();
+  var osyncBusy = new Set();
+  var osyncAdded = new Map();
+  var goneOpen = new Set();
   var ranksLoading = false;
   var roundOptions = false;
   var STATUS_ORDER = ["banned", "vacation", "longinactive", "inactive", "outlaw", "admin"];
@@ -12414,7 +12422,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const room = content ? Math.floor(content.getBoundingClientRect().left) : SIDE_W;
     host.style.setProperty("--w", `${Math.max(300, Math.min(SIDE_W, room))}px`);
   }
-  var fitted = /* @__PURE__ */ new WeakSet();
+  var fitted = new WeakSet();
   function toggleSide(o) {
     if (isSideOpen(o.doc)) closeSide(o.doc, o.store);
     else openSide(o, { open: true });
@@ -13324,8 +13332,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 
   // src/modules/galaxy/index.ts
   var TARGETS_KEY = "galaxy.targets";
-  var ptreSent = /* @__PURE__ */ new WeakMap();
-  var ostatsSent = /* @__PURE__ */ new WeakMap();
+  var ptreSent = new WeakMap();
+  var ostatsSent = new WeakMap();
   var highlight = "";
   function highlightPosition(coords) {
     highlight = coords;
@@ -13334,10 +13342,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   var isGalaxyPage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "galaxy";
   var coordsOf = (s, r) => `${s.galaxy}:${s.system}:${r.position}`;
   function systemSummary(s, ownPlanetIds) {
-    const players = /* @__PURE__ */ new Set();
-    const inactive = /* @__PURE__ */ new Set();
-    const longInactive = /* @__PURE__ */ new Set();
-    const vacation = /* @__PURE__ */ new Set();
+    const players = new Set();
+    const inactive = new Set();
+    const longInactive = new Set();
+    const vacation = new Set();
     let moons = 0;
     let debris = 0;
     let fields = 0;
@@ -13412,7 +13420,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const marks = loadMarks(o.store.get(MARKS_KEY, null));
     const recent = new Set(marks.recent.map((r) => r.id));
     const cards = o.store.get(PLAYER_SCORES_KEY, {});
-    const listed = /* @__PURE__ */ new Set();
+    const listed = new Set();
     for (const [pid, card] of Object.entries(cards)) {
       if (!marks.players[pid] && !recent.has(Number(pid))) continue;
       for (const p of card.planets ?? []) listed.add(p.coords);
@@ -13662,7 +13670,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
 #planetbarcomponent .fut-tgline button:active { background: var(--band-2); }
 @media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-tgline button:hover { background: var(--band-2); } }
 `;
-  var drawn = /* @__PURE__ */ new WeakMap();
+  var drawn = new WeakMap();
   function renderDock(o) {
     const { doc, t } = o;
     const journalOn = o.journalOn ?? true;
@@ -14404,7 +14412,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
     ];
     const main2 = [];
     const names = new Map(anomalies(archive, now).map((e) => [e.id, e.name]));
-    const byName = /* @__PURE__ */ new Map();
+    const byName = new Map();
     for (const ev of inRange(events, from, to)) {
       const name = ev.entry ? names.get(ev.entry) : void 0;
       if (!name) continue;
@@ -14975,7 +14983,7 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
     const bodies = {};
     for (const id of ids) {
       const items = [];
-      const seen3 = /* @__PURE__ */ new Set();
+      const seen3 = new Set();
       for (const [kind, cls, mecha] of SELECTORS) {
         const time = doc.querySelector(`time.${cls}${id}`);
         if (!time || seen3.has(time)) continue;
@@ -15027,7 +15035,7 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
       const running2 = cancel && level2 ? { id: Number(cancel[1]), level: level2 } : null;
       if (!running2 && !now.querySelector(".idle")) continue;
       const rest = [...content.children].filter((e) => e !== now && !/^(SCRIPT|STYLE)$/.test(e.tagName));
-      const waiting2 = /* @__PURE__ */ new Set();
+      const waiting2 = new Set();
       for (const e of rest.flatMap((r) => [r, ...r.querySelectorAll("[onclick]")])) {
         const m = CANCEL.exec(e.getAttribute("onclick") ?? "");
         if (m) waiting2.add(Number(m[1]));
@@ -15103,14 +15111,14 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
   }
   var placeKey = (p) => `${p.coords}|${p.type === "moon" ? "m" : "p"}`;
   function eventsByBody(list, now, own2) {
-    const out = /* @__PURE__ */ new Map();
+    const out = new Map();
     const at = (key2) => {
       let b = out.get(key2);
       if (!b) out.set(key2, b = { attack: null, spy: null, own: [] });
       return b;
     };
     const earliest = (a, b) => a === null || b < a ? b : a;
-    const groups = /* @__PURE__ */ new Map();
+    const groups = new Map();
     for (const e of list) {
       if (e.arrival <= now) continue;
       if (e.side === "hostile") {
@@ -15155,7 +15163,7 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
   }
   var RAID_MISSIONS = [1, 2, 9];
   function raidsByPlace(list, now) {
-    const groups = /* @__PURE__ */ new Map();
+    const groups = new Map();
     for (const e of list) {
       if (e.side !== "own" || e.arrival <= now || e.to.type === "debris" || !RAID_MISSIONS.includes(e.mission)) continue;
       const to = placeKey(e.to);
@@ -15165,7 +15173,7 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
       else g.out.push(e.arrival);
       groups.set(key2, g);
     }
-    const out = /* @__PURE__ */ new Map();
+    const out = new Map();
     for (const g of groups.values()) {
       const r = out.get(g.to) ?? { going: 0, first: null, back: 0 };
       if (g.out.length) {
@@ -15643,7 +15651,7 @@ ${face("Future Nunito", nunito_700_default)}`;
     ship: "fleet",
     unknown: "help"
   };
-  var SELF_EVIDENT = /* @__PURE__ */ new Set(["resource", "darkmatter", "ship", "artefact", "lifeform"]);
+  var SELF_EVIDENT = new Set(["resource", "darkmatter", "ship", "artefact", "lifeform"]);
 
   // src/data/tech-icons.ts
   var TECH_ICONS_KEY = "tech.icons";
@@ -16396,7 +16404,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   var WIDTH = { age: "36px", act: "28px", coords: "74px", target: "minmax(0, 1fr)", loot: "62px", fleet: "56px", def: "50px" };
   var RIGHT = ["loot", "fleet", "def"];
   var DEFAULT_VIEW = { sort: "loot", desc: true, cols: COLS, hideDefended: false, inactiveOnly: false, open: true };
-  var expanded = /* @__PURE__ */ new Set();
+  var expanded = new Set();
   var SPY_SEND_KEY = "spy.sendTo";
   function sendTarget(store, spy) {
     const ptre = !!(spy.ptre && teamKeyOf(store));
@@ -16406,7 +16414,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   }
   var PTRE_SENT_KEY = "ptre.sentReports";
   var PTRE_SENT_MAX = 500;
-  var ptreState = /* @__PURE__ */ new Map();
+  var ptreState = new Map();
   function universeOf(doc, data) {
     const meta = (name) => doc.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
     return {
@@ -16877,7 +16885,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
     if (!holder || !isExpeditionTab(doc)) return null;
     return sortRow && sortRow.parentElement === holder.parentElement ? sortRow : holder;
   }
-  var shown2 = /* @__PURE__ */ new WeakMap();
+  var shown2 = new WeakMap();
   function showFreshExpeditions(o, entries) {
     const { doc, t, locale } = o;
     const old = doc.getElementById(FRESH_ID);
@@ -16997,13 +17005,13 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
     if (doc.querySelector("#messagesTrashcanBtns button[disabled]")) return null;
     const holder = doc.querySelector("#messages .messagesHolder");
     if (!holder) return null;
-    if (holder.querySelector(":scope > .noEntry")) return { ids: /* @__PURE__ */ new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true, shared };
+    if (holder.querySelector(":scope > .noEntry")) return { ids: new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true, shared };
     if (!doc.querySelector("#filteredHeaderCell_reportAge.sortBy")) return null;
     if (!doc.querySelector("#messagesFiltersSortOrder.ascending")) return null;
     const current3 = Number(doc.querySelector(".messagePaginator .current")?.textContent);
     const total2 = Number(doc.querySelector(".messagePaginator .total")?.textContent);
     if (!(current3 >= 1 && total2 >= current3)) return null;
-    const ids = /* @__PURE__ */ new Set();
+    const ids = new Set();
     let min = Infinity;
     let max = -Infinity;
     for (const m of Array.from(holder.querySelectorAll(".msg[data-msg-id]"))) {
@@ -17032,7 +17040,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   }
   var PTRE_COUNTER_KEY = "ptre.counterSent";
   var PTRE_COUNTER_MAX = 500;
-  var ptreCounterPending = /* @__PURE__ */ new Set();
+  var ptreCounterPending = new Set();
   function sendCounterSpies(store, ptre, counters) {
     const teamKey = teamKeyOf(store);
     if (!teamKey || !ptreAutoOn(store)) return;
@@ -18697,7 +18705,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       if (s.changed) store.set(PENDING_KEY, s.pending);
       store.set(ARCHIVE_KEY, archive);
     };
-    const discovered = /* @__PURE__ */ new Map();
+    const discovered = new Map();
     const DISCOVER_TTL = 15e3;
     doc.addEventListener(
       "click",
@@ -19391,7 +19399,7 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
       return label;
     };
     const missionsBox = (perHour) => {
-      const cards = /* @__PURE__ */ new Map();
+      const cards = new Map();
       const all2 = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => {
         const m = readMissionCard(c, words);
         cards.set(m, c);
@@ -20495,7 +20503,7 @@ ${CARD_CSS2}`;
     set2("system", target.system);
     set2("position", target.position);
   }
-  var ourSelection = /* @__PURE__ */ new WeakMap();
+  var ourSelection = new WeakMap();
   function selectShips(fd, ships) {
     fd.resetShips();
     fd.resetCargo();
@@ -20510,7 +20518,7 @@ ${CARD_CSS2}`;
     handPicked.delete(fd);
     return total2;
   }
-  var handPicked = /* @__PURE__ */ new WeakMap();
+  var handPicked = new WeakMap();
   function clearOurSelection(fd) {
     const key2 = selectionKey(fd);
     if (!key2 || key2 !== ourSelection.get(fd)) return false;
@@ -21262,7 +21270,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
     return store.get(PROFILES_KEY, {});
   }
   var noSend = () => ({ sendMode: null, sendTarget: null, sendPick: { metal: null, crystal: null, deuterium: null }, sendShips: [] });
-  var pageSend = /* @__PURE__ */ new WeakMap();
+  var pageSend = new WeakMap();
   function loadSettings(store) {
     return { ...settingsFrom(store.get(SETTINGS_KEY, {})), ...pageSend.get(store) ?? noSend() };
   }
@@ -21901,7 +21909,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
 
   // src/modules/fleet/index.ts
   var STYLE_ID5 = "fut-fleet-style";
-  var pageState = /* @__PURE__ */ new WeakMap();
+  var pageState = new WeakMap();
   var REPEATABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave", "plan"];
   var SKIPPABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave"];
   function typeInto(input, value) {
@@ -21946,7 +21954,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     if (best > 0) topScores.set(store, best);
     return best > 0 ? best : void 0;
   }
-  var topScores = /* @__PURE__ */ new WeakMap();
+  var topScores = new WeakMap();
   function universeSpeed(doc) {
     const n = Number(doc.querySelector('meta[name="ogame-universe-speed"]')?.getAttribute("content"));
     return Number.isFinite(n) && n > 0 ? n : 1;
@@ -21976,7 +21984,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       return null;
     }
   }
-  var stopped = /* @__PURE__ */ new WeakMap();
+  var stopped = new WeakMap();
   function readout(doc, text) {
     const box = el(doc, "span", "fut-fread");
     const tip = el(doc, "span", "tip");
@@ -22416,7 +22424,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   }
   var SEND_CARGO = [202, 203, 219, 209, 210];
   var SEND_SHORT = { 202: "fleet.send.small", 203: "fleet.send.large", 219: "fleet.send.pathfinder", 209: "fleet.send.recycler", 210: "fleet.send.probe" };
-  var SEND_IF_HOLD = /* @__PURE__ */ new Set([210]);
+  var SEND_IF_HOLD = new Set([210]);
   function sendPanel(o, peek, onCargo, onChange) {
     const { doc, t } = o;
     const settings = loadSettings(o.store);
@@ -22548,7 +22556,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     acts.append(all2, clear);
     res.append(acts);
     const cargoBox = el(doc, "span", "fut-fcargo");
-    const counts2 = /* @__PURE__ */ new Map();
+    const counts2 = new Map();
     const lit = settings.sendShips.filter((id) => SEND_CARGO.includes(id));
     for (const id of SEND_CARGO) {
       const b = el(doc, "button", "fut-fcl");
@@ -23490,7 +23498,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const next = noteFuel(archive, { at: Date.now(), coords: `${tp.galaxy}:${tp.system}:${tp.position}`, type: Number(tp.type), mission: Number(fd.mission), deut: Math.round(Number(fd.getConsumption()) || 0) });
     if (next) store.set(ARCHIVE_KEY, next);
   }
-  var initialFood = /* @__PURE__ */ new WeakMap();
+  var initialFood = new WeakMap();
   function applyFood(store, fd = getDispatcher()) {
     if (!fd) return;
     const f = fd;
@@ -23627,6 +23635,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
 @media (hover: hover) and (pointer: fine) { .seg:hover { color: var(--text); } }
 a.seg { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 a.seg .fut-ico { color: var(--bad); }
+.fut-update a.seg { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] + .seg { border-left: 1px solid var(--line); }
 .seg:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -23784,6 +23793,44 @@ input.field { width: 190px; }
       d.open = open2;
       d.append(el4("summary", "", summary));
       return d;
+    };
+    let update = "";
+    const updateRow = () => {
+      const mine = loggedVersion();
+      const box = el4("span", "control");
+      let desc = t("settings.updateHint");
+      if (!o.published) desc = t("settings.updateStore");
+      else if (typeof update === "object" && newerVersion(update.version, mine)) {
+        desc = t("settings.updateNew", { v: update.version });
+        const link = el4("a", "seg", t("settings.updateGet"));
+        link.href = SCRIPT_URL;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        box.append(link);
+      } else {
+        if (update === "failed") desc = t("settings.updateFailed");
+        else if (typeof update === "object") desc = t(update.version === mine ? "settings.updateSame" : "settings.updateAhead", { v: update.version });
+        const b = el4("button", "seg", t(update === "busy" ? "settings.updateBusy" : "settings.updateCheck"));
+        b.type = "button";
+        b.disabled = update === "busy";
+        b.addEventListener("click", () => {
+          update = "busy";
+          draw();
+          void o.published().then((version) => {
+            update = { version };
+          }, () => {
+            update = "failed";
+          }).finally(() => {
+            draw();
+            page.querySelector(".fut-update .seg")?.focus({ preventScroll: true });
+          });
+        });
+        box.append(b);
+      }
+      const r = row3(`Future ${mine}`, desc, box);
+      r.classList.add("fut-update");
+      r.querySelector(".desc").setAttribute("role", "status");
+      return r;
     };
     let resetAsk = null;
     const themeCards = (theme) => {
@@ -24068,7 +24115,7 @@ input.field { width: 190px; }
           })));
         }
       };
-      const off = sy.off?.() ?? /* @__PURE__ */ new Set();
+      const off = sy.off?.() ?? new Set();
       const partRows = (into) => {
         if (!sy.choosePart) return;
         const of = (parts) => parts.map((p) => row3(t(`dsync.part.${p}`), t(`dsync.part.${p}Hint`), yesNo(!off.has(p), (on2) => {
@@ -24779,6 +24826,8 @@ input.field { width: 190px; }
             return box;
           };
           body.append(
+            group(t("settings.update"), icon(doc, "swap", 14)),
+            updateRow(),
             group(t("settings.dataBackup"), icon(doc, "upload", 14)),
             ...onImportStats ? [row3(t("settings.statsJoin"), t("settings.statsHint"), buttons([[t("settings.backupImport"), pick(true)]]))] : [],
             row3(t("settings.backup"), t("settings.backupHint"), buttons([[t("settings.backupExport"), () => {
@@ -25097,7 +25146,7 @@ input.field { width: 190px; }
   });
   var seen2 = (d) => d.store.get(SEEN_KEY, {});
   var markSeen = (d, id) => d.store.set(SEEN_KEY, { ...seen2(d), [id]: Date.now() });
-  var pending2 = /* @__PURE__ */ new WeakMap();
+  var pending2 = new WeakMap();
   var LATER_KEY = "tour.later";
   var LATER_MS = 6 * 36e5;
   var putOff = (d, id) => Date.now() - (d.store.get(LATER_KEY, {})[id] ?? 0) < LATER_MS;
@@ -25124,7 +25173,7 @@ input.field { width: 190px; }
 `;
   function offerGuides(d, ids) {
     const { doc, t } = d;
-    pending2.set(doc, [.../* @__PURE__ */ new Set([...ids, ...pending2.get(doc) ?? []])]);
+    pending2.set(doc, [...new Set([...ids, ...pending2.get(doc) ?? []])]);
     if (!d.store.get(OFFER_KEY, true)) return;
     if (doc.getElementById(INVITE_ID) || tourOpen(doc)) return;
     const done = seen2(d);
@@ -25182,7 +25231,7 @@ input.field { width: 190px; }
       followViewport(doc, card, "bottom");
     }
   }
-  var watching = /* @__PURE__ */ new WeakSet();
+  var watching = new WeakSet();
   function watchFor(d) {
     const { doc } = d;
     if (watching.has(doc) || !doc.body) return;
@@ -26003,7 +26052,7 @@ input.field { width: 190px; }
     };
     (doc.defaultView ?? globalThis).setTimeout(() => doc.addEventListener("click", close, true), 0);
   }
-  var noteOf = /* @__PURE__ */ new WeakMap();
+  var noteOf = new WeakMap();
   var fleetWords = (node) => {
     const line = node.closest(".fut-line3")?.querySelector(".fut-fleet");
     return line?.dataset.words ? [line.dataset.words] : [];
@@ -26100,8 +26149,8 @@ input.field { width: 190px; }
       if (!over()) break;
     }
   }
-  var gameSources = /* @__PURE__ */ new WeakMap();
-  var gameCards = /* @__PURE__ */ new WeakMap();
+  var gameSources = new WeakMap();
+  var gameCards = new WeakMap();
   function keepGameCard(link) {
     const raw = gameCardSource(link);
     if (raw && raw !== gameSources.get(link)) {
@@ -26158,7 +26207,7 @@ input.field { width: 190px; }
     const entry = here && !busy(here) ? planets.find(busy) ?? here : here;
     return entry?.planetLink ? cardBuilder(o, byId, parts)(entry.planetLink) : null;
   }
-  var drawn2 = /* @__PURE__ */ new WeakMap();
+  var drawn2 = new WeakMap();
   var minute = (at) => Math.floor(at / 6e4);
   function looksOf(o) {
     const amounts = (r) => r && [r.metal, r.crystal, r.deuterium].map((n) => formatUnits(n, o.locale));
@@ -26416,7 +26465,7 @@ input.field { width: 190px; }
   var LF_RESEARCH_DISCOUNT = [11103, 12103, 13103, 14103];
   var ROCKTAL_BUILDING_DISCOUNT = 12108;
   var PRODUCER_DISCOUNT = 12111;
-  var PRODUCERS = /* @__PURE__ */ new Set([1, 2, 3, 4, 12, 11101, 11102, 12101, 12102, 13101, 13102, 14101, 14102]);
+  var PRODUCERS = new Set([1, 2, 3, 4, 12, 11101, 11102, 12101, 12102, 13101, 13102, 14101, 14102]);
   var PLASMA_DISCOUNT = 12209;
   var LF_LEVELS_KEY = "lf.levels";
   function readLfLevels(doc) {
@@ -26445,7 +26494,7 @@ input.field { width: 190px; }
   var PLASMA_RATE = { metal: 0.01, crystal: 66e-4, deuterium: 33e-4 };
   var METAL_POS = [1.35, 1.23, 1.17, 1];
   var CRYSTAL_POS = [1.4, 1.3, 1.2, 1];
-  var MOON_ONLY = /* @__PURE__ */ new Set([41, 42, 43]);
+  var MOON_ONLY = new Set([41, 42, 43]);
   var DEFAULT_RATES = { metal: 3, crystal: 2, deuterium: 1 };
   function inMetal(r, rates) {
     return KEYS5.reduce((sum, k) => sum + (rates[k] > 0 ? r[k] * rates.metal / rates[k] : 0), 0);
@@ -27178,7 +27227,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
   var facScope = "planet";
   var lfScope = "buildings";
   var investOpts = false;
-  var investOpen = /* @__PURE__ */ new Set();
+  var investOpen = new Set();
   var keyHandler2 = null;
   function h2(tag, className = "", text) {
     const node = document.createElement(tag);
@@ -27499,7 +27548,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
     const total2 = h2("p", "prod-total");
     total2.append(h2("b", "", `+${fmt(msu3(sum.perHour) * 24)}`), document.createTextNode(` ${t("dash.factProdDay")} · ${t("dash.prodHourNote", { value: fmt(msu3(sum.perHour)) })}`));
     prod.append(total2);
-    const bySpecies = /* @__PURE__ */ new Map();
+    const bySpecies = new Map();
     for (const b of ctx.bodies) if (b.type === "planet" && b.species) bySpecies.set(b.species, (bySpecies.get(b.species) ?? 0) + 1);
     if (bySpecies.size) {
       const lf = h2("p", "hint");
@@ -27962,8 +28011,8 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
     const plan2 = o.store?.get(PLAN_KEY, {}) ?? {};
     const queued2 = o.store?.get(QUEUED_KEY, {}) ?? {};
     const text = (items) => planLines(items).map((l) => planLineText(l, o.t, o.locale)).join(", ");
-    const ready = /* @__PURE__ */ new Map();
-    const todo = /* @__PURE__ */ new Map();
+    const ready = new Map();
+    const todo = new Map();
     for (const b of ctx.bodies) {
       const items = plan2[String(b.id)] ?? [];
       if (!items.length) continue;
@@ -28371,9 +28420,9 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
     };
     bar.append(group(t("dash.scrapFrom"), pick), group(t("dash.scrapStore"), storePick), group(t("dash.scrapRate"), quick, rateLabel), group(t("dash.scrapPickAll"), all2, none));
     bar.classList.add("card");
-    const inputs = /* @__PURE__ */ new Map();
-    const outs = /* @__PURE__ */ new Map();
-    const picks = /* @__PURE__ */ new Map();
+    const inputs = new Map();
+    const outs = new Map();
+    const picks = new Map();
     const unitTable = (list, title) => {
       const owned = list.filter((id) => shown3.includes(id));
       if (!owned.length) return null;
@@ -29654,11 +29703,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 
   // src/modules/tech/planner-view.ts
   var RES4 = [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]];
-  var toggled = /* @__PURE__ */ new Set();
+  var toggled = new Set();
   var view = "body";
-  var picked = /* @__PURE__ */ new Map();
+  var picked = new Map();
   var copyFrom = null;
-  var opened = /* @__PURE__ */ new Set();
+  var opened = new Set();
   var PLANNER_ID = "fut-planner";
   var keyHandler3 = null;
   function h3(tag, cls = "", text) {
@@ -29715,7 +29764,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       view = "body";
       opened.add(o.focus);
     }
-    const labels2 = /* @__PURE__ */ new Map();
+    const labels2 = new Map();
     for (const e of o.entries) {
       if (e.planetId) labels2.set(e.planetId, `${e.name} [${e.coords}]`);
       if (e.moonId) labels2.set(e.moonId, `${t("plan.moonOf", { name: e.name })} [${e.coords}]`);
@@ -29928,7 +29977,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const items = plan2[String(bodyId)] ?? [];
       const waiting2 = queued2[String(bodyId)] ?? [];
       const have = haveOf(bodyId);
-      const chosen2 = picked.get(bodyId) ?? /* @__PURE__ */ new Set();
+      const chosen2 = picked.get(bodyId) ?? new Set();
       const rows = [];
       items.forEach((item, index) => {
         const last2 = rows[rows.length - 1];
@@ -30918,7 +30967,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
   }
 
   // src/modules/highscore/index.ts
-  var ptreSeen = /* @__PURE__ */ new WeakMap();
+  var ptreSeen = new WeakMap();
   var isHighscorePage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "highscore";
   var CSS10 = `
 #ranks, #fut-hs-top { ${WINDOW_TOKENS} }
@@ -31489,6 +31538,8 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
             draw();
           }
         },
+        // Only the userscript: the browser updates the extension from its store.
+        published: typeof GM_info === "undefined" ? void 0 : () => publishedVersion(guard),
         onDockChange: () => drawDock?.(),
         cardPreview,
         dockPreviews: () => journalPreviews?.() ?? null,
@@ -31963,7 +32014,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         // Names as the game writes them: learned on its pages, Future's own, English.
         names: () => {
           const learned = store.get(TECH_NAMES_KEY, {});
-          const map = /* @__PURE__ */ new Map();
+          const map = new Map();
           for (const id of units3) for (const name of [techName(id, locale, learned, t), techName(id, locale, {}, t), techName(id, "en")]) map.set(foldName(name), id);
           return map;
         }

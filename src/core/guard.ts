@@ -37,6 +37,9 @@
  *   news at once ('report-read'): one call per such reading (`reportRead`), at most REPORTS_PER_MINUTE, never
  *   on a timer and never to another address. GRAY AREA: it can go after the page has loaded (AGENTS.md §4).
  *   GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §3 (a server of Future's own).
+ * - Greasy Fork, one address only (SCRIPT_INFO_URL): the script's public page as data, for the version published
+ *   there. Only from the player's click on «Check for updates» ('user-sync', data/updates), nothing of the player's
+ *   in it, no cookies; never on its own (AGENTS.md §1.3 forbids checking for updates in a loop).
  * - The `cp` (change planet) parameter is refused on every game URL:
  *   it mutates the session's active planet.
  * - Every attempt, allowed or refused, is written to an in-memory log so the
@@ -100,6 +103,9 @@ export const OSTATS_SYNC_BROWSE = new Set(['GET ingest/player-planets', 'POST in
 export const DEVICE_SYNC_BASE = 'https://future-sync.ovalue.net/v1/';
 /** Its two calls, by method and path: a vault's sync, and its deletion. */
 const DEVICE_SYNC_CALLS = { sync: /^POST vault\/[0-9a-f]{32}\/sync$/, wipe: /^DELETE vault\/[0-9a-f]{32}$/ };
+
+/** Future's public entry on Greasy Fork (data/updates). */
+export const SCRIPT_INFO_URL = 'https://api.greasyfork.org/en/scripts/609808.json';
 
 /** A URL as the log shows it: PTRE's team key masked. */
 export function redactUrl(url: string): string {
@@ -272,6 +278,9 @@ export class NetworkGuard {
     }
     if (this.isOstatsSync(url)) return this.checkOstatsSync(url, reason, method);
     if (this.isDeviceSync(url)) return this.checkDeviceSync(url, reason, method);
+    if (url === SCRIPT_INFO_URL) {
+      return reason === 'user-sync' && method.toUpperCase() === 'GET' ? null : "Call refused: the published version is read only on the player's click.";
+    }
     if (this.isOutside(url) && !this.isPtre(url)) {
       return 'Call refused: no outside service but the PTRE scripts and the OStats Sync calls Future lists (PTRE_SCRIPTS, OSTATS_SYNC_CALLS).';
     }

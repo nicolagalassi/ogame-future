@@ -266,6 +266,7 @@ Yes. Every request goes through one file, src/core/guard.ts, which refuses anyth
 - PTRE: the public rankings on the highscore page, at most every 6 hours; team scripts only with a team key.
 - OStats Sync: only after the player connects their account. Each system the player opens in the galaxy is then sent to it, without the player's own planets (gray area 9); nothing is opened or requested from the game for this.
 - Future's own sync server, future-sync.ovalue.net: only after the player makes or enters a sync code. Started by a page load, at most every 5 minutes; by the player opening expedition, raid or anomaly reports Future had not recorded yet (one call per reading, only those records, at most 20 a minute, no timer and no retry); or by "Sync now". It may start or finish after the page is drawn; it talks only to that server, never to the game.
+- Greasy Fork, api.greasyfork.org (userscript only): Future's own public entry, to read the latest version, only when the player presses "Check for updates" in the settings. One call per click, never on its own. If there is a newer version, a link opens the script's page and the userscript manager asks the player to install it.
 - No timers that call a server, no polling, no auto-refresh, no cp= in background requests.
 
 UI MODIFICATIONS

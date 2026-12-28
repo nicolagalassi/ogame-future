@@ -100,7 +100,9 @@ const ctx = await context({
       build.onEnd((result) => {
         const pkg = readPkg();
         for (const out of result.outputFiles ?? []) {
-          for (const { file, branch } of CHANNELS) writeFileSync(new URL(`../${file}`, import.meta.url), headerFor(pkg, branch, file) + '\n' + out.text);
+          // esbuild's own marks for other bundlers: nothing reads them in the finished script.
+          const text = out.text.replaceAll('/* @__PURE__ */ ', '');
+          for (const { file, branch } of CHANNELS) writeFileSync(new URL(`../${file}`, import.meta.url), headerFor(pkg, branch, file) + '\n' + text);
         }
       });
     },
