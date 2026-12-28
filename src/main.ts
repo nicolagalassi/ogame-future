@@ -4,6 +4,7 @@
  */
 import { pacer, whenQuiet } from './core/when';
 import { checkRecent, keepRecent, recentEntries } from './data/recent-journal';
+import { publishedVersion } from './data/updates';
 import { IRN, LAB } from './engines/tech';
 import { gmTransport, NetworkGuard } from './core/guard';
 import type { SpyEntry } from './engines/raids';
@@ -373,6 +374,8 @@ async function bootstrap(): Promise<void> {
           draw();
         },
       },
+      // Only the userscript: the browser updates the extension from its store.
+      published: typeof GM_info === 'undefined' ? undefined : () => publishedVersion(guard),
       onDockChange: () => drawDock?.(),
       cardPreview,
       dockPreviews: () => journalPreviews?.() ?? null,

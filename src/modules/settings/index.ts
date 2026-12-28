@@ -32,6 +32,8 @@ import { followViewport } from '../../core/viewport';
 import { helpButton } from '../../core/tour';
 import type { ResetKind } from '../../engines/reset';
 import type { SyncPhases } from '../../data/device-sync';
+import { newerVersion } from '../../data/news';
+import { SCRIPT_URL } from '../../data/updates';
 import { DATA_PARTS, PARTS, SETTING_PARTS, type Off, type Part } from '../../engines/sync-plan';
 import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ERRORS_KEY as PTRE_ERRORS_KEY, normalTeamKey, TEAM_KEY as PTRE_TEAM_KEY, type PtreError } from '../../data/ptre';
 
@@ -81,6 +83,8 @@ export interface SettingsOptions {
     /** Another device's statistics (journal, history, Orion) joined in from its backup, record by record. */
     onImportStats?: (text: string) => number;
   };
+  /** The version published on Greasy Fork, asked at the player's click; without it (the extension) the store updates Future. */
+  published?: () => Promise<string>;
   /** Forgets this universe's settings or statistics; returns the message to show. */
   reset?: (kind: ResetKind) => string;
   /** Facts shown at the bottom of the data section (colonies, last sync). */
@@ -245,6 +249,8 @@ const CSS = `
 /* A link drawn as a button (Ko-fi, Guide tab): it opens a tab, nothing in the game. */
 a.seg { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 a.seg .fut-ico { color: var(--bad); }
+/* A new version is out: the one button here that asks to be pressed. */
+.fut-update a.seg { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] + .seg { border-left: 1px solid var(--line); }
 .seg:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -430,6 +436,44 @@ export function openSettings(o: SettingsOptions): void {
     d.open = open;
     d.append(el('summary', '', summary));
     return d;
+  };
+  /** «Check for updates»: not asked yet, under way, failed, or the version published. */
+  let update: '' | 'busy' | 'failed' | { version: string } = '';
+  /** Future's version here and, for the userscript, the one published: the new one opens the manager's install page. */
+  const updateRow = (): HTMLElement => {
+    const mine = loggedVersion();
+    const box = el('span', 'control');
+    let desc = t('settings.updateHint');
+    if (!o.published) desc = t('settings.updateStore');
+    else if (typeof update === 'object' && newerVersion(update.version, mine)) {
+      desc = t('settings.updateNew', { v: update.version });
+      const link = el('a', 'seg', t('settings.updateGet'));
+      link.href = SCRIPT_URL;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      box.append(link);
+    } else {
+      if (update === 'failed') desc = t('settings.updateFailed');
+      // A test version can be ahead of the published one: said as it is, not as «up to date».
+      else if (typeof update === 'object') desc = t(update.version === mine ? 'settings.updateSame' : 'settings.updateAhead', { v: update.version });
+      const b = el('button', 'seg', t(update === 'busy' ? 'settings.updateBusy' : 'settings.updateCheck'));
+      b.type = 'button';
+      b.disabled = update === 'busy';
+      b.addEventListener('click', () => {
+        update = 'busy';
+        draw();
+        void o.published!().then((version) => { update = { version }; }, () => { update = 'failed'; }).finally(() => {
+          draw();
+          // The redraw took the pressed button away: the keyboard goes on from what replaced it.
+          page.querySelector<HTMLElement>('.fut-update .seg')?.focus({ preventScroll: true });
+        });
+      });
+      box.append(b);
+    }
+    const r = row(`Future ${mine}`, desc, box);
+    r.classList.add('fut-update');
+    r.querySelector('.desc')!.setAttribute('role', 'status');
+    return r;
   };
   /** The reset waiting for its second press, if any. */
   let resetAsk: ResetKind | null = null;
@@ -1505,6 +1549,8 @@ export function openSettings(o: SettingsOptions): void {
           return box;
         };
         body.append(
+          group(t('settings.update'), icon(doc, 'swap', 14)),
+          updateRow(),
           group(t('settings.dataBackup'), icon(doc, 'upload', 14)),
           ...(onImportStats ? [row(t('settings.statsJoin'), t('settings.statsHint'), buttons([[t('settings.backupImport'), pick(true)]]))] : []),
           row(t('settings.backup'), t('settings.backupHint'), buttons([[t('settings.backupExport'), () => {

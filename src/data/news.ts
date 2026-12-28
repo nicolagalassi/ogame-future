@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.57.0',
+    date: '2026-12-28',
+    items: [
+      ['new', {
+        it: 'Impostazioni, Dati: «Verifica aggiornamenti» ti dice se c’è una versione nuova e la apre da installare.',
+        en: 'Settings, Data: “Check for updates” tells you if a new version is out and opens it to install.',
+        fr: 'Réglages, Données : « Vérifier les mises à jour » te dit si une nouvelle version est sortie et l’ouvre à installer.',
+        de: 'Einstellungen, Daten: „Nach Updates suchen“ sagt dir, ob es eine neue Version gibt, und öffnet sie zum Installieren.',
+      }],
+    ],
+  },
+  {
     version: '1.56.0',
     date: '2026-12-28',
     items: [
@@ -37,12 +49,6 @@ export const NEWS: NewsEntry[] = [
         fr: 'Guides : trois nouveaux, pour Project Orion, Cibles et Synchro. Ils partent du ? de la fenêtre ou de Réglages, Guide.',
         de: 'Anleitungen: drei neue, für Project Orion, Ziele und Sync. Start über das ? im Fenster oder unter Einstellungen, Anleitung.',
       }],
-      ['better', {
-        it: 'Guide: riviste con le finestre di oggi, dal Diario ai Bersagli sopra i pianeti.',
-        en: 'Guides: brought up to date with today’s windows, from the Journal to Targets above the planets.',
-        fr: 'Guides : mis à jour avec les fenêtres d’aujourd’hui, du Journal aux Cibles au-dessus des planètes.',
-        de: 'Anleitungen: auf dem Stand der heutigen Fenster, vom Tagebuch bis zu den Zielen über den Planeten.',
-      }],
     ],
   },
   {
@@ -54,42 +60,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Sync: choose what goes across on each device. Journal, Orion, history, targets and plans, and which settings: planet menu, fleet, messages, galaxy, keys.',
         fr: 'Synchro : choisis ce qui passe sur chaque appareil. Journal, Orion, historique, cibles et plans, et quels réglages : menu des planètes, flotte, messages, galaxie, touches.',
         de: 'Sync: Wähle auf jedem Gerät, was übertragen wird. Tagebuch, Orion, Verlauf, Ziele und Pläne, und welche Einstellungen: Planetenmenü, Flotte, Nachrichten, Galaxie, Tasten.',
-      }],
-    ],
-  },
-  {
-    version: '1.53.2',
-    date: '2026-12-27',
-    items: [
-      ['fix', {
-        it: 'Piano: «in coda» mostra solo quello che è davvero in coda nel gioco. Le voci annullate o già partite escono da sole, e quelle tolte con la X non tornano.',
-        en: 'Plan: “queued” only shows what is really in the game’s queue. Levels cancelled or already started leave by themselves, and those you remove do not come back.',
-        fr: 'Plan : « en file » montre seulement ce qui est vraiment dans la file du jeu. Les niveaux annulés ou déjà lancés partent seuls, et ceux que tu retires ne reviennent pas.',
-        de: 'Plan: „In der Warteschlange“ zeigt nur, was im Spiel wirklich wartet. Abgebrochene oder gestartete Stufen verschwinden von selbst, und entfernte kommen nicht zurück.',
-      }],
-      ['fix', {
-        it: 'Piano: i tasti «+5» e «+10» del gioco contano tutti i livelli avviati. Quelli in attesa tengono da parte le loro risorse.',
-        en: 'Plan: the game’s “+5” and “+10” buttons now count every level started. Those waiting keep their resources aside.',
-        fr: 'Plan : les boutons « +5 » et « +10 » du jeu comptent tous les niveaux lancés. Ceux en attente gardent leurs ressources de côté.',
-        de: 'Plan: Die Knöpfe „+5“ und „+10“ des Spiels zählen jetzt alle gestarteten Stufen. Wartende Stufen halten ihre Rohstoffe zurück.',
-      }],
-      ['fix', {
-        it: 'Code: per le ricerche delle forme di vita si vede il livello in corso, non quello di partenza.',
-        en: 'Queues: lifeform research shows the level being researched, not the one it starts from.',
-        fr: 'Files : les recherches de formes de vie montrent le niveau en cours, pas celui de départ.',
-        de: 'Warteschlangen: Bei Lebensform-Forschungen steht die laufende Stufe, nicht die Ausgangsstufe.',
-      }],
-    ],
-  },
-  {
-    version: '1.53.1',
-    date: '2026-12-26',
-    items: [
-      ['better', {
-        it: 'Orion: la S+ ha una stella e un blocco pieno, la S solo il contorno. Si distinguono anche senza guardare il colore.',
-        en: 'Orion: S+ has a star and a full block, S only an outline. You can tell them apart without looking at the colour.',
-        fr: 'Orion : S+ a une étoile et un bloc plein, S seulement un contour. On les distingue même sans regarder la couleur.',
-        de: 'Orion: S+ hat einen Stern und einen vollen Block, S nur eine Umrandung. So sind sie auch ohne Farbe zu unterscheiden.',
       }],
     ],
   },
