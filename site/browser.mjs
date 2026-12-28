@@ -22,11 +22,14 @@ export const EL = `(spec) => {
   return null;
 }`;
 
+/** Photos and films come from the test server only (Nicola, 2026-12-28), never from a live one. */
+const SERVER = 's808-en.ogame.gameforge.com';
+
 /** The game tab: `send` a protocol command, `ev` an expression in the page, `on` an event, `goto` a page of the game. */
 export async function openTab(port = Number(process.env.FUTDEV_CDP_PORT) || 9223) {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const tab = list.find((t) => t.type === 'page' && /\/\/s\d+-[a-z]+\.ogame\.gameforge\.com\//.test(t.url));
-  if (!tab) throw new Error('no game tab in the dev browser');
+  const tab = list.find((t) => t.type === 'page' && new URL(t.url).host === SERVER);
+  if (!tab) throw new Error(`no tab of ${SERVER} in the dev browser`);
   const ws = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener('open', r, { once: true }));
   let seq = 0;

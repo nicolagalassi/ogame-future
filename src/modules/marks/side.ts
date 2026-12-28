@@ -42,6 +42,7 @@ import { OSYNC_ORIGIN, OSYNC_PULLS_KEY, OSYNC_SCOPES, osyncConnected, osyncHours
 import { ASTRO_KEY, coloniesFor, type PtreAstro, PTRE_FRAMES, PTRE_TARGETS_PAGE, ptrePlayerInfo, ptrePlayerPlanets, ptreProfileUrl, ptreSyncTargets, teamKeyOf, type PtreDeps, type PtreFrame, type PtrePlayer } from '../../data/ptre';
 import { shipName } from '../../data/ship-icons';
 import { el as h } from '../../core/dom';
+import { helpButton } from '../../core/tour';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -69,6 +70,8 @@ const SORTS = ['fleet', 'check', 'name', 'rank'] as const;
 type Sort = (typeof SORTS)[number];
 
 export interface SideOptions {
+  /** The «?» in the list's head: the targets' guide. */
+  onHelp?: () => void;
   doc: Document;
   store: Store;
   guard: NetworkGuard;
@@ -159,7 +162,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .title a { color: var(--on-band); font-weight: 400; font-size: 13px; text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .title a:hover { color: var(--accent-hi); } }
 .ib { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--on-band); cursor: pointer; flex: none; text-decoration: none; }
+/* As wide as the «?» and the close button across from it: the title stays in the middle. */
+.ib.two { width: 64px; }
 @media (hover: hover) and (pointer: fine) { .ib:hover { background: var(--band-2); color: var(--text); } }
+/* Under a finger: «?» and «×» sit side by side. */
+@media (pointer: coarse) { .head .ib { width: 40px; height: 40px; } .head .ib.two { width: 84px; } }
 
 /* Tabs and filters. */
 .chips { display: flex; flex-wrap: wrap; gap: 3px; }
@@ -588,8 +595,9 @@ export function openSide(o: SideOptions, change: Partial<View>): void {
     const back = iconButton(doc, 'back', t('marks.back'));
     back.addEventListener('click', () => go({ player: null }));
     head.append(back);
-  } else head.append(h(doc, 'span', 'ib'));
+  } else head.append(h(doc, 'span', `ib${o.onHelp ? ' two' : ''}`));
   head.append(title);
+  if (view.player === null && o.onHelp) head.append(helpButton(doc, t('tour.help'), o.onHelp, 'ib'));
   const x = iconButton(doc, 'close', t('dash.close'));
   x.addEventListener('click', () => closeSide(doc, store));
   head.append(x);

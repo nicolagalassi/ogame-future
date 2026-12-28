@@ -75,6 +75,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 const CSS = `${CARD_CSS}
 /* The page dimmed and softly blurred around the lit control (Nicola: «hover blurrato»). */
 .veil { position: fixed; z-index: ${Z}; background: rgba(4, 6, 10, 0.66); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+/* On a phone, zoomed out, the blur smears the page's text into mirrored copies: a darker veil instead. */
+@media (pointer: coarse) { .veil { background: ${tint('shade', 76)}; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .shield { position: fixed; z-index: ${Z}; }
 /* The lit control: a pawn-yellow ring printed around it, nothing over it. */
 .ring { position: fixed; z-index: ${Z + 1}; border-radius: calc(6px * var(--fut-t-round, 1)); box-shadow: 0 0 0 2px var(--accent); pointer-events: none; }
@@ -157,6 +159,8 @@ export function startTour(doc: Document, steps: TourStep[], labels: TourLabels, 
     if (!host.isConnected) return;
     const vw = doc.documentElement.clientWidth || win?.innerWidth || 1024;
     const vh = win?.innerHeight || 768;
+    // On a phone the game's page runs wider than its layout: the dimming reaches the screen's edge.
+    const wide = Math.max(vw, win?.innerWidth ?? 0);
     const vv = win?.visualViewport;
     const zoomed = !!vv && vv.scale < ZOOMED_OUT;
     // The page redrew the control (the planet menu after an event landed): the same step's new one.
@@ -166,7 +170,7 @@ export function startTour(doc: Document, steps: TourStep[], labels: TourLabels, 
       Object.assign(v.style, { left: `${l}px`, top: `${t}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h)}px` });
     if (!r) {
       // No control: the whole page dimmed, the card in the middle of what is on screen.
-      box(v0, 0, 0, vw, vh);
+      box(v0, 0, 0, wide, vh);
       for (const v of [v1, v2, v3]) box(v, 0, 0, 0, 0);
       ring.style.display = shield.style.display = 'none';
     } else {
@@ -175,10 +179,10 @@ export function startTour(doc: Document, steps: TourStep[], labels: TourLabels, 
       const w = r.width + PAD * 2;
       const h = r.height + PAD * 2;
       // Four panels around the lit rectangle: the page is dimmed everywhere else.
-      box(v0, 0, 0, vw, y);
-      box(v1, 0, y + h, vw, vh - y - h);
+      box(v0, 0, 0, wide, y);
+      box(v1, 0, y + h, wide, vh - y - h);
       box(v2, 0, y, x, h);
-      box(v3, x + w, y, vw - x - w, h);
+      box(v3, x + w, y, wide - x - w, h);
       ring.style.display = shield.style.display = '';
       box(ring, x, y, w, h);
       box(shield, x, y, w, h);

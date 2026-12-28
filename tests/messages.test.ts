@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
+import { vi } from 'vitest';
 import { readMessage } from '../src/data/messages';
 import { addSources, byDay, dayTotals, sourceTotals, recordDebris, daySeries, entriesIn, hourSeries, JOURNAL_KEY, periodRange, periodStats, raidStats, record, recordCombat, trim, valueMix, type Journal } from '../src/engines/expeditions';
 import { espionageSlice, processMessages, sharedByMe, watchMessages } from '../src/modules/messages';
@@ -900,6 +901,25 @@ describe('"just read" panel', () => {
 });
 
 describe('another tool on the expedition reports', () => {
+  it('a report new to the journal is told once (it goes to the other devices), another tool decorating or not', () => {
+    for (const style of ['auto', 'never', 'always']) {
+      document.body.innerHTML = '';
+      const store = new Store(new MemoryStore(), `told-${style}`);
+      store.set('msg.expStyle', style);
+      store.set('msg.foreignAt', 1000);
+      const onReport = vi.fn();
+      const read = () => processMessages({ doc: document, store, playerId: OWN, locale: 'it', t, now: () => 1000, onReport });
+      document.body.append(msg('903', shipwrecks));
+      read();
+      expect(onReport).toHaveBeenCalledTimes(1);
+      // Drawn again by the game: already logged, nothing to tell.
+      document.body.innerHTML = '';
+      document.body.append(msg('903', shipwrecks));
+      read();
+      expect(onReport).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it('steps aside and only records, as OGLight does', () => {
     document.body.innerHTML = '';
     const store = new Store(new MemoryStore(), 'quiet');

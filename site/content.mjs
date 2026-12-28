@@ -68,15 +68,15 @@ export const en = {
       text:
         'Open your reports as usual. Future keeps a journal of expeditions, discovery missions, raids and Project Orion anomalies, with daily totals, outcomes, and ships found or lost, without a single request to the server.',
       shots: [
-        { tab: 'Expeditions', img: 'journal', alt: 'Expedition journal, 30 days: 165G MSU from 4,437 expeditions, day-by-day bars, outcomes and ships found.' },
+        { tab: 'Expeditions', img: 'journal', alt: 'Expedition journal: 1.3G MSU from 65 expeditions, with outcomes, ships found and lost, and day-by-day bars.' },
       ],
     },
     {
       id: 'orion',
       h2: 'Which anomaly is worth the lithium',
       text:
-        'On Project Orion\'s page Future ranks the anomalies you found by what they pay for the lithium they cost, per hour or in all. Every card shows its value, all its rewards, and whether you have the lithium to launch it. Launching is yours.',
-      shots: [{ img: 'orion', alt: 'Project Orion\'s scanner: Future\'s ranking of five anomalies, and below it the game\'s cards with their value beside the button.' }],
+        'On Project Orion\'s page Future ranks the anomalies you found by what they pay for the lithium they cost. Every card shows how many times over it pays, its value and whether you have the lithium to launch it. After 100 offers seen it also gets a grade, from S+ to C, and Insights compares every type. Launching is yours.',
+      shots: [{ img: 'orion', alt: 'Insights: 17 types of anomaly with multiplier, rarity and yield per lithium, from one wave to ten.' }],
     },
     {
       id: 'galaxy',
@@ -163,9 +163,9 @@ export const en = {
           alt: 'The game\'s fleet page with Future\'s reserves below the ships.',
           steps: {
             rules: ['Open Rules', 'Each planet and moon has its own.'],
-            value: ['Write what stays', 'Here 4,000 large cargos out of 5,000. It is saved at once.'],
+            value: ['Write what stays', 'Here 400 large cargos out of 500. It is saved at once.'],
             chip: ['See it on the page', 'The reserve shows its value, and one click turns it off.'],
-            kept: ['Fleets leave without it', 'Everything to the moon now takes only the 1,000 cargos that are free.'],
+            kept: ['Fleets leave without it', 'Everything to the moon now takes only the 100 cargos that are free.'],
           },
         },
         fleetsave: {
@@ -180,14 +180,14 @@ export const en = {
           },
         },
         orion: {
-          title: 'Which anomaly is worth it',
-          lede: 'Five anomalies really found by the scanner of the test account.',
-          alt: 'Project Orion\'s scanner with Future\'s ranking above the anomalies.',
+          title: 'What each anomaly pays',
+          lede: 'Before you even scan: worked out with the test account\'s bonuses.',
+          alt: 'Project Orion\'s scanner with Future\'s box: free lithium, ranking and insights.',
           steps: {
-            board: ['The ranking above the cards', 'Each anomaly with what it pays for the lithium it costs.'],
-            sort: ['Sort it your way', 'By lithium, by hour, by total value or by a single reward.'],
-            cards: ['The cards follow the order', 'The best one for you comes first.'],
-            worth: ['Value and time beside the button', 'Total, per hour, and whether you have the lithium to launch it.'],
+            lithium: ['The lithium you can spend', 'Less the anomalies under way. Below, production and the scans you can make.'],
+            insights: ['Open Insights', 'Every type of anomaly, the best paying first.'],
+            amplifier: ['Try an amplifier', 'Yields are worked out as if it were on. Nothing changes in the game.'],
+            back: ['Back to the scanner', 'Scanning and launching stay yours.'],
           },
         },
         themes: {
@@ -217,17 +217,18 @@ export const en = {
     },
     scan: { hint: 'Click a number on the screenshot, or a title in the list: the point lights up with its explanation and the settings that tune it.', prev: 'Previous point', next: 'Next point', close: 'Close', of: 'of' },
     sections: [
-      { id: 'board', img: 'menu', where: 'On every game page: the planet menu on the right, Production, Plan, the sync arrows and the gear above it, the journal and targets under the game\'s menu.' },
+      { id: 'board', img: 'menu', where: 'On every game page: the planet menu on the right, with Production, Plan, the sync arrows, the gear and Targets above it; today\'s journal under the game\'s menu, on the left.' },
       { id: 'dashboard', img: 'dashboard', where: 'Click Production, above the planet menu.' },
       { id: 'planner', img: 'planner', where: 'Click Plan, above the planet menu.' },
       { id: 'fleet', img: 'fleet', where: 'The game\'s Fleet page.' },
       { id: 'journal', img: 'journal', where: 'Click the journal under the game\'s menu, on the left.' },
       { id: 'orion', title: 'Project Orion', where: 'The game\'s Project Orion page, Scanner tab: the box above the anomalies found.' },
       { id: 'galaxy', img: 'galaxy', where: 'The game\'s Galaxy page.' },
-      { id: 'targets', title: 'Targets', where: 'Click Targets, under the game\'s menu on the left. On a phone, Targets in the bar at the bottom.' },
+      { id: 'targets', title: 'Targets', where: 'Click Targets, above the planet menu. On a phone, Targets in the bar at the bottom.' },
       { id: 'messages', where: 'The game\'s messages: combat, expedition and spy reports.' },
       { id: 'tech', where: 'Building and research pages, with one picked.' },
       { id: 'settings', img: 'reserve-settings', where: 'The gear above the planet menu.' },
+      { id: 'sync', where: 'Settings, Sync.' },
     ],
   },
   rules: {
@@ -366,15 +367,15 @@ export const it = {
       text:
         'Apri i rapporti come sempre. Future tiene un diario di spedizioni, missioni di scoperta, raid e anomalie di Project Orion, con i totali di ogni giorno, gli esiti e le navi trovate o perse, senza una sola richiesta al server.',
       shots: [
-        { tab: 'Spedizioni', img: 'journal', alt: 'Diario delle spedizioni, 30 giorni: 165G MSU da 4.437 spedizioni, barre giorno per giorno, esiti e navi trovate.' },
+        { tab: 'Spedizioni', img: 'journal', alt: 'Diario delle spedizioni: 1,3G MSU da 65 spedizioni, con esiti, navi trovate e perse e barre giorno per giorno.' },
       ],
     },
     {
       id: 'orion',
       h2: 'Quale anomalia vale il litio',
       text:
-        'Nella pagina di Project Orion, Future mette in classifica le anomalie che hai trovato: quanto rendono per il litio che costano, all\'ora o in tutto. Ogni card mostra il valore, tutte le ricompense e se hai il litio per lanciarla. Lanciarla resta a te.',
-      shots: [{ img: 'orion', alt: 'Lo scanner di Project Orion: la classifica di Future con cinque anomalie e, sotto, le card del gioco con il valore accanto al pulsante.' }],
+        'Nella pagina di Project Orion, Future mette in classifica le anomalie che hai trovato: quanto rendono per il litio che costano. Ogni card mostra quante volte ripaga la spesa, il valore e se hai il litio per lanciarla. Dopo 100 offerte viste ha anche una classe, da S+ a C, e Approfondimenti confronta tutti i tipi. Lanciarla resta a te.',
+      shots: [{ img: 'orion', alt: 'Approfondimenti: 17 tipi di anomalia con moltiplicatore, rarità e resa per litio, da una a dieci ondate.' }],
     },
     {
       id: 'galaxy',
@@ -461,9 +462,9 @@ export const it = {
           alt: 'La pagina Flotta del gioco con le riserve di Future sotto le navi.',
           steps: {
             rules: ['Apri Regole', 'Ogni pianeta e ogni luna ha le sue.'],
-            value: ['Scrivi cosa resta', 'Qui 4.000 cargo pesanti su 5.000. Si salva subito.'],
+            value: ['Scrivi cosa resta', 'Qui 400 cargo pesanti su 500. Si salva subito.'],
             chip: ['Lo vedi nella pagina', 'La riserva mostra il suo valore, e un clic la spegne.'],
-            kept: ['Le flotte partono senza', 'Tutto sulla luna ora usa solo i 1.000 cargo liberi.'],
+            kept: ['Le flotte partono senza', 'Tutto sulla luna ora usa solo i 100 cargo liberi.'],
           },
         },
         fleetsave: {
@@ -478,14 +479,14 @@ export const it = {
           },
         },
         orion: {
-          title: 'Quale anomalia conviene',
-          lede: 'Cinque anomalie trovate davvero dallo scanner dell\'account di prova.',
-          alt: 'Lo scanner di Project Orion con la classifica di Future sopra le anomalie.',
+          title: 'Quanto rende ogni anomalia',
+          lede: 'Prima ancora di scansionare: i conti sono fatti con i bonus dell\'account di prova.',
+          alt: 'Lo scanner di Project Orion con il riquadro di Future: litio libero, classifica e approfondimenti.',
           steps: {
-            board: ['La classifica sopra le card', 'Ogni anomalia con quanto rende per il litio che costa.'],
-            sort: ['Ordinala come vuoi', 'Per litio, per ora, per valore totale o per una sola ricompensa.'],
-            cards: ['Le card seguono l\'ordine', 'La migliore per te viene prima.'],
-            worth: ['Valore e tempo accanto al pulsante', 'Totale, all\'ora, e se hai il litio per lanciarla.'],
+            lithium: ['Il litio che puoi spendere', 'Tolte le anomalie in corso. Sotto, produzione e scansioni possibili.'],
+            insights: ['Apri Approfondimenti', 'Tutti i tipi di anomalia, dal più conveniente.'],
+            amplifier: ['Prova un potenziatore', 'Le rese si ricalcolano come se fosse attivo. Nel gioco non cambia niente.'],
+            back: ['Torna allo scanner', 'Scansionare e lanciare resta a te.'],
           },
         },
         themes: {
@@ -515,17 +516,18 @@ export const it = {
     },
     scan: { hint: 'Fai clic su un numero nella schermata, o su un titolo della lista: il punto si illumina con la spiegazione e le impostazioni che lo regolano.', prev: 'Punto precedente', next: 'Punto successivo', close: 'Chiudi', of: 'di' },
     sections: [
-      { id: 'board', img: 'menu', where: 'In ogni pagina del gioco: il menu pianeti a destra, sopra Produzione, Piano, le frecce per sincronizzare e l\'ingranaggio, sotto il menu del gioco il diario e i bersagli.' },
+      { id: 'board', img: 'menu', where: 'In ogni pagina del gioco: il menu pianeti a destra, con sopra Produzione, Piano, le frecce per sincronizzare, l\'ingranaggio e Bersagli; il diario di oggi sotto il menu del gioco, a sinistra.' },
       { id: 'dashboard', img: 'dashboard', where: 'Clic su Produzione, sopra il menu pianeti.' },
       { id: 'planner', img: 'planner', where: 'Clic su Piano, sopra il menu pianeti.' },
       { id: 'fleet', img: 'fleet', where: 'La pagina Flotta del gioco.' },
       { id: 'journal', img: 'journal', where: 'Clic sul diario sotto il menu del gioco, a sinistra.' },
       { id: 'orion', title: 'Project Orion', where: 'La pagina Project Orion del gioco, scheda Scanner: il riquadro sopra le anomalie trovate.' },
       { id: 'galaxy', img: 'galaxy', where: 'La pagina Galassia del gioco.' },
-      { id: 'targets', title: 'Bersagli', where: 'Clic su Bersagli, sotto il menu del gioco a sinistra. Sul telefono, Bersagli nella barra in basso.' },
+      { id: 'targets', title: 'Bersagli', where: 'Clic su Bersagli, sopra il menu pianeti. Sul telefono, Bersagli nella barra in basso.' },
       { id: 'messages', where: 'La posta del gioco: rapporti di combattimento, di spedizione e di spionaggio.' },
       { id: 'tech', where: 'Pagine di edifici e ricerche, con uno scelto.' },
       { id: 'settings', img: 'reserve-settings', where: 'L\'ingranaggio sopra il menu pianeti.' },
+      { id: 'sync', where: 'Impostazioni, Sincronizza.' },
     ],
   },
   rules: {

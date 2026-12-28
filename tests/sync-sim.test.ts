@@ -56,9 +56,12 @@ class Browser extends MemoryStore {
   }
 }
 
-async function history(seed: number, old: Sync | null): Promise<string[]> {
+async function history(seed: number, old: Sync | null, parts = false, reads = false): Promise<string[]> {
   const rnd = random(seed);
   const int = (n: number) => Math.floor(rnd() * n);
+  // Its own dice, so the histories without it stay the same.
+  const dice = random(seed + 7919);
+  const eye = random(seed + 104729);
   let clock = Date.UTC(2026, 11, 1);
   const db = new DatabaseSync(':memory:');
   const sql: Sql = { exec: (q, ...b) => { const rows = db.prepare(q).all(...b) as Record<string, unknown>[]; return { toArray: () => rows }; } };
@@ -72,7 +75,7 @@ async function history(seed: number, old: Sync | null): Promise<string[]> {
     during = null;
     if (net === 'lost') throw new TypeError('NetworkError');
     return new Response(out);
-  }, 'https://s1-it.ogame.gameforge.com');
+  }, 'https://s1-it.ogame.gameforge.com', () => clock);
 
   const devices = Array.from({ length: 2 + int(3) }, (_, i) => {
     const raw = new Browser();
@@ -155,11 +158,31 @@ async function history(seed: number, old: Sync | null): Promise<string[]> {
     if (rnd() < 0.5) log(d);
     await d.api.joinSync({ ...d, open: 's1-it.ogame.gameforge.com:42' }, code);
   }
+  // Reports opened in the inbox: logged, then sent at once, the page left at any step of it, the network failing at times.
+  const read = async (d: Dev) => {
+    const some = 1 + Math.floor(eye() * 3);
+    for (let i = 0; i < some; i++) log(d);
+    const how = eye();
+    net = how < 0.1 ? 'down' : how < 0.25 ? 'lost' : 'ok';
+    if (how > 0.5) d.raw.steps = Math.floor(eye() * 90);
+    const under = how > 0.4 && how < 0.5 ? current.runSync({ ...d, background: true }, 'user-sync') : null;
+    const sent = [d, d].map((x) => current.syncAfterReading(x).catch(() => undefined));
+    await Promise.all([...sent, under?.catch(() => undefined)]);
+    d.raw.steps = Infinity;
+    net = 'ok';
+    current.releaseSyncLock(d.raw);
+  };
   for (let step = 0; step < 24; step++) {
     clock += int(3 * HOUR);
+    if (reads) await read(devices[Math.floor(eye() * devices.length)]!);
     for (const x of devices) for (const id of ids(x)) x.seen.add(id);
     const d = devices[int(devices.length)]!;
     const store = new Store(d.kv, NS);
+    // A part of the sync turned off or on again on this device.
+    if (parts && dice() < 0.25) {
+      const part = (['journal', 'orion', 'history', 'marks', 'fleet'] as const)[Math.floor(dice() * 5)]!;
+      current.choosePart(d.kv, part, current.partsOff(d.raw).has(part));
+    }
     const what = rnd();
     if (what < 0.34) log(d);
     else if (what < 0.44) d.kv.set(F, { ...d.raw.get<object>(F, {}), [`f${int(3)}`]: n++ });
@@ -208,6 +231,7 @@ async function history(seed: number, old: Sync | null): Promise<string[]> {
       });
     }
   }
+  if (parts) for (const d of devices) for (const p of current.partsOff(d.raw)) current.choosePart(d.kv, p, true);
   // A quiet week: every device opens the game a few times a day.
   for (let round = 0; round < 6; round++) {
     for (const d of devices) {
@@ -224,6 +248,8 @@ async function history(seed: number, old: Sync | null): Promise<string[]> {
     const missing = [...owed].filter((id) => !has.has(id));
     if (missing.length) out.push(`${who(d)}: missing ${missing.join(', ')}`);
     if (!old && ids(d).sort().join() !== ids(devices[0]!).sort().join()) out.push(`${who(d)}: other records than device 0`);
+    const journal = (x: Dev) => JSON.stringify(Object.entries(x.raw.get<object>(J, {})).sort());
+    if (reads && journal(d) !== journal(devices[0]!)) out.push(`${who(d)}: other journal than device 0`);
     const sorted = (x: Dev) => JSON.stringify(Object.entries(x.raw.get<object>(F, {})).sort());
     if (!old && sorted(d) !== sorted(devices[0]!)) out.push(`${who(d)}: settings ${sorted(d)} / ${sorted(devices[0]!)}`);
   }
@@ -236,5 +262,17 @@ it(`${RUNS} random histories: no record is lost, every device ends alike`, async
   // With the default run, the histories that found a loss while this was written.
   const seeds = [...Array.from({ length: RUNS }, (_, i) => FROM + i), ...(env.SYNC_SIM_RUNS ? [] : [149, 194, 829, 1061, 1537, 1630, 4268, 6890])];
   for (const seed of seeds) wrong.push(...(await history(seed, old)));
+  expect(wrong).toEqual([]);
+}, 600_000);
+
+it(`${RUNS} random histories with parts turned off and on again: once all are on, the same promise`, async () => {
+  const wrong: string[] = [];
+  for (let i = 0; i < RUNS; i++) wrong.push(...(await history(FROM + i, null, true)));
+  expect(wrong).toEqual([]);
+}, 600_000);
+
+it(`${RUNS} random histories with reports sent as they are read, the page left at any step: the same promise`, async () => {
+  const wrong: string[] = [];
+  for (let i = 0; i < RUNS; i++) wrong.push(...(await history(FROM + i, null, i % 2 === 1, true)));
   expect(wrong).toEqual([]);
 }, 600_000);

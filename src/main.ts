@@ -4,6 +4,7 @@
  */
 import { pacer, whenQuiet } from './core/when';
 import { checkRecent, keepRecent, recentEntries } from './data/recent-journal';
+import { publishedVersion } from './data/updates';
 import { IRN, LAB } from './engines/tech';
 import { gmTransport, NetworkGuard } from './core/guard';
 import type { SpyEntry } from './engines/raids';
@@ -13,7 +14,7 @@ import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
 import { watchHoverCards } from './core/hover-card';
 import { watchTapTips } from './core/tap-tip';
-import { applyInbox, BOOT_BUDGET, chooseAccount, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, markWrites, releaseSyncLock, rememberAccountName, removedAt, restoreRemoved, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
+import { applyInbox, BOOT_BUDGET, chooseAccount, choosePart, partsOff, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, markWrites, releaseSyncLock, rememberAccountName, removedAt, restoreRemoved, runSync, startSync, syncAfterReading, syncDue, syncedAccount } from './data/device-sync';
 import { mountNewsTab } from './modules/news';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
@@ -45,6 +46,7 @@ import { loadMarks, MARKS_KEY, migrateOld, type Marks } from './engines/marks';
 import { convertOglight, convertOglightStats, isOglightDb } from './engines/oglight-import';
 import { POSITIONS_KEY, POSITIONS_SURE_KEY, type Positions } from './engines/positions';
 import { QUEUES_KEY, loadQueuesOnPageLoad, syncQueuesOnUserClick, type QueueSnapshot } from './data/queues';
+import { readQueueBoxes } from './data/queue-box';
 import { EVENTS_KEY, eventsByBody, loadEventsOnPageLoad, syncEventsOnUserClick, watchPageEvents, type Events } from './data/events';
 import { ITEMS_KEY, LF_BONUS_KEY, fetchLfBonuses, hydrateLfOncePerSession, orionItemBoost, readActiveItems, type ActiveItems, type LfBonuses } from './data/bonuses';
 import { closeSettings, openSettings, type Section } from './modules/settings';
@@ -183,6 +185,12 @@ async function bootstrap(): Promise<void> {
   const meta = (name: string) => document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') ?? '';
   rememberAccountName(gm, openAccount, [meta('ogame-universe-name'), meta('ogame-player-name')].filter(Boolean).join(' · '));
   followOpenAccount(gm, openAccount);
+  /** A sync left halfway (the player moved on): the lock goes with the page, so the next one syncs at once. */
+  const untilLeft = (sync: Promise<unknown>) => {
+    const leave = () => releaseSyncLock(gm);
+    window.addEventListener('pagehide', leave);
+    return sync.catch((e: unknown) => recordError('sync', e)).finally(() => window.removeEventListener('pagehide', leave));
+  };
   try {
     const boot = Promise.allSettled([
       hydrateAccountOncePerSession({ guard, store, session: window.sessionStorage }),
@@ -234,13 +242,16 @@ async function bootstrap(): Promise<void> {
   // The planet menu's timers: only a page the player opened on a body restarts that body's timer, never a sync.
   if (bodyId) store.set(VISITED_KEY, markVisited(store.get<Visits>(VISITED_KEY, {}), bodyId, Date.now()));
 
+  // The game's own queue boxes on this page, as it was loaded.
+  const boxes = bodyId ? { bodyId, at: Date.now(), boxes: readQueueBoxes(document) } : undefined;
   // Planned levels already in the construction queues leave the plan, on every page.
   const pruneQueued = () => {
-    if (!queues) return;
-    const pruned = pruneByQueues(store.get<Plan>(PLAN_KEY, {}), queues.bodies);
-    if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
+    if (queues) {
+      const pruned = pruneByQueues(store.get<Plan>(PLAN_KEY, {}), queues.bodies);
+      if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
+    }
     // Queued levels the game has started (resources taken), built or dropped are no longer held back.
-    const released = releaseQueued(store.get<Queued>(QUEUED_KEY, {}), { queues });
+    const released = releaseQueued(store.get<Queued>(QUEUED_KEY, {}), { queues, page: boxes });
     if (released.changed) store.set(QUEUED_KEY, released.queued);
   };
   pruneQueued();
@@ -363,6 +374,8 @@ async function bootstrap(): Promise<void> {
           draw();
         },
       },
+      // Only the userscript: the browser updates the extension from its store.
+      published: typeof GM_info === 'undefined' ? undefined : () => publishedVersion(guard),
       onDockChange: () => drawDock?.(),
       cardPreview,
       dockPreviews: () => journalPreviews?.() ?? null,
@@ -410,6 +423,8 @@ async function bootstrap(): Promise<void> {
         start: (picked) => startSync({ guard, kv: gm, open: openAccount }, picked),
         accounts: () => describeAccounts(gm, openAccount).map((a) => ({ ...a, open: a.id === openAccount, synced: syncedAccount(gm, a.id) })),
         choose: (id, on) => chooseAccount(gm, id, on),
+        off: () => partsOff(gm),
+        choosePart: (part, on) => choosePart(gm, part, on),
         forget: (id) => forgetAccount(gm, id),
         join: (code) => joinSync({ guard, kv: gm, open: openAccount }, code),
         now: () => runSync({ guard, kv: gm, open: openAccount }, 'user-sync'),
@@ -437,7 +452,7 @@ async function bootstrap(): Promise<void> {
       },
       section,
       rules: { bodies: readPlanetList(document).map(({ planetId, moonId, name, coords }) => ({ planetId, moonId, name, coords })), bodyId: currentId, locale },
-      onHelp: () => startGuide(guide, 'settings'),
+      onHelp: (at) => startGuide(guide, at === 'sync' ? 'sync' : 'settings'),
       guide: (redraw) => guidePanel({ doc: document, t, store: guide.store, steps: firstSteps(), onStart: runGuide, redraw, onWelcome: () => {
         closeSettings(document);
         showWelcome({ ...guide, version: opened.version, onGuide: () => startWhenReady(guide, 'board'), onClose: () => {} });
@@ -539,7 +554,10 @@ async function bootstrap(): Promise<void> {
   /** «Avvia» in the Guide tab: the guide here, its window opened first, or its page (the guide starts there). */
   const runGuide = (id: GuideId) => {
     if (id !== 'settings') closeSettings(document);
-    const windows: Partial<Record<GuideId, () => void>> = { dashboard: openDash, planner: () => openPlan(), journal: openJour };
+    const windows: Partial<Record<GuideId, () => void>> = {
+      dashboard: openDash, planner: () => openPlan(), journal: openJour,
+      targets: () => openSide(side, { player: null }), sync: () => openFutureSettings('sync'),
+    };
     windows[id]?.();
     if (id === 'settings' || windows[id] || guideHere(document, id)) return startGuide(guide, id);
     const url = guideUrl(location.href, id);
@@ -682,7 +700,7 @@ async function bootstrap(): Promise<void> {
   });
 
   // Targets side bar: stays open across pages as the player left it; M = next position of its list.
-  const side = { doc: document, store, guard, t, locale, ptre: ptreDeps };
+  const side = { doc: document, store, guard, t, locale, ptre: ptreDeps, onHelp: () => startGuide(guide, 'targets') };
   // Dock under the game's menu: journal and targets at a glance; redrawn with the planet menu.
   const journalDays = () => {
     const entries = recentEntries(store, Date.now());
@@ -887,6 +905,8 @@ async function bootstrap(): Promise<void> {
       doc: document, store, playerId: ownPlayerId(document), locale, t,
       // "Diario oggi" in the toolbar follows the reports as they are read.
       onJournal: () => draw(),
+      // The reports just logged go to the player's other devices at once (Settings › Sync, after a code).
+      onReport: () => void untilLeft(syncAfterReading({ guard, kv: gm, open: openAccount })),
       ptre: ptreDeps,
       spy,
     });
@@ -918,7 +938,7 @@ async function bootstrap(): Promise<void> {
   // dims or blocks the page; a guide starts only from a click (modules/guide, modules/welcome).
   safely('guides', () => {
     const asked = guideFromUrl(location.href);
-    const invites = () => offerGuides(guide, ['board', 'fleet', 'galaxy', 'messages', 'tech']);
+    const invites = () => offerGuides(guide, ['board', 'fleet', 'galaxy', 'targets', 'orion', 'messages', 'tech']);
     if (asked) {
       const clean = new URL(location.href);
       clean.searchParams.delete(GUIDE_PARAM);
@@ -932,15 +952,7 @@ async function bootstrap(): Promise<void> {
   // Last: the sync of this page load, in the background. What it receives waits for the next page (applyInbox).
   if (endSyncPass) {
     const end = endSyncPass;
-    // Left mid-sync (the player moved on): the lock goes with the page, so the next one syncs at once.
-    const leave = () => releaseSyncLock(gm);
-    window.addEventListener('pagehide', leave);
-    void runSync({ guard, kv: gm, open: openAccount, background: true }, 'page-load')
-      .catch((e: unknown) => recordError('sync', e))
-      .finally(() => {
-        window.removeEventListener('pagehide', leave);
-        end();
-      });
+    void untilLeft(runSync({ guard, kv: gm, open: openAccount, background: true }, 'page-load')).finally(end);
   }
 }
 

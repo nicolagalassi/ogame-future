@@ -63,6 +63,11 @@ export class Store {
     this.kv.delete(`${this.namespace}:${key}`);
   }
 
+  /** A key of the whole browser (`future:…`), only read here: it is written where it belongs. */
+  shared<T>(key: string, fallback: T): T {
+    return this.kv.get<T>(`future:${key}`, fallback);
+  }
+
   /** The keys held of this universe and player, by their short name. */
   keys(): string[] {
     const mine = `${this.namespace}:`;

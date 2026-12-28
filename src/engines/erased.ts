@@ -10,6 +10,7 @@
  */
 import type { Store } from '../core/storage';
 import { freshIds } from './news-keys';
+import { isOff, loadOff, OFF_KEY } from './sync-plan';
 
 export const ERASED_KEY = 'synced.erased';
 /** When this device's own player emptied a key: stays here, so another device's emptying never explains a loss of this one. */
@@ -52,8 +53,12 @@ function newsSeen(store: Store, key: string): string[] {
   return out;
 }
 
-/** The player deletes records of `key` (all of them when no id is given): noted before the value is written. */
+/**
+ * The player deletes records of `key` (all of them when no id is given): noted before the value is written. Not
+ * noted while that part of the sync is off here: what is done to it stays on this device.
+ */
 export function noteErased(store: Store, key: string, now: number, ids: string[] = [ALL]): void {
+  if (isOff(`${store.namespace}:${key}`, loadOff(store.shared<unknown>(OFF_KEY, null)))) return;
   const all = ids.includes(ALL) ? [...ids, ...newsSeen(store, key)] : ids;
   store.set(ERASED_KEY, joinErased(loadErased(store.get<unknown>(ERASED_KEY, null)), { [key]: Object.fromEntries(all.map((id) => [id, now])) }));
   if (ids.includes(ALL)) store.set(EMPTIED_KEY, { ...store.get<Record<string, number>>(EMPTIED_KEY, {}), [key]: now });

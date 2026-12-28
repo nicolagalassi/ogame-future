@@ -3,10 +3,10 @@
     "pc": {
       "w": 1200,
       "h": 816,
-      "seconds": 12,
+      "seconds": 11.8,
       "chapters": {
         "list": 0,
-        "on": 0.9,
+        "on": 0.91,
         "press": 2.84,
         "next": 7.88
       }
@@ -19,31 +19,31 @@
         "list": 0,
         "on": 0.9,
         "press": 2.45,
-        "next": 8.68
+        "next": 8.67
       }
     }
   },
   "dashboard": {
     "pc": {
       "w": 1200,
-      "h": 772,
+      "h": 762,
       "seconds": 10.33,
       "chapters": {
         "summary": 0,
         "invest": 1.6,
-        "mines": 4.46,
-        "lifeforms": 7.26
+        "mines": 4.45,
+        "lifeforms": 7.28
       }
     },
     "phone": {
       "w": 780,
       "h": 1440,
-      "seconds": 9.4,
+      "seconds": 9.2,
       "chapters": {
         "summary": 0,
         "invest": 1.6,
-        "mines": 4.06,
-        "lifeforms": 6.49
+        "mines": 4.07,
+        "lifeforms": 6.51
       }
     }
   },
@@ -51,11 +51,11 @@
     "pc": {
       "w": 1200,
       "h": 960,
-      "seconds": 10.4,
+      "seconds": 10.33,
       "chapters": {
         "pick": 0,
-        "add": 2.43,
-        "window": 4.78,
+        "add": 2.44,
+        "window": 4.77,
         "bring": 7.82
       }
     },
@@ -66,7 +66,7 @@
       "chapters": {
         "pick": 0,
         "add": 2.04,
-        "window": 3.99,
+        "window": 3.98,
         "bring": 6.63
       }
     }
@@ -79,21 +79,21 @@
       "chapters": {
         "plancia": 0,
         "rame": 0.9,
-        "nebula": 3.22,
+        "nebula": 3.21,
         "neon": 5.52,
-        "back": 7.82
+        "back": 7.83
       }
     },
     "phone": {
       "w": 780,
       "h": 1440,
-      "seconds": 9.33,
+      "seconds": 8.6,
       "chapters": {
         "plancia": 0,
         "rame": 0.9,
         "nebula": 2.84,
-        "neon": 4.97,
-        "back": 7.17
+        "neon": 4.77,
+        "back": 6.71
       }
     }
   },
@@ -104,9 +104,9 @@
       "seconds": 11.93,
       "chapters": {
         "open": 0,
-        "go": 3.23,
+        "go": 3.24,
         "points": 6.26,
-        "back": 9.09
+        "back": 9.07
       }
     },
     "phone": {
@@ -115,7 +115,7 @@
       "seconds": 9.9,
       "chapters": {
         "open": 0,
-        "go": 2.83,
+        "go": 2.84,
         "points": 5.47,
         "back": 7.9
       }
@@ -125,18 +125,18 @@
     "pc": {
       "w": 1200,
       "h": 1232,
-      "seconds": 10.13,
+      "seconds": 8.5,
       "chapters": {
         "page": 0,
-        "moon": 1.01,
-        "expedition": 3.45,
-        "send": 5.89
+        "moon": 1,
+        "expedition": 3.44,
+        "send": 5.88
       }
     },
     "phone": {
       "w": 780,
       "h": 1440,
-      "seconds": 9.7,
+      "seconds": 10.2,
       "chapters": {
         "page": 0,
         "moon": 1.01,
@@ -149,23 +149,23 @@
     "pc": {
       "w": 1200,
       "h": 960,
-      "seconds": 13.9,
+      "seconds": 12.23,
       "chapters": {
         "rules": 0,
         "value": 2.43,
-        "chip": 6.09,
-        "kept": 9.61
+        "chip": 5.99,
+        "kept": 9.53
       }
     },
     "phone": {
       "w": 780,
       "h": 1440,
-      "seconds": 12.5,
+      "seconds": 11.8,
       "chapters": {
         "rules": 0,
-        "value": 2.05,
-        "chip": 4.98,
-        "kept": 7.76
+        "value": 2.04,
+        "chip": 4.85,
+        "kept": 7.63
       }
     }
   },
@@ -173,23 +173,23 @@
     "pc": {
       "w": 1200,
       "h": 960,
-      "seconds": 10.93,
+      "seconds": 9.33,
       "chapters": {
         "open": 0,
-        "target": 2.53,
-        "back": 4.67,
-        "ready": 6.47
+        "target": 2.55,
+        "back": 4.7,
+        "ready": 6.52
       }
     },
     "phone": {
       "w": 780,
       "h": 1440,
-      "seconds": 10,
+      "seconds": 9.5,
       "chapters": {
         "open": 0,
         "target": 2.15,
-        "back": 3.91,
-        "ready": 5.34
+        "back": 3.92,
+        "ready": 5.35
       }
     }
   },
@@ -197,23 +197,23 @@
     "phone": {
       "w": 780,
       "h": 1440,
-      "seconds": 11.8,
+      "seconds": 9.3,
       "chapters": {
-        "board": 0,
-        "sort": 1.6,
-        "cards": 5.6,
-        "worth": 8.22
+        "lithium": 0,
+        "insights": 1.96,
+        "amplifier": 4.82,
+        "back": 7.28
       }
     },
     "pc": {
       "w": 1200,
-      "h": 1350,
-      "seconds": 12.43,
+      "h": 960,
+      "seconds": 10.9,
       "chapters": {
-        "board": 0,
-        "sort": 1.61,
-        "cards": 6.38,
-        "worth": 8.98
+        "lithium": 0,
+        "insights": 2.32,
+        "amplifier": 5.54,
+        "back": 8.37
       }
     }
   }

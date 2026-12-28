@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { SECRETS } from '../src/core/backup';
-import { baseOf, DELETED, hashOf, idsOf, isSynced, memoHashes, plan, settle, shortName, type Base, ownCopy } from '../src/engines/sync-plan';
+import { baseOf, DELETED, hashOf, idsOf, isSynced, loadOff, memoHashes, partOf, PARTS, plan, settle, shortName, type Base, ownCopy } from '../src/engines/sync-plan';
+
+declare global {
+  interface ImportMeta { glob(pattern: string, options: { query: '?raw'; import: 'default'; eager: true }): Record<string, string> }
+}
+const SOURCES = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
 
 const NS = 'future:s1-it.ogame.gameforge.com:42:';
 const JOURNAL = `${NS}exp.journal`;
@@ -21,6 +26,26 @@ describe('device sync: which keys travel', () => {
     expect(shortName('future:tour.seen')).toBe('tour.seen');
     for (const k of [JOURNAL, ARCHIVE, FLEET, `${NS}marks`, 'future:tour.seen']) expect(isSynced(k)).toBe(true);
     for (const k of [`${NS}ptre.teamKey`, `${NS}ostatsSync.token`, `${NS}account.snapshot`, `${NS}universe.players`, 'future:theme', 'future:errors', 'future:sync.state', 'other:key']) expect(isSynced(k)).toBe(false);
+  });
+
+  it('a part off keeps its keys here, news included; the rest goes', () => {
+    const off = loadOff(['journal', 'fleet', 'nonsense']);
+    expect([...off]).toEqual(['journal', 'fleet']);
+    for (const k of [JOURNAL, `${NS}synced.new.ab12.exp.journal`, FLEET, `${NS}fleet.profiles`]) expect(isSynced(k, undefined, off)).toBe(false);
+    for (const k of [ARCHIVE, `${NS}synced.new.ab12.orion.archive`, `${NS}exp.kind`, `${NS}marks`, `${NS}synced.erased`, 'future:synced.accounts']) expect(isSynced(k, undefined, off)).toBe(true);
+    expect(loadOff(null).size).toBe(0);
+    expect(isSynced('future:sync.off')).toBe(false);
+  });
+
+  it('every key Future keeps and syncs belongs to a part the player can turn off', () => {
+    const text = Object.values(SOURCES).join('\n');
+    const keys = new Set([...text.matchAll(/(?:_KEY|_VIEW) = '([a-zA-Z]+(?:\.[a-zA-Z.]+)?)'|(?:store|shared|kv)\.(?:get|set)(?:<[^(]*>)?\('([^']+)'/g)].map((m) => (m[1] ?? m[2])!));
+    expect(keys.size).toBeGreaterThan(60);
+    const always = [...keys].filter((k) => isSynced(`${NS}${k}`) && partOf(`${NS}${k}`) === null).sort();
+    // Nothing to choose: what the sync needs, and what was shown once.
+    expect(always).toEqual(['news.seen', 'synced.erased', 'tour.later', 'tour.offer', 'tour.seen', 'welcome']);
+    const used = new Set([...keys, 'planetMenu.size'].map((k) => partOf(`${NS}${k}`)));
+    for (const p of PARTS) expect(used).toContain(p);
   });
 
   it('hashes tell a change, and a missing value from any value', () => {

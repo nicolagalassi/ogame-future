@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryStore, Store } from '../src/core/storage';
 import { translator } from '../src/core/i18n';
 import { closeSettings, matches, openSettings, SETTINGS_ID } from '../src/modules/settings';
+import type { Part } from '../src/engines/sync-plan';
 import { SIM_KEY } from '../src/engines/sim-links';
 import { SPY_SHARED_KEY } from '../src/modules/messages/spy-table';
 import { SPY_HIGHLIGHT_KEY } from '../src/modules/messages/spy-highlight';
@@ -29,6 +30,18 @@ const open = (store: Store, over: Partial<Parameters<typeof openSettings>[0]> = 
 };
 
 describe('settings window', () => {
+  it('«?» on a phone page goes back to the list its guide walks', () => {
+    const onHelp = vi.fn();
+    const w = open(new Store(new MemoryStore(), 'x'), { section: 'fleet', onHelp });
+    const atPage = () => w.root.querySelector('.shell')!.classList.contains('at-page');
+    const help = () => w.root.querySelector<HTMLButtonElement>('.close.help')!.click();
+    expect(atPage()).toBe(true);
+    help();
+    expect(atPage()).toBe(false);
+    expect(onHelp).toHaveBeenLastCalledWith('fleet');
+    closeSettings(document);
+  });
+
   it('changes the planet menu through the callback', () => {
     const w = open(new Store(new MemoryStore(), 'x'));
     w.seg('1:1:1', 'Totale nel riepilogo').click();
@@ -447,6 +460,29 @@ describe('expedition share calculator', () => {
     expect(w.root.querySelector('.shell')!.classList.contains('at-page')).toBe(true);
     w.root.querySelector<HTMLButtonElement>('.back')!.click();
     expect(w.root.querySelector('.shell')!.classList.contains('at-page')).toBe(false);
+    closeSettings(document);
+  });
+  it('Sync: a switch for each part, on this device; one turned on syncs at once, one turned off asks nothing', async () => {
+    const off = new Set<Part>(['fleet']);
+    const ok = async () => ({ ok: true, sent: 0, got: 0 });
+    const now = vi.fn(ok);
+    let state: { code: string } | null = null;
+    const w = open(new Store(new MemoryStore(), 'sync-parts'), { sync: { state: () => state, start: ok, accounts: () => [], choose: () => {}, off: () => off, choosePart: (p, on) => void (on ? off.delete(p) : off.add(p)), forget: () => 0, join: ok, now, leave: async () => true } });
+    const flip = (name: string) => Array.from(w.root.querySelectorAll('.row')).find((x) => x.querySelector('.name')!.textContent === name)!.querySelector<HTMLButtonElement>('.switch')!;
+    w.tab('Sincronizza').click();
+    // Before the code: folded, how many are on, chosen without any call.
+    expect(w.root.querySelector('.fut-sync-parts summary')!.textContent).toBe('Cosa sincronizzare qui: 9 voci su 10');
+    flip('Diario').click();
+    expect([...off].sort()).toEqual(['fleet', 'journal']);
+    expect(now).not.toHaveBeenCalled();
+    state = { code: 'X' };
+    w.tab('Sincronizza').click();
+    expect(w.root.querySelector('.fut-sync-parts')).toBeNull();
+    flip('Orion').click();
+    expect(now).not.toHaveBeenCalled();
+    flip('Flotta').click();
+    expect([...off].sort()).toEqual(['journal', 'orion']);
+    await vi.waitFor(() => expect(now).toHaveBeenCalledTimes(1));
     closeSettings(document);
   });
   it('says where the last sync\'s time went on this device, and the page load\'s joining', () => {

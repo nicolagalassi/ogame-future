@@ -44,6 +44,9 @@ Informativa privacy: `docs/PRIVACY.md`.
    con una versione precedente, nel thread vanno scritti il passaggio e le aree grigie 1 e 2 cambiate.
    **2026-12-26:** Nicola porta su main tutto `fixes` (1.53.1); il modulo è aggiornato. Se la richiesta è già sul forum
    con una versione precedente, nel thread vanno scritti il passaggio e l'area grigia 9 cambiata (galassia a OStats).
+   **2026-12-28:** Nicola porta su main tutto `fixes` (1.57.0); il modulo è aggiornato. Se la richiesta è già sul forum
+   con una versione precedente, nel thread vanno scritti il passaggio, l'area grigia 11 cambiata (i rapporti nuovi partono
+   appena letti) e la chiamata a Greasy Fork dal clic su «Verifica aggiornamenti».
 4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): la lista pagina per pagina, su PC e telefono,
    è in `docs/RELEASE.md`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
@@ -176,7 +179,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 | 8 | PTRE con team key: invii su clic, «Invii mentre giochi» spento di default | `data/ptre.ts`, `docs/PTRE.md` | tabella di compatibilità PTRE di OGLight |
 | 9 | OStats Sync (solo userscript), dopo che il giocatore collega il suo account OStats: ogni sistema aperto in galassia, senza i suoi pianeti (dalla 1.45.0; chi era già collegato conferma una volta), rapporti su clic, pianeti di un giocatore all'apertura della scheda (non prima di 2 minuti), note e ore su clic | `data/ostats-sync.ts`, `core/guard.ts` | OGLight si collega allo stesso servizio (dal commento in `guard.ts`), **non verificato** |
 | 10 | Galassia: un clic sul valore del campo detriti preme il «Ricicla» del gioco nella sua scheda, senza aprirla; un clic, un invio delle riciclatrici del gioco. Nata alla 1.19.20 | `galaxy/index.ts` (`value` in `decorate`) | OGLight 5.4.2 (`updateDebris`, verificato; regola 18 in `docs/OGLIGHT-RULES.md`) |
-| 11 | Sincronizzazione tra i dispositivi del giocatore su un server di Future, spenta finché non si crea un codice, dati cifrati sul dispositivo; può finire in background dopo il caricamento che l'ha avviata | `data/device-sync.ts`, `core/guard.ts` (`openSyncPass`), `sync/` | nessuno |
+| 11 | Sincronizzazione tra i dispositivi del giocatore su un server di Future, spenta finché non si crea un codice, dati cifrati sul dispositivo; può finire in background dopo il caricamento che l'ha avviata; dalla 1.56.0 parte anche quando il giocatore apre rapporti nuovi per il Diario o Orion, quindi anche a pagina già caricata | `data/device-sync.ts`, `core/guard.ts` (`openSyncPass`), `sync/` | nessuno |
 | 12 | Scorciatoie da tastiera e barra touch: un tasto, un'azione; nella barra touch Avanti / Invia preme il pulsante del gioco | `shortcuts/index.ts` | OGLight (barra con Invio) |
 | 13 | Notifica del browser per un promemoria messo a mano, spenta di default | `reminders/index.ts` | non verificato |
 
@@ -202,7 +205,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 
 ## Main congelato durante la revisione
 
-Dalla richiesta sul forum (prima 1.19.5, poi 1.30.1, dal 2026-12-22 la 1.35.12, dal 2026-12-23 la 1.36.1, dal 2026-12-24 la 1.44.1, dal 2026-12-26 la 1.53.1) il codice su main resta quello inviato ai ToolDev: è la versione che
+Dalla richiesta sul forum (prima 1.19.5, poi 1.30.1, dal 2026-12-22 la 1.35.12, dal 2026-12-23 la 1.36.1, dal 2026-12-24 la 1.44.1, dal 2026-12-26 la 1.53.1, dal 2026-12-28 la 1.57.0) il codice su main resta quello inviato ai ToolDev: è la versione che
 ricevono gli utenti da GitHub e da Greasy Fork. Niente merge su main. Le correzioni vanno sul branch `fixes` (PR verso
 `fixes`, versione alzata lì); su main arrivano solo quando Nicola lo dice, dopo la risposta dei ToolDev o, per un
 bug grave, avvisando nel thread. Gli store ricevono versioni nuove solo da main. Il passaggio da `fixes` a main
@@ -222,7 +225,7 @@ Titolo: `Future for OGame – all-in-one tool (userscript + extension)`. Allegat
 ```text
 TOOL INFORMATION
 Tool Name: Future for OGame
-Current Version: 1.53.1
+Current Version: 1.57.0
 Author / Team: Nicola Galassi
 Website / Repository: https://github.com/nicolagalassi/ogame-future (presentation site: https://future.ovalue.net)
 Support / Contact: https://github.com/nicolagalassi/ogame-future/issues
@@ -265,7 +268,8 @@ Yes. Every request goes through one file, src/core/guard.ts, which refuses anyth
 - In-game endpoints, on page load or when the player presses Future's Sync button: externaldataexport accountInfo (once per session), speciesBonuses and importExportInfo; eventList (not within 10 s of the previous); productionqueue.
 - PTRE: the public rankings on the highscore page, at most every 6 hours; team scripts only with a team key.
 - OStats Sync: only after the player connects their account. Each system the player opens in the galaxy is then sent to it, without the player's own planets (gray area 9); nothing is opened or requested from the game for this.
-- Future's own sync server, future-sync.ovalue.net: only after the player makes or enters a sync code. Started by a page load, at most every 5 minutes, or by "Sync now". It may finish after the page is drawn; it talks only to that server, never to the game.
+- Future's own sync server, future-sync.ovalue.net: only after the player makes or enters a sync code. Started by a page load, at most every 5 minutes; by the player opening expedition, raid or anomaly reports Future had not recorded yet (one call per reading, only those records, at most 20 a minute, no timer and no retry); or by "Sync now". It may start or finish after the page is drawn; it talks only to that server, never to the game.
+- Greasy Fork, api.greasyfork.org (userscript only): Future's own public entry, to read the latest version, only when the player presses "Check for updates" in the settings. One call per click, never on its own. If there is a newer version, a link opens the script's page and the userscript manager asks the player to install it.
 - No timers that call a server, no polling, no auto-refresh, no cp= in background requests.
 
 UI MODIFICATIONS
@@ -306,12 +310,12 @@ Each one can be changed or removed on its own if you do not approve it.
 8. PTRE with team key; "Send while you play" is a separate switch, off by default.
 9. OStats Sync after the player connects their account: from then on, every system the player opens in the galaxy is sent to OStats by itself (coordinates, players, alliances, status, planets, moons, debris, activity, empty positions), never the player's own planets. Players who had connected before this was added confirm once. Spy reports are sent on a click.
 10. Galaxy: a click on the debris field's value presses the game's own "Recycle" link of that tooltip without opening it; one click, one send of the game's recyclers.
-11. Sync between the player's devices on Future's own server: off until the player makes a code, encrypted on the device. It can finish in the background after the page load that started it.
+11. Sync between the player's devices on Future's own server: off until the player makes a code, encrypted on the device. It can finish in the background after the page load that started it. It also sends new reports as soon as the player opens them in the inbox, so that call can start after the page has loaded; it goes only to Future's server, never to the game, and shows no activity.
 12. Keyboard shortcuts and touch bar: one key or tap is one action. The Next / Send key of the touch bar presses the game's own button; keyboard shortcuts only prepare fleets and never send them.
 13. Browser notification for a reminder the player set by hand; off by default.
 
 CHANGELOG
-Version 1.53.1. My earlier requests (1.19.5 on 2026-12-08, then 1.30.1) were lost with forum updates; this one replaces them. New since 1.30.1: sync between devices (gray area 11), redesigned Orion pages with a ranking of the scanner's offers, Orion journal by anomaly type, a "Future" news tab in the inbox, explanations on tap for phones, faster start, a target list built around fleets and planets with a "Round of all" (the M key or its button opens the next system of the listed players in the galaxy: one press, one system, nothing moves by itself; gray area 12). The fleet page, journal, dashboard and planet menu were also redesigned, with an optional larger planet menu (gray area 1) and an outline on the Merchant entry (gray area 2). Latest: galaxy systems sent to OStats Sync once connected (gray area 9), an Orion "Insights" window with the yield of each anomaly type and what changed it over time, small windows explaining each Orion figure, and a setting to turn Orion's graphics off. New since 1.19.5: message cards, expedition journal by rarity, Orion values and rarity, fleet page layout, debris field in the galaxy (gray area 10), local error log. Full list: https://github.com/nicolagalassi/ogame-future/blob/main/docs/RELEASE.md
+Version 1.57.0. My earlier requests (1.19.5 on 2026-12-08, then 1.30.1) were lost with forum updates; this one replaces them. New since 1.30.1: sync between devices (gray area 11), redesigned Orion pages with a ranking of the scanner's offers, Orion journal by anomaly type, a "Future" news tab in the inbox, explanations on tap for phones, faster start, a target list built around fleets and planets with a "Round of all" (the M key or its button opens the next system of the listed players in the galaxy: one press, one system, nothing moves by itself; gray area 12). The fleet page, journal, dashboard and planet menu were also redesigned, with an optional larger planet menu (gray area 1) and an outline on the Merchant entry (gray area 2). Latest: galaxy systems sent to OStats Sync once connected (gray area 9), an Orion "Insights" window with the yield of each anomaly type and what changed it over time, small windows explaining each Orion figure, and a setting to turn Orion's graphics off; the player chooses what the device sync carries, and new reports go to it as soon as they are read (gray area 11); a "Check for updates" button that asks Greasy Fork on the player's click. New since 1.19.5: message cards, expedition journal by rarity, Orion values and rarity, fleet page layout, debris field in the galaxy (gray area 10), local error log. Full list: https://github.com/nicolagalassi/ogame-future/blob/main/docs/RELEASE.md
 
 COMPLIANCE DECLARATION
 I confirm that this tool:
@@ -322,5 +326,5 @@ I confirm that this tool:
 - Is my own work, written from scratch. I used OGLight (MIT) as a reference to compare behaviour and for the data format PTRE expects; no code was copied. Some game data and formulas come from it (cost constants, expedition limits and item bonuses, jump gate recharge time), credited in NOTICE.
 
 CODE FREEZE DURING REVIEW
-From this submission on, the code on the main branch stays unchanged, so the version you review (1.53.1) is the one users get from GitHub and Greasy Fork. Further work goes to a separate branch.
+From this submission on, the code on the main branch stays unchanged, so the version you review (1.57.0) is the one users get from GitHub and Greasy Fork. Further work goes to a separate branch.
 ```

@@ -418,15 +418,23 @@ export interface RunningQueues {
   bodies: Record<string, { kind: string; name: string; level: number; end: number }[]>;
 }
 
+/** A queue as the game's own page shows it: what runs, and the technologies waiting behind it (null: not readable). */
+export interface PageQueue {
+  running: { id: number; level: number } | null;
+  waiting: number[] | null;
+}
+
 /**
  * Lets go of queued levels whose resources the game has taken, or that are gone:
  * - the game's queues, read after the level was queued, run that level (or a higher one): started;
  * - nothing of its kind runs there any more: it was built, or the player cancelled it
  *   (a queued level only waits while something of its kind is running);
- * - the levels seen on a technology page (`built`, not the target) reach it: built.
+ * - the levels seen on a technology page (`built`, not the target) reach it: built;
+ * - the queue on the body's own page (`page`, loaded after it was queued) does not list it: started, cancelled
+ *   or refused, even while something else of its kind runs.
  * Research runs once for the whole account: its queue is looked up on every body.
  */
-export function releaseQueued(queued: Queued, o: { queues?: RunningQueues | null; built?: { bodyId: number; levels: Record<number, number> } }): { queued: Queued; changed: boolean } {
+export function releaseQueued(queued: Queued, o: { queues?: RunningQueues | null; built?: { bodyId: number; levels: Record<number, number> }; page?: { bodyId: number; at: number; boxes: Partial<Record<QueueKind, PageQueue>> } }): { queued: Queued; changed: boolean } {
   let changed = false;
   const next: Queued = {};
   const running = (key: string, kind: QueueKind, at: number) => {
@@ -435,6 +443,9 @@ export function releaseQueued(queued: Queued, o: { queues?: RunningQueues | null
   };
   for (const [key, list] of Object.entries(queued)) {
     const kept = list.filter((q) => {
+      const box = o.page && o.page.at > q.queuedAt && (o.page.bodyId === Number(key) || isResearch(q.id)) ? o.page.boxes[q.kind] : undefined;
+      // One entry of the game may stand for several levels ("+5"): a technology still listed keeps them all.
+      if (box && ((box.running?.id === q.id && box.running.level >= q.level) || (box.waiting && !box.waiting.includes(q.id)))) return (changed = true), false;
       const built = o.built && (o.built.bodyId === Number(key) || isResearch(q.id)) ? o.built.levels[q.id] : undefined;
       if (built !== undefined && built >= q.level) return (changed = true), false;
       const snap = o.queues;
@@ -446,6 +457,21 @@ export function releaseQueued(queued: Queued, o: { queues?: RunningQueues | null
     if (kept.length) next[key] = kept;
   }
   return { queued: changed ? next : queued, changed };
+}
+
+const queuedId = (body: string, q: QueuedItem) => `${body}|${q.id}|${q.level}|${q.queuedAt}`;
+/** The queued levels by id, for the sync between devices. */
+export const queuedIds = (queued: Queued): string[] => Object.entries(queued).flatMap(([body, list]) => list.map((q) => queuedId(body, q))).sort();
+
+/** Two devices' queued levels: those of both, minus the ones both had (`was`) and either let go of since. */
+export function joinQueued(mine: Queued, theirs: Queued, was: string[]): Queued {
+  const [m, t] = [new Set(queuedIds(mine)), new Set(queuedIds(theirs))];
+  const gone = new Set(was.filter((id) => !m.has(id) || !t.has(id)));
+  let out: Queued = {};
+  for (const side of [mine, theirs]) {
+    for (const [body, list] of Object.entries(side)) for (const q of list) if (!gone.has(queuedId(body, q))) out = holdQueued(out, Number(body), q);
+  }
+  return out;
 }
 
 /** Plan and queue together, for totals over the account (queued resources are still on the bodies). */

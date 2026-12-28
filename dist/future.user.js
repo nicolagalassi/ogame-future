@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.53.1
+// @version      1.57.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -540,12 +540,12 @@
     s.netMsu = msu(s.res) + msu(s.shipsValue) - msu(s.lostValue);
     return s;
   }
-  var UNSIZED = /* @__PURE__ */ new Set(["nothing", "trader", "blackhole", "lifeform", "unknown"]);
+  var UNSIZED = new Set(["nothing", "trader", "blackhole", "lifeform", "unknown"]);
   var row = () => ({ n: [0, 0, 0], value: [0, 0, 0], unsized: 0 });
   function breakdown(entries) {
     var _a, _b;
     const b = { outcomes: {}, plain: {}, res: { metal: row(), crystal: row(), deuterium: row() }, items: [], unsized: 0 };
-    const items = /* @__PURE__ */ new Map();
+    const items = new Map();
     for (const e of entries) {
       if (e.kind !== "expedition" || e.combat || e.debris) continue;
       if (e.summary) {
@@ -601,7 +601,7 @@
     return Object.values(journal).filter((e) => e.at >= from && e.at < to).sort((a, b) => b.at - a.at);
   }
   function byDay(entries, limit = 14) {
-    const days2 = /* @__PURE__ */ new Map();
+    const days2 = new Map();
     for (const e of entries) {
       if (e.kind === "raid") continue;
       const key2 = dayStart(e.at);
@@ -643,7 +643,7 @@
     return starts.map((start2) => ({ start: start2, stats: raidStats(lists.get(start2)) }));
   }
   function raidTargets(entries) {
-    const by = /* @__PURE__ */ new Map();
+    const by = new Map();
     for (const e of entries) {
       if (e.kind !== "raid" || e.debris || e.summary || e.suffered || !e.coords) continue;
       const t = by.get(e.coords) ?? { coords: e.coords, count: 0, msu: 0 };
@@ -694,7 +694,7 @@
   }
   function dayTotals(entries, orion, [from, to]) {
     const blank2 = (day) => ({ day, expedition: 0, raid: 0, orion: 0, artefacts: 0, total: 0, res: { metal: 0, crystal: 0, deuterium: 0 } });
-    const byDay2 = /* @__PURE__ */ new Map();
+    const byDay2 = new Map();
     const at = (t) => {
       const key2 = dayStart(t);
       let d = byDay2.get(key2);
@@ -780,6 +780,7 @@
   }
 
   // src/core/guard.ts
+  var REPORTS_PER_MINUTE = 20;
   var PTRE_BASE = "https://ptre.chez.gg/scripts/";
   var PTRE_RANKS = `${PTRE_BASE}api_get_ranks.php`;
   var PTRE_SCRIPTS = {
@@ -791,7 +792,7 @@
     "api_galaxy_get_infos.php": "a player's planets known to the team, when the player opens that player's sheet",
     "oglight_get_player_infos.php": "one player's activity and best spy report in the team's data, when the player asks for them"
   };
-  var PTRE_BROWSE = /* @__PURE__ */ new Set(["oglight_import_player_activity.php", "api_galaxy_import_infos.php", "api_galaxy_get_infos.php"]);
+  var PTRE_BROWSE = new Set(["oglight_import_player_activity.php", "api_galaxy_import_infos.php", "api_galaxy_get_infos.php"]);
   var OSYNC_MATRIX_CALL = "GET userscript/intel/teams/{team}/players/{player}/activity-matrix";
   var OSYNC_MATRIX_PATH = /^GET userscript\/intel\/teams\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/players\/\d{1,12}\/activity-matrix$/;
   var OSTATS_SYNC_BASE = "https://sync.ostats.eu/v1/";
@@ -806,9 +807,10 @@
     "GET ingest/team-streams": "which of the player's teams follow this universe (their ids), before a player's hours are read on the player's click",
     [OSYNC_MATRIX_CALL]: "a player's hours of activity as the player's teams saw them, on the player's click in that player's sheet (with the browser's time zone)"
   };
-  var OSTATS_SYNC_BROWSE = /* @__PURE__ */ new Set(["GET ingest/player-planets", "POST ingest/galaxy-scan"]);
+  var OSTATS_SYNC_BROWSE = new Set(["GET ingest/player-planets", "POST ingest/galaxy-scan"]);
   var DEVICE_SYNC_BASE = "https://future-sync.ovalue.net/v1/";
   var DEVICE_SYNC_CALLS = { sync: /^POST vault\/[0-9a-f]{32}\/sync$/, wipe: /^DELETE vault\/[0-9a-f]{32}$/ };
+  var SCRIPT_INFO_URL = "https://api.greasyfork.org/en/scripts/609808.json";
   function redactUrl(url) {
     return url.replace(/([?&]team_?key=)[^&#]*/gi, "$1***");
   }
@@ -848,6 +850,9 @@
       this.pageLoadOpen = true;
       /** The device sync started by this page load and still under way (openSyncPass). */
       this.syncPass = false;
+      /** When each sync for reports just read was granted (reportRead), and those not used yet. */
+      this.readings = [];
+      this.readingsLeft = 0;
       this.log = [];
       this.sessionQueue = Promise.resolve();
       /** How long a call to the game may take (GAME_CALL_WAIT; shorter in tests). */
@@ -878,6 +883,18 @@
         this.syncPass = false;
       };
     }
+    /**
+     * A report the player just opened was new to Future: grants one 'report-read' call to the sync server.
+     * False when this minute has had its share: the news then wait for the next page load.
+     */
+    reportRead() {
+      const now = this.now();
+      this.readings = this.readings.filter((at) => now - at < 6e4);
+      if (this.readings.length >= REPORTS_PER_MINUTE) return false;
+      this.readings.push(now);
+      this.readingsLeft = 1;
+      return true;
+    }
     async request(url, reason, init = {}) {
       const refusal = this.check(url, reason, init.method ?? "GET");
       this.log.push({ at: this.now(), url: redactUrl(url), reason, allowed: refusal === null, why: refusal ?? void 0 });
@@ -906,11 +923,15 @@
       if (reason === "page-load" && !this.pageLoadOpen && !(this.syncPass && this.isDeviceSync(url))) {
         return "Background call refused: the page has finished loading (AGENTS.md §4).";
       }
+      if (reason === "report-read" && !this.isDeviceSync(url)) return "Call refused: 'report-read' reaches only Future's sync server.";
       if (reason === "user-view" && !this.isPublicApi(url) && !this.isPtre(url)) {
         return "Call refused: 'user-view' reaches only the universe's public API and PTRE (AGENTS.md §6).";
       }
       if (this.isOstatsSync(url)) return this.checkOstatsSync(url, reason, method);
       if (this.isDeviceSync(url)) return this.checkDeviceSync(url, reason, method);
+      if (url === SCRIPT_INFO_URL) {
+        return reason === "user-sync" && method.toUpperCase() === "GET" ? null : "Call refused: the published version is read only on the player's click.";
+      }
       if (this.isOutside(url) && !this.isPtre(url)) {
         return "Call refused: no outside service but the PTRE scripts and the OStats Sync calls Future lists (PTRE_SCRIPTS, OSTATS_SYNC_CALLS).";
       }
@@ -945,6 +966,9 @@
     /** Future's sync server: a vault's sync while the page loads or on a click, its deletion only on a click. */
     checkDeviceSync(url, reason, method) {
       const call = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(DEVICE_SYNC_BASE).pathname.length)}`;
+      if (DEVICE_SYNC_CALLS.sync.test(call) && reason === "report-read") {
+        return this.readingsLeft-- > 0 ? null : (this.readingsLeft = 0, "Call refused: one sync for each reading of new reports.");
+      }
       if (DEVICE_SYNC_CALLS.sync.test(call)) return reason === "page-load" || reason === "user-sync" ? null : "Call refused: the device sync goes while the page loads or on the player's click.";
       if (DEVICE_SYNC_CALLS.wipe.test(call)) return reason === "user-sync" ? null : "Call refused: a vault is deleted only on the player's click.";
       return `Call refused: ${call} is not a call of Future's sync server.`;
@@ -973,6 +997,15 @@
     }
   };
 
+  // src/data/updates.ts
+  var SCRIPT_URL = "https://update.greasyfork.org/scripts/609808/Future.user.js";
+  async function publishedVersion(guard) {
+    const res = await guard.request(SCRIPT_INFO_URL, "user-sync", { cache: "no-store", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(15e3) });
+    const { version } = await res.json();
+    if (!res.ok || typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`no version (${res.status})`);
+    return version;
+  }
+
   // src/data/galaxy.ts
   var KNOWN = ["vacation", "banned", "longinactive", "inactive", "noob", "strong", "honorableTarget", "outlaw", "admin", "active"];
   var int = (text) => {
@@ -987,7 +1020,7 @@
     return d.metal + d.crystal + d.deuterium > 0 ? d : null;
   }
   function statusesOf(cell) {
-    const found = /* @__PURE__ */ new Set();
+    const found = new Set();
     for (const node of cell?.querySelectorAll('[class*="status_abbr_"]') ?? []) {
       for (const cls of node.classList) {
         const s = cls.replace("status_abbr_", "");
@@ -1196,7 +1229,7 @@
     const d = data;
     const list = Array.isArray(d) ? d : ["notes", "targets", "items", "data"].map((k) => d?.[k]).find(Array.isArray) ?? [];
     const out = [];
-    const seen3 = /* @__PURE__ */ new Set();
+    const seen3 = new Set();
     for (const raw of list) {
       if (!raw || typeof raw !== "object") continue;
       const id = Number(raw.player_id ?? raw.target_player_id ?? raw.targetPlayerId ?? raw.playerId);
@@ -1236,7 +1269,7 @@
   var TEAMS_MAX = 3;
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   var OSYNC_SCOPES = ["all", 0, 1, 2, 3, 4, 5, 6];
-  function parseOsyncMatrix(data, seen3 = /* @__PURE__ */ new Set()) {
+  function parseOsyncMatrix(data, seen3 = new Set()) {
     const d = data;
     if (!d || typeof d !== "object" || !Array.isArray(d.bodies)) return null;
     const hours = Array.from({ length: 24 }, () => ({ active: 0, seen: 0 }));
@@ -1297,7 +1330,7 @@
       });
       let out = null;
       let failed = "";
-      const looks = /* @__PURE__ */ new Set();
+      const looks = new Set();
       const answers = await Promise.all(teams.map((team) => get(`${OSTATS_SYNC_BASE}userscript/intel/teams/${team}/players/${playerId}/activity-matrix?${params}`)));
       for (const r of answers) {
         const one = r.status === 200 ? parseOsyncMatrix(r.data, looks) : null;
@@ -1399,14 +1432,14 @@
     }
     return out;
   }
-  var queues = /* @__PURE__ */ new WeakMap();
+  var queues = new WeakMap();
   async function osyncSendGalaxy(deps, s, own2, at) {
     const { store, guard } = deps;
     const universe = osyncUniverse(deps.host);
     if (!universe || !guard.canReachOstatsSync || !osyncGalaxyOn(store)) return;
     const events = galaxyEvents(universe, s, own2, at);
     if (!events.length) return;
-    const q2 = queues.get(store) ?? { busy: false, waiting: /* @__PURE__ */ new Map() };
+    const q2 = queues.get(store) ?? { busy: false, waiting: new Map() };
     queues.set(store, q2);
     const system = `${s.galaxy}:${s.system}`;
     q2.waiting.delete(system);
@@ -1475,6 +1508,10 @@
     }
     delete(key2) {
       this.kv.delete(`${this.namespace}:${key2}`);
+    }
+    /** A key of the whole browser (`future:…`), only read here: it is written where it belongs. */
+    shared(key2, fallback) {
+      return this.kv.get(`future:${key2}`, fallback);
     }
     /** The keys held of this universe and player, by their short name. */
     keys() {
@@ -1680,7 +1717,7 @@
   // src/core/backup.ts
   var PREFIX = "future:";
   var VERSION = 1;
-  var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox"];
+  var SECRETS = ["ptre.teamKey", "ostats.key", "ostatsSync.token", "sync.state", "sync.lock", "sync.inbox", "sync.off", "sync.read"];
   var secret = (key2) => SECRETS.some((s) => key2.endsWith(`:${s}`)) || ["inbox", "dirty", "gone", "kept"].some((s) => key2.startsWith(`future:sync.${s}:`));
   var deviceOnly = (key2) => key2 === `${PREFIX}${ERRORS_KEY}` || key2.endsWith(":exp.recent");
   function exportBackup(kv, now) {
@@ -1782,7 +1819,7 @@
   var HOVER_CARD_ID = "fut-hovercard";
   var REST = 160;
   var EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
-  var builders = /* @__PURE__ */ new WeakMap();
+  var builders = new WeakMap();
   var explain = (at, build) => void builders.set(at, build);
   function explained(from) {
     for (let n = from; n; n = n.parentElement) if (builders.has(n)) return n;
@@ -2355,14 +2392,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   function rarityModel(offers) {
     const typeOf = (name) => ID.get(key(name)) ?? key(name);
-    const own2 = /* @__PURE__ */ new Map();
+    const own2 = new Map();
     const list = Object.values(offers);
     for (const [name] of list) own2.set(typeOf(name), (own2.get(typeOf(name)) ?? 0) + 1);
     const fill = Math.max(0, LEARN_OFFERS - list.length);
     const total2 = list.length + fill;
     const eff = new Map(own2);
     if (fill) TYPES.forEach(([count3], i) => eff.set(String(i), (eff.get(String(i)) ?? 0) + count3 * fill / SOURCE_OFFERS));
-    const tiers = /* @__PURE__ */ new Map();
+    const tiers = new Map();
     let before = 0;
     let last2 = -1;
     let tier = "common";
@@ -2510,7 +2547,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const entries = { ...archive.entries };
     const reported = reportedEntries(archive, now);
     const claimed = (e) => e.collections.length > 0 || reported.has(e.id);
-    const listed = /* @__PURE__ */ new Set();
+    const listed = new Set();
     for (const s of seen3) {
       if (!s.id) continue;
       listed.add(s.id);
@@ -2672,7 +2709,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   function collectionsOf(e, reports) {
     const notes2 = e.collections.filter((c) => c.note);
-    const used = /* @__PURE__ */ new Set();
+    const used = new Set();
     const out = e.collections.filter((c) => !c.note);
     for (const r of [...reports].sort((a, b) => a.at - b.at)) {
       const note = notes2.filter((c) => !used.has(c) && c.at <= r.at + PAIR_EARLY && r.at - c.at <= PAIR_WINDOW).sort((a, b) => a.at - b.at)[0];
@@ -2688,7 +2725,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const located = Object.values(archive.entries).filter((e) => e.located);
     const entryAt = (coords, at) => (matchEntry(located, coords, at, now) ?? matchEntry(inferred, coords, at, now))?.id ?? "";
     const out = [];
-    const byEntry = /* @__PURE__ */ new Map();
+    const byEntry = new Map();
     for (const r of Object.values(archive.rewards)) {
       const id = entryAt(r.coords, r.at);
       byEntry.set(id, [...byEntry.get(id) ?? [], r]);
@@ -2770,7 +2807,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     };
   }
   function otherSummary(list, locale) {
-    const sums = /* @__PURE__ */ new Map();
+    const sums = new Map();
     for (const text of list) {
       const x = splitCount(text);
       const key2 = x ? x[0] : text.replace(/\s+/g, " ").trim();
@@ -2842,7 +2879,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function paidRates(archive, now, toNow = () => 1) {
     var _a;
     const ks = {};
-    for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
+    for (const ev of orionEvents(archive, new Set(), now)) {
       const e = archive.entries[ev.entry];
       if (ev.kind !== "collect" || !e?.name || !ev.c.ships || !ev.c.cost) continue;
       (ks[_a = multKey(e.name, e.mode)] ?? (ks[_a] = [])).push((msu(ev.c) + unitsMsu(ev.c.ships)) / (ev.c.cost * waveBonus(e.waves)) * toNow(e.mode, ev.c.at));
@@ -2907,7 +2944,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function claimedValues(archive, now) {
     var _a;
     const out = {};
-    for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
+    for (const ev of orionEvents(archive, new Set(), now)) {
       if (ev.kind !== "collect" || !ev.c.ships || !ev.c.cost) continue;
       const o = out[_a = ev.entry] ?? (out[_a] = { msu: 0, cost: 0, res: 0 });
       o.msu += msu(ev.c) + unitsMsu(ev.c.ships);
@@ -3011,7 +3048,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function unitStory(units3, archive, now) {
     var _a;
     const out = Object.fromEntries(Object.entries(units3).map(([k, v]) => [k, [...v]]));
-    for (const ev of orionEvents(archive, /* @__PURE__ */ new Set(), now)) {
+    for (const ev of orionEvents(archive, new Set(), now)) {
       const e = archive.entries[ev.entry];
       if (ev.kind !== "collect" || !e || !ev.c.cost || ev.c.other.length || Object.keys(ev.c.ships ?? {}).length) continue;
       const m = typeM(e.name);
@@ -3033,7 +3070,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   function mergeUnits(a, b) {
     const out = {};
-    for (const mode of /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])) {
+    for (const mode of new Set([...Object.keys(a), ...Object.keys(b)])) {
       const at = new Map([...b[mode] ?? [], ...a[mode] ?? []].map((p) => [p[0], p]));
       out[mode] = [...at.values()].sort((x, y) => x[0] - y[0]).slice(-MAX_POINTS);
     }
@@ -3093,7 +3130,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   function mergeLog(a, b) {
     const out = {};
-    for (const k of /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])) out[k] = tidy([...a[k] ?? [], ...b[k] ?? []]);
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) out[k] = tidy([...a[k] ?? [], ...b[k] ?? []]);
     return out;
   }
   var AMPLIFIERS = [0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4];
@@ -3117,7 +3154,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     };
     const at = (k, t) => (log[k] ?? []).filter((p) => p[0] <= t).at(-1)?.[1];
     const said = (k, from2, to) => (log[k] ?? []).flatMap((p, i, all2) => i && p[0] > from2 && p[0] <= to ? [{ at: p[0], from: all2[i - 1][1], to: p[1] }] : []);
-    const used = /* @__PURE__ */ new Set();
+    const used = new Set();
     const out = [];
     let state = today && points.length && near(unit(today), points.at(-1)[1], 0.015) ? today : null;
     for (let i = points.length - 1; i > 0; i--) {
@@ -3183,7 +3220,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var isTime = (v) => typeof v === "number" && Number.isFinite(v);
   var summaryOf = (id) => id.startsWith("ogl-expe-") || id.startsWith("ogl-disc-");
   var ownByDay = (j) => {
-    const out = /* @__PURE__ */ new Map();
+    const out = new Map();
     for (const [id, e] of Object.entries(j)) {
       if (id.startsWith("ogl-") || !isMap(e) || e.kind === "raid" || !isTime(e.at)) continue;
       const day = dayStart(e.at);
@@ -3217,7 +3254,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return next;
   }
   function mergeHistory(mine, theirs) {
-    const days2 = /* @__PURE__ */ new Map();
+    const days2 = new Map();
     for (const d of [...theirs, ...mine]) {
       if (!isMap(d) || typeof d.day !== "string") continue;
       const prev = days2.get(d.day);
@@ -3235,7 +3272,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var fuelKey = (f) => `${f.at}|${f.coords}|${f.deut}|${f.mission}`;
   function mergeEntry(a, b) {
     const [late, early] = seenAt(a) > seenAt(b) || seenAt(a) === seenAt(b) && a.collections.length >= b.collections.length ? [a, b] : [b, a];
-    const collections = /* @__PURE__ */ new Map();
+    const collections = new Map();
     for (const c of [...early.collections, ...late.collections]) collections.set(collectionKey(c), c);
     const firsts = [a.firstSeen, b.firstSeen].filter((t) => t > 0);
     const located = late.located ? late : early.located ? early : null;
@@ -3261,7 +3298,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function mergeArchive(mine, theirs) {
     const entries = { ...theirs.entries };
     for (const [id, e] of Object.entries(mine.entries)) entries[id] = entries[id] ? mergeEntry(e, entries[id]) : e;
-    const fuel = /* @__PURE__ */ new Map();
+    const fuel = new Map();
     for (const f of [...mine.fuel, ...theirs.fuel]) if (!fuel.has(fuelKey(f))) fuel.set(fuelKey(f), f);
     return { entries, fuel: [...fuel.values()].sort((x, y) => x.at - y.at), battles: { ...theirs.battles, ...mine.battles }, rewards: { ...theirs.rewards ?? {}, ...mine.rewards ?? {} } };
   }
@@ -3295,6 +3332,285 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return merge && mine !== void 0 && mine !== null ? merge(mine, theirs) : theirs;
   }
 
+  // src/engines/planner.ts
+  var PLAN_KEY = "planner";
+  var isResearch = (id) => id > 100 && id < 200;
+  function addToPlan(plan2, bodyId, items) {
+    const key2 = String(bodyId);
+    const list = [...plan2[key2] ?? []];
+    for (const item of items) {
+      const same = item.level !== void 0 ? list.findIndex((x) => x.id === item.id && x.level === item.level) : -1;
+      if (same >= 0) list[same] = item;
+      else list.push(item);
+    }
+    list.sort((a, b) => a.added - b.added || a.id - b.id || (a.level ?? 0) - (b.level ?? 0));
+    return { ...plan2, [key2]: list };
+  }
+  function copyPlan(plan2, from, to, o) {
+    if (from === to) return { plan: plan2, added: 0 };
+    const there = plan2[String(to)] ?? [];
+    const items = (plan2[String(from)] ?? []).filter((item, index) => {
+      if (o.only?.size && !o.only.has(index)) return false;
+      if (isResearch(item.id)) return false;
+      if (item.id > 1e4 && !o.sameSpecies) return false;
+      if (item.level === void 0) return !there.some((x) => x.id === item.id && x.level === void 0);
+      if ((o.levels[String(item.id)] ?? 0) >= item.level) return false;
+      return !there.some((x) => x.id === item.id && x.level === item.level);
+    });
+    if (!items.length) return { plan: plan2, added: 0 };
+    return { plan: addToPlan(plan2, to, items.map((item) => ({ ...item, cost: { ...item.cost } }))), added: items.length };
+  }
+  function removeFromPlan(plan2, bodyId, index) {
+    const key2 = String(bodyId);
+    const list = (plan2[key2] ?? []).filter((_, i) => i !== index);
+    const next = { ...plan2 };
+    if (list.length) next[key2] = list;
+    else delete next[key2];
+    return next;
+  }
+  function clearBody(plan2, bodyId) {
+    const next = { ...plan2 };
+    delete next[String(bodyId)];
+    return next;
+  }
+  function prune(plan2, bodyId, levels2) {
+    let changed = false;
+    const next = {};
+    for (const [key2, list] of Object.entries(plan2)) {
+      const kept = list.filter((item) => {
+        if (item.level === void 0) return true;
+        const here = key2 === String(bodyId) || isResearch(item.id);
+        const reached = levels2[item.id];
+        if (here && reached !== void 0 && reached >= item.level) {
+          changed = true;
+          return false;
+        }
+        return true;
+      });
+      if (kept.length) next[key2] = kept;
+    }
+    return { plan: changed ? next : plan2, changed };
+  }
+  function planTotal(items) {
+    return items.reduce((sum, item) => addCost(sum, item.cost), { ...ZERO_COST });
+  }
+  function planCount(plan2) {
+    return Object.values(plan2).reduce((n, list) => n + list.length, 0);
+  }
+  function planMissing(items, have) {
+    return missing(planTotal(items), have);
+  }
+  function readyItems(items, have) {
+    if (!have) return [];
+    const out = [];
+    let spent = { ...ZERO_COST };
+    for (const item of items) {
+      spent = addCost(spent, item.cost);
+      const short = missing(spent, have);
+      if (short.metal || short.crystal || short.deuterium) break;
+      out.push(item);
+    }
+    return out;
+  }
+  function planLines(items) {
+    const lines = [];
+    for (const i of items) {
+      const last2 = lines[lines.length - 1];
+      if (last2 && last2.name === i.name && i.level !== void 0 && last2.to !== void 0 && i.level === last2.to + 1) last2.to = i.level;
+      else lines.push({ name: i.name, from: i.level, to: i.level, amount: i.amount });
+    }
+    return lines;
+  }
+  function planLineText(l, t, locale) {
+    return l.amount !== void 0 ? `${l.name} ×${l.amount.toLocaleString(locale)}` : `${l.name} ${l.from === l.to ? t("plan.level", { level: l.from ?? 0 }) : t("plan.levels", { from: l.from ?? 0, to: l.to ?? 0 })}`;
+  }
+  function inPlan(plan2, bodyId, id, level2) {
+    return (plan2[String(bodyId)] ?? []).some((x) => x.id === id && (level2 === void 0 || x.level === level2));
+  }
+  var SENT_KEY = "plan.sent";
+  function pendingFor(list, target, seenAt2) {
+    const out = { metal: 0, crystal: 0, deuterium: 0, arriveAt: 0 };
+    for (const s of list) {
+      if (s.target !== target || s.arriveAt <= seenAt2) continue;
+      out.metal += s.cargo.metal;
+      out.crystal += s.cargo.crystal;
+      out.deuterium += s.cargo.deuterium;
+      out.arriveAt = Math.max(out.arriveAt, s.arriveAt);
+    }
+    return out;
+  }
+  function planStatus(items, have, pending3, now) {
+    if (!have) return { state: "unknown", lack: null };
+    const total2 = planTotal(items);
+    const now0 = missing(total2, have);
+    if (!now0.metal && !now0.crystal && !now0.deuterium) return { state: "ready", lack: null };
+    const lack = missing(total2, { metal: have.metal + pending3.metal, crystal: have.crystal + pending3.crystal, deuterium: have.deuterium + pending3.deuterium });
+    if (lack.metal || lack.crystal || lack.deuterium) return { state: "missing", lack };
+    return { state: pending3.arriveAt > now ? "arriving" : "arrived", lack: null };
+  }
+  function prunePending(list, plan2, seenAtOf) {
+    return list.filter((s) => (plan2[String(s.target)]?.length ?? 0) > 0 && s.arriveAt > seenAtOf(s.target));
+  }
+  var norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  function pruneByQueues(plan2, queues2) {
+    let changed = false;
+    const started = [];
+    for (const [body, items] of Object.entries(queues2)) for (const q2 of items) if (q2.level > 0 && q2.name) started.push({ body, name: norm(q2.name), level: q2.level });
+    const next = {};
+    for (const [key2, list] of Object.entries(plan2)) {
+      const kept = list.filter((item) => {
+        if (item.level === void 0) return true;
+        const hit = started.some((s) => (s.body === key2 || isResearch(item.id)) && s.name === norm(item.name) && s.level >= item.level);
+        if (hit) changed = true;
+        return !hit;
+      });
+      if (kept.length) next[key2] = kept;
+    }
+    return { plan: changed ? next : plan2, changed };
+  }
+  function startBuild(plan2, bodyId, id, o) {
+    const key2 = String(bodyId);
+    let changed = false;
+    const removed = [];
+    const next = {};
+    for (const [k, list] of Object.entries(plan2)) {
+      let left = o.amount ?? 0;
+      const kept = [];
+      for (const item of list) {
+        if (item.id !== id || k !== key2 && !isResearch(id)) {
+          kept.push(item);
+          continue;
+        }
+        if (item.level !== void 0 && o.level !== void 0 && item.level <= o.level) {
+          changed = true;
+          if (item.level === o.level) removed.push(item);
+          continue;
+        }
+        if (item.amount !== void 0 && left > 0 && k === key2) {
+          changed = true;
+          if (item.amount <= left) {
+            left -= item.amount;
+            continue;
+          }
+          const keep = item.amount - left;
+          const share = keep / item.amount;
+          kept.push({ ...item, amount: keep, cost: { metal: Math.round(item.cost.metal * share), crystal: Math.round(item.cost.crystal * share), deuterium: Math.round(item.cost.deuterium * share), energy: item.cost.energy } });
+          left = 0;
+          continue;
+        }
+        kept.push(item);
+      }
+      if (kept.length) next[k] = kept;
+    }
+    return { plan: changed ? next : plan2, changed, removed };
+  }
+  function groupByTech(plan2, haveOf) {
+    const groups = new Map();
+    for (const [key2, items] of Object.entries(plan2)) {
+      const bodyId = Number(key2);
+      const have = haveOf(bodyId);
+      let spent = { ...ZERO_COST };
+      let before = have ? missing(spent, have) : null;
+      items.forEach((item, index) => {
+        spent = addCost(spent, item.cost);
+        const after = have ? missing(spent, have) : null;
+        const short = after && before ? { metal: after.metal - before.metal, crystal: after.crystal - before.crystal, deuterium: after.deuterium - before.deuterium, energy: 0 } : null;
+        before = after;
+        let g = groups.get(item.id);
+        if (!g) groups.set(item.id, g = { id: item.id, name: item.name, cost: { ...ZERO_COST }, rows: [], added: item.added });
+        g.cost = addCost(g.cost, item.cost);
+        g.added = Math.min(g.added, item.added);
+        const last2 = g.rows[g.rows.length - 1];
+        if (last2 && last2.bodyId === bodyId && item.level !== void 0 && last2.to !== void 0 && item.level === last2.to + 1) {
+          last2.to = item.level;
+          last2.cost = addCost(last2.cost, item.cost);
+          last2.indexes.push(index);
+          last2.short = last2.short && short ? addCost(last2.short, short) : null;
+        } else g.rows.push({ bodyId, from: item.level, to: item.level, amount: item.amount, cost: { ...item.cost }, indexes: [index], short });
+      });
+    }
+    return [...groups.values()].sort((a, b) => a.added - b.added || a.id - b.id);
+  }
+  function accountGap(plan2, account) {
+    const total2 = Object.values(plan2).reduce((sum, items) => addCost(sum, planTotal(items)), { ...ZERO_COST });
+    return { total: total2, missing: account ? missing(total2, account) : null };
+  }
+  var QUEUED_KEY = "plan.queued";
+  function queueKindOf(id) {
+    if (id < 100) return "building";
+    if (id < 200) return "research";
+    if (id < 5e3) return null;
+    return Math.floor(id % 1e3 / 100) === 1 ? "lfbuilding" : "lfresearch";
+  }
+  function reservedFor(queued2, bodyId) {
+    const out = { metal: 0, crystal: 0, deuterium: 0 };
+    for (const q2 of queued2[String(bodyId)] ?? []) {
+      out.metal += q2.cost.metal;
+      out.crystal += q2.cost.crystal;
+      out.deuterium += q2.cost.deuterium;
+    }
+    return out;
+  }
+  function lessReserved(have, hold) {
+    return { metal: have.metal - hold.metal, crystal: have.crystal - hold.crystal, deuterium: have.deuterium - hold.deuterium };
+  }
+  function queuedLevel(queued2, bodyId, id) {
+    const list = isResearch(id) ? Object.values(queued2).flat() : queued2[String(bodyId)] ?? [];
+    return list.reduce((top, q2) => q2.id === id ? Math.max(top, q2.level) : top, 0);
+  }
+  function holdQueued(queued2, bodyId, item) {
+    const key2 = String(bodyId);
+    const list = (queued2[key2] ?? []).filter((q2) => !(q2.id === item.id && q2.level === item.level));
+    return { ...queued2, [key2]: [...list, item].sort((a, b) => a.queuedAt - b.queuedAt) };
+  }
+  function dropQueued(queued2, bodyId, index) {
+    const key2 = String(bodyId);
+    const list = (queued2[key2] ?? []).filter((_, i) => i !== index);
+    const next = { ...queued2 };
+    if (list.length) next[key2] = list;
+    else delete next[key2];
+    return next;
+  }
+  function releaseQueued(queued2, o) {
+    let changed = false;
+    const next = {};
+    const running2 = (key2, kind, at) => {
+      const lists = kind === "research" ? Object.values(o.queues?.bodies ?? {}) : [o.queues?.bodies[key2] ?? []];
+      return lists.flat().filter((r) => r.kind === kind && r.end > at);
+    };
+    for (const [key2, list] of Object.entries(queued2)) {
+      const kept = list.filter((q2) => {
+        const box = o.page && o.page.at > q2.queuedAt && (o.page.bodyId === Number(key2) || isResearch(q2.id)) ? o.page.boxes[q2.kind] : void 0;
+        if (box && (box.running?.id === q2.id && box.running.level >= q2.level || box.waiting && !box.waiting.includes(q2.id))) return changed = true, false;
+        const built = o.built && (o.built.bodyId === Number(key2) || isResearch(q2.id)) ? o.built.levels[q2.id] : void 0;
+        if (built !== void 0 && built >= q2.level) return changed = true, false;
+        const snap = o.queues;
+        if (!snap || snap.at <= q2.queuedAt) return true;
+        const now = running2(key2, q2.kind, snap.at);
+        if (!now.length || now.some((r) => norm(r.name) === norm(q2.name) && r.level >= q2.level)) return changed = true, false;
+        return true;
+      });
+      if (kept.length) next[key2] = kept;
+    }
+    return { queued: changed ? next : queued2, changed };
+  }
+  var queuedId = (body, q2) => `${body}|${q2.id}|${q2.level}|${q2.queuedAt}`;
+  var queuedIds = (queued2) => Object.entries(queued2).flatMap(([body, list]) => list.map((q2) => queuedId(body, q2))).sort();
+  function joinQueued(mine, theirs, was) {
+    const [m, t] = [new Set(queuedIds(mine)), new Set(queuedIds(theirs))];
+    const gone = new Set(was.filter((id) => !m.has(id) || !t.has(id)));
+    let out = {};
+    for (const side of [mine, theirs]) {
+      for (const [body, list] of Object.entries(side)) for (const q2 of list) if (!gone.has(queuedId(body, q2))) out = holdQueued(out, Number(body), q2);
+    }
+    return out;
+  }
+  function withQueued(plan2, queued2) {
+    const out = { ...plan2 };
+    for (const [key2, list] of Object.entries(queued2)) if (list.length) out[key2] = [...out[key2] ?? [], ...list];
+    return out;
+  }
+
   // src/engines/news-keys.ts
   var NEWS = /^(future:[^:]+:\d+:)synced\.new\.[a-z0-9]+\.(.+)$/;
   var newsName = (name, device) => name.replace(/^(future:[^:]+:\d+:)/, `$1synced.new.${device}.`);
@@ -3312,8 +3628,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const ids = Object.keys(here);
     const agreed = new Set(base3.ids);
     let shared = 0;
-    const fresh = /* @__PURE__ */ new Set();
-    const edits = /* @__PURE__ */ new Set();
+    const fresh = new Set();
+    const edits = new Set();
     const since = base3.at - DAY3;
     const told = others.map(loadNews).flatMap((o) => [records(name, o.fresh) ?? {}, records(name, o.edits) ?? {}]);
     let oldest = Infinity;
@@ -3379,6 +3695,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return out;
   }
   function noteErased(store, key2, now, ids = [ALL]) {
+    if (isOff(`${store.namespace}:${key2}`, loadOff(store.shared(OFF_KEY, null)))) return;
     const all2 = ids.includes(ALL) ? [...ids, ...newsSeen(store, key2)] : ids;
     store.set(ERASED_KEY, joinErased(loadErased(store.get(ERASED_KEY, null)), { [key2]: Object.fromEntries(all2.map((id) => [id, now])) }));
     if (ids.includes(ALL)) store.set(EMPTIED_KEY, { ...store.get(EMPTIED_KEY, {}), [key2]: now });
@@ -3387,7 +3704,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/engines/sync-plan.ts
   var DELETED = "-";
   var isPlain = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-  var DEVICE_ONLY = /* @__PURE__ */ new Set([
+  var DEVICE_ONLY = new Set([
     "errors",
     "exp.recent",
     "theme",
@@ -3435,20 +3752,49 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   var ACCOUNT = /^future:([^:]+:\d+):/;
   var accountOf = (name) => ACCOUNT.exec(name)?.[1] ?? null;
   var loadAccounts = (value) => isPlain(value) ? Object.fromEntries(Object.entries(value).filter(([, on2]) => typeof on2 === "boolean")) : {};
-  function isSynced(name, accounts) {
+  var DATA_PARTS = ["journal", "orion", "history", "marks", "plans"];
+  var SETTING_PARTS = ["menu", "fleet", "inbox", "galaxy", "keys"];
+  var PARTS = [...DATA_PARTS, ...SETTING_PARTS];
+  var PART_OF = [
+    [/^exp\.journal$/, "journal"],
+    [/^orion\.(sort|folded|board|look)$/, "inbox"],
+    [/^orion\./, "orion"],
+    [/^account\.history$/, "history"],
+    [/^(marks|galaxy\.targets|rivals\..+|spy\.dismissed)$/, "marks"],
+    [/^(planner|plan\..+|reminders)$/, "plans"],
+    [/^(planetMenu|dock)\./, "menu"],
+    [/^fleet\./, "fleet"],
+    [/^((msg|spy|exp)\..+|sim\.tool)$/, "inbox"],
+    [/^(galaxy\.bigDebris|marks\.view|dash\..+)$/, "galaxy"],
+    [/^keys\.map$/, "keys"]
+  ];
+  var NEWS_LEAD = /^synced\.new\.[a-z0-9]+\./;
+  function partOf(name) {
+    const short = shortName(name).replace(NEWS_LEAD, "");
+    return PART_OF.find(([re]) => re.test(short))?.[1] ?? null;
+  }
+  var OFF_KEY = "sync.off";
+  var loadOff = (value) => new Set(Array.isArray(value) ? PARTS.filter((p) => value.includes(p)) : []);
+  var isOff = (name, off) => {
+    if (!off?.size) return false;
+    const part = partOf(name);
+    return part !== null && off.has(part);
+  };
+  function isSynced(name, accounts, off) {
     if (!name.startsWith("future:")) return false;
     const short = shortName(name);
     if (DEVICE_ONLY.has(short) || DEVICE_PREFIXES.some((p) => short.startsWith(p))) return false;
+    if (isOff(name, off)) return false;
     const account = accounts && accountOf(name);
     return !account || accounts[account] === true;
   }
-  var baseFor = (base3, accounts) => Object.fromEntries(Object.entries(base3).filter(([name]) => isSynced(name, accounts)));
+  var baseFor = (base3, accounts, off) => Object.fromEntries(Object.entries(base3).filter(([name]) => isSynced(name, accounts) && (isKept(name) || !isOff(name, off))));
   var memo = null;
   var memoUsers = 0;
   function memoHashes(on2) {
     memoUsers = Math.max(0, memoUsers + (on2 ? 1 : -1));
     if (!memoUsers) memo = null;
-    else memo ?? (memo = /* @__PURE__ */ new WeakMap());
+    else memo ?? (memo = new WeakMap());
   }
   function hashOf(value) {
     if (value === void 0 || value === null) return DELETED;
@@ -3554,7 +3900,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return addOnly(name) && isMap3(value) && Object.keys(base3.f ?? {}).some((k) => !k.includes(PATH) && !Object.hasOwn(value, k));
   }
   var addOnly = (name) => name === ACCOUNTS_KEY || name === ACCOUNT_NAMES_KEY || shortName(name) === ERASED_KEY;
+  var isQueued = (name, value) => shortName(name) === QUEUED_KEY && isPlain(value) && Object.values(value).every(Array.isArray);
   function idsOf(name, value) {
+    if (isQueued(name, value)) return queuedIds(value);
     const r = records(name, value);
     return r ? Object.keys(r).sort() : void 0;
   }
@@ -3602,6 +3950,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const out = gone.size && isMap3(joined) ? only(name, joined, (id) => !gone.has(id)) : joined;
       return { write: out, base: next, pending: hashOf(out) !== next.h };
     }
+    if (isQueued(name, local) && isQueued(name, remote) && base3?.ids) {
+      const out = joinQueued(local, remote, base3.ids);
+      return { write: out, base: next, pending: hashOf(out) !== next.h };
+    }
     const theirsWins = joining || ctx.mineAt !== void 0 && ctx.theirsAt !== void 0 && ctx.theirsAt > ctx.mineAt;
     if (isPlain(local) && isPlain(remote)) {
       const out = joinFields(local, remote, base3?.f, theirsWins);
@@ -3624,7 +3976,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const at = timeOf(record3);
       return known[id] !== void 0 || at <= all2 && (here || emptiedHere) || journal && (full || at < oldest);
     };
-    const gone = /* @__PURE__ */ new Set();
+    const gone = new Set();
     for (const id of base3?.ids ?? []) {
       const here = Object.hasOwn(mine, id);
       if (here !== Object.hasOwn(theirs, id) && deleted(id, here ? mine[id] : theirs[id], here)) gone.add(id);
@@ -3653,7 +4005,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   function joinFields(local, remote, was, joining, prefix = "", depth = 1) {
     const out = {};
-    for (const k of /* @__PURE__ */ new Set([...Object.keys(local), ...Object.keys(remote)])) {
+    for (const k of new Set([...Object.keys(local), ...Object.keys(remote)])) {
       const mine = k in local ? hashOf(local[k]) : DELETED;
       const theirs = k in remote ? hashOf(remote[k]) : DELETED;
       const before = was ? was[prefix + k] ?? DELETED : mine === DELETED || theirs === DELETED ? DELETED : void 0;
@@ -3683,6 +4035,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     for (const name of inboxNames(kv)) kv.delete(INBOX_PREFIX + name);
   }
   var MARK_PREFIX = "future:sync.dirty:";
+  var READ_KEY = "future:sync.read";
   var FULL_EVERY = 24 * 36e5;
   var FULL_SLICE = 150;
   var track = (kv, on2) => {
@@ -3892,7 +4245,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   };
   function syncDue(kv, now) {
     const s = loadSyncState(kv);
-    return !!s && (!!s.pending || now - (s.at || 0) >= SYNC_EVERY);
+    return !!s && (!!s.pending || kv.get(READ_KEY, 0) > 0 || now - (s.at || 0) >= SYNC_EVERY);
   }
   var LOAD_WAIT = 4e3;
   var CLICK_WAIT = 3e4;
@@ -3908,6 +4261,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       if (running === run) running = null;
     }
   }
+  var toTell = (kv) => {
+    const accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
+    const off = partsOff(kv);
+    return markNames(kv).filter((n) => isReport(n) && isSynced(n, accounts, off));
+  };
+  var isReport = (name) => ["journal", "orion"].includes(partOf(name) ?? "");
+  var waiting = false;
+  async function syncAfterReading(d) {
+    if (!loadSyncState(d.kv) || !toTell(d.kv).length) return null;
+    d.kv.set(READ_KEY, d.kv.get(READ_KEY, 0) + 1);
+    if (waiting) return null;
+    waiting = true;
+    await settled();
+    waiting = false;
+    if (!toTell(d.kv).length) d.kv.delete(READ_KEY);
+    else if (d.guard.reportRead()) return runSync({ ...d, background: true, read: true }, "report-read");
+    return null;
+  }
   var running = null;
   async function settled() {
     while (running) await running.catch(() => void 0);
@@ -3920,6 +4291,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const lock = d.kv.get(LOCK_KEY, null);
     if (lock !== null && now() - lock < LOCK_FOR) return { ok: false, sent: 0, got: 0, error: "busy" };
     d.kv.set(LOCK_KEY, now());
+    const readings = d.kv.get(READ_KEY, 0);
+    let more = false;
     const t0 = performance.now();
     meter = newMeter();
     track(d.kv, true);
@@ -3958,35 +4331,51 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         readOnly = false;
       }
       const took = Math.round(performance.now() - t0);
-      d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), ok: now(), ...total2, took, phases: rounded(meter), error: void 0 });
+      d.kv.set(SYNC_STATE_KEY, { ...s, at: d.read ? state.at : now(), ok: now(), ...total2, took, phases: rounded(meter), error: void 0 });
+      more = !!d.read && toTell(d.kv).length > 0;
       return { ok: true, sent: total2.sent, got: total2.got };
     } catch (e) {
       const error = deadline.aborted ? "timeout" : e instanceof Error ? e.message : String(e);
       for (const name of markNames(d.kv)) mark(d.kv, name);
-      if (stillOn(d.kv, state.code)) d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error });
+      if (stillOn(d.kv, state.code)) d.kv.set(SYNC_STATE_KEY, { ...s, at: d.read ? state.at : now(), error });
       return { ok: false, sent: 0, got: total2.got, error };
     } finally {
       memoHashes(false);
       meter = null;
+      if (readings && !more && d.kv.get(READ_KEY, 0) === readings) d.kv.delete(READ_KEY);
       d.kv.delete(LOCK_KEY);
     }
   }
   var chosen = (accounts) => Object.keys(accounts).filter((a) => accounts[a]).sort();
+  var partsOff = (kv) => loadOff(kv.get(`future:${OFF_KEY}`, null));
+  var partsOn = (off) => PARTS.filter((p) => !off.has(p));
+  function choosePart(kv, part, on2) {
+    const off = new Set(partsOff(kv));
+    if (on2) off.delete(part);
+    else off.add(part);
+    kv.set(`future:${OFF_KEY}`, [...off]);
+    const state = loadSyncState(kv);
+    if (on2 && state) kv.set(SYNC_STATE_KEY, { ...state, pending: true });
+  }
   async function syncRound(d, keys, s, reason, readOnly, deadline) {
     let accounts = loadAccounts(d.kv.get(ACCOUNTS_KEY, null));
     const followed2 = new Set(s.accounts ?? []);
     let since = chosen(accounts).some((a) => !followed2.has(a)) ? 0 : s.since;
+    const off = partsOff(d.kv);
+    const back = new Set(s.parts ? partsOn(off).filter((p) => !s.parts.includes(p)) : []);
+    if (back.size) since = 0;
+    const joining = (name) => s.joining || back.size > 0 && back.has(partOf(name));
     const at = (d.now ?? Date.now)();
-    const full = since === 0 || !s.full || s.fullFrom !== void 0 || at - s.full >= FULL_EVERY;
+    const full = since === 0 || !d.read && (!s.full || s.fullFrom !== void 0 || at - s.full >= FULL_EVERY);
     const marked = readOnly ? [] : markNames(d.kv);
-    const local = /* @__PURE__ */ new Map();
+    const local = new Map();
     const read = async (name) => {
       markRead(d.kv, name);
       local.set(name, await own(d.kv.get(name, null)));
     };
     const waits = new Set(inboxNames(d.kv));
     const whole = new Set(s.whole);
-    const told = /* @__PURE__ */ new Map();
+    const told = new Map();
     const tell = async (name) => {
       if (!isKept(name) || !since || whole.has(name) || marked.includes(`future:${accountOf(name)}:${ERASED_KEY}`)) return false;
       const to = newsName(name, s.device);
@@ -4004,14 +4393,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       told.set(name, to);
       return true;
     };
+    const reportsOnly = d.read && !marked.some((n) => shortName(n) === ERASED_KEY);
     for (const name of marked) {
-      if (waits.has(name) || local.has(name)) continue;
+      if (reportsOnly && !isReport(name)) continue;
+      if (waits.has(name) || local.has(name) || isOff(name, off)) continue;
       if (isSynced(name, accounts)) await tell(name) || await read(name);
       else d.kv.delete(MARK_PREFIX + name);
     }
     let fullFrom;
     if (full && !readOnly) {
-      const all2 = [.../* @__PURE__ */ new Set([...d.kv.keys(), ...Object.keys(s.base)])].filter((n) => isSynced(n, accounts)).sort();
+      const all2 = [...new Set([...d.kv.keys(), ...Object.keys(s.base)])].filter((n) => isSynced(n, accounts, off)).sort();
       const from = since === 0 ? "" : s.fullFrom ?? "";
       const t = performance.now();
       let done = 0;
@@ -4025,7 +4416,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
       if (fullFrom === all2.at(-1)) fullFrom = void 0;
     }
-    const lost = /* @__PURE__ */ new Set();
+    const lost = new Set();
     for (const [name, value] of local) {
       if (!changedHere(value, s.base[name]) || !vanished(name, value, s.base[name], erasedFor(d.kv, name), goneOf(d.kv, name))) continue;
       lost.add(name);
@@ -4037,9 +4428,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const t = writtenAt(d.kv, name);
       return t === void 0 ? void 0 : Math.max(t, (s.base[name]?.t ?? 0) + 1);
     };
-    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts), accounts, [...local.keys()].filter((n) => !lost.has(n)));
+    const pushes = readOnly ? [] : plan(local, baseFor(s.base, accounts, off), accounts, [...local.keys()].filter((n) => !lost.has(n)));
     const times2 = new Map(pushes.map((p) => [p.name, at0(p.name)]));
-    const names = /* @__PURE__ */ new Map();
+    const names = new Map();
     const items = [];
     for (const p of pushes) {
       const k = await hiddenName(keys, p.name);
@@ -4053,7 +4444,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       // Plain text, not JSON: a "simple" request goes without the browser's preflight, one round trip less.
       headers: { "Content-Type": "text/plain;charset=UTF-8" },
       body,
-      signal: deadline
+      signal: deadline,
+      // Reports just read: the browser finishes the call even if the page is closed (it takes 64 KB at most).
+      ...d.read && body.length < 6e4 ? { keepalive: true } : {}
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
@@ -4100,9 +4493,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       for (const [a, on2] of Object.entries(loadAccounts(incoming?.value))) keep[a] = keep[a] || on2;
       const sized = opened2.map((o) => ({ ...o, size: o.it.v?.length ?? 0 })).sort((a, b) => first(b.name) - first(a.name) || a.size - b.size);
       for (const { it, name, value, t } of sized) {
-        if (!isSynced(name, keep)) continue;
-        const waiting = readKept(d.kv.get(INBOX_PREFIX + name, null));
-        if (waiting && waiting.rev >= it.rev || (base3[name]?.rev ?? 0) >= it.rev) continue;
+        if (!isSynced(name, keep, off)) continue;
+        const waiting2 = readKept(d.kv.get(INBOX_PREFIX + name, null));
+        if (waiting2 && waiting2.rev >= it.rev || (base3[name]?.rev ?? 0) >= it.rev) continue;
         const theirs = await own(value);
         const { mine, wroteAt } = await readMine(d.kv, name);
         if (hashOf(mine) === hashOf(theirs)) {
@@ -4111,7 +4504,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           continue;
         }
         const ctx = context(d.kv, name, mine, base3[name], t, at, erasedIn, wroteAt);
-        const r = timed("merge", () => settle2(name, mine, theirs, it.rev, base3[name], s.joining, ctx));
+        const r = timed("merge", () => settle2(name, mine, theirs, it.rev, base3[name], joining(name), ctx));
         if (r.removed !== void 0) keepCopy(d.kv, name, r.removed, at);
         const ready = { rev: it.rev, base: r.base, pending: r.pending, ...ctx.mineAt === void 0 ? {} : { t: ctx.mineAt }, ...r.write !== void 0 ? { v: r.write } : {} };
         if (r.write !== theirs && (it.v?.length ?? 0) <= SMALL) {
@@ -4125,7 +4518,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         await breathe();
       }
     } else {
-      const r = await joinReceived(d.kv, opened2.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev, t: o.t })), base3, s.joining, accounts, at);
+      const r = await joinReceived(d.kv, opened2.map((o) => ({ name: o.name, value: o.value, rev: o.it.rev, t: o.t })), base3, joining, accounts, off, at);
       got = r.got;
       pending3 = r.pending;
       again = r.pending;
@@ -4149,7 +4542,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       again = true;
       pending3 = true;
     }
-    const state = { ...s, since: stuck ? 0 : answer.rev, base: baseFor(base3, accounts), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || fullFrom !== void 0 || d.background && s.joining, accounts: before, ...full && !readOnly ? { fullFrom, ...fullFrom === void 0 ? { full: at, sweep: true } : {} } : {}, whole: [...whole] };
+    const state = { ...s, since: stuck ? 0 : answer.rev, base: baseFor(base3, accounts, off), parts: partsOn(off), joining: d.background ? s.joining && got > 0 : false, pending: pending3 || fullFrom !== void 0 || d.background && s.joining || !!d.read && !!s.pending, accounts: before, ...full && !readOnly ? { fullFrom, ...fullFrom === void 0 ? { full: at, sweep: true } : {} } : {}, whole: [...whole] };
     return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
   }
   var first = (name) => name === ACCOUNTS_KEY ? 2 : shortName(name) === ERASED_KEY ? 1 : newsOf(name) ? -1 : 0;
@@ -4157,8 +4550,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const account = accountOf(name);
     if (!account || !isStatsKey(name)) return {};
     const key2 = `future:${account}:${ERASED_KEY}`;
-    const waiting = readKept(kv.get(INBOX_PREFIX + key2, null));
-    return joinErased(loadErased(kv.get(key2, null)), loadErased(waiting?.v), received?.get(key2) ?? {});
+    const waiting2 = readKept(kv.get(INBOX_PREFIX + key2, null));
+    return joinErased(loadErased(kv.get(key2, null)), loadErased(waiting2?.v), received?.get(key2) ?? {});
   }
   function context(kv, name, mine, base3, theirsAt, now, received, at = writtenAt(kv, name)) {
     const erased = erasedFor(kv, name, received);
@@ -4190,20 +4583,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       kv.delete(k);
     }
     const state = loadSyncState(kv);
-    if (state && kept.length) kv.set(SYNC_STATE_KEY, { ...state, pending: true, whole: [.../* @__PURE__ */ new Set([...state.whole ?? [], ...kept.map((k) => k.slice(COPY_PREFIX.length)).filter(isKept)])] });
+    if (state && kept.length) kv.set(SYNC_STATE_KEY, { ...state, pending: true, whole: [...new Set([...state.whole ?? [], ...kept.map((k) => k.slice(COPY_PREFIX.length)).filter(isKept)])] });
     return kept.length;
   }
-  async function joinReceived(kv, items, base3, joining, accounts, now) {
+  async function joinReceived(kv, items, base3, joining, accounts, off, now) {
     let pending3 = false;
     let got = 0;
     const ordered = [...items].sort((a, b) => first(b.name) - first(a.name));
     for (const { name, value, rev, t } of ordered) {
-      if (!isSynced(name, accounts)) continue;
+      if (!isSynced(name, accounts, off)) continue;
       const theirs = await own(value);
       let { mine, wroteAt } = await readMine(kv, name);
       for (let i = 0; i < 3 && isWritten(kv, name) && markOf(kv, name) !== JOINING; i++) ({ mine, wroteAt } = await readMine(kv, name));
       const ctx = context(kv, name, mine, base3[name], t, now, void 0, wroteAt);
-      const settled2 = timed("merge", () => settle2(name, mine, theirs, rev, base3[name], joining, ctx));
+      const settled2 = timed("merge", () => settle2(name, mine, theirs, rev, base3[name], joining(name), ctx));
       if (settled2.removed !== void 0) keepCopy(kv, name, settled2.removed, now);
       if (settled2.write !== void 0 && timed("hash", () => hashOf(settled2.write) !== hashOf(mine))) {
         if (settled2.write === null) kv.delete(name);
@@ -4263,7 +4656,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const state = loadSyncState(kv);
     if (!names.length) {
       if (state?.sweep) {
-        for (const name of kv.keys()) if (newsOf(name)) takeNews(kv, name, kv.get(name, null));
+        const off2 = partsOff(kv);
+        for (const name of kv.keys()) if (newsOf(name) && !isOff(name, off2)) takeNews(kv, name, kv.get(name, null));
         kv.set(SYNC_STATE_KEY, { ...state, sweep: false });
       }
       return null;
@@ -4275,6 +4669,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const t0 = performance.now();
     const base3 = { ...state.base };
     let accounts = loadAccounts(kv.get(ACCOUNTS_KEY, null));
+    const off = partsOff(kv);
     let got = 0;
     let pending3 = false;
     let done = 0;
@@ -4296,7 +4691,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
             continue;
           }
           if (isReady(it)) {
-            const taken = isSynced(name, accounts);
+            const taken = isSynced(name, accounts, off);
             if (taken && it.v !== void 0 && isWritten(kv, name)) {
               const theirs = it.theirs !== void 0 ? it.theirs : JSON.stringify(it.v).length <= SMALL && !it.pending ? it.v : void 0;
               if (theirs === void 0) {
@@ -4326,7 +4721,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
             }
           }
           over.push(name);
-          const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev, t: it.t }], base3, state.joining, accounts, Date.now());
+          const r = await joinReceived(kv, [{ name, value: it.v, rev: it.rev, t: it.t }], base3, () => state.joining, accounts, off, Date.now());
           got += r.got;
           pending3 || (pending3 = r.pending);
           accounts = r.accounts;
@@ -4341,17 +4736,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       memoHashes(false);
     }
     const left = names.length - done;
-    const next = { ...state, since, base: baseFor(base3, accounts), joining: state.joining && (left > 0 || state.since === 0), pending: state.pending || pending3 || left > 0, boot: { ms: Math.round(performance.now() - t0), longest: Math.round(longest), n: done } };
+    const next = { ...state, since, base: baseFor(base3, accounts, off), parts: (state.parts ?? [...PARTS]).filter((p) => !off.has(p)), joining: state.joining && (left > 0 || state.since === 0), pending: state.pending || pending3 || left > 0, boot: { ms: Math.round(performance.now() - t0), longest: Math.round(longest), n: done } };
     kv.set(SYNC_STATE_KEY, next);
     for (const name of over) kv.delete(INBOX_PREFIX + name);
     return { state: next, got, left };
   }
   var releaseSyncLock = (kv) => kv.delete(LOCK_KEY);
-  var hidden = /* @__PURE__ */ new WeakMap();
+  var hidden = new WeakMap();
   async function knownNames(keys, base3) {
     let known = hidden.get(base3);
     if (!known) {
-      known = /* @__PURE__ */ new Map();
+      known = new Map();
       for (const name of Object.keys(base3)) known.set(await hiddenName(keys, name), name);
       hidden.set(base3, known);
     }
@@ -4361,7 +4756,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     await settled();
     const all2 = accountsHere(d.kv);
     const take = new Set(picked2 ?? all2);
-    d.kv.set(ACCOUNTS_KEY, Object.fromEntries([.../* @__PURE__ */ new Set([...all2, ...take])].map((a) => [a, take.has(a)])));
+    d.kv.set(ACCOUNTS_KEY, Object.fromEntries([...new Set([...all2, ...take])].map((a) => [a, take.has(a)])));
     clearInbox(d.kv);
     d.kv.set(SYNC_STATE_KEY, { code, since: 0, base: {}, joining: false, at: 0 });
     return runSync(d, "user-sync");
@@ -4430,140 +4825,50 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
-      version: "1.53.1",
-      date: "2026-12-26",
+      version: "1.57.0",
+      date: "2026-12-28",
+      items: [
+        ["new", {
+          it: "Impostazioni, Dati: «Verifica aggiornamenti» ti dice se c’è una versione nuova e la apre da installare.",
+          en: "Settings, Data: “Check for updates” tells you if a new version is out and opens it to install.",
+          fr: "Réglages, Données : « Vérifier les mises à jour » te dit si une nouvelle version est sortie et l’ouvre à installer.",
+          de: "Einstellungen, Daten: „Nach Updates suchen“ sagt dir, ob es eine neue Version gibt, und öffnet sie zum Installieren."
+        }]
+      ]
+    },
+    {
+      version: "1.56.0",
+      date: "2026-12-28",
       items: [
         ["better", {
-          it: "Orion: la S+ ha una stella e un blocco pieno, la S solo il contorno. Si distinguono anche senza guardare il colore.",
-          en: "Orion: S+ has a star and a full block, S only an outline. You can tell them apart without looking at the colour.",
-          fr: "Orion : S+ a une étoile et un bloc plein, S seulement un contour. On les distingue même sans regarder la couleur.",
-          de: "Orion: S+ hat einen Stern und einen vollen Block, S nur eine Umrandung. So sind sie auch ohne Farbe zu unterscheiden."
+          it: "Sincronizza: i rapporti nuovi di spedizioni, raid e anomalie partono appena li leggi. Puoi chiudere e ritrovarli sull’altro dispositivo.",
+          en: "Sync: new expedition, raid and anomaly reports go as soon as you read them. Close the game and find them on your other device.",
+          fr: "Synchro : les nouveaux rapports d’expédition, de raid et d’anomalie partent dès que tu les lis. Ferme le jeu et retrouve-les sur l’autre appareil.",
+          de: "Sync: Neue Berichte zu Expeditionen, Raids und Anomalien gehen raus, sobald du sie liest. Schließ das Spiel, auf dem anderen Gerät sind sie da."
         }]
       ]
     },
     {
-      version: "1.53.0",
-      date: "2026-12-26",
+      version: "1.55.0",
+      date: "2026-12-28",
       items: [
         ["new", {
-          it: "Orion, Approfondimenti: la resa nel tempo dice che cosa l’ha cambiata: classe, potenziatore, Centro controllo, forme di vita. Anche per il passato, quando i conti tornano.",
-          en: "Orion, Insights: your yield over time now says what changed it: class, amplifier, control centre, lifeforms. For the past too, when the figures add up.",
-          fr: "Orion, Analyses : le rendement au fil du temps dit ce qui l’a changé : classe, amplificateur, centre de contrôle, formes de vie. Pour le passé aussi, quand les chiffres concordent.",
-          de: "Orion, Einblicke: Der Ertrag im Lauf der Zeit zeigt, was ihn verändert hat: Klasse, Verstärker, Kontrollzentrum, Lebensformen. Auch rückwirkend, wenn die Zahlen passen."
-        }],
-        ["new", {
-          it: "Impostazioni, Aspetto: la grafica di Orion si può spegnere, per chi usa un altro strumento. I dati si registrano lo stesso.",
-          en: "Settings, Look: Orion’s graphics can be switched off, if you use another tool. The data is still recorded.",
-          fr: "Réglages, Apparence : l’affichage d’Orion peut être désactivé, si tu utilises un autre outil. Les données sont enregistrées quand même.",
-          de: "Einstellungen, Aussehen: Die Orion-Anzeige lässt sich abschalten, falls du ein anderes Tool nutzt. Die Daten werden trotzdem erfasst."
-        }],
-        ["fix", {
-          it: "Orion: in una missione completata il valore intero è scritto una volta sola e non tocca più i premi.",
-          en: "Orion: on a completed mission the whole value is written once and no longer touches the prizes.",
-          fr: "Orion : sur une mission terminée, la valeur totale est écrite une seule fois et ne touche plus les récompenses.",
-          de: "Orion: Bei einer abgeschlossenen Mission steht der Gesamtwert nur einmal da und berührt die Belohnungen nicht mehr."
+          it: "Guide: tre nuove, per Project Orion, Bersagli e Sincronizza. Partono dal ? della finestra o da Impostazioni, Guida.",
+          en: "Guides: three new ones, for Project Orion, Targets and Sync. Start them from the window’s ? or from Settings, Guide.",
+          fr: "Guides : trois nouveaux, pour Project Orion, Cibles et Synchro. Ils partent du ? de la fenêtre ou de Réglages, Guide.",
+          de: "Anleitungen: drei neue, für Project Orion, Ziele und Sync. Start über das ? im Fenster oder unter Einstellungen, Anleitung."
         }]
       ]
     },
     {
-      version: "1.52.0",
-      date: "2026-12-26",
+      version: "1.54.0",
+      date: "2026-12-28",
       items: [
         ["new", {
-          it: "Orion: nuova classe S+ per il 5% migliore delle offerte viste. La S resta per quelle subito sotto, fino al 10%.",
-          en: "Orion: a new S+ grade for the best 5% of the offers you saw. S stays for the ones right below, up to 10%.",
-          fr: "Orion : nouvelle classe S+ pour les 5 % meilleures offres vues. La classe S reste pour celles juste en dessous, jusqu’à 10 %.",
-          de: "Orion: neue Klasse S+ für die besten 5 % der gesehenen Angebote. S bleibt für die direkt darunter, bis 10 %."
-        }]
-      ]
-    },
-    {
-      version: "1.51.1",
-      date: "2026-12-26",
-      items: [
-        ["fix", {
-          it: "Orion: la × di una missione in corso non estende più le prime ondate a tutte le altre. Conta le risorse ancora in arrivo e le navi alla loro resa, che è più bassa.",
-          en: "Orion: the × of a mission under way no longer takes its first waves for all the others. It counts the resources still to come, and the ships at their own lower yield.",
-          fr: "Orion : le × d’une mission en cours n’étend plus les premières vagues à toutes les autres. Il compte les ressources encore à venir, et les vaisseaux à leur rendement, plus faible.",
-          de: "Orion: Das × einer laufenden Mission überträgt die ersten Wellen nicht mehr auf alle anderen. Es zählt die noch kommenden Ressourcen und die Schiffe mit ihrem geringeren Ertrag."
-        }]
-      ]
-    },
-    {
-      version: "1.51.0",
-      date: "2026-12-26",
-      items: [
-        ["new", {
-          it: "Orion: la × distingue Centro controllo e potenziatore attivo, letti da soli una volta per sessione. Se cambi bonus, le rese si aggiornano subito.",
-          en: "Orion: the × tells the Control centre and the active amplifier apart, read on their own once per session. Change your bonuses and the yields follow at once.",
-          fr: "Orion : le × distingue le Centre de contrôle et l’amplificateur actif, lus tout seuls une fois par session. Si tes bonus changent, les rendements suivent aussitôt.",
-          de: "Orion: Das × unterscheidet Kontrollzentrum und aktiven Verstärker, einmal pro Sitzung von selbst gelesen. Ändern sich deine Boni, folgen die Erträge sofort."
-        }],
-        ["fix", {
-          it: "Spedizioni, simulatori e Orion: se le forme di vita non danno più bonus alle spedizioni, Future non usa più quello vecchio.",
-          en: "Expeditions, simulators and Orion: when lifeforms no longer give an expedition bonus, Future stops using the old one.",
-          fr: "Expéditions, simulateurs et Orion : si les formes de vie ne donnent plus de bonus d’expédition, Future n’utilise plus l’ancien.",
-          de: "Expeditionen, Simulatoren und Orion: Geben Lebensformen keinen Expeditionsbonus mehr, nutzt Future den alten nicht weiter."
-        }]
-      ]
-    },
-    {
-      version: "1.50.1",
-      date: "2026-12-26",
-      items: [
-        ["fix", {
-          it: "Orion, «Approfondimenti»: si vede quale potenziatore risorse è attivo, e sceglierne un altro lo sostituisce invece di sommarsi. Apri la Panoramica una volta per farlo leggere.",
-          en: "Orion, “Insights”: you can see which resource amplifier is active, and picking another one replaces it instead of adding to it. Open the Overview once to have it read.",
-          fr: "Orion, « Analyses » : on voit quel amplificateur de ressources est actif, et en choisir un autre le remplace au lieu de s’y ajouter. Ouvre une fois la Vue d’ensemble pour qu’il soit lu.",
-          de: "Orion, „Einblicke“: Du siehst, welcher Ressourcen-Verstärker aktiv ist, und ein anderer ersetzt ihn, statt dazuzukommen. Öffne einmal die Übersicht, damit er gelesen wird."
-        }]
-      ]
-    },
-    {
-      version: "1.50.0",
-      date: "2026-12-26",
-      items: [
-        ["new", {
-          it: "Orion: «Approfondimenti» confronta tutti i tipi di anomalia e la tua resa nel tempo. La finestrella sulla × spiega come nasce, con classe, potenziatore, ricerche e ondate.",
-          en: "Orion: “Insights” compares every anomaly type and your yield over time. The small window on the × explains how it is made, with class, amplifier, research and waves.",
-          fr: "Orion : « Analyses » compare tous les types d’anomalie et ton rendement au fil du temps. La petite fenêtre sur le × explique d’où il vient : classe, amplificateur, recherches et vagues.",
-          de: "Orion: „Einblicke“ vergleicht alle Anomalietypen und deinen Ertrag im Lauf der Zeit. Das kleine Fenster am × erklärt, wie es entsteht: Klasse, Verstärker, Forschung und Wellen."
-        }]
-      ]
-    },
-    {
-      version: "1.49.1",
-      date: "2026-12-26",
-      items: [
-        ["fix", {
-          it: "Orion: se un bonus cambia le ricompense, la × stimata, le classi S–C e il massimo possibile si adeguano subito alla resa di oggi. Le rese assurde salvate per sbaglio si correggono da sole.",
-          en: "Orion: when a bonus changes the rewards, the estimated ×, the S–C grades and the highest possible follow today’s yield at once. Absurd yields saved by mistake put themselves right.",
-          fr: "Orion : quand un bonus change les récompenses, le × estimé, les classes S–C et le maximum possible suivent aussitôt le rendement du jour. Les rendements absurdes enregistrés par erreur se corrigent seuls.",
-          de: "Orion: Ändert ein Bonus die Belohnungen, richten sich das geschätzte ×, die Klassen S–C und das mögliche Maximum sofort nach dem heutigen Ertrag. Versehentlich gespeicherte absurde Erträge korrigieren sich selbst."
-        }]
-      ]
-    },
-    {
-      version: "1.49.0",
-      date: "2026-12-26",
-      items: [
-        ["new", {
-          it: "Orion: passa il mouse su un dato, o toccalo, e si apre una finestrella con barre e numeri. Quanto pesa ogni premio, cosa ricevi per ciò che spendi, se puoi lanciarla e quale ondata rende di più.",
-          en: "Orion: rest the mouse on a figure, or tap it, and a small window opens with bars and numbers. What each reward weighs, what you get for what you spend, whether you can launch it and which wave pays best.",
-          fr: "Orion : passe la souris sur une donnée, ou touche-la, et une petite fenêtre s’ouvre avec barres et chiffres. Le poids de chaque récompense, ce que tu reçois pour ta dépense, si tu peux la lancer et quelle vague rapporte le plus.",
-          de: "Orion: Fahr mit der Maus über einen Wert oder tippe ihn an, und ein kleines Fenster mit Balken und Zahlen öffnet sich. Wie viel jede Belohnung zählt, was du für deinen Einsatz bekommst, ob du starten kannst und welche Welle am meisten bringt."
-        }]
-      ]
-    },
-    {
-      version: "1.48.1",
-      date: "2026-12-26",
-      items: [
-        ["fix", {
-          it: "Orion, classifica: ogni ricompensa si legge intera, quella che vale di più davanti, e «+N» conta le altre. Anche sul telefono.",
-          en: "Orion, ranking: every reward reads whole, the one worth most first, and “+N” counts the others. On phones too.",
-          fr: "Orion, classement : chaque récompense se lit en entier, la plus précieuse devant, et « +N » compte les autres. Sur téléphone aussi.",
-          de: "Orion, Rangliste: Jede Belohnung ist ganz lesbar, die wertvollste zuerst, und „+N“ zählt die übrigen. Auch auf dem Handy."
+          it: "Sincronizza: scegli cosa passa su ogni dispositivo. Diario, Orion, storico, bersagli e piani, e quali impostazioni: menu pianeti, flotta, messaggi, galassia, tasti.",
+          en: "Sync: choose what goes across on each device. Journal, Orion, history, targets and plans, and which settings: planet menu, fleet, messages, galaxy, keys.",
+          fr: "Synchro : choisis ce qui passe sur chaque appareil. Journal, Orion, historique, cibles et plans, et quels réglages : menu des planètes, flotte, messages, galaxie, touches.",
+          de: "Sync: Wähle auf jedem Gerät, was übertragen wird. Tagebuch, Orion, Verlauf, Ziele und Pläne, und welche Einstellungen: Planetenmenü, Flotte, Nachrichten, Galaxie, Tasten."
         }]
       ]
     }
@@ -4629,10 +4934,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     recycle: '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5v3.4h-3.4M6.5 20.5v-3.4h3.4"/>',
     orbit: '<ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="2.8"/>'
   };
-  var parsed = /* @__PURE__ */ new WeakMap();
+  var parsed = new WeakMap();
   function svgOnce(doc, key2, build) {
     let known = parsed.get(doc);
-    if (!known) parsed.set(doc, known = /* @__PURE__ */ new Map());
+    if (!known) parsed.set(doc, known = new Map());
     let svg3 = known.get(key2);
     if (!svg3) known.set(key2, svg3 = build());
     return svg3.cloneNode(true);
@@ -4698,6 +5003,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 `;
   var CSS = `${CARD_CSS}
 .veil { position: fixed; z-index: ${Z}; background: rgba(4, 6, 10, 0.66); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+@media (pointer: coarse) { .veil { background: ${tint("shade", 76)}; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .shield { position: fixed; z-index: ${Z}; }
 .ring { position: fixed; z-index: ${Z + 1}; border-radius: calc(6px * var(--fut-t-round, 1)); box-shadow: 0 0 0 2px var(--accent); pointer-events: none; }
 .veil, .shield, .ring { --move: 220ms cubic-bezier(0.65, 0, 0.35, 1); transition: left var(--move), top var(--move), width var(--move), height var(--move); }
@@ -4762,13 +5068,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       if (!host.isConnected) return;
       const vw = doc.documentElement.clientWidth || win2?.innerWidth || 1024;
       const vh = win2?.innerHeight || 768;
+      const wide = Math.max(vw, win2?.innerWidth ?? 0);
       const vv = win2?.visualViewport;
       const zoomed = !!vv && vv.scale < ZOOMED_OUT;
       if (target && !target.isConnected) target = live[i]?.at?.(doc) ?? null;
       const r = target?.getBoundingClientRect();
       const box = (v, l, t, w, h4) => Object.assign(v.style, { left: `${l}px`, top: `${t}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h4)}px` });
       if (!r) {
-        box(v0, 0, 0, vw, vh);
+        box(v0, 0, 0, wide, vh);
         for (const v of [v1, v2, v3]) box(v, 0, 0, 0, 0);
         ring2.style.display = shield.style.display = "none";
       } else {
@@ -4776,10 +5083,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         const y = r.top - PAD;
         const w = r.width + PAD * 2;
         const h4 = r.height + PAD * 2;
-        box(v0, 0, 0, vw, y);
-        box(v1, 0, y + h4, vw, vh - y - h4);
+        box(v0, 0, 0, wide, y);
+        box(v1, 0, y + h4, wide, vh - y - h4);
         box(v2, 0, y, x, h4);
-        box(v3, x + w, y, vw - x - w, h4);
+        box(v3, x + w, y, wide - x - w, h4);
         ring2.style.display = shield.style.display = "";
         box(ring2, x, y, w, h4);
         box(shield, x, y, w, h4);
@@ -5102,7 +5409,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       if (unread) title.title = t("news.unseen");
       head2.append(title);
       if (entry.version === d.version) head2.append(el(doc, "span", "now", t("news.current")));
-      head2.append(el(doc, "div", "msgDate", (/* @__PURE__ */ new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
+      head2.append(el(doc, "div", "msgDate", (new Date(`${entry.date}T12:00:00`)).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })));
       const list = el(doc, "ul");
       for (const [kind, text] of entry.items) {
         const li = el(doc, "li", kind);
@@ -5889,6 +6196,31 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "galaxy.apiAge": ["Public API, {time}", "API pubblica, ore {time}", "API publique, {time}", "Öffentliche API, {time}"],
     "settings.dataBackup": ["Backup and import", "Backup e import", "Sauvegarde et import", "Sicherung und Import"],
     "settings.dataReset": ["Start over", "Ripartire da zero", "Repartir de zéro", "Neu anfangen"],
+    "settings.update": ["Updates", "Aggiornamenti", "Mises à jour", 0],
+    "settings.updateHint": [
+      "Asks Greasy Fork for the latest version. Only when you press.",
+      "Chiede a Greasy Fork l’ultima versione. Solo quando premi.",
+      "Demande la dernière version à Greasy Fork. Seulement quand tu appuies.",
+      "Fragt Greasy Fork nach der neuesten Version. Nur wenn du drückst."
+    ],
+    "settings.updateStore": ["Your browser updates it, from the store.", "La aggiorna il browser, dallo store.", "Ton navigateur la met à jour, depuis le store.", "Dein Browser aktualisiert sie über den Store."],
+    "settings.updateCheck": ["Check for updates", "Verifica aggiornamenti", "Vérifier les mises à jour", "Nach Updates suchen"],
+    "settings.updateBusy": ["Checking…", "Verifico…", "Vérification…", "Suche läuft…"],
+    "settings.updateSame": ["This is the latest version.", "È l’ultima versione.", "C’est la dernière version.", "Das ist die neueste Version."],
+    "settings.updateAhead": ["Newer than the one on Greasy Fork ({v}).", "Più recente di quella su Greasy Fork ({v}).", "Plus récente que celle de Greasy Fork ({v}).", "Neuer als die auf Greasy Fork ({v})."],
+    "settings.updateNew": [
+      "{v} is out. Confirm on the page that opens, then reload the game.",
+      "C’è la {v}. Conferma nella pagina che si apre, poi ricarica il gioco.",
+      "La {v} est sortie. Confirme sur la page qui s’ouvre, puis recharge le jeu.",
+      "{v} ist da. Bestätige auf der Seite, die sich öffnet, und lade das Spiel neu."
+    ],
+    "settings.updateGet": ["Update", "Aggiorna", "Mettre à jour", "Aktualisieren"],
+    "settings.updateFailed": [
+      "Greasy Fork is not answering. Try again shortly.",
+      "Greasy Fork non risponde. Riprova tra poco.",
+      "Greasy Fork ne répond pas. Réessaie dans un instant.",
+      "Greasy Fork antwortet nicht. Versuch es gleich noch einmal."
+    ],
     "settings.diag": ["Diagnostics", "Diagnostica", "Diagnostic", "Diagnose"],
     "settings.diagHint": [
       "Future's errors on this device, to paste into a report. Never sent on their own.",
@@ -7429,15 +7761,21 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tour.name.galaxy": ["Galaxy", "Galassia", "Galaxie", "Galaxie"],
     "tour.name.messages": ["Messages", "Posta", 0, "Nachrichten"],
     "tour.name.tech": ["Buildings and research", "Costruzioni e ricerca", "Bâtiments et recherche", "Gebäude und Forschung"],
+    "tour.name.sync": ["Sync", "Sincronizza", "Synchro", 0],
+    "tour.name.orion": ["Project Orion", 0, 0, 0],
+    "tour.name.targets": ["Targets", "Bersagli", "Cibles", "Ziele"],
     "tour.where.board": ["Every page.", "Ogni pagina.", "Chaque page.", "Jede Seite."],
     "tour.where.fleet": ["Ships, missions, reserves.", "Navi, missioni, riserve.", "Vaisseaux, missions, réserves.", "Schiffe, Missionen, Reserven."],
     "tour.where.settings": ["Gear.", "Ingranaggio.", "Roue dentée.", "Zahnrad."],
     "tour.where.dashboard": ["Click Production.", "Clic su Produzione.", "Clic sur Production.", "Klick auf Produktion."],
     "tour.where.planner": ["Click Plan.", "Clic su Piano.", "Clic sur Plan.", "Klick auf Plan."],
-    "tour.where.journal": ["Click Journal.", "Clic su Diario.", "Clic sur Journal.", "Klick auf Tagebuch."],
+    "tour.where.journal": ["Click Today, under the menu.", "Clic su Oggi, sotto il menu.", "Clic sur Ce jour, sous le menu.", "Klick auf Heute, unter dem Menü."],
     "tour.where.galaxy": ["Flags, ranking, debris.", "Bandierine, classifica, detriti.", "Drapeaux, classement, débris.", "Fähnchen, Rangliste, Trümmer."],
     "tour.where.messages": ["Reports and spy reports.", "Rapporti e spiate.", "Rapports et espionnages.", "Berichte und Spionage."],
     "tour.where.tech": ["Buildings, with one picked.", "Costruzioni, con un edificio scelto.", "Bâtiments, un choisi.", "Gebäude, eines gewählt."],
+    "tour.where.sync": ["Settings, Sync.", "Impostazioni, Sincronizza.", "Réglages, Synchro.", "Einstellungen, Sync."],
+    "tour.where.orion": ["Orion page, Scanner.", "Pagina di Orion, Scanner.", "Page d'Orion, Scanner.", "Orion-Seite, Scanner."],
+    "tour.where.targets": ["Click Targets.", "Clic su Bersagli.", "Clic sur Cibles.", "Klick auf Ziele."],
     "tour.firstSteps": ["First steps", "Primi passi", "Premiers pas", "Erste Schritte"],
     "tour.stepDone": ["Done", "Fatto", "Fait", "Erledigt"],
     "tour.step.sync": ["Sync the data", "Sincronizza i dati", "Synchroniser les données", "Daten abgleichen"],
@@ -7548,6 +7886,12 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Mines et installations|Niveaux de toutes les planètes en tableau ; les cases colorées sont les files en cours.",
       "Minen und Anlagen|Stufen aller Planeten in einer Tabelle; farbige Zellen sind laufende Aufträge."
     ],
+    "tour.dashboard.4": [
+      "Links|Useful sites beside the game: calculators, guides and forums. They open in a new tab.",
+      "Link|I siti utili accanto al gioco: calcolatori, guide e forum. Si aprono in una scheda nuova.",
+      "Liens|Les sites utiles à côté du jeu : calculateurs, guides et forums. Ils s'ouvrent dans un nouvel onglet.",
+      "Links|Nützliche Seiten neben dem Spiel: Rechner, Anleitungen und Foren. Sie öffnen sich in einem neuen Tab."
+    ],
     "tour.planner.0": [
       "Plan|What everything in the plan costs, what you have and what is missing.",
       "Piano|Quanto costa ciò che hai in piano, quanto hai già e quanto manca.",
@@ -7573,10 +7917,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Leerer Plan|Öffne eine Gebäude- oder Forschungsseite, wähle etwas und drücke Plan."
     ],
     "tour.journal.0": [
-      "Journal|Expeditions read in your messages: resources, ships, dark matter, losses.",
-      "Diario|Le spedizioni lette nella posta: risorse, navi, materia oscura, perdite.",
-      "Journal|Les expéditions lues dans les messages : ressources, vaisseaux, antimatière, pertes.",
-      "Tagebuch|In den Nachrichten gelesene Expeditionen: Rohstoffe, Schiffe, Dunkle Materie, Verluste."
+      "Journal|Expeditions, artefacts, raids and Orion, read in your messages and the pages you open. One tab for each.",
+      "Diario|Spedizioni, artefatti, raid e Orion, letti nella posta e nelle pagine che apri. Una scheda per tipo.",
+      "Journal|Expéditions, artefacts, raids et Orion, lus dans les messages et les pages que tu ouvres. Un onglet pour chacun.",
+      "Tagebuch|Expeditionen, Artefakte, Raids und Orion, gelesen in den Nachrichten und den Seiten, die du öffnest. Ein Reiter für jede Art."
     ],
     "tour.journal.1": ["Period|Today, yesterday, 7 or 30 days, or all.", "Periodo|Oggi, ieri, 7 o 30 giorni, o tutto.", "Période|Aujourd'hui, hier, 7 ou 30 jours, ou tout.", "Zeitraum|Heute, gestern, 7 oder 30 Tage, oder alles."],
     "tour.journal.2": [
@@ -7599,10 +7943,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Das System auf einen Blick|Spieler, Inaktive und Trümmer des Systems in einer Zeile."
     ],
     "tour.galaxy.1": [
-      "Flags|Point at a player: a flag shows next to the name to mark them. You find them in Targets, under the menu.",
-      "Bandierine|Passa sopra un giocatore: accanto al nome compare la bandierina per segnarlo. Lo ritrovi in Bersagli, sotto il menu.",
-      "Drapeaux|Survole un joueur : un drapeau apparaît à côté du nom pour le marquer. Tu le retrouves dans Cibles, sous le menu.",
-      "Fähnchen|Zeige auf einen Spieler: neben dem Namen erscheint das Fähnchen zum Markieren. Du findest ihn unter Ziele."
+      "Flags|Point at a player: a flag shows next to the name to mark them. You find them in Targets, above the planets.",
+      "Bandierine|Passa sopra un giocatore: accanto al nome compare la bandierina per segnarlo. Lo ritrovi in Bersagli, sopra i pianeti.",
+      "Drapeaux|Survole un joueur : un drapeau apparaît à côté du nom pour le marquer. Tu le retrouves dans Cibles, au-dessus des planètes.",
+      "Fähnchen|Zeige auf einen Spieler: neben dem Namen erscheint das Fähnchen zum Markieren. Du findest ihn unter Ziele, über den Planeten."
     ],
     "tour.galaxy.2": [
       "Player sheet|Click the name: their planets and your notes in the side bar.",
@@ -7651,6 +7995,109 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Costo e tempo|Quanto costa, quanto ci vuole e quanto manca con le risorse di adesso.",
       "Coût et temps|Ce que ça coûte, combien de temps et ce qui manque avec le stock actuel.",
       "Kosten und Zeit|Was es kostet, wie lange es dauert und was mit dem jetzigen Lager fehlt."
+    ],
+    "tour.sync.0": [
+      "Sync|Keeps Future the same on your computer, phone and other browsers. Data is encrypted before it leaves: the server cannot read it.",
+      "Sincronizza|Tiene uguali Future sul PC, sul telefono e negli altri browser. I dati partono già cifrati: il server non può leggerli.",
+      "Synchro|Garde Future identique sur le PC, le téléphone et les autres navigateurs. Les données partent déjà chiffrées : le serveur ne peut pas les lire.",
+      "Sync|Hält Future auf PC, Handy und anderen Browsern gleich. Die Daten sind verschlüsselt, bevor sie rausgehen: Der Server kann sie nicht lesen."
+    ],
+    "tour.sync.1": [
+      "What goes across here|One switch for each kind of data and settings. It holds for this device only: turning one off deletes nothing.",
+      "Cosa passa qui|Una voce per ogni tipo di dati e di impostazioni. Vale solo per questo dispositivo: spegnerla non cancella niente.",
+      "Ce qui passe ici|Un interrupteur par type de données et de réglages. Il vaut seulement pour cet appareil : l'éteindre n'efface rien.",
+      "Was hier übertragen wird|Ein Schalter für jede Art von Daten und Einstellungen. Er gilt nur für dieses Gerät: Ausschalten löscht nichts."
+    ],
+    "tour.sync.2": [
+      "New code|On the first device: pick the universes, then create the code.",
+      "Nuovo codice|Sul primo dispositivo: scegli gli universi, poi crea il codice.",
+      "Nouveau code|Sur le premier appareil : choisis les univers, puis crée le code.",
+      "Neuer Code|Auf dem ersten Gerät: Wähle die Universen, dann erstelle den Code."
+    ],
+    "tour.sync.3": [
+      "I have a code|On every other one: type the code made on the first. The data is merged.",
+      "Ho già un codice|Su tutti gli altri: scrivi il codice creato sul primo. I dati si uniscono.",
+      "J'ai déjà un code|Sur tous les autres : écris le code créé sur le premier. Les données fusionnent.",
+      "Ich habe einen Code|Auf allen anderen: Gib den Code vom ersten Gerät ein. Die Daten werden vereint."
+    ],
+    "tour.sync.4": [
+      "Your code|Enter it on your other devices. Whoever has it can read your data: do not share it.",
+      "Il tuo codice|Inseriscilo sugli altri dispositivi. Chi ce l'ha può leggere i tuoi dati: non darlo ad altri.",
+      "Ton code|Entre-le sur tes autres appareils. Qui l'a peut lire tes données : ne le donne à personne.",
+      "Dein Code|Gib ihn auf deinen anderen Geräten ein. Wer ihn hat, kann deine Daten lesen: Gib ihn nicht weiter."
+    ],
+    "tour.sync.5": [
+      "Last sync|It runs by itself when you open a page, at most every 5 minutes, and at once when you read new reports. «Sync now» runs it whenever you like.",
+      "Ultima sincronizzazione|Parte da sola quando apri una pagina, al massimo ogni 5 minuti, e subito quando leggi rapporti nuovi. «Sincronizza ora» la fa partire quando vuoi.",
+      "Dernière synchro|Elle part toute seule quand tu ouvres une page, au plus toutes les 5 minutes, et tout de suite quand tu lis de nouveaux rapports. « Synchroniser » la lance quand tu veux.",
+      "Letzter Abgleich|Er läuft von selbst, wenn du eine Seite öffnest, höchstens alle 5 Minuten, und sofort, wenn du neue Berichte liest. «Jetzt synchronisieren» startet ihn jederzeit."
+    ],
+    "tour.orion.0": [
+      "Free lithium|What you can spend, less the anomalies under way. Below: production, when the storage is full and how many scans you can make.",
+      "Litio libero|Quello che puoi spendere, tolte le anomalie in corso. Sotto: produzione, quando il deposito è pieno e quante scansioni puoi fare.",
+      "Lithium libre|Ce que tu peux dépenser, moins les anomalies en cours. Dessous : la production, quand le réservoir est plein et combien de scans tu peux faire.",
+      "Freies Lithium|Was du ausgeben kannst, ohne die laufenden Anomalien. Darunter: Produktion, wann der Speicher voll ist und wie viele Scans möglich sind."
+    ],
+    "tour.orion.1": [
+      "Ranking|Every anomaly found, one under the other, to compare.",
+      "Classifica|Tutte le anomalie trovate una sotto l'altra, a confronto.",
+      "Classement|Toutes les anomalies trouvées l'une sous l'autre, à comparer.",
+      "Rangliste|Alle gefundenen Anomalien untereinander, zum Vergleichen."
+    ],
+    "tour.orion.2": [
+      "Insights|What each type of anomaly pays with your bonuses, and your yield over time.",
+      "Approfondimenti|Quanto rende ogni tipo di anomalia con i tuoi bonus, e la tua resa nel tempo.",
+      "Analyses|Ce que rapporte chaque type d'anomalie avec tes bonus, et ton rendement au fil du temps.",
+      "Einblicke|Was jede Art von Anomalie mit deinen Boni bringt, und dein Ertrag im Lauf der Zeit."
+    ],
+    "tour.orion.3": [
+      "Sort|By yield, by hour of mission, by rarity or by a single reward. The cards follow the order.",
+      "Ordina|Per resa, per ora di missione, per rarità o per una sola ricompensa. Le schede seguono l'ordine.",
+      "Trier|Par rendement, par heure de mission, par rareté ou par une seule récompense. Les cartes suivent l'ordre.",
+      "Sortieren|Nach Ertrag, Missionsstunde, Seltenheit oder einer einzelnen Belohnung. Die Karten folgen der Reihenfolge."
+    ],
+    "tour.orion.4": [
+      "What it pays|The × says how many MSU each unit of lithium brings. After 100 offers seen the grade shows too, from S+ to C.",
+      "Quanto rende|La × dice quanti MSU porta ogni unità di litio. Dopo 100 offerte viste compare anche la classe, da S+ a C.",
+      "Ce qu'elle rapporte|Le × dit combien de MSU apporte chaque unité de lithium. Après 100 offres vues, la classe apparaît aussi, de S+ à C.",
+      "Was sie bringt|Das × zeigt, wie viele MSU jede Einheit Lithium bringt. Nach 100 gesehenen Angeboten kommt die Klasse dazu, von S+ bis C."
+    ],
+    "tour.orion.5": [
+      "Value and lithium|The whole value, the value per hour and whether you have the lithium to launch it. Launching stays your choice.",
+      "Valore e litio|Il valore totale, quello all'ora e se hai il litio per lanciarla. Lanciarla resta una tua scelta.",
+      "Valeur et lithium|La valeur totale, celle à l'heure et si tu as le lithium pour la lancer. La lancer reste ton choix.",
+      "Wert und Lithium|Der ganze Wert, der Wert pro Stunde und ob dein Lithium für den Start reicht. Starten bleibt deine Wahl."
+    ],
+    "tour.orion.6": [
+      "Show or hide|Takes Future's figures off the anomalies. The game's missions stay.",
+      "Mostra o nascondi|Toglie i dati di Future dalle anomalie. Le missioni del gioco restano.",
+      "Afficher ou masquer|Retire les chiffres de Future des anomalies. Les missions du jeu restent.",
+      "Zeigen oder verbergen|Nimmt die Zahlen von Future von den Anomalien. Die Missionen des Spiels bleiben."
+    ],
+    "tour.targets.0": [
+      "Targets|The players you marked with flags, one list for each kind. Recent has the ones you opened lately.",
+      "Bersagli|I giocatori segnati con le bandierine, una lista per tipo. In Recenti trovi quelli aperti da poco.",
+      "Cibles|Les joueurs marqués de drapeaux, une liste par type. Dans Récents, ceux que tu viens d'ouvrir.",
+      "Ziele|Die Spieler, die du mit Fähnchen markiert hast, eine Liste pro Art. Unter Zuletzt stehen die kürzlich geöffneten."
+    ],
+    "tour.targets.1": [
+      "Empty list|In Galaxy, point at a player and click the flag next to the name: you find them here.",
+      "Lista vuota|In Galassia passa sopra un giocatore e fai clic sulla bandierina accanto al nome: lo ritrovi qui.",
+      "Liste vide|Dans la Galaxie, survole un joueur et clique sur le drapeau à côté du nom : tu le retrouves ici.",
+      "Leere Liste|Zeige in der Galaxie auf einen Spieler und klicke auf das Fähnchen neben dem Namen: Du findest ihn hier."
+    ],
+    "tour.targets.2": [
+      "Round of all|When on, the M key takes you to the next planet of the whole list. One press, one system.",
+      "Giro di tutti|Acceso, il tasto M ti porta sul prossimo pianeta di tutta la lista. Una pressione, un sistema.",
+      "Tour de tous|Activé, la touche M t'amène à la planète suivante de toute la liste. Une pression, un système.",
+      "Runde durch alle|Eingeschaltet bringt dich die Taste M zum nächsten Planeten der ganzen Liste. Ein Druck, ein System."
+    ],
+    "tour.targets.3": ["Order|By fleet, to check, name or rank.", "Ordine|Per flotta, da rivedere, nome o classifica.", "Ordre|Par flotte, à revoir, nom ou rang.", "Reihenfolge|Nach Flotte, zu prüfen, Name oder Rang."],
+    "tour.targets.4": [
+      "Player sheet|Click the name: planets and moons, debris, activity, points and your notes.",
+      "Scheda del giocatore|Clic sul nome: pianeti e lune, detriti, attività, punti e le tue note.",
+      "Fiche du joueur|Clic sur le nom : planètes et lunes, débris, activité, points et tes notes.",
+      "Spielerblatt|Klick auf den Namen: Planeten und Monde, Trümmer, Aktivität, Punkte und deine Notizen."
     ],
     "tour.board.0": [
       "Welcome to Future|Future adds a board of figures, plans and shortcuts to the game.",
@@ -8472,10 +8919,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "movement.recallAt": ["Back home if recalled now", "Rientro se la richiami adesso", "Retour si rappelée maintenant", "Zurück, wenn jetzt zurückgerufen"],
     "settings.section.sync": ["Sync", "Sincronizza", "Synchro", 0],
     "dsync.consent": [
-      "Keeps Future's data the same on your devices (expeditions, Orion, scanner, marks, plans and settings) in the universes you choose.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs on page load, at most every 5 minutes, without holding the page: what comes from your other devices shows from the next page. Or at once, with «Sync now».",
-      "Tiene uguali sui tuoi dispositivi i dati di Future (spedizioni, Orion, scanner, segni, piani e impostazioni) negli universi che scegli.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza a ogni caricamento di pagina, al massimo ogni 5 minuti, senza fermarla: quello che arriva dagli altri dispositivi si vede dalla pagina dopo. Oppure subito, con «Sincronizza ora».",
-      "Garde identiques sur tes appareils les données de Future (expéditions, Orion, scanner, marques, plans et réglages) dans les univers que tu choisis.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d’une page, au plus toutes les 5 minutes, sans la bloquer : ce qui arrive des autres appareils se voit à la page suivante. Ou tout de suite, avec «Synchroniser».",
-      "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nDer Sync läuft beim Laden einer Seite, höchstens alle 5 Minuten, ohne sie aufzuhalten: Was von anderen Geräten kommt, zeigt sich ab der nächsten Seite. Oder sofort mit «Jetzt synchronisieren»."
+      "Keeps Future's data the same on your devices (expeditions, Orion, scanner, marks, plans and settings) in the universes and for the items you choose.\nEverything is encrypted in this browser before it leaves. Future's server (future-sync.ovalue.net) keeps only unreadable data, with no names or emails: the key is in the code, which stays on your devices.\nPTRE's team key, the OStats connection and the game's passwords or cookies never leave.\nIt syncs on page load, at most every 5 minutes, without holding the page. New expedition, raid and anomaly reports go as soon as you read them: what comes from your other devices shows from the next page. Or at once, with «Sync now».",
+      "Tiene uguali sui tuoi dispositivi i dati di Future (spedizioni, Orion, scanner, segni, piani e impostazioni) negli universi e nelle voci che scegli.\nOgni dato viene cifrato in questo browser prima di partire. Il server di Future (future-sync.ovalue.net) conserva solo dati illeggibili, senza nomi né email: la chiave sta nel codice, che resta sui tuoi dispositivi.\nNon partono mai la team key di PTRE, il collegamento a OStats, le password o i cookie del gioco.\nSi sincronizza a ogni caricamento di pagina, al massimo ogni 5 minuti, senza fermarla. I rapporti nuovi di spedizioni, raid e anomalie partono appena li leggi: quello che arriva dagli altri dispositivi si vede dalla pagina dopo. Oppure subito, con «Sincronizza ora».",
+      "Garde identiques sur tes appareils les données de Future (expéditions, Orion, scanner, marques, plans et réglages) dans les univers et pour les éléments que tu choisis.\nTout est chiffré dans ce navigateur avant de partir. Le serveur de Future (future-sync.ovalue.net) ne garde que des données illisibles, sans nom ni e-mail : la clé est dans le code, qui reste sur tes appareils.\nLa clé d'équipe PTRE, la connexion OStats, les mots de passe et cookies du jeu ne partent jamais.\nLa synchro se fait au chargement d’une page, au plus toutes les 5 minutes, sans la bloquer. Les nouveaux rapports d’expédition, de raid et d’anomalie partent dès que tu les lis : ce qui arrive des autres appareils se voit à la page suivante. Ou tout de suite, avec «Synchroniser».",
+      "Hält Futures Daten auf deinen Geräten gleich (Expeditionen, Orion, Scanner, Markierungen, Pläne und Einstellungen), in den Universen und für die Punkte, die du wählst.\nAlles wird in diesem Browser verschlüsselt, bevor es losgeht. Futures Server (future-sync.ovalue.net) speichert nur unlesbare Daten, ohne Namen oder E-Mail: Der Schlüssel steckt im Code, der auf deinen Geräten bleibt.\nPTRE-Teamschlüssel, OStats-Verbindung, Passwörter und Cookies des Spiels gehen nie raus.\nDer Sync läuft beim Laden einer Seite, höchstens alle 5 Minuten, ohne sie aufzuhalten. Neue Berichte zu Expeditionen, Raids und Anomalien gehen raus, sobald du sie liest: Was von anderen Geräten kommt, zeigt sich ab der nächsten Seite. Oder sofort mit «Jetzt synchronisieren»."
     ],
     "dsync.what": ["What is synced", "Cosa viene sincronizzato", "Ce qui est synchronisé", "Was synchronisiert wird"],
     "dsync.create": ["New code", "Nuovo codice", "Nouveau code", "Neuer Code"],
@@ -8596,6 +9043,55 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "dsync.accountRecords": ["expeditions and raids: {n}", "spedizioni e raid: {n}", "expéditions et raids : {n}", "Expeditionen und Raids: {n}"],
     "dsync.accountNone": ["no expeditions or raids", "nessuna spedizione né raid", "aucune expédition ni raid", "keine Expeditionen oder Raids"],
     "dsync.accountLast": ["last active {date}", "ultima attività {date}", "dernière activité {date}", "zuletzt aktiv {date}"],
+    "dsync.parts": ["What to sync here: {n} of {all} items", "Cosa sincronizzare qui: {n} voci su {all}", "Quoi synchroniser ici : {n} éléments sur {all}", "Was hier synchronisiert wird: {n} von {all} Punkten"],
+    "dsync.partsData": ["Data to sync here", "Dati da sincronizzare qui", "Données à synchroniser ici", "Daten für dieses Gerät"],
+    "dsync.partsSettings": ["Settings to sync here", "Impostazioni da sincronizzare qui", "Réglages à synchroniser ici", "Einstellungen für dieses Gerät"],
+    "dsync.partsHint": [
+      "Only for this device: an item turned off neither leaves from here nor arrives here. Nothing is deleted, not even from the server. If you turn it back on, the data are joined; for settings, those already shared win.",
+      "Vale solo per questo dispositivo: una voce spenta non parte da qui e non arriva qui. Niente viene cancellato, nemmeno dal server. Se la riaccendi, i dati si uniscono; per le impostazioni vincono quelle già condivise.",
+      "Seulement pour cet appareil : un élément désactivé ne part pas d’ici et n’arrive pas ici. Rien n’est supprimé, même sur le serveur. Si tu le réactives, les données sont réunies ; pour les réglages, ceux déjà partagés l’emportent.",
+      "Gilt nur für dieses Gerät: Ein ausgeschalteter Punkt geht von hier nicht raus und kommt hier nicht an. Nichts wird gelöscht, auch nicht auf dem Server. Schaltest du ihn wieder ein, werden die Daten vereint; bei Einstellungen gelten die bereits geteilten."
+    ],
+    "dsync.part.journal": ["Journal", "Diario", 0, "Tagebuch"],
+    "dsync.part.journalHint": ["Expeditions, raids and discoveries.", "Spedizioni, raid e scoperte.", "Expéditions, raids et découvertes.", "Expeditionen, Raids und Entdeckungen."],
+    "dsync.part.orion": ["Orion", 0, 0, 0],
+    "dsync.part.orionHint": ["Anomalies, battles, rewards and yields.", "Anomalie, battaglie, ricompense e rese.", "Anomalies, batailles, récompenses et rendements.", "Anomalien, Kämpfe, Belohnungen und Erträge."],
+    "dsync.part.history": ["Account history", "Storico dell’account", "Historique du compte", "Kontoverlauf"],
+    "dsync.part.historyHint": ["Points, rank and production day by day.", "Punti, posizione e produzione giorno per giorno.", "Points, rang et production jour par jour.", "Punkte, Rang und Produktion Tag für Tag."],
+    "dsync.part.marks": ["Targets and marks", "Bersagli e segni", "Cibles et marques", "Ziele und Markierungen"],
+    "dsync.part.marksHint": ["Marked players, notes and targets.", "Giocatori segnati, note e bersagli.", "Joueurs marqués, notes et cibles.", "Markierte Spieler, Notizen und Ziele."],
+    "dsync.part.plans": ["Plans and reminders", "Piani e promemoria", "Plans et rappels", "Pläne und Erinnerungen"],
+    "dsync.part.plansHint": ["Planned levels, deliveries and reminders.", "Livelli in piano, consegne e promemoria.", "Niveaux prévus, livraisons et rappels.", "Geplante Stufen, Lieferungen und Erinnerungen."],
+    "dsync.part.menu": ["Planet menu", "Menu pianeti", "Menu des planètes", "Planetenmenü"],
+    "dsync.part.menuHint": [
+      "Rows, totals, planet card and side boxes.",
+      "Righe, totali, scheda del pianeta e riquadri a lato.",
+      "Lignes, totaux, fiche de la planète et encadrés latéraux.",
+      "Zeilen, Summen, Planetenkarte und Felder an der Seite."
+    ],
+    "dsync.part.fleet": ["Fleet", "Flotta", "Flotte", "Flotte"],
+    "dsync.part.fleetHint": [
+      "Sending, expeditions, fleetsave, profiles and rules for planets and moons.",
+      "Invio, spedizioni, fleetsave, profili e regole di pianeti e lune.",
+      "Envoi, expéditions, fleetsave, profils et règles des planètes et lunes.",
+      "Versand, Expeditionen, Fleetsave, Profile und Regeln für Planeten und Monde."
+    ],
+    "dsync.part.inbox": ["Messages, Journal and Orion", "Messaggi, Diario e Orion", "Messages, Journal et Orion", "Nachrichten, Tagebuch und Orion"],
+    "dsync.part.inboxHint": [
+      "Filters, order and look of the lists, simulator.",
+      "Filtri, ordine e aspetto delle liste, simulatore.",
+      "Filtres, ordre et aspect des listes, simulateur.",
+      "Filter, Reihenfolge und Aussehen der Listen, Simulator."
+    ],
+    "dsync.part.galaxy": ["Galaxy and dashboard", "Galassia e dashboard", "Galaxie et tableau de bord", "Galaxie und Dashboard"],
+    "dsync.part.galaxyHint": [
+      "Targets view, highlighted debris and exchange rates.",
+      "Vista dei bersagli, detriti in evidenza e tassi di cambio.",
+      "Vue des cibles, débris mis en évidence et taux d’échange.",
+      "Zielansicht, hervorgehobene Trümmer und Wechselkurse."
+    ],
+    "dsync.part.keys": ["Keys", "Tasti", "Touches", "Tasten"],
+    "dsync.part.keysHint": ["The shortcuts you chose.", "Le scorciatoie scelte da te.", "Les raccourcis que tu as choisis.", "Die von dir gewählten Tastenkürzel."],
     "settings.dataAccounts": ["Other universes on this device", "Altri universi su questo dispositivo", "Autres univers sur cet appareil", "Andere Universen auf diesem Gerät"],
     "settings.forgetHint": [
       "«Delete» removes everything Future keeps of a universe on this device and takes it out of the sync on every device. The others keep their copy.",
@@ -8881,7 +9377,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     const data = json3 ?? {};
     const lists = [...Object.values(data.planets ?? {}), ...Object.values(data.moons ?? {})].flatMap((b) => Array.isArray(b?.buffs) ? [b.buffs] : []);
     if (!lists.length) return null;
-    const on2 = /* @__PURE__ */ new Map();
+    const on2 = new Map();
     for (const b of lists.flat()) {
       const end = Number(b.effectEnd) || 0;
       if (typeof b.itemUuid === "string" && (!end || end * 1e3 > now)) on2.set(b.itemUuid, b);
@@ -9161,14 +9657,14 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   }
 
   // src/core/page-watch.ts
-  var watchers = /* @__PURE__ */ new WeakMap();
+  var watchers = new WeakMap();
   var isText = (n) => n.nodeType === 3;
   var TICKING = ".OGameClock, .countdown";
   var elementsChanged = (records2) => records2.some((r) => (![...r.addedNodes].every(isText) || ![...r.removedNodes].every(isText)) && !r.target.matches?.(TICKING));
   function onPageChange(doc, delay, run) {
     let set2 = watchers.get(doc);
     if (!set2) {
-      const all2 = set2 = /* @__PURE__ */ new Set();
+      const all2 = set2 = new Set();
       watchers.set(doc, all2);
       new MutationObserver((records2) => {
         if (![...all2].some((w) => !w.queued) || !elementsChanged(records2)) return;
@@ -9216,7 +9712,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   function readEventFlights(doc, offset) {
     const table = doc.getElementById("eventContent");
     if (!table || !table.querySelector("tr")) return null;
-    const groups = /* @__PURE__ */ new Map();
+    const groups = new Map();
     for (const row3 of table.querySelectorAll("tr.eventFleet")) {
       if (!row3.querySelector("td.countDown.friendly, td.countDown .friendly")) continue;
       const arrival = Number(row3.dataset.arrivalTime) * 1e3 - offset;
@@ -10120,7 +10616,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   }
   var doubtful = (seen3, sure) => !!seen3 && !seen3.ptre && !seen3.ostats && seen3.at < sure;
   function planetsOf(id, api, db, sure = 0) {
-    const out = /* @__PURE__ */ new Map();
+    const out = new Map();
     const apiAt = api?.updated ?? api?.at ?? 0;
     const lost = lostSince(api);
     for (const p of api?.planets ?? []) {
@@ -10135,7 +10631,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     return [...out.values()].sort((a, b) => coordsValue(a.coords) - coordsValue(b.coords));
   }
   function planetsByPlayer(db, sure = 0) {
-    const own2 = /* @__PURE__ */ new Map();
+    const own2 = new Map();
     for (const [coords, seen3] of Object.entries(db)) {
       if (!seen3.player) continue;
       const mine = own2.get(seen3.player) ?? {};
@@ -10294,7 +10790,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   }
 
   // src/core/format.ts
-  var formatters = /* @__PURE__ */ new Map();
+  var formatters = new Map();
   function formatter(locale, kind) {
     const id = `${locale}|${kind}`;
     let f = formatters.get(id);
@@ -10966,7 +11462,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
   function resetKeys2(store) {
     store.set(KEYMAP_KEY, {});
   }
-  var runs = /* @__PURE__ */ new Map();
+  var runs = new Map();
   var installed = null;
   var current = null;
   var isField = (n) => {
@@ -11097,7 +11593,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 #${TOUCH_ID} .${TOUCH_NOTE} button { width: auto; height: 38px; padding: 0 16px; }
 #${TOUCH_ID} .${TOUCH_NOTE} button.yes { background: var(--accent); color: var(--on-accent); }
 `;
-  var notes = /* @__PURE__ */ new WeakMap();
+  var notes = new WeakMap();
   function setTouchNote(doc, node) {
     doc.getElementById(TOUCH_ID)?.querySelector(`:scope > .${TOUCH_NOTE}`)?.remove();
     if (!node) {
@@ -11344,7 +11840,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     }
     return Object.keys(ranks).length || allowEmpty ? { at: now, ranks } : null;
   }
-  var asked = /* @__PURE__ */ new Map();
+  var asked = new Map();
   async function universeRanks(deps, type = "total") {
     const now = deps.now ?? Date.now();
     const key2 = ranksKey(type);
@@ -11392,7 +11888,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
         left++;
         continue;
       }
-      const taken = /* @__PURE__ */ new Set();
+      const taken = new Set();
       for (const p of planets(player)) {
         const system = systemOf(p.coords);
         if (taken.has(system)) continue;
@@ -11411,7 +11907,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
       const known = board[e.id];
       if (!known || known.at < e.at) board[e.id] = e;
     }
-    const byApiKey = /* @__PURE__ */ new Map();
+    const byApiKey = new Map();
     for (const [k, e] of Object.entries(board)) {
       if (!e.apiKey) continue;
       const other = byApiKey.get(e.apiKey);
@@ -11436,7 +11932,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
     return out;
   }
   function latestSpies(board, playerId, now) {
-    const out = /* @__PURE__ */ new Map();
+    const out = new Map();
     for (const e of Object.values(board)) {
       if (e.playerId !== playerId || now - e.at > SPY_MAX_AGE) continue;
       const key2 = spyKey(e.coords, e.moon);
@@ -11540,7 +12036,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   }
   function targetRows(board, bases, o) {
     const live = Object.values(board).filter((e) => o.now - e.at <= SPY_MAX_AGE);
-    const newest = /* @__PURE__ */ new Map();
+    const newest = new Map();
     for (const e of live) {
       const n = newest.get(e.key);
       if (!n || e.at > n.at || e.at === n.at && e.id > n.id) newest.set(e.key, e);
@@ -11628,18 +12124,18 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
   var last = null;
   var ptreOpen = null;
   var ptreFrame = "week";
-  var ptreAnswers = /* @__PURE__ */ new Map();
+  var ptreAnswers = new Map();
   var ptreSync = null;
   var hoursOpen = null;
   var hoursScope = "all";
-  var hoursAnswers = /* @__PURE__ */ new Map();
+  var hoursAnswers = new Map();
   var osyncSync = null;
-  var sheetData = /* @__PURE__ */ new Map();
+  var sheetData = new Map();
   var uni = null;
-  var uniAsked = /* @__PURE__ */ new WeakSet();
-  var osyncBusy = /* @__PURE__ */ new Set();
-  var osyncAdded = /* @__PURE__ */ new Map();
-  var goneOpen = /* @__PURE__ */ new Set();
+  var uniAsked = new WeakSet();
+  var osyncBusy = new Set();
+  var osyncAdded = new Map();
+  var goneOpen = new Set();
   var ranksLoading = false;
   var roundOptions = false;
   var STATUS_ORDER = ["banned", "vacation", "longinactive", "inactive", "outlaw", "admin"];
@@ -11674,7 +12170,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .title a { color: var(--on-band); font-weight: 400; font-size: 13px; text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .title a:hover { color: var(--accent-hi); } }
 .ib { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--on-band); cursor: pointer; flex: none; text-decoration: none; }
+.ib.two { width: 64px; }
 @media (hover: hover) and (pointer: fine) { .ib:hover { background: var(--band-2); color: var(--text); } }
+@media (pointer: coarse) { .head .ib { width: 40px; height: 40px; } .head .ib.two { width: 84px; } }
 
 .chips { display: flex; flex-wrap: wrap; gap: 3px; }
 .chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 1 0 auto; min-width: 30px; height: 28px; padding: 0 6px; border-radius: calc(4px * var(--fut-t-round, 1)); border: 0; background: var(--surface); color: var(--text-2); cursor: pointer; }
@@ -11924,7 +12422,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const room = content ? Math.floor(content.getBoundingClientRect().left) : SIDE_W;
     host.style.setProperty("--w", `${Math.max(300, Math.min(SIDE_W, room))}px`);
   }
-  var fitted = /* @__PURE__ */ new WeakSet();
+  var fitted = new WeakSet();
   function toggleSide(o) {
     if (isSideOpen(o.doc)) closeSide(o.doc, o.store);
     else openSide(o, { open: true });
@@ -12025,8 +12523,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const back = iconButton(doc, "back", t("marks.back"));
       back.addEventListener("click", () => go({ player: null }));
       head2.append(back);
-    } else head2.append(el(doc, "span", "ib"));
+    } else head2.append(el(doc, "span", `ib${o.onHelp ? " two" : ""}`));
     head2.append(title);
+    if (view2.player === null && o.onHelp) head2.append(helpButton(doc, t("tour.help"), o.onHelp, "ib"));
     const x = iconButton(doc, "close", t("dash.close"));
     x.addEventListener("click", () => closeSide(doc, store));
     head2.append(x);
@@ -12833,8 +13332,8 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
 
   // src/modules/galaxy/index.ts
   var TARGETS_KEY = "galaxy.targets";
-  var ptreSent = /* @__PURE__ */ new WeakMap();
-  var ostatsSent = /* @__PURE__ */ new WeakMap();
+  var ptreSent = new WeakMap();
+  var ostatsSent = new WeakMap();
   var highlight = "";
   function highlightPosition(coords) {
     highlight = coords;
@@ -12843,10 +13342,10 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
   var isGalaxyPage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "galaxy";
   var coordsOf = (s, r) => `${s.galaxy}:${s.system}:${r.position}`;
   function systemSummary(s, ownPlanetIds) {
-    const players = /* @__PURE__ */ new Set();
-    const inactive = /* @__PURE__ */ new Set();
-    const longInactive = /* @__PURE__ */ new Set();
-    const vacation = /* @__PURE__ */ new Set();
+    const players = new Set();
+    const inactive = new Set();
+    const longInactive = new Set();
+    const vacation = new Set();
     let moons = 0;
     let debris = 0;
     let fields = 0;
@@ -12921,7 +13420,7 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
     const marks = loadMarks(o.store.get(MARKS_KEY, null));
     const recent = new Set(marks.recent.map((r) => r.id));
     const cards = o.store.get(PLAYER_SCORES_KEY, {});
-    const listed = /* @__PURE__ */ new Set();
+    const listed = new Set();
     for (const [pid, card] of Object.entries(cards)) {
       if (!marks.players[pid] && !recent.has(Number(pid))) continue;
       for (const p of card.planets ?? []) listed.add(p.coords);
@@ -13171,7 +13670,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
 #planetbarcomponent .fut-tgline button:active { background: var(--band-2); }
 @media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-tgline button:hover { background: var(--band-2); } }
 `;
-  var drawn = /* @__PURE__ */ new WeakMap();
+  var drawn = new WeakMap();
   function renderDock(o) {
     const { doc, t } = o;
     const journalOn = o.journalOn ?? true;
@@ -13913,7 +14412,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
     ];
     const main2 = [];
     const names = new Map(anomalies(archive, now).map((e) => [e.id, e.name]));
-    const byName = /* @__PURE__ */ new Map();
+    const byName = new Map();
     for (const ev of inRange(events, from, to)) {
       const name = ev.entry ? names.get(ev.entry) : void 0;
       if (!name) continue;
@@ -14484,14 +14983,15 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
     const bodies = {};
     for (const id of ids) {
       const items = [];
-      const seen3 = /* @__PURE__ */ new Set();
+      const seen3 = new Set();
       for (const [kind, cls, mecha] of SELECTORS) {
         const time = doc.querySelector(`time.${cls}${id}`);
         if (!time || seen3.has(time)) continue;
         seen3.add(time);
         const details = time.closest(".productionDetails") ?? time.closest(".planetQueues");
         const name = (details?.querySelector(".productionName") ?? details?.querySelector(".researchName"))?.childNodes[0]?.textContent?.trim() ?? "";
-        const level2 = Number(details?.querySelector(".productionLevel")?.textContent?.replace(/\D/g, "") || 0);
+        const listed = Number(details?.querySelector(".productionLevel")?.textContent?.replace(/\D/g, "") || 0);
+        const level2 = kind === "lfresearch" && details?.querySelector(".productionLevel") ? listed + 1 : listed;
         const end = Number(time.getAttribute("data-end")) * 1e3;
         if (Number.isFinite(end) && end > 0) items.push(mecha ? { kind, name, level: level2, end, mecha } : { kind, name, level: level2, end });
       }
@@ -14519,6 +15019,30 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
   }
   function syncQueuesOnUserClick(deps) {
     return fetchQueues(deps, "user-sync");
+  }
+
+  // src/data/queue-box.ts
+  var KINDS2 = ["building", "research", "lfbuilding", "lfresearch"];
+  var CANCEL = /\bcancel\w*\(\s*(\d+)\s*,/;
+  function readQueueBoxes(doc) {
+    const out = {};
+    for (const kind of KINDS2) {
+      const content = doc.querySelector(`#productionbox${kind}component .content`);
+      const now = content?.querySelector(":scope > table.construction");
+      if (!content || !now) continue;
+      const cancel = CANCEL.exec(now.querySelector('[onclick*="cancel"]')?.getAttribute("onclick") ?? "");
+      const level2 = Number(now.querySelector(".level")?.textContent?.replace(/\D/g, "") || 0);
+      const running2 = cancel && level2 ? { id: Number(cancel[1]), level: level2 } : null;
+      if (!running2 && !now.querySelector(".idle")) continue;
+      const rest = [...content.children].filter((e) => e !== now && !/^(SCRIPT|STYLE)$/.test(e.tagName));
+      const waiting2 = new Set();
+      for (const e of rest.flatMap((r) => [r, ...r.querySelectorAll("[onclick]")])) {
+        const m = CANCEL.exec(e.getAttribute("onclick") ?? "");
+        if (m) waiting2.add(Number(m[1]));
+      }
+      out[kind] = { running: running2, waiting: rest.length && !waiting2.size ? null : [...waiting2] };
+    }
+    return out;
   }
 
   // src/data/events.ts
@@ -14587,14 +15111,14 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
   }
   var placeKey = (p) => `${p.coords}|${p.type === "moon" ? "m" : "p"}`;
   function eventsByBody(list, now, own2) {
-    const out = /* @__PURE__ */ new Map();
+    const out = new Map();
     const at = (key2) => {
       let b = out.get(key2);
       if (!b) out.set(key2, b = { attack: null, spy: null, own: [] });
       return b;
     };
     const earliest = (a, b) => a === null || b < a ? b : a;
-    const groups = /* @__PURE__ */ new Map();
+    const groups = new Map();
     for (const e of list) {
       if (e.arrival <= now) continue;
       if (e.side === "hostile") {
@@ -14639,7 +15163,7 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
   }
   var RAID_MISSIONS = [1, 2, 9];
   function raidsByPlace(list, now) {
-    const groups = /* @__PURE__ */ new Map();
+    const groups = new Map();
     for (const e of list) {
       if (e.side !== "own" || e.arrival <= now || e.to.type === "debris" || !RAID_MISSIONS.includes(e.mission)) continue;
       const to = placeKey(e.to);
@@ -14649,7 +15173,7 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
       else g.out.push(e.arrival);
       groups.set(key2, g);
     }
-    const out = /* @__PURE__ */ new Map();
+    const out = new Map();
     for (const g of groups.values()) {
       const r = out.get(g.to) ?? { going: 0, first: null, back: 0 };
       if (g.out.length) {
@@ -15127,7 +15651,7 @@ ${face("Future Nunito", nunito_700_default)}`;
     ship: "fleet",
     unknown: "help"
   };
-  var SELF_EVIDENT = /* @__PURE__ */ new Set(["resource", "darkmatter", "ship", "artefact", "lifeform"]);
+  var SELF_EVIDENT = new Set(["resource", "darkmatter", "ship", "artefact", "lifeform"]);
 
   // src/data/tech-icons.ts
   var TECH_ICONS_KEY = "tech.icons";
@@ -15880,7 +16404,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   var WIDTH = { age: "36px", act: "28px", coords: "74px", target: "minmax(0, 1fr)", loot: "62px", fleet: "56px", def: "50px" };
   var RIGHT = ["loot", "fleet", "def"];
   var DEFAULT_VIEW = { sort: "loot", desc: true, cols: COLS, hideDefended: false, inactiveOnly: false, open: true };
-  var expanded = /* @__PURE__ */ new Set();
+  var expanded = new Set();
   var SPY_SEND_KEY = "spy.sendTo";
   function sendTarget(store, spy) {
     const ptre = !!(spy.ptre && teamKeyOf(store));
@@ -15890,7 +16414,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   }
   var PTRE_SENT_KEY = "ptre.sentReports";
   var PTRE_SENT_MAX = 500;
-  var ptreState = /* @__PURE__ */ new Map();
+  var ptreState = new Map();
   function universeOf(doc, data) {
     const meta = (name) => doc.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
     return {
@@ -16361,7 +16885,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
     if (!holder || !isExpeditionTab(doc)) return null;
     return sortRow && sortRow.parentElement === holder.parentElement ? sortRow : holder;
   }
-  var shown2 = /* @__PURE__ */ new WeakMap();
+  var shown2 = new WeakMap();
   function showFreshExpeditions(o, entries) {
     const { doc, t, locale } = o;
     const old = doc.getElementById(FRESH_ID);
@@ -16481,13 +17005,13 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
     if (doc.querySelector("#messagesTrashcanBtns button[disabled]")) return null;
     const holder = doc.querySelector("#messages .messagesHolder");
     if (!holder) return null;
-    if (holder.querySelector(":scope > .noEntry")) return { ids: /* @__PURE__ */ new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true, shared };
+    if (holder.querySelector(":scope > .noEntry")) return { ids: new Set(), min: 0, max: 0, oldestEnd: true, newestEnd: true, shared };
     if (!doc.querySelector("#filteredHeaderCell_reportAge.sortBy")) return null;
     if (!doc.querySelector("#messagesFiltersSortOrder.ascending")) return null;
     const current3 = Number(doc.querySelector(".messagePaginator .current")?.textContent);
     const total2 = Number(doc.querySelector(".messagePaginator .total")?.textContent);
     if (!(current3 >= 1 && total2 >= current3)) return null;
-    const ids = /* @__PURE__ */ new Set();
+    const ids = new Set();
     let min = Infinity;
     let max = -Infinity;
     for (const m of Array.from(holder.querySelectorAll(".msg[data-msg-id]"))) {
@@ -16516,7 +17040,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   }
   var PTRE_COUNTER_KEY = "ptre.counterSent";
   var PTRE_COUNTER_MAX = 500;
-  var ptreCounterPending = /* @__PURE__ */ new Set();
+  var ptreCounterPending = new Set();
   function sendCounterSpies(store, ptre, counters) {
     const teamKey = teamKeyOf(store);
     if (!teamKey || !ptreAutoOn(store)) return;
@@ -17022,6 +17546,7 @@ ${key2}`;
       store.set(JOURNAL_KEY, trim(journal, o.now?.() ?? Date.now()));
       o.onJournal?.(added);
     }
+    if (added || archiveChanged) o.onReport?.();
     if (fresh.length) showFreshExpeditions({ doc, store, t, locale }, fresh);
     return added;
   }
@@ -18180,7 +18705,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
       if (s.changed) store.set(PENDING_KEY, s.pending);
       store.set(ARCHIVE_KEY, archive);
     };
-    const discovered = /* @__PURE__ */ new Map();
+    const discovered = new Map();
     const DISCOVER_TTL = 15e3;
     doc.addEventListener(
       "click",
@@ -18551,7 +19076,7 @@ ${c.x.title}`;
     const endsIn = (r) => r.endAt <= Date.now() ? t("orion.over") : t("orion.endsIn", { h: hoursText((r.endAt - Date.now()) / 36e5) });
     const recordText = (r) => `${r.name} [${r.coords}] ${fmt(r.cost)}${r.partial ? ` (${t("orion.soFar")})` : ""}${r.lithium ? ` −${fmt(r.lithium)} ${t("orion.back")}` : ""}, ${endsIn(r)}`;
     const fingerprint = (card, rewards) => `${card.querySelector(".collectRewards .btnSub")?.textContent ?? ""}|${card.querySelector(".scannerResultRow:not(.header)")?.textContent ?? ""}|${card.querySelector(".nodeWave")?.textContent ?? ""}|${Array.from(card.querySelectorAll(rewards)).map((l) => l.textContent).join("|")}`.replace(/\s+/g, " ");
-    const KINDS2 = [
+    const KINDS3 = [
       { card: SCAN_CARD, rewards: ".scannerResultRewardsList .rewardLine", after: ".scannerResultTable", scanner: true },
       { card: MISSION_CARD, rewards: ".rewardsCell .rewardLine", after: ".missionActionBar", scanner: false }
     ];
@@ -18626,8 +19151,8 @@ ${c.x.title}`;
         const tip = [];
         const about = m ? !known?.all : !!whole.rewards.other.length;
         if (!whole.cost) {
-          const waiting = !!m && !msu(whole.rewards);
-          val.append(el(doc, "b", "", waiting ? "—" : `≈${fmt(p.msu)}`), el(doc, "small", "", waiting ? t("orion.waitingShort") : t("orion.msuNoCost")));
+          const waiting2 = !!m && !msu(whole.rewards);
+          val.append(el(doc, "b", "", waiting2 ? "—" : `≈${fmt(p.msu)}`), el(doc, "small", "", waiting2 ? t("orion.waitingShort") : t("orion.msuNoCost")));
         } else if (p.free) {
           val.append(el(doc, "b", "", t("orion.freeWord")), el(doc, "small", "", t("orion.freeHint")));
         } else if (blind) {
@@ -18810,10 +19335,10 @@ ${c.x.title}`;
           }
           const side = card.querySelector(".missionActionBar .actionLeft");
           if (side && shipOf && !side.childElementCount) {
-            const waiting = prizesOf(m.rewards, shipOf);
-            const prizes = waiting.length ? waiting : prizesOf(m.possible, shipOf, Math.max(0, p.msu - msu(m.possible)));
-            const now = waiting.length ? fromWaves(m.rewards, m.cost, m.cost, shipOf)?.now ?? msu(m.rewards) : 0;
-            if (prizes.length) side.append(prizeBox(prizes, !!waiting.length, waiting.length ? { name: t("orion.prizeReadyHint"), sub: data.name, prizes, msu: strangers(card, ".rewardsCell .rewardLine", shipOf) ? 0 : now, about: false, cost: m.cost, back: m.rewards.lithium, hours: null } : { ...offerFacts, name: t("orion.prizeMaybeHint"), sub: data.name }));
+            const waiting2 = prizesOf(m.rewards, shipOf);
+            const prizes = waiting2.length ? waiting2 : prizesOf(m.possible, shipOf, Math.max(0, p.msu - msu(m.possible)));
+            const now = waiting2.length ? fromWaves(m.rewards, m.cost, m.cost, shipOf)?.now ?? msu(m.rewards) : 0;
+            if (prizes.length) side.append(prizeBox(prizes, !!waiting2.length, waiting2.length ? { name: t("orion.prizeReadyHint"), sub: data.name, prizes, msu: strangers(card, ".rewardsCell .rewardLine", shipOf) ? 0 : now, about: false, cost: m.cost, back: m.rewards.lithium, hours: null } : { ...offerFacts, name: t("orion.prizeMaybeHint"), sub: data.name }));
           }
           if (!combat) {
             const waves2 = readMissionWaves(card).map((w, i) => ({ n: m.incoming + i, cap: w ? fleetCapacity(w.ships) : 0 })).filter((w) => w.cap > 0);
@@ -18874,7 +19399,7 @@ ${waves2.map((w) => `${t("orion.waveN", { n: w.n })}: ${fmt(w.cap)}`).join("\n")
       return label;
     };
     const missionsBox = (perHour) => {
-      const cards = /* @__PURE__ */ new Map();
+      const cards = new Map();
       const all2 = Array.from(doc.querySelectorAll(MISSION_CARD)).map((c) => {
         const m = readMissionCard(c, words);
         cards.set(m, c);
@@ -19133,7 +19658,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       commitDiscovered();
       const l = lithium();
       const records2 = live();
-      rendered = KINDS2.flatMap((k) => renderKind(k, l, records2));
+      rendered = KINDS3.flatMap((k) => renderKind(k, l, records2));
       renderBox(l, records2);
     };
     const outOfDate = () => {
@@ -19144,7 +19669,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
       if (doc.querySelector("#scannerResultHolder") && scanCost(doc) !== lastScanCost) return true;
       if (Object.keys(store.get(PENDING_KEY, {})).length || discovered.size) return true;
       const shown3 = [];
-      for (const k of KINDS2)
+      for (const k of KINDS3)
         for (const card of Array.from(doc.querySelectorAll(k.card))) {
           if (card.getAttribute("data-fut-or") !== fingerprint(card, k.rewards)) return true;
           if (isShown(card)) shown3.push(card);
@@ -19792,272 +20317,6 @@ ${L} .fut-flights, #planetbarcomponent .fut-threat { cursor: help; }
 
 ${CARD_CSS2}`;
 
-  // src/engines/planner.ts
-  var PLAN_KEY = "planner";
-  var isResearch = (id) => id > 100 && id < 200;
-  function addToPlan(plan2, bodyId, items) {
-    const key2 = String(bodyId);
-    const list = [...plan2[key2] ?? []];
-    for (const item of items) {
-      const same = item.level !== void 0 ? list.findIndex((x) => x.id === item.id && x.level === item.level) : -1;
-      if (same >= 0) list[same] = item;
-      else list.push(item);
-    }
-    list.sort((a, b) => a.added - b.added || a.id - b.id || (a.level ?? 0) - (b.level ?? 0));
-    return { ...plan2, [key2]: list };
-  }
-  function copyPlan(plan2, from, to, o) {
-    if (from === to) return { plan: plan2, added: 0 };
-    const there = plan2[String(to)] ?? [];
-    const items = (plan2[String(from)] ?? []).filter((item, index) => {
-      if (o.only?.size && !o.only.has(index)) return false;
-      if (isResearch(item.id)) return false;
-      if (item.id > 1e4 && !o.sameSpecies) return false;
-      if (item.level === void 0) return !there.some((x) => x.id === item.id && x.level === void 0);
-      if ((o.levels[String(item.id)] ?? 0) >= item.level) return false;
-      return !there.some((x) => x.id === item.id && x.level === item.level);
-    });
-    if (!items.length) return { plan: plan2, added: 0 };
-    return { plan: addToPlan(plan2, to, items.map((item) => ({ ...item, cost: { ...item.cost } }))), added: items.length };
-  }
-  function removeFromPlan(plan2, bodyId, index) {
-    const key2 = String(bodyId);
-    const list = (plan2[key2] ?? []).filter((_, i) => i !== index);
-    const next = { ...plan2 };
-    if (list.length) next[key2] = list;
-    else delete next[key2];
-    return next;
-  }
-  function clearBody(plan2, bodyId) {
-    const next = { ...plan2 };
-    delete next[String(bodyId)];
-    return next;
-  }
-  function prune(plan2, bodyId, levels2) {
-    let changed = false;
-    const next = {};
-    for (const [key2, list] of Object.entries(plan2)) {
-      const kept = list.filter((item) => {
-        if (item.level === void 0) return true;
-        const here = key2 === String(bodyId) || isResearch(item.id);
-        const reached = levels2[item.id];
-        if (here && reached !== void 0 && reached >= item.level) {
-          changed = true;
-          return false;
-        }
-        return true;
-      });
-      if (kept.length) next[key2] = kept;
-    }
-    return { plan: changed ? next : plan2, changed };
-  }
-  function planTotal(items) {
-    return items.reduce((sum, item) => addCost(sum, item.cost), { ...ZERO_COST });
-  }
-  function planCount(plan2) {
-    return Object.values(plan2).reduce((n, list) => n + list.length, 0);
-  }
-  function planMissing(items, have) {
-    return missing(planTotal(items), have);
-  }
-  function readyItems(items, have) {
-    if (!have) return [];
-    const out = [];
-    let spent = { ...ZERO_COST };
-    for (const item of items) {
-      spent = addCost(spent, item.cost);
-      const short = missing(spent, have);
-      if (short.metal || short.crystal || short.deuterium) break;
-      out.push(item);
-    }
-    return out;
-  }
-  function planLines(items) {
-    const lines = [];
-    for (const i of items) {
-      const last2 = lines[lines.length - 1];
-      if (last2 && last2.name === i.name && i.level !== void 0 && last2.to !== void 0 && i.level === last2.to + 1) last2.to = i.level;
-      else lines.push({ name: i.name, from: i.level, to: i.level, amount: i.amount });
-    }
-    return lines;
-  }
-  function planLineText(l, t, locale) {
-    return l.amount !== void 0 ? `${l.name} ×${l.amount.toLocaleString(locale)}` : `${l.name} ${l.from === l.to ? t("plan.level", { level: l.from ?? 0 }) : t("plan.levels", { from: l.from ?? 0, to: l.to ?? 0 })}`;
-  }
-  function inPlan(plan2, bodyId, id, level2) {
-    return (plan2[String(bodyId)] ?? []).some((x) => x.id === id && (level2 === void 0 || x.level === level2));
-  }
-  var SENT_KEY = "plan.sent";
-  function pendingFor(list, target, seenAt2) {
-    const out = { metal: 0, crystal: 0, deuterium: 0, arriveAt: 0 };
-    for (const s of list) {
-      if (s.target !== target || s.arriveAt <= seenAt2) continue;
-      out.metal += s.cargo.metal;
-      out.crystal += s.cargo.crystal;
-      out.deuterium += s.cargo.deuterium;
-      out.arriveAt = Math.max(out.arriveAt, s.arriveAt);
-    }
-    return out;
-  }
-  function planStatus(items, have, pending3, now) {
-    if (!have) return { state: "unknown", lack: null };
-    const total2 = planTotal(items);
-    const now0 = missing(total2, have);
-    if (!now0.metal && !now0.crystal && !now0.deuterium) return { state: "ready", lack: null };
-    const lack = missing(total2, { metal: have.metal + pending3.metal, crystal: have.crystal + pending3.crystal, deuterium: have.deuterium + pending3.deuterium });
-    if (lack.metal || lack.crystal || lack.deuterium) return { state: "missing", lack };
-    return { state: pending3.arriveAt > now ? "arriving" : "arrived", lack: null };
-  }
-  function prunePending(list, plan2, seenAtOf) {
-    return list.filter((s) => (plan2[String(s.target)]?.length ?? 0) > 0 && s.arriveAt > seenAtOf(s.target));
-  }
-  var norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  function pruneByQueues(plan2, queues2) {
-    let changed = false;
-    const started = [];
-    for (const [body, items] of Object.entries(queues2)) for (const q2 of items) if (q2.level > 0 && q2.name) started.push({ body, name: norm(q2.name), level: q2.level });
-    const next = {};
-    for (const [key2, list] of Object.entries(plan2)) {
-      const kept = list.filter((item) => {
-        if (item.level === void 0) return true;
-        const hit = started.some((s) => (s.body === key2 || isResearch(item.id)) && s.name === norm(item.name) && s.level >= item.level);
-        if (hit) changed = true;
-        return !hit;
-      });
-      if (kept.length) next[key2] = kept;
-    }
-    return { plan: changed ? next : plan2, changed };
-  }
-  function startBuild(plan2, bodyId, id, o) {
-    const key2 = String(bodyId);
-    let changed = false;
-    const removed = [];
-    const next = {};
-    for (const [k, list] of Object.entries(plan2)) {
-      let left = o.amount ?? 0;
-      const kept = [];
-      for (const item of list) {
-        if (item.id !== id || k !== key2 && !isResearch(id)) {
-          kept.push(item);
-          continue;
-        }
-        if (item.level !== void 0 && o.level !== void 0 && item.level <= o.level) {
-          changed = true;
-          if (item.level === o.level) removed.push(item);
-          continue;
-        }
-        if (item.amount !== void 0 && left > 0 && k === key2) {
-          changed = true;
-          if (item.amount <= left) {
-            left -= item.amount;
-            continue;
-          }
-          const keep = item.amount - left;
-          const share = keep / item.amount;
-          kept.push({ ...item, amount: keep, cost: { metal: Math.round(item.cost.metal * share), crystal: Math.round(item.cost.crystal * share), deuterium: Math.round(item.cost.deuterium * share), energy: item.cost.energy } });
-          left = 0;
-          continue;
-        }
-        kept.push(item);
-      }
-      if (kept.length) next[k] = kept;
-    }
-    return { plan: changed ? next : plan2, changed, removed };
-  }
-  function groupByTech(plan2, haveOf) {
-    const groups = /* @__PURE__ */ new Map();
-    for (const [key2, items] of Object.entries(plan2)) {
-      const bodyId = Number(key2);
-      const have = haveOf(bodyId);
-      let spent = { ...ZERO_COST };
-      let before = have ? missing(spent, have) : null;
-      items.forEach((item, index) => {
-        spent = addCost(spent, item.cost);
-        const after = have ? missing(spent, have) : null;
-        const short = after && before ? { metal: after.metal - before.metal, crystal: after.crystal - before.crystal, deuterium: after.deuterium - before.deuterium, energy: 0 } : null;
-        before = after;
-        let g = groups.get(item.id);
-        if (!g) groups.set(item.id, g = { id: item.id, name: item.name, cost: { ...ZERO_COST }, rows: [], added: item.added });
-        g.cost = addCost(g.cost, item.cost);
-        g.added = Math.min(g.added, item.added);
-        const last2 = g.rows[g.rows.length - 1];
-        if (last2 && last2.bodyId === bodyId && item.level !== void 0 && last2.to !== void 0 && item.level === last2.to + 1) {
-          last2.to = item.level;
-          last2.cost = addCost(last2.cost, item.cost);
-          last2.indexes.push(index);
-          last2.short = last2.short && short ? addCost(last2.short, short) : null;
-        } else g.rows.push({ bodyId, from: item.level, to: item.level, amount: item.amount, cost: { ...item.cost }, indexes: [index], short });
-      });
-    }
-    return [...groups.values()].sort((a, b) => a.added - b.added || a.id - b.id);
-  }
-  function accountGap(plan2, account) {
-    const total2 = Object.values(plan2).reduce((sum, items) => addCost(sum, planTotal(items)), { ...ZERO_COST });
-    return { total: total2, missing: account ? missing(total2, account) : null };
-  }
-  var QUEUED_KEY = "plan.queued";
-  function queueKindOf(id) {
-    if (id < 100) return "building";
-    if (id < 200) return "research";
-    if (id < 5e3) return null;
-    return Math.floor(id % 1e3 / 100) === 1 ? "lfbuilding" : "lfresearch";
-  }
-  function reservedFor(queued2, bodyId) {
-    const out = { metal: 0, crystal: 0, deuterium: 0 };
-    for (const q2 of queued2[String(bodyId)] ?? []) {
-      out.metal += q2.cost.metal;
-      out.crystal += q2.cost.crystal;
-      out.deuterium += q2.cost.deuterium;
-    }
-    return out;
-  }
-  function lessReserved(have, hold) {
-    return { metal: have.metal - hold.metal, crystal: have.crystal - hold.crystal, deuterium: have.deuterium - hold.deuterium };
-  }
-  function queuedLevel(queued2, bodyId, id) {
-    const list = isResearch(id) ? Object.values(queued2).flat() : queued2[String(bodyId)] ?? [];
-    return list.reduce((top, q2) => q2.id === id ? Math.max(top, q2.level) : top, 0);
-  }
-  function holdQueued(queued2, bodyId, item) {
-    const key2 = String(bodyId);
-    const list = (queued2[key2] ?? []).filter((q2) => !(q2.id === item.id && q2.level === item.level));
-    return { ...queued2, [key2]: [...list, item].sort((a, b) => a.queuedAt - b.queuedAt) };
-  }
-  function dropQueued(queued2, bodyId, index) {
-    const key2 = String(bodyId);
-    const list = (queued2[key2] ?? []).filter((_, i) => i !== index);
-    const next = { ...queued2 };
-    if (list.length) next[key2] = list;
-    else delete next[key2];
-    return next;
-  }
-  function releaseQueued(queued2, o) {
-    let changed = false;
-    const next = {};
-    const running2 = (key2, kind, at) => {
-      const lists = kind === "research" ? Object.values(o.queues?.bodies ?? {}) : [o.queues?.bodies[key2] ?? []];
-      return lists.flat().filter((r) => r.kind === kind && r.end > at);
-    };
-    for (const [key2, list] of Object.entries(queued2)) {
-      const kept = list.filter((q2) => {
-        const built = o.built && (o.built.bodyId === Number(key2) || isResearch(q2.id)) ? o.built.levels[q2.id] : void 0;
-        if (built !== void 0 && built >= q2.level) return changed = true, false;
-        const snap = o.queues;
-        if (!snap || snap.at <= q2.queuedAt) return true;
-        const now = running2(key2, q2.kind, snap.at);
-        if (!now.length || now.some((r) => norm(r.name) === norm(q2.name) && r.level >= q2.level)) return changed = true, false;
-        return true;
-      });
-      if (kept.length) next[key2] = kept;
-    }
-    return { queued: changed ? next : queued2, changed };
-  }
-  function withQueued(plan2, queued2) {
-    const out = { ...plan2 };
-    for (const [key2, list] of Object.entries(queued2)) if (list.length) out[key2] = [...out[key2] ?? [], ...list];
-    return out;
-  }
-
   // src/engines/account.ts
   var KEYS4 = ["metal", "crystal", "deuterium"];
   var msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
@@ -20244,7 +20503,7 @@ ${CARD_CSS2}`;
     set2("system", target.system);
     set2("position", target.position);
   }
-  var ourSelection = /* @__PURE__ */ new WeakMap();
+  var ourSelection = new WeakMap();
   function selectShips(fd, ships) {
     fd.resetShips();
     fd.resetCargo();
@@ -20259,7 +20518,7 @@ ${CARD_CSS2}`;
     handPicked.delete(fd);
     return total2;
   }
-  var handPicked = /* @__PURE__ */ new WeakMap();
+  var handPicked = new WeakMap();
   function clearOurSelection(fd) {
     const key2 = selectionKey(fd);
     if (!key2 || key2 !== ourSelection.get(fd)) return false;
@@ -21011,7 +21270,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
     return store.get(PROFILES_KEY, {});
   }
   var noSend = () => ({ sendMode: null, sendTarget: null, sendPick: { metal: null, crystal: null, deuterium: null }, sendShips: [] });
-  var pageSend = /* @__PURE__ */ new WeakMap();
+  var pageSend = new WeakMap();
   function loadSettings(store) {
     return { ...settingsFrom(store.get(SETTINGS_KEY, {})), ...pageSend.get(store) ?? noSend() };
   }
@@ -21650,7 +21909,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
 
   // src/modules/fleet/index.ts
   var STYLE_ID5 = "fut-fleet-style";
-  var pageState = /* @__PURE__ */ new WeakMap();
+  var pageState = new WeakMap();
   var REPEATABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave", "plan"];
   var SKIPPABLE = ["moon", "collect", "collectDeploy", "expedition", "fleetsave"];
   function typeInto(input, value) {
@@ -21695,7 +21954,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     if (best > 0) topScores.set(store, best);
     return best > 0 ? best : void 0;
   }
-  var topScores = /* @__PURE__ */ new WeakMap();
+  var topScores = new WeakMap();
   function universeSpeed(doc) {
     const n = Number(doc.querySelector('meta[name="ogame-universe-speed"]')?.getAttribute("content"));
     return Number.isFinite(n) && n > 0 ? n : 1;
@@ -21725,7 +21984,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
       return null;
     }
   }
-  var stopped = /* @__PURE__ */ new WeakMap();
+  var stopped = new WeakMap();
   function readout(doc, text) {
     const box = el(doc, "span", "fut-fread");
     const tip = el(doc, "span", "tip");
@@ -22165,7 +22424,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
   }
   var SEND_CARGO = [202, 203, 219, 209, 210];
   var SEND_SHORT = { 202: "fleet.send.small", 203: "fleet.send.large", 219: "fleet.send.pathfinder", 209: "fleet.send.recycler", 210: "fleet.send.probe" };
-  var SEND_IF_HOLD = /* @__PURE__ */ new Set([210]);
+  var SEND_IF_HOLD = new Set([210]);
   function sendPanel(o, peek, onCargo, onChange) {
     const { doc, t } = o;
     const settings = loadSettings(o.store);
@@ -22297,7 +22556,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     acts.append(all2, clear);
     res.append(acts);
     const cargoBox = el(doc, "span", "fut-fcargo");
-    const counts2 = /* @__PURE__ */ new Map();
+    const counts2 = new Map();
     const lit = settings.sendShips.filter((id) => SEND_CARGO.includes(id));
     for (const id of SEND_CARGO) {
       const b = el(doc, "button", "fut-fcl");
@@ -23239,7 +23498,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
     const next = noteFuel(archive, { at: Date.now(), coords: `${tp.galaxy}:${tp.system}:${tp.position}`, type: Number(tp.type), mission: Number(fd.mission), deut: Math.round(Number(fd.getConsumption()) || 0) });
     if (next) store.set(ARCHIVE_KEY, next);
   }
-  var initialFood = /* @__PURE__ */ new WeakMap();
+  var initialFood = new WeakMap();
   function applyFood(store, fd = getDispatcher()) {
     if (!fd) return;
     const f = fd;
@@ -23376,6 +23635,7 @@ ${names.join("\n")}` : t("fleet.rule.onlyHereTitle");
 @media (hover: hover) and (pointer: fine) { .seg:hover { color: var(--text); } }
 a.seg { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 a.seg .fut-ico { color: var(--bad); }
+.fut-update a.seg { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] + .seg { border-left: 1px solid var(--line); }
 .seg:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -23533,6 +23793,44 @@ input.field { width: 190px; }
       d.open = open2;
       d.append(el4("summary", "", summary));
       return d;
+    };
+    let update = "";
+    const updateRow = () => {
+      const mine = loggedVersion();
+      const box = el4("span", "control");
+      let desc = t("settings.updateHint");
+      if (!o.published) desc = t("settings.updateStore");
+      else if (typeof update === "object" && newerVersion(update.version, mine)) {
+        desc = t("settings.updateNew", { v: update.version });
+        const link = el4("a", "seg", t("settings.updateGet"));
+        link.href = SCRIPT_URL;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        box.append(link);
+      } else {
+        if (update === "failed") desc = t("settings.updateFailed");
+        else if (typeof update === "object") desc = t(update.version === mine ? "settings.updateSame" : "settings.updateAhead", { v: update.version });
+        const b = el4("button", "seg", t(update === "busy" ? "settings.updateBusy" : "settings.updateCheck"));
+        b.type = "button";
+        b.disabled = update === "busy";
+        b.addEventListener("click", () => {
+          update = "busy";
+          draw();
+          void o.published().then((version) => {
+            update = { version };
+          }, () => {
+            update = "failed";
+          }).finally(() => {
+            draw();
+            page.querySelector(".fut-update .seg")?.focus({ preventScroll: true });
+          });
+        });
+        box.append(b);
+      }
+      const r = row3(`Future ${mine}`, desc, box);
+      r.classList.add("fut-update");
+      r.querySelector(".desc").setAttribute("role", "status");
+      return r;
     };
     let resetAsk = null;
     const themeCards = (theme) => {
@@ -23749,6 +24047,7 @@ input.field { width: 190px; }
     let syncBusy = false;
     let syncAgain = false;
     let wipeAsk = false;
+    let partsOpen = false;
     let pickedForCode = null;
     const RECENT = 30 * 864e5;
     let forgetAsk = null;
@@ -23816,7 +24115,27 @@ input.field { width: 190px; }
           })));
         }
       };
+      const off = sy.off?.() ?? new Set();
+      const partRows = (into) => {
+        if (!sy.choosePart) return;
+        const of = (parts) => parts.map((p) => row3(t(`dsync.part.${p}`), t(`dsync.part.${p}Hint`), yesNo(!off.has(p), (on2) => {
+          sy.choosePart?.(p, on2);
+          if (!state || !on2) return;
+          if (syncBusy) syncAgain = true;
+          else run(sy.now);
+        })));
+        into(group(t("dsync.partsData"), icon(doc, "chart", 14)), el4("div", "notes", t("dsync.partsHint")), ...of(DATA_PARTS), group(t("dsync.partsSettings"), fleetGlyph("settings")), ...of(SETTING_PARTS));
+      };
       if (!state) {
+        if (sy.choosePart) {
+          const pick = fold2(t("dsync.parts", { n: PARTS.length - off.size, all: PARTS.length }), partsOpen, "fut-sync-parts");
+          pick.addEventListener("toggle", () => {
+            partsOpen = pick.open;
+          });
+          pick.dataset.tour = "parts";
+          partRows((...e) => pick.append(...e));
+          rows.push(pick);
+        }
         const join = el4("span", "control");
         const input = el4("input", "field fut-sync-code");
         input.type = "text";
@@ -23830,6 +24149,7 @@ input.field { width: 190px; }
         rows.push(row3(t("dsync.join"), t("dsync.joinHint"), join));
         accountRows();
         const make = el4("span", "control");
+        make.dataset.tour = "create";
         button4(make, t("dsync.createBtn"), () => run(() => sy.start([...picks])));
         rows.push(row3(t("dsync.create"), t("dsync.createHint"), make));
       } else {
@@ -23850,6 +24170,7 @@ input.field { width: 190px; }
         }
         rows.push(row3(t("dsync.code"), t("dsync.codeHint"), code));
         const last2 = el4("span", "control");
+        last2.dataset.tour = "now";
         button4(last2, t("dsync.nowBtn"), () => run(sy.now));
         const when = state.ok ? new Date(state.ok).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
         const secs = (ms) => (ms / 1e3).toLocaleString(uiLang, { maximumFractionDigits: 1 });
@@ -23901,6 +24222,10 @@ input.field { width: 190px; }
         }
         rows.push(row3(t("dsync.wipe"), t("dsync.wipeHint"), wipe));
         accountRows();
+        partRows((...e) => {
+          if (e[0]) e[0].dataset.tour = "parts";
+          rows.push(...e);
+        });
       }
       const st = el4("div", "status", syncStatus);
       st.setAttribute("role", "status");
@@ -24501,6 +24826,8 @@ input.field { width: 190px; }
             return box;
           };
           body.append(
+            group(t("settings.update"), icon(doc, "swap", 14)),
+            updateRow(),
             group(t("settings.dataBackup"), icon(doc, "upload", 14)),
             ...onImportStats ? [row3(t("settings.statsJoin"), t("settings.statsHint"), buttons([[t("settings.backupImport"), pick(true)]]))] : [],
             row3(t("settings.backup"), t("settings.backupHint"), buttons([[t("settings.backupExport"), () => {
@@ -24590,7 +24917,16 @@ input.field { width: 190px; }
       draw();
     });
     head2.append(titles, search);
-    if (o.onHelp) head2.append(helpButton(doc, t("tour.help"), o.onHelp));
+    if (o.onHelp) {
+      head2.append(helpButton(doc, t("tour.help"), () => {
+        if (section3 !== "sync" && atPage) {
+          search.value = "";
+          atPage = false;
+          draw();
+        }
+        o.onHelp?.(section3);
+      }));
+    }
     head2.append(close);
     const shell = el4("div", "shell");
     const nav = el4("nav", "nav");
@@ -24686,6 +25022,8 @@ input.field { width: 190px; }
             a.type = "button";
             a.addEventListener("click", () => {
               const now = page.querySelectorAll(".group, h5.fut-fsec")[i];
+              const folded = now?.closest("details");
+              if (folded) folded.open = true;
               if (now) page.scrollTop = now.offsetTop - 8;
             });
             subs.append(a);
@@ -24708,7 +25046,7 @@ input.field { width: 190px; }
   }
 
   // src/modules/guide/index.ts
-  var GUIDES = ["board", "fleet", "settings", "dashboard", "planner", "journal", "galaxy", "messages", "tech"];
+  var GUIDES = ["board", "fleet", "settings", "sync", "dashboard", "planner", "journal", "orion", "galaxy", "targets", "messages", "tech"];
   var SEEN_KEY = "tour.seen";
   var OFFER_KEY = "tour.offer";
   var GUIDE_PARAM = "futguide";
@@ -24720,6 +25058,8 @@ input.field { width: 190px; }
   var D = "fut-dashboard";
   var P = "fut-planner";
   var J = "fut-journal";
+  var T = "fut-side";
+  var rowOf = (sel) => (doc) => win(S, sel)(doc)?.closest(".row");
   var POINTS = {
     board: [
       null,
@@ -24754,9 +25094,12 @@ input.field { width: 190px; }
       win(S, '.item[data-section="data"]'),
       win(S, '.item[data-section="guide"]')
     ],
-    dashboard: [win(D, ".tabs"), win(D, '[data-tab="investments"]'), win(D, '[data-tab="history"]'), win(D, '[data-tab="mines"]')],
+    // Before a code: the two ways in. With one: the code and «Sync now».
+    sync: [win(S, ".pagehead h3"), win(S, '[data-tour="parts"]'), rowOf('[data-tour="create"]'), rowOf(".fut-sync-code"), rowOf(".fut-sync-shown"), rowOf('[data-tour="now"]')],
+    dashboard: [win(D, ".tabs"), win(D, '[data-tab="investments"]'), win(D, '[data-tab="history"]'), win(D, '[data-tab="mines"]'), win(D, '[data-tab="links"]')],
     planner: [win(P, ".kpis"), win(P, ".seg"), win(P, ".bring-all"), win(P, ".empty")],
     journal: [win(J, ".tabs"), win(J, ".tabs", 1), win(J, ".hero"), win(J, ".time"), win(J, ".deep-open")],
+    orion: [q(".fut-or-free"), q(".fut-or-board-btn"), q(".fut-or-insights-btn"), q(".fut-or-sort"), q(".fut-or-tag"), q(".fut-or-worth"), q(".fut-or-fold")],
     galaxy: [
       q("#fut-galaxy-bar"),
       // The flag shows on the row under the pointer: a set one, else the name cell where it appears.
@@ -24765,6 +25108,7 @@ input.field { width: 190px; }
       q(".fut-g-rank"),
       q(".fut-g-dval")
     ],
+    targets: [win(T, ".chips"), win(T, ".empty"), win(T, ".round"), win(T, ".sort"), win(T, ".ps .pname")],
     messages: [q(".fut-msg"), q("#fut-spypanel")],
     tech: [q(".fut-tp-plan"), q(".fut-tp-stepper"), q(".fut-tp")]
   };
@@ -24772,10 +25116,13 @@ input.field { width: 190px; }
     board: ".fut-toolbar",
     fleet: ".fut-facts",
     settings: `#${S}`,
+    sync: win(S, '.item[data-section="sync"][aria-current="page"]'),
     dashboard: `#${D}`,
     planner: `#${P}`,
     journal: `#${J}`,
+    orion: ".fut-or-box",
     galaxy: "#fut-galaxy-bar",
+    targets: `#${T}`,
     messages: ".fut-msg, #fut-spypanel",
     tech: ".fut-tp-plan"
   };
@@ -24786,7 +25133,10 @@ input.field { width: 190px; }
       return at ? { at, title, text } : { title, text };
     });
   }
-  var guideHere = (doc, id) => !!doc.querySelector(ROOTS[id]);
+  var guideHere = (doc, id) => {
+    const root = ROOTS[id];
+    return !!(typeof root === "string" ? doc.querySelector(root) : root(doc));
+  };
   var labels = (t) => ({
     next: t("tour.next"),
     back: t("tour.back"),
@@ -24796,7 +25146,7 @@ input.field { width: 190px; }
   });
   var seen2 = (d) => d.store.get(SEEN_KEY, {});
   var markSeen = (d, id) => d.store.set(SEEN_KEY, { ...seen2(d), [id]: Date.now() });
-  var pending2 = /* @__PURE__ */ new WeakMap();
+  var pending2 = new WeakMap();
   var LATER_KEY = "tour.later";
   var LATER_MS = 6 * 36e5;
   var putOff = (d, id) => Date.now() - (d.store.get(LATER_KEY, {})[id] ?? 0) < LATER_MS;
@@ -24823,14 +25173,14 @@ input.field { width: 190px; }
 `;
   function offerGuides(d, ids) {
     const { doc, t } = d;
-    pending2.set(doc, [.../* @__PURE__ */ new Set([...ids, ...pending2.get(doc) ?? []])]);
+    pending2.set(doc, [...new Set([...ids, ...pending2.get(doc) ?? []])]);
     if (!d.store.get(OFFER_KEY, true)) return;
     if (doc.getElementById(INVITE_ID) || tourOpen(doc)) return;
     const done = seen2(d);
-    const waiting = (pending2.get(doc) ?? []).filter((id2) => !done[id2] && !putOff(d, id2));
-    const id = waiting.find((g) => guideHere(doc, g) && liveSteps(doc, guideSteps(g, t)).length > 1);
+    const waiting2 = (pending2.get(doc) ?? []).filter((id2) => !done[id2] && !putOff(d, id2));
+    const id = waiting2.find((g) => guideHere(doc, g) && liveSteps(doc, guideSteps(g, t)).length > 1);
     if (!id) {
-      if (waiting.length) watchFor(d);
+      if (waiting2.length) watchFor(d);
       return;
     }
     const host = doc.createElement("div");
@@ -24881,7 +25231,7 @@ input.field { width: 190px; }
       followViewport(doc, card, "bottom");
     }
   }
-  var watching = /* @__PURE__ */ new WeakSet();
+  var watching = new WeakSet();
   function watchFor(d) {
     const { doc } = d;
     if (watching.has(doc) || !doc.body) return;
@@ -24896,27 +25246,43 @@ input.field { width: 190px; }
       if (left.some((id) => guideHere(doc, id))) offerGuides(d, []);
     });
   }
+  var READY_MS = 4e3;
   function startWhenReady(d, id) {
-    if (guideHere(d.doc, id)) return startGuide(d, id);
-    const observer = new MutationObserver(() => {
-      if (!guideHere(d.doc, id)) return;
+    const { doc } = d;
+    const steps = guideSteps(id, d.t);
+    let late;
+    const start2 = () => {
       observer.disconnect();
+      clearTimeout(late);
       startGuide(d, id);
-    });
-    observer.observe(d.doc.body, { childList: true, subtree: true });
+    };
+    const look = () => {
+      if (!guideHere(doc, id)) return;
+      if (liveSteps(doc, steps).length === steps.length) return start2();
+      late ?? (late = setTimeout(start2, READY_MS));
+    };
+    const observer = new MutationObserver(look);
+    observer.observe(doc.body, { childList: true, subtree: true });
+    look();
   }
   function guideFromUrl(href) {
     const id = new URL(href).searchParams.get(GUIDE_PARAM);
     return GUIDES.includes(id) ? id : null;
   }
-  var GUIDE_PAGES = { fleet: "fleetdispatch", galaxy: "galaxy", messages: "messages", tech: "supplies" };
+  var GUIDE_PAGES = {
+    fleet: { component: "fleetdispatch" },
+    galaxy: { component: "galaxy" },
+    messages: { component: "messages" },
+    tech: { component: "supplies" },
+    orion: { component: "orion", tab: "scanner" }
+  };
   function guideUrl(href, id) {
-    const component = GUIDE_PAGES[id];
-    if (!component) return null;
+    const page = GUIDE_PAGES[id];
+    if (!page) return null;
     const u = new URL(href);
     u.search = "";
     u.searchParams.set("page", "ingame");
-    u.searchParams.set("component", component);
+    for (const [k, v] of Object.entries(page)) u.searchParams.set(k, v);
     u.searchParams.set(GUIDE_PARAM, id);
     return u.toString();
   }
@@ -25686,7 +26052,7 @@ input.field { width: 190px; }
     };
     (doc.defaultView ?? globalThis).setTimeout(() => doc.addEventListener("click", close, true), 0);
   }
-  var noteOf = /* @__PURE__ */ new WeakMap();
+  var noteOf = new WeakMap();
   var fleetWords = (node) => {
     const line = node.closest(".fut-line3")?.querySelector(".fut-fleet");
     return line?.dataset.words ? [line.dataset.words] : [];
@@ -25783,8 +26149,8 @@ input.field { width: 190px; }
       if (!over()) break;
     }
   }
-  var gameSources = /* @__PURE__ */ new WeakMap();
-  var gameCards = /* @__PURE__ */ new WeakMap();
+  var gameSources = new WeakMap();
+  var gameCards = new WeakMap();
   function keepGameCard(link) {
     const raw = gameCardSource(link);
     if (raw && raw !== gameSources.get(link)) {
@@ -25841,7 +26207,7 @@ input.field { width: 190px; }
     const entry = here && !busy(here) ? planets.find(busy) ?? here : here;
     return entry?.planetLink ? cardBuilder(o, byId, parts)(entry.planetLink) : null;
   }
-  var drawn2 = /* @__PURE__ */ new WeakMap();
+  var drawn2 = new WeakMap();
   var minute = (at) => Math.floor(at / 6e4);
   function looksOf(o) {
     const amounts = (r) => r && [r.metal, r.crystal, r.deuterium].map((n) => formatUnits(n, o.locale));
@@ -26099,7 +26465,7 @@ input.field { width: 190px; }
   var LF_RESEARCH_DISCOUNT = [11103, 12103, 13103, 14103];
   var ROCKTAL_BUILDING_DISCOUNT = 12108;
   var PRODUCER_DISCOUNT = 12111;
-  var PRODUCERS = /* @__PURE__ */ new Set([1, 2, 3, 4, 12, 11101, 11102, 12101, 12102, 13101, 13102, 14101, 14102]);
+  var PRODUCERS = new Set([1, 2, 3, 4, 12, 11101, 11102, 12101, 12102, 13101, 13102, 14101, 14102]);
   var PLASMA_DISCOUNT = 12209;
   var LF_LEVELS_KEY = "lf.levels";
   function readLfLevels(doc) {
@@ -26128,7 +26494,7 @@ input.field { width: 190px; }
   var PLASMA_RATE = { metal: 0.01, crystal: 66e-4, deuterium: 33e-4 };
   var METAL_POS = [1.35, 1.23, 1.17, 1];
   var CRYSTAL_POS = [1.4, 1.3, 1.2, 1];
-  var MOON_ONLY = /* @__PURE__ */ new Set([41, 42, 43]);
+  var MOON_ONLY = new Set([41, 42, 43]);
   var DEFAULT_RATES = { metal: 3, crystal: 2, deuterium: 1 };
   function inMetal(r, rates) {
     return KEYS5.reduce((sum, k) => sum + (rates[k] > 0 ? r[k] * rates.metal / rates[k] : 0), 0);
@@ -26861,7 +27227,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
   var facScope = "planet";
   var lfScope = "buildings";
   var investOpts = false;
-  var investOpen = /* @__PURE__ */ new Set();
+  var investOpen = new Set();
   var keyHandler2 = null;
   function h2(tag, className = "", text) {
     const node = document.createElement(tag);
@@ -27182,7 +27548,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
     const total2 = h2("p", "prod-total");
     total2.append(h2("b", "", `+${fmt(msu3(sum.perHour) * 24)}`), document.createTextNode(` ${t("dash.factProdDay")} · ${t("dash.prodHourNote", { value: fmt(msu3(sum.perHour)) })}`));
     prod.append(total2);
-    const bySpecies = /* @__PURE__ */ new Map();
+    const bySpecies = new Map();
     for (const b of ctx.bodies) if (b.type === "planet" && b.species) bySpecies.set(b.species, (bySpecies.get(b.species) ?? 0) + 1);
     if (bySpecies.size) {
       const lf = h2("p", "hint");
@@ -27310,7 +27676,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
     return ends;
   }
   function lineChart(doc, days2, value, fmt, label, locale) {
-    const W = 520, H = 140, L2 = 56, R = 8, T = 10, B = 22;
+    const W = 520, H = 140, L2 = 56, R = 8, T2 = 10, B = 22;
     const pts = days2.filter((d) => value(d) > 0);
     const box = h2("figure", "chart");
     box.append(h2("figcaption", "", label));
@@ -27326,7 +27692,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
       hi *= 1.01;
     }
     const x = (at) => L2 + (at - t0) / Math.max(1, t1 - t0) * (W - L2 - R);
-    const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const y = (v) => T2 + (1 - (v - lo) / (hi - lo)) * (H - T2 - B);
     const chart = svg2(doc, "svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${label}: ${fmt(vs[0])} → ${fmt(vs.at(-1))}` });
     const ends = axisEnds(lo, hi, fmt, locale);
     for (const [i, v] of [lo, hi].entries()) {
@@ -27342,7 +27708,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
       chart.append(tx);
     }
     chart.append(svg2(doc, "polyline", { points: pts.map((d) => `${x(d.at).toFixed(1)},${y(value(d)).toFixed(1)}`).join(" "), class: "line" }));
-    const cross = svg2(doc, "line", { y1: T, y2: H - B, class: "cross", visibility: "hidden" });
+    const cross = svg2(doc, "line", { y1: T2, y2: H - B, class: "cross", visibility: "hidden" });
     const dot = svg2(doc, "circle", { r: 4, class: "dot", visibility: "hidden" });
     const hit = svg2(doc, "rect", { x: L2, y: 0, width: W - L2 - R, height: H, fill: "transparent" });
     chart.append(cross, dot, hit);
@@ -27645,8 +28011,8 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
     const plan2 = o.store?.get(PLAN_KEY, {}) ?? {};
     const queued2 = o.store?.get(QUEUED_KEY, {}) ?? {};
     const text = (items) => planLines(items).map((l) => planLineText(l, o.t, o.locale)).join(", ");
-    const ready = /* @__PURE__ */ new Map();
-    const todo = /* @__PURE__ */ new Map();
+    const ready = new Map();
+    const todo = new Map();
     for (const b of ctx.bodies) {
       const items = plan2[String(b.id)] ?? [];
       if (!items.length) continue;
@@ -28054,9 +28420,9 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
     };
     bar.append(group(t("dash.scrapFrom"), pick), group(t("dash.scrapStore"), storePick), group(t("dash.scrapRate"), quick, rateLabel), group(t("dash.scrapPickAll"), all2, none));
     bar.classList.add("card");
-    const inputs = /* @__PURE__ */ new Map();
-    const outs = /* @__PURE__ */ new Map();
-    const picks = /* @__PURE__ */ new Map();
+    const inputs = new Map();
+    const outs = new Map();
+    const picks = new Map();
     const unitTable = (list, title) => {
       const owned = list.filter((id) => shown3.includes(id));
       if (!owned.length) return null;
@@ -29292,7 +29658,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     doc.addEventListener(
       "click",
       (e) => {
-        const b = e.target?.closest?.("#technologydetails .build-it_wrap button, #technologies button.upgrade[data-technology]");
+        const b = e.target?.closest?.("#technologydetails .build-it_wrap button, #technologies button.upgrade[data-technology], #technologies button.buildmulti[data-technology]");
         if (!b || b.disabled) return;
         const id = Number(b.getAttribute("data-technology") ?? readTechDetails(doc)?.id);
         if (!id) return;
@@ -29301,14 +29667,21 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const queued2 = o.store.get(QUEUED_KEY, {});
         const kind = isLevelled(id) ? queueKindOf(id) : null;
         const level2 = Math.max(entry?.level ?? 0, queuedLevel(queued2, o.bodyId, id)) + 1;
-        const change = isLevelled(id) ? startBuild(loadPlan(o.store), o.bodyId, id, { level: level2 }) : startBuild(loadPlan(o.store), o.bodyId, id, { amount: Math.max(1, Math.floor(Number(amountInput?.value) || 1)) });
+        const levels2 = isLevelled(id) && b.matches(".buildmulti") ? Math.max(1, Number(/\d+/.exec(b.textContent ?? "")?.[0] ?? 1)) : 1;
+        const plan2 = loadPlan(o.store);
+        const change = isLevelled(id) ? startBuild(plan2, o.bodyId, id, { level: level2 + levels2 - 1 }) : startBuild(plan2, o.bodyId, id, { amount: Math.max(1, Math.floor(Number(amountInput?.value) || 1)) });
         if (change.changed) o.store.set(PLAN_KEY, change.plan);
-        if (kind && queueBusy(doc, o.store, o.bodyId, kind, Date.now())) {
-          const planned = change.removed.find((x) => x.level === level2);
+        const first2 = kind && queueBusy(doc, o.store, o.bodyId, kind, Date.now()) ? 0 : 1;
+        if (kind && first2 < levels2) {
+          const own2 = isResearch(id) ? Object.values(plan2).flat() : plan2[String(o.bodyId)] ?? [];
           const details = readTechDetails(doc);
           const discount2 = details && details.id === id ? startLevel(details, entry?.level, entry?.built).discount : 0;
-          const item = { id, level: level2, kind, name: planned?.name ?? entry?.name ?? String(id), cost: planned?.cost ?? levelCost(id, level2, discount2), added: planned?.added ?? Date.now(), queuedAt: Date.now() };
-          o.store.set(QUEUED_KEY, holdQueued(queued2, o.bodyId, item));
+          let held2 = queued2;
+          for (let l = level2 + first2; l < level2 + levels2; l++) {
+            const planned = own2.find((x) => x.id === id && x.level === l);
+            held2 = holdQueued(held2, o.bodyId, { id, level: l, kind, name: planned?.name ?? entry?.name ?? String(id), cost: planned?.cost ?? levelCost(id, l, discount2), added: planned?.added ?? Date.now(), queuedAt: Date.now() });
+          }
+          o.store.set(QUEUED_KEY, held2);
         }
         if (change.changed || kind) o.onPlanChange?.();
       },
@@ -29330,11 +29703,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
 
   // src/modules/tech/planner-view.ts
   var RES4 = [["metal", "m"], ["crystal", "c"], ["deuterium", "d"]];
-  var toggled = /* @__PURE__ */ new Set();
+  var toggled = new Set();
   var view = "body";
-  var picked = /* @__PURE__ */ new Map();
+  var picked = new Map();
   var copyFrom = null;
-  var opened = /* @__PURE__ */ new Set();
+  var opened = new Set();
   var PLANNER_ID = "fut-planner";
   var keyHandler3 = null;
   function h3(tag, cls = "", text) {
@@ -29391,7 +29764,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       view = "body";
       opened.add(o.focus);
     }
-    const labels2 = /* @__PURE__ */ new Map();
+    const labels2 = new Map();
     for (const e of o.entries) {
       if (e.planetId) labels2.set(e.planetId, `${e.name} [${e.coords}]`);
       if (e.moonId) labels2.set(e.moonId, `${t("plan.moonOf", { name: e.name })} [${e.coords}]`);
@@ -29602,9 +29975,9 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     };
     const bodyTile = (bodyId, plan2, haveOf, pendingOf, save, numbers, queued2) => {
       const items = plan2[String(bodyId)] ?? [];
-      const waiting = queued2[String(bodyId)] ?? [];
+      const waiting2 = queued2[String(bodyId)] ?? [];
       const have = haveOf(bodyId);
-      const chosen2 = picked.get(bodyId) ?? /* @__PURE__ */ new Set();
+      const chosen2 = picked.get(bodyId) ?? new Set();
       const rows = [];
       items.forEach((item, index) => {
         const last2 = rows[rows.length - 1];
@@ -29649,8 +30022,8 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         chip2.addEventListener("click", () => toggle(r, on2));
         chips.append(chip2);
       }
-      for (const q2 of waiting) chips.append(queuedChip(q2));
-      const many = rows.length + waiting.length > 1;
+      for (const q2 of waiting2) chips.append(queuedChip(q2));
+      const many = rows.length + waiting2.length > 1;
       const open2 = many && opened.has(bodyId);
       if (many) {
         const caret = h3("button", "ib");
@@ -29739,7 +30112,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           row3.append(a);
           list.append(row3);
         }
-        waiting.forEach((q2, index) => {
+        waiting2.forEach((q2, index) => {
           const row3 = h3("div", "grow queued");
           const label2 = h3("span", "gbody");
           label2.append(techIconEl(doc, icons[String(q2.id)], 20), h3("span", "", q2.name), h3("span", "lv", what({ from: q2.level, to: q2.level })), h3("span", "qtag", t("plan.queued")));
@@ -30594,7 +30967,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
   }
 
   // src/modules/highscore/index.ts
-  var ptreSeen = /* @__PURE__ */ new WeakMap();
+  var ptreSeen = new WeakMap();
   var isHighscorePage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "highscore";
   var CSS10 = `
 #ranks, #fut-hs-top { ${WINDOW_TOKENS} }
@@ -31009,6 +31382,11 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
     rememberAccountName(gm, openAccount, [meta("ogame-universe-name"), meta("ogame-player-name")].filter(Boolean).join(" · "));
     followOpenAccount(gm, openAccount);
+    const untilLeft = (sync) => {
+      const leave = () => releaseSyncLock(gm);
+      window.addEventListener("pagehide", leave);
+      return sync.catch((e) => recordError("sync", e)).finally(() => window.removeEventListener("pagehide", leave));
+    };
     try {
       const boot = Promise.allSettled([
         hydrateAccountOncePerSession({ guard, store, session: window.sessionStorage }),
@@ -31047,11 +31425,13 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     };
     pageResources();
     if (bodyId) store.set(VISITED_KEY, markVisited(store.get(VISITED_KEY, {}), bodyId, Date.now()));
+    const boxes = bodyId ? { bodyId, at: Date.now(), boxes: readQueueBoxes(document) } : void 0;
     const pruneQueued = () => {
-      if (!queues2) return;
-      const pruned = pruneByQueues(store.get(PLAN_KEY, {}), queues2.bodies);
-      if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
-      const released = releaseQueued(store.get(QUEUED_KEY, {}), { queues: queues2 });
+      if (queues2) {
+        const pruned = pruneByQueues(store.get(PLAN_KEY, {}), queues2.bodies);
+        if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
+      }
+      const released = releaseQueued(store.get(QUEUED_KEY, {}), { queues: queues2, page: boxes });
       if (released.changed) store.set(QUEUED_KEY, released.queued);
     };
     pruneQueued();
@@ -31158,6 +31538,8 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
             draw();
           }
         },
+        // Only the userscript: the browser updates the extension from its store.
+        published: typeof GM_info === "undefined" ? void 0 : () => publishedVersion(guard),
         onDockChange: () => drawDock?.(),
         cardPreview,
         dockPreviews: () => journalPreviews?.() ?? null,
@@ -31206,6 +31588,8 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
           start: (picked2) => startSync({ guard, kv: gm, open: openAccount }, picked2),
           accounts: () => describeAccounts(gm, openAccount).map((a) => ({ ...a, open: a.id === openAccount, synced: syncedAccount(gm, a.id) })),
           choose: (id, on2) => chooseAccount(gm, id, on2),
+          off: () => partsOff(gm),
+          choosePart: (part, on2) => choosePart(gm, part, on2),
           forget: (id) => forgetAccount(gm, id),
           join: (code) => joinSync({ guard, kv: gm, open: openAccount }, code),
           now: () => runSync({ guard, kv: gm, open: openAccount }, "user-sync"),
@@ -31233,7 +31617,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         },
         section: section3,
         rules: { bodies: readPlanetList(document).map(({ planetId, moonId, name, coords }) => ({ planetId, moonId, name, coords })), bodyId: currentId, locale },
-        onHelp: () => startGuide(guide, "settings"),
+        onHelp: (at) => startGuide(guide, at === "sync" ? "sync" : "settings"),
         guide: (redraw) => guidePanel({ doc: document, t, store: guide.store, steps: firstSteps(), onStart: runGuide, redraw, onWelcome: () => {
           closeSettings(document);
           showWelcome({ ...guide, version: opened2.version, onGuide: () => startWhenReady(guide, "board"), onClose: () => {
@@ -31331,7 +31715,13 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     };
     const runGuide = (id) => {
       if (id !== "settings") closeSettings(document);
-      const windows = { dashboard: openDash, planner: () => openPlan(), journal: openJour };
+      const windows = {
+        dashboard: openDash,
+        planner: () => openPlan(),
+        journal: openJour,
+        targets: () => openSide(side, { player: null }),
+        sync: () => openFutureSettings("sync")
+      };
       windows[id]?.();
       if (id === "settings" || windows[id] || guideHere(document, id)) return startGuide(guide, id);
       const url = guideUrl(location.href, id);
@@ -31466,7 +31856,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         }).observe(document.body, { childList: true, subtree: true });
       }
     });
-    const side = { doc: document, store, guard, t, locale, ptre: ptreDeps };
+    const side = { doc: document, store, guard, t, locale, ptre: ptreDeps, onHelp: () => startGuide(guide, "targets") };
     const journalDays = () => {
       const entries = recentEntries(store, Date.now());
       const prefs = dockJournal(store.get(DOCK_JOURNAL_KEY, null));
@@ -31624,7 +32014,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         // Names as the game writes them: learned on its pages, Future's own, English.
         names: () => {
           const learned = store.get(TECH_NAMES_KEY, {});
-          const map = /* @__PURE__ */ new Map();
+          const map = new Map();
           for (const id of units3) for (const name of [techName(id, locale, learned, t), techName(id, locale, {}, t), techName(id, "en")]) map.set(foldName(name), id);
           return map;
         }
@@ -31654,6 +32044,8 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         t,
         // "Diario oggi" in the toolbar follows the reports as they are read.
         onJournal: () => draw(),
+        // The reports just logged go to the player's other devices at once (Settings › Sync, after a code).
+        onReport: () => void untilLeft(syncAfterReading({ guard, kv: gm, open: openAccount })),
         ptre: ptreDeps,
         spy
       });
@@ -31685,7 +32077,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     await breathe2();
     safely("guides", () => {
       const asked2 = guideFromUrl(location.href);
-      const invites = () => offerGuides(guide, ["board", "fleet", "galaxy", "messages", "tech"]);
+      const invites = () => offerGuides(guide, ["board", "fleet", "galaxy", "targets", "orion", "messages", "tech"]);
       if (asked2) {
         const clean3 = new URL(location.href);
         clean3.searchParams.delete(GUIDE_PARAM);
@@ -31697,12 +32089,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     });
     if (endSyncPass) {
       const end = endSyncPass;
-      const leave = () => releaseSyncLock(gm);
-      window.addEventListener("pagehide", leave);
-      void runSync({ guard, kv: gm, open: openAccount, background: true }, "page-load").catch((e) => recordError("sync", e)).finally(() => {
-        window.removeEventListener("pagehide", leave);
-        end();
-      });
+      void untilLeft(runSync({ guard, kv: gm, open: openAccount, background: true }, "page-load")).finally(end);
     }
   }
   var start = () => {

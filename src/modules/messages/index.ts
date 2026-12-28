@@ -129,6 +129,8 @@ export interface MessagesOptions {
   now?: () => number;
   /** Called when new expeditions entered the journal. */
   onJournal?: (added: number) => void;
+  /** Reports not logged before entered the journal or Orion's archive (data/device-sync syncAfterReading). */
+  onReport?: () => void;
   /** The spy table's data (bases, research, server); none = no table. */
   spy?: SpyContext;
   /** The team's PTRE: counter-espionage read here goes to it, only with «Send while playing» on. */
@@ -762,6 +764,7 @@ export function processMessages(o: MessagesOptions): number {
     store.set(JOURNAL_KEY, trim(journal, o.now?.() ?? Date.now()));
     o.onJournal?.(added);
   }
+  if (added || archiveChanged) o.onReport?.();
   if (fresh.length) showFreshExpeditions({ doc, store, t, locale }, fresh);
   return added;
 }

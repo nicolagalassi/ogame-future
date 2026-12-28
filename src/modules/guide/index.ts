@@ -16,8 +16,8 @@ import { setTouchNote, TOUCH_NOTE } from '../shortcuts';
 import { CARD_CSS, liveSteps, startTour, tourOpen, type TourLabels, type TourStep } from '../../core/tour';
 import { DONATE_URL } from '../welcome';
 
-export type GuideId = 'board' | 'fleet' | 'settings' | 'dashboard' | 'planner' | 'journal' | 'galaxy' | 'messages' | 'tech';
-export const GUIDES: GuideId[] = ['board', 'fleet', 'settings', 'dashboard', 'planner', 'journal', 'galaxy', 'messages', 'tech'];
+export const GUIDES = ['board', 'fleet', 'settings', 'sync', 'dashboard', 'planner', 'journal', 'orion', 'galaxy', 'targets', 'messages', 'tech'] as const;
+export type GuideId = (typeof GUIDES)[number];
 /** Guides seen (finished, closed or declined), in a store shared by every universe of this browser. */
 export const SEEN_KEY = 'tour.seen';
 /** Invites on a first visit: on unless the player turns them off (settings, Guide). */
@@ -35,6 +35,9 @@ const S = 'fut-settings-window';
 const D = 'fut-dashboard';
 const P = 'fut-planner';
 const J = 'fut-journal';
+const T = 'fut-side';
+/** A row of the settings page, named by a control inside it. */
+const rowOf = (sel: string): Find => (doc) => win(S, sel)(doc)?.closest('.row');
 
 /** Where each step points, in the order of its texts (tour.<id>.<n> = "Title|Text"); null = a card in the middle. */
 const POINTS: Record<GuideId, (Find | null)[]> = {
@@ -71,27 +74,34 @@ const POINTS: Record<GuideId, (Find | null)[]> = {
     win(S, '.item[data-section="data"]'),
     win(S, '.item[data-section="guide"]'),
   ],
-  dashboard: [win(D, '.tabs'), win(D, '[data-tab="investments"]'), win(D, '[data-tab="history"]'), win(D, '[data-tab="mines"]')],
+  // Before a code: the two ways in. With one: the code and «Sync now».
+  sync: [win(S, '.pagehead h3'), win(S, '[data-tour="parts"]'), rowOf('[data-tour="create"]'), rowOf('.fut-sync-code'), rowOf('.fut-sync-shown'), rowOf('[data-tour="now"]')],
+  dashboard: [win(D, '.tabs'), win(D, '[data-tab="investments"]'), win(D, '[data-tab="history"]'), win(D, '[data-tab="mines"]'), win(D, '[data-tab="links"]')],
   planner: [win(P, '.kpis'), win(P, '.seg'), win(P, '.bring-all'), win(P, '.empty')],
   journal: [win(J, '.tabs'), win(J, '.tabs', 1), win(J, '.hero'), win(J, '.time'), win(J, '.deep-open')],
+  orion: [q('.fut-or-free'), q('.fut-or-board-btn'), q('.fut-or-insights-btn'), q('.fut-or-sort'), q('.fut-or-tag'), q('.fut-or-worth'), q('.fut-or-fold')],
   galaxy: [
     q('#fut-galaxy-bar'),
     // The flag shows on the row under the pointer: a set one, else the name cell where it appears.
     (doc) => doc.querySelector('.fut-mk-flag.on') ?? doc.querySelector('.fut-mk-flag')?.closest('.cellPlayerName'),
     q('.fut-g-name'), q('.fut-g-rank'), q('.fut-g-dval')],
+  targets: [win(T, '.chips'), win(T, '.empty'), win(T, '.round'), win(T, '.sort'), win(T, '.ps .pname')],
   messages: [q('.fut-msg'), q('#fut-spypanel')],
   tech: [q('.fut-tp-plan'), q('.fut-tp-stepper'), q('.fut-tp')],
 };
 
 /** The surface a guide speaks of: on the page (or its window open) = the guide can run. */
-const ROOTS: Record<GuideId, string> = {
+const ROOTS: Record<GuideId, string | Find> = {
   board: '.fut-toolbar',
   fleet: '.fut-facts',
   settings: `#${S}`,
+  sync: win(S, '.item[data-section="sync"][aria-current="page"]'),
   dashboard: `#${D}`,
   planner: `#${P}`,
   journal: `#${J}`,
+  orion: '.fut-or-box',
   galaxy: '#fut-galaxy-bar',
+  targets: `#${T}`,
   messages: '.fut-msg, #fut-spypanel',
   tech: '.fut-tp-plan',
 };
@@ -107,7 +117,10 @@ export function guideSteps(id: GuideId, t: T): TourStep[] {
   });
 }
 
-export const guideHere = (doc: Document, id: GuideId): boolean => !!doc.querySelector(ROOTS[id]);
+export const guideHere = (doc: Document, id: GuideId): boolean => {
+  const root = ROOTS[id];
+  return !!(typeof root === 'string' ? doc.querySelector(root) : root(doc));
+};
 
 export interface GuideDeps {
   doc: Document;
@@ -246,15 +259,27 @@ function watchFor(d: GuideDeps): void {
   });
 }
 
-/** A guide asked for on another page («Mostrami»): starts when its surface is here. Reads the page only. */
+/** How long a guide waits for the rest of its surface once the first of it shows (the galaxy's rows), ms. */
+const READY_MS = 4000;
+/** A guide asked for on another page («Mostrami»): starts when its surface is here, whole: a step whose control
+ *  is still being drawn would be skipped. After READY_MS it starts with what there is. Reads the page only. */
 export function startWhenReady(d: GuideDeps, id: GuideId): void {
-  if (guideHere(d.doc, id)) return startGuide(d, id);
-  const observer = new MutationObserver(() => {
-    if (!guideHere(d.doc, id)) return;
+  const { doc } = d;
+  const steps = guideSteps(id, d.t);
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const start = () => {
     observer.disconnect();
+    clearTimeout(late);
     startGuide(d, id);
-  });
-  observer.observe(d.doc.body, { childList: true, subtree: true });
+  };
+  const look = () => {
+    if (!guideHere(doc, id)) return;
+    if (liveSteps(doc, steps).length === steps.length) return start();
+    late ??= setTimeout(start, READY_MS);
+  };
+  const observer = new MutationObserver(look);
+  observer.observe(doc.body, { childList: true, subtree: true });
+  look();
 }
 
 /** Guide asked for from another page (?futguide=…): started on this load, it was the player's click. */
@@ -264,14 +289,17 @@ export function guideFromUrl(href: string): GuideId | null {
 }
 
 /** Game page where a page guide runs (for the settings' Guide tab, from elsewhere). */
-const GUIDE_PAGES: Partial<Record<GuideId, string>> = { fleet: 'fleetdispatch', galaxy: 'galaxy', messages: 'messages', tech: 'supplies' };
+const GUIDE_PAGES: Partial<Record<GuideId, { component: string; tab?: string }>> = {
+  fleet: { component: 'fleetdispatch' }, galaxy: { component: 'galaxy' }, messages: { component: 'messages' }, tech: { component: 'supplies' },
+  orion: { component: 'orion', tab: 'scanner' },
+};
 export function guideUrl(href: string, id: GuideId): string | null {
-  const component = GUIDE_PAGES[id];
-  if (!component) return null;
+  const page = GUIDE_PAGES[id];
+  if (!page) return null;
   const u = new URL(href);
   u.search = '';
   u.searchParams.set('page', 'ingame');
-  u.searchParams.set('component', component);
+  for (const [k, v] of Object.entries(page)) u.searchParams.set(k, v);
   u.searchParams.set(GUIDE_PARAM, id);
   return u.toString();
 }

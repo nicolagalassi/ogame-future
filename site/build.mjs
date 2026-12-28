@@ -23,7 +23,7 @@ const SCANS = JSON.parse(readFileSync(join(ROOT, 'scans.json'), 'utf8'));
 /** Films shot by site/film.mjs: size, length and when each caption starts, on a computer and on a phone. */
 const SHOT = JSON.parse(readFileSync(join(ROOT, 'films.json'), 'utf8'));
 /** Guide steps that only make sense beside a lit element in the game (welcome card, hand-over, closing card). */
-const SKIP = { board: [0, 9], fleet: [10] };
+const SKIP = { board: [0, 9], fleet: [10], targets: [1] };
 /**
  * Site-only patches to guide lines written beside a lit element ("this mark", "here"): [key, from, to]. Each `from`
  * must still be in the tool's text, or the build stops, so the site never drifts from the tool unnoticed.
@@ -61,9 +61,8 @@ const FIRST_LINE = { fleet: [0] };
 
 /** Pixel sizes of the home's screenshots, so the page reserves their space before they load: whole, and the part a phone shows. */
 const HOME = JSON.parse(readFileSync(join(ROOT, 'home.json'), 'utf8'));
-// The journal's photo is older and stays (scenes.mjs, HOME).
-const IMG = { journal: [860, 1114], ...Object.fromEntries(Object.entries(HOME).map(([k, v]) => [k, v.size])) };
-const PHONE = { journal: [832, 385], ...Object.fromEntries(Object.entries(HOME).filter(([, v]) => v.phone).map(([k, v]) => [k, v.phone])) };
+const IMG = { ...Object.fromEntries(Object.entries(HOME).map(([k, v]) => [k, v.size])) };
+const PHONE = { ...Object.fromEntries(Object.entries(HOME).filter(([, v]) => v.phone).map(([k, v]) => [k, v.phone])) };
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

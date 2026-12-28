@@ -32,6 +32,9 @@ import { followViewport } from '../../core/viewport';
 import { helpButton } from '../../core/tour';
 import type { ResetKind } from '../../engines/reset';
 import type { SyncPhases } from '../../data/device-sync';
+import { newerVersion } from '../../data/news';
+import { SCRIPT_URL } from '../../data/updates';
+import { DATA_PARTS, PARTS, SETTING_PARTS, type Off, type Part } from '../../engines/sync-plan';
 import { AUTO_KEY as PTRE_AUTO_KEY, LAST_KEY as PTRE_LAST_KEY, type PtreLast, ERRORS_KEY as PTRE_ERRORS_KEY, normalTeamKey, TEAM_KEY as PTRE_TEAM_KEY, type PtreError } from '../../data/ptre';
 
 export const SETTINGS_ID = 'fut-settings-window';
@@ -80,6 +83,8 @@ export interface SettingsOptions {
     /** Another device's statistics (journal, history, Orion) joined in from its backup, record by record. */
     onImportStats?: (text: string) => number;
   };
+  /** The version published on Greasy Fork, asked at the player's click; without it (the extension) the store updates Future. */
+  published?: () => Promise<string>;
   /** Forgets this universe's settings or statistics; returns the message to show. */
   reset?: (kind: ResetKind) => string;
   /** Facts shown at the bottom of the data section (colonies, last sync). */
@@ -106,7 +111,7 @@ export interface SettingsOptions {
   /** The Guide tab: first steps and every guide (modules/guide); without it the tab is not shown. */
   guide?: (redraw: () => void) => HTMLElement[];
   /** The «?» in the head: this window's own guide. */
-  onHelp?: () => void;
+  onHelp?: (section: Section) => void;
   /** OStats Sync (data/ostats-sync): connect this game account to the player's OStats account; without it no tab. */
   ostats?: {
     /** Not in the browser extension (no cross-site request there). */
@@ -125,6 +130,9 @@ export interface SettingsOptions {
     accounts: () => { id: string; name: string; records: number; last: number; open: boolean; synced: boolean }[];
     /** An account in or out of the sync, for every device. */
     choose: (id: string, on: boolean) => void;
+    /** What this device keeps out of the sync, and one of those parts on or off here (engines/sync-plan PARTS). */
+    off?: () => Off;
+    choosePart?: (part: Part, on: boolean) => void;
     /** Everything of an account deleted on this device (it stops syncing; the other devices keep theirs); how many keys. */
     forget: (id: string) => number;
     join: (code: string) => Promise<SyncResult>;
@@ -241,6 +249,8 @@ const CSS = `
 /* A link drawn as a button (Ko-fi, Guide tab): it opens a tab, nothing in the game. */
 a.seg { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 a.seg .fut-ico { color: var(--bad); }
+/* A new version is out: the one button here that asks to be pressed. */
+.fut-update a.seg { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 700; }
 .seg[aria-pressed="true"] + .seg { border-left: 1px solid var(--line); }
 .seg:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -426,6 +436,44 @@ export function openSettings(o: SettingsOptions): void {
     d.open = open;
     d.append(el('summary', '', summary));
     return d;
+  };
+  /** «Check for updates»: not asked yet, under way, failed, or the version published. */
+  let update: '' | 'busy' | 'failed' | { version: string } = '';
+  /** Future's version here and, for the userscript, the one published: the new one opens the manager's install page. */
+  const updateRow = (): HTMLElement => {
+    const mine = loggedVersion();
+    const box = el('span', 'control');
+    let desc = t('settings.updateHint');
+    if (!o.published) desc = t('settings.updateStore');
+    else if (typeof update === 'object' && newerVersion(update.version, mine)) {
+      desc = t('settings.updateNew', { v: update.version });
+      const link = el('a', 'seg', t('settings.updateGet'));
+      link.href = SCRIPT_URL;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      box.append(link);
+    } else {
+      if (update === 'failed') desc = t('settings.updateFailed');
+      // A test version can be ahead of the published one: said as it is, not as «up to date».
+      else if (typeof update === 'object') desc = t(update.version === mine ? 'settings.updateSame' : 'settings.updateAhead', { v: update.version });
+      const b = el('button', 'seg', t(update === 'busy' ? 'settings.updateBusy' : 'settings.updateCheck'));
+      b.type = 'button';
+      b.disabled = update === 'busy';
+      b.addEventListener('click', () => {
+        update = 'busy';
+        draw();
+        void o.published!().then((version) => { update = { version }; }, () => { update = 'failed'; }).finally(() => {
+          draw();
+          // The redraw took the pressed button away: the keyboard goes on from what replaced it.
+          page.querySelector<HTMLElement>('.fut-update .seg')?.focus({ preventScroll: true });
+        });
+      });
+      box.append(b);
+    }
+    const r = row(`Future ${mine}`, desc, box);
+    r.classList.add('fut-update');
+    r.querySelector('.desc')!.setAttribute('role', 'status');
+    return r;
   };
   /** The reset waiting for its second press, if any. */
   let resetAsk: ResetKind | null = null;
@@ -680,6 +728,8 @@ export function openSettings(o: SettingsOptions): void {
   /** An account switched while a sync was under way: one more sync takes it to the other devices. */
   let syncAgain = false;
   let wipeAsk = false;
+  /** «What to sync here», before the sync is on: open once the player opened it. */
+  let partsOpen = false;
   /** The accounts picked for a new code: the open one and those played in the last month, until the player changes them. */
   let pickedForCode: Set<string> | null = null;
   const RECENT = 30 * 86_400_000;
@@ -751,7 +801,27 @@ export function openSettings(o: SettingsOptions): void {
         })));
       }
     };
+    // What this device syncs: data, then settings, a switch each. For this device only, so also before a code is entered.
+    const off = sy.off?.() ?? new Set<Part>();
+    const partRows = (into: (...e: HTMLElement[]) => void) => {
+      if (!sy.choosePart) return;
+      const of = (parts: readonly Part[]) => parts.map((p) => row(t(`dsync.part.${p}`), t(`dsync.part.${p}Hint`), yesNo(!off.has(p), (on) => {
+        sy.choosePart?.(p, on);
+        // One turned on brings what the other devices have at once; one turned off has nothing to ask.
+        if (!state || !on) return;
+        if (syncBusy) syncAgain = true;
+        else run(sy.now);
+      })));
+      into(group(t('dsync.partsData'), icon(doc, 'chart', 14)), el('div', 'notes', t('dsync.partsHint')), ...of(DATA_PARTS), group(t('dsync.partsSettings'), fleetGlyph('settings')), ...of(SETTING_PARTS));
+    };
     if (!state) {
+      if (sy.choosePart) {
+        const pick = fold(t('dsync.parts', { n: PARTS.length - off.size, all: PARTS.length }), partsOpen, 'fut-sync-parts');
+        pick.addEventListener('toggle', () => { partsOpen = pick.open; });
+        pick.dataset.tour = 'parts';
+        partRows((...e) => pick.append(...e));
+        rows.push(pick);
+      }
       const join = el('span', 'control');
       const input = el('input', 'field fut-sync-code');
       input.type = 'text';
@@ -766,6 +836,7 @@ export function openSettings(o: SettingsOptions): void {
       // A new code: the universes it takes, picked here, then the button.
       accountRows();
       const make = el('span', 'control');
+      make.dataset.tour = 'create';
       button(make, t('dsync.createBtn'), () => run(() => sy.start([...picks])));
       rows.push(row(t('dsync.create'), t('dsync.createHint'), make));
     } else {
@@ -783,6 +854,7 @@ export function openSettings(o: SettingsOptions): void {
       }
       rows.push(row(t('dsync.code'), t('dsync.codeHint'), code));
       const last = el('span', 'control');
+      last.dataset.tour = 'now';
       button(last, t('dsync.nowBtn'), () => run(sy.now));
       const when = state.ok ? new Date(state.ok).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
       const secs = (ms: number) => (ms / 1000).toLocaleString(uiLang, { maximumFractionDigits: 1 });
@@ -834,6 +906,10 @@ export function openSettings(o: SettingsOptions): void {
       }
       rows.push(row(t('dsync.wipe'), t('dsync.wipeHint'), wipe));
       accountRows();
+      partRows((...e) => {
+        if (e[0]) e[0].dataset.tour = 'parts';
+        rows.push(...e);
+      });
     }
     const st = el('div', 'status', syncStatus);
     st.setAttribute('role', 'status');
@@ -1473,6 +1549,8 @@ export function openSettings(o: SettingsOptions): void {
           return box;
         };
         body.append(
+          group(t('settings.update'), icon(doc, 'swap', 14)),
+          updateRow(),
           group(t('settings.dataBackup'), icon(doc, 'upload', 14)),
           ...(onImportStats ? [row(t('settings.statsJoin'), t('settings.statsHint'), buttons([[t('settings.backupImport'), pick(true)]]))] : []),
           row(t('settings.backup'), t('settings.backupHint'), buttons([[t('settings.backupExport'), () => {
@@ -1569,7 +1647,17 @@ export function openSettings(o: SettingsOptions): void {
     draw();
   });
   head.append(titles, search);
-  if (o.onHelp) head.append(helpButton(doc, t('tour.help'), o.onHelp));
+  if (o.onHelp) {
+    head.append(helpButton(doc, t('tour.help'), () => {
+      // The guide walks the list of sections, hidden on a phone's page; the sync's own stays on its page.
+      if (section !== 'sync' && atPage) {
+        search.value = '';
+        atPage = false;
+        draw();
+      }
+      o.onHelp?.(section);
+    }));
+  }
   head.append(close);
   const shell = el('div', 'shell');
   const nav = el('nav', 'nav');
@@ -1676,6 +1764,8 @@ export function openSettings(o: SettingsOptions): void {
           // Looked up at the click: a panel (Riserve: Planets or Moons) may have drawn its headings again.
           a.addEventListener('click', () => {
             const now = page.querySelectorAll<HTMLElement>('.group, h5.fut-fsec')[i];
+            const folded = now?.closest('details');
+            if (folded) folded.open = true;
             if (now) page.scrollTop = now.offsetTop - 8;
           });
           subs.append(a);
