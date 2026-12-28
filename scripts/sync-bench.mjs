@@ -131,7 +131,7 @@ try {
     for (const ms of sendIt ? [0, 50, 100, 200, 300, 500, 1000] : [1000]) {
       let there = 0;
       let after = 0;
-      const runs = 8;
+      const runs = 6;
       for (let i = 0; i < runs; i++) {
         p = await pc();
         await p.slow(SLOW);
@@ -140,7 +140,7 @@ try {
         made += 3;
         await wait(ms);
         await p.close();
-        await wait(350);
+        await wait(250);
         if (calls.length > before) there++;
         // The next page: the lock of the closed one is let go by pagehide in Future (main.ts).
         p = await pc();
