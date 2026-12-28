@@ -65,6 +65,9 @@ const CDP_PORT = Number(process.env.FUTDEV_CDP_PORT) || 9223;
 const CDP_HTTP = `http://127.0.0.1:${CDP_PORT}`;
 const PROFILE = process.env.FUTDEV_PROFILE || join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'future-dev-chrome');
 const START_URL = process.env.FUTDEV_START_URL || 'https://lobby-pioneers.ogame.gameforge.com/en_GB/hub'; // Pioneers = test servers
+// Tests run on the test server only (Nicola, 2026-12-28): every other universe is made unreachable in this Chrome.
+const SERVER = 's808-en.ogame.gameforge.com';
+const ONLY_SERVER = `MAP s*-*.ogame.gameforge.com ~NOTFOUND, EXCLUDE ${SERVER}`;
 const CHROME_CANDIDATES = ['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
 
 // Names shared by the shim and the wrapped script; the random suffix keeps them per harness run.
@@ -304,7 +307,7 @@ async function ensureChrome() {
   spawn(chrome, [
     `--user-data-dir=${PROFILE}`,
     `--remote-debugging-port=${CDP_PORT}`,
-    '--no-first-run', '--no-default-browser-check',
+    '--no-first-run', '--no-default-browser-check', `--host-resolver-rules=${ONLY_SERVER}`,
     // Drawn also under other windows or on another desktop: site/film.mjs films a page nobody is looking at.
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling',
     ...(process.env.FUTDEV_HEADLESS ? ['--headless=new', '--window-size=1850,1000'] : process.platform === 'linux' ? ['--ozone-platform=x11'] : []),
@@ -515,6 +518,7 @@ async function withGameTab(tabFilter, fn) {
     const pages = targetInfos.filter((t) => t.type === 'page');
     const target = tabFilter ? pages.find((t) => t.url.includes(tabFilter)) : pages.find((t) => res.some((re) => re.test(t.url)));
     if (!target) throw new Error(tabFilter ? `no tab with URL containing "${tabFilter}"` : 'no game tab open (log in through the lobby first)');
+    if (new URL(target.url).host !== SERVER) throw new Error(`${new URL(target.url).host} is not the test server (${SERVER}): nothing done`);
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId: target.targetId, flatten: true });
     return await fn(cdp, sessionId, target);
   } finally {

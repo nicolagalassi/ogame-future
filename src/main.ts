@@ -443,7 +443,7 @@ async function bootstrap(): Promise<void> {
       },
       section,
       rules: { bodies: readPlanetList(document).map(({ planetId, moonId, name, coords }) => ({ planetId, moonId, name, coords })), bodyId: currentId, locale },
-      onHelp: () => startGuide(guide, 'settings'),
+      onHelp: (at) => startGuide(guide, at === 'sync' ? 'sync' : 'settings'),
       guide: (redraw) => guidePanel({ doc: document, t, store: guide.store, steps: firstSteps(), onStart: runGuide, redraw, onWelcome: () => {
         closeSettings(document);
         showWelcome({ ...guide, version: opened.version, onGuide: () => startWhenReady(guide, 'board'), onClose: () => {} });
@@ -545,7 +545,10 @@ async function bootstrap(): Promise<void> {
   /** «Avvia» in the Guide tab: the guide here, its window opened first, or its page (the guide starts there). */
   const runGuide = (id: GuideId) => {
     if (id !== 'settings') closeSettings(document);
-    const windows: Partial<Record<GuideId, () => void>> = { dashboard: openDash, planner: () => openPlan(), journal: openJour };
+    const windows: Partial<Record<GuideId, () => void>> = {
+      dashboard: openDash, planner: () => openPlan(), journal: openJour,
+      targets: () => openSide(side, { player: null }), sync: () => openFutureSettings('sync'),
+    };
     windows[id]?.();
     if (id === 'settings' || windows[id] || guideHere(document, id)) return startGuide(guide, id);
     const url = guideUrl(location.href, id);
@@ -688,7 +691,7 @@ async function bootstrap(): Promise<void> {
   });
 
   // Targets side bar: stays open across pages as the player left it; M = next position of its list.
-  const side = { doc: document, store, guard, t, locale, ptre: ptreDeps };
+  const side = { doc: document, store, guard, t, locale, ptre: ptreDeps, onHelp: () => startGuide(guide, 'targets') };
   // Dock under the game's menu: journal and targets at a glance; redrawn with the planet menu.
   const journalDays = () => {
     const entries = recentEntries(store, Date.now());
@@ -924,7 +927,7 @@ async function bootstrap(): Promise<void> {
   // dims or blocks the page; a guide starts only from a click (modules/guide, modules/welcome).
   safely('guides', () => {
     const asked = guideFromUrl(location.href);
-    const invites = () => offerGuides(guide, ['board', 'fleet', 'galaxy', 'messages', 'tech']);
+    const invites = () => offerGuides(guide, ['board', 'fleet', 'galaxy', 'targets', 'orion', 'messages', 'tech']);
     if (asked) {
       const clean = new URL(location.href);
       clean.searchParams.delete(GUIDE_PARAM);

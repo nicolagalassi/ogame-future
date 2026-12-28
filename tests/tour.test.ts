@@ -55,6 +55,17 @@ describe('guided tour', () => {
     expect(onEnd).toHaveBeenCalledWith(true);
   });
 
+  it('dims to the edge of the screen when the page runs wider than its layout (a phone)', () => {
+    document.body.innerHTML = '<button id="a">A</button>';
+    Object.defineProperty(document.documentElement, 'clientWidth', { value: 980, configurable: true });
+    const inner = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { value: 1080, configurable: true });
+    startTour(document, [{ at: (d) => d.getElementById('a'), title: 'A', text: 'a' }], labels);
+    expect(document.getElementById(TOUR_ID)!.shadowRoot!.querySelector<HTMLElement>('.veil')!.style.width).toBe('1080px');
+    Object.defineProperty(window, 'innerWidth', { value: inner, configurable: true });
+    Reflect.deleteProperty(document.documentElement, 'clientWidth');
+  });
+
   it('never presses the lit control: a shield covers it', () => {
     const click = vi.fn();
     document.body.innerHTML = '<button id="a">A</button>';
@@ -183,6 +194,8 @@ describe('guides', () => {
     expect(guideFromUrl('https://s1-it.ogame.gameforge.com/game/index.php?futguide=evil')).toBeNull();
     // Windows open where the player is: no page of their own.
     expect(guideUrl(url, 'dashboard')).toBeNull();
+    // Orion's guide speaks of the scanner: its own tab.
+    expect(new URL(guideUrl(url, 'orion')!).search).toBe('?page=ingame&component=orion&tab=scanner&futguide=orion');
   });
 
   it('the Guide tab lists the first steps (done, or «Mostrami») and every guide', () => {

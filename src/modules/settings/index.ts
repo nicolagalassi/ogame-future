@@ -107,7 +107,7 @@ export interface SettingsOptions {
   /** The Guide tab: first steps and every guide (modules/guide); without it the tab is not shown. */
   guide?: (redraw: () => void) => HTMLElement[];
   /** The «?» in the head: this window's own guide. */
-  onHelp?: () => void;
+  onHelp?: (section: Section) => void;
   /** OStats Sync (data/ostats-sync): connect this game account to the player's OStats account; without it no tab. */
   ostats?: {
     /** Not in the browser extension (no cross-site request there). */
@@ -774,6 +774,7 @@ export function openSettings(o: SettingsOptions): void {
       if (sy.choosePart) {
         const pick = fold(t('dsync.parts', { n: PARTS.length - off.size, all: PARTS.length }), partsOpen, 'fut-sync-parts');
         pick.addEventListener('toggle', () => { partsOpen = pick.open; });
+        pick.dataset.tour = 'parts';
         partRows((...e) => pick.append(...e));
         rows.push(pick);
       }
@@ -791,6 +792,7 @@ export function openSettings(o: SettingsOptions): void {
       // A new code: the universes it takes, picked here, then the button.
       accountRows();
       const make = el('span', 'control');
+      make.dataset.tour = 'create';
       button(make, t('dsync.createBtn'), () => run(() => sy.start([...picks])));
       rows.push(row(t('dsync.create'), t('dsync.createHint'), make));
     } else {
@@ -808,6 +810,7 @@ export function openSettings(o: SettingsOptions): void {
       }
       rows.push(row(t('dsync.code'), t('dsync.codeHint'), code));
       const last = el('span', 'control');
+      last.dataset.tour = 'now';
       button(last, t('dsync.nowBtn'), () => run(sy.now));
       const when = state.ok ? new Date(state.ok).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
       const secs = (ms: number) => (ms / 1000).toLocaleString(uiLang, { maximumFractionDigits: 1 });
@@ -859,7 +862,10 @@ export function openSettings(o: SettingsOptions): void {
       }
       rows.push(row(t('dsync.wipe'), t('dsync.wipeHint'), wipe));
       accountRows();
-      partRows((...e) => rows.push(...e));
+      partRows((...e) => {
+        if (e[0]) e[0].dataset.tour = 'parts';
+        rows.push(...e);
+      });
     }
     const st = el('div', 'status', syncStatus);
     st.setAttribute('role', 'status');
@@ -1595,7 +1601,17 @@ export function openSettings(o: SettingsOptions): void {
     draw();
   });
   head.append(titles, search);
-  if (o.onHelp) head.append(helpButton(doc, t('tour.help'), o.onHelp));
+  if (o.onHelp) {
+    head.append(helpButton(doc, t('tour.help'), () => {
+      // The guide walks the list of sections, hidden on a phone's page; the sync's own stays on its page.
+      if (section !== 'sync' && atPage) {
+        search.value = '';
+        atPage = false;
+        draw();
+      }
+      o.onHelp?.(section);
+    }));
+  }
   head.append(close);
   const shell = el('div', 'shell');
   const nav = el('nav', 'nav');

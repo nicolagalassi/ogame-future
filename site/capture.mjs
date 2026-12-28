@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EL, LOOK, openTab, otherPlayers, sleep } from './browser.mjs';
+import { noteTaken } from './fresh.mjs';
 import { HOME, SCENES } from './scenes.mjs';
 
 /** The other players' names, read once, on the first scene. */
@@ -80,6 +81,8 @@ for (const scene of [...SCENES, ...HOME].filter((s) => !only.length || only.incl
     const r = await ev(`(${FIND})(${JSON.stringify(scene.hover)})`);
     if (!r) throw new Error(`${scene.id}: nothing to hover at ${scene.hover}`);
     if (r.y + r.h > H) await ev(`scrollTo(0, ${r.y - 200})`);
+    // A browser without a screen says it has no mouse, and Future opens its cards on hover only with one.
+    await ev("(() => { const ask = matchMedia.bind(window); window.matchMedia = (q) => (q === '(hover: hover)' ? { matches: true, addEventListener() {}, removeEventListener() {} } : ask(q)); })()");
     const y = await ev('scrollY');
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x + r.w / 2, y: r.y - y + r.h / 2 });
     await sleep(1500);
@@ -90,11 +93,11 @@ for (const scene of [...SCENES, ...HOME].filter((s) => !only.length || only.incl
   if (scene.prep) await ev(scene.prep);
   if (scene.check && !(await ev(scene.check))) throw new Error(`${scene.id}: check failed (${scene.check})`);
   // Each blur spec: a page selector, or 'win:host-id .sel' inside a Future window (its own style sheet).
-  for (const spec of [scene.blur ?? []].flat()) {
+  for (const spec of [scene.blur ?? [], scene.blurIfThere ?? []].flat()) {
     const [host, sel] = spec.startsWith('win:') ? [spec.slice(4).split(' ')[0], spec.slice(4).split(' ').slice(1).join(' ')] : ['', spec];
     const root = host ? `document.getElementById(${JSON.stringify(host)})?.shadowRoot` : 'document';
     const n = await ev(`(${root})?.querySelectorAll(${JSON.stringify(sel)}).length ?? 0`);
-    if (!n) throw new Error(`${scene.id}: blur matches nothing (${spec})`);
+    if (!n && !scene.blurIfThere?.includes(spec)) throw new Error(`${scene.id}: blur matches nothing (${spec})`);
     await ev(`(() => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(`${sel} { filter: blur(9px) !important; }`)}; const r = ${root}; (r === document ? document.head : r).append(s); })()`);
   }
 
@@ -164,6 +167,7 @@ for (const scene of [...SCENES, ...HOME].filter((s) => !only.length || only.incl
     }
     if (scene.after) await ev(scene.after);
     writeFileSync(homeFile, `${JSON.stringify(home, null, 2)}\n`);
+    noteTaken(scene.id, scene.id);
     console.log(`${scene.id}: ${clip.width}x${clip.height}`);
     continue;
   }
@@ -173,6 +177,7 @@ for (const scene of [...SCENES, ...HOME].filter((s) => !only.length || only.incl
   scans[scene.id] = { w: clip.width, h: clip.height, points };
   console.log(`${scene.id}: ${clip.width}x${clip.height}, ${Object.keys(points).length} points`);
   writeFileSync(scansFile, `${JSON.stringify(scans, null, 2)}\n`);
+  noteTaken(scene.id, scene.guide);
 }
 
 await send('Emulation.clearDeviceMetricsOverride');

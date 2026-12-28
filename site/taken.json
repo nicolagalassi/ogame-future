@@ -1,0 +1,182 @@
+{
+  "bells": {
+    "version": "1.55.0",
+    "code": "44513fcce63119c9"
+  },
+  "board": {
+    "version": "1.55.0",
+    "code": "f339c8d41223b013"
+  },
+  "dashboard": {
+    "version": "1.55.0",
+    "code": "44513fcce63119c9"
+  },
+  "film-dashboard": {
+    "version": "1.55.0",
+    "code": "44513fcce63119c9"
+  },
+  "film-fleet": {
+    "version": "1.55.0",
+    "code": "6c46cbaa967a7cbb"
+  },
+  "film-fleetsave": {
+    "version": "1.55.0",
+    "code": "f369ff944408eaa2"
+  },
+  "film-orion": {
+    "version": "1.55.0",
+    "code": "6e10ba9765eac87a"
+  },
+  "film-plan": {
+    "version": "1.55.0",
+    "code": "96aac1734c37857b"
+  },
+  "film-reserves": {
+    "version": "1.55.0",
+    "code": "f369ff944408eaa2"
+  },
+  "film-round": {
+    "version": "1.55.0",
+    "code": "9aae96c48cfd73c3"
+  },
+  "film-sheet": {
+    "version": "1.55.0",
+    "code": "9aae96c48cfd73c3"
+  },
+  "film-themes": {
+    "version": "1.55.0",
+    "code": "e73d185121abf686"
+  },
+  "fleet": {
+    "version": "1.55.0",
+    "code": "6c46cbaa967a7cbb"
+  },
+  "fleetsave": {
+    "version": "1.55.0",
+    "code": "f369ff944408eaa2"
+  },
+  "fleetsaveedit": {
+    "version": "1.55.0",
+    "code": "f369ff944408eaa2"
+  },
+  "galaxy": {
+    "version": "1.54.0",
+    "code": "c361c629d79dc976"
+  },
+  "home-dashboard": {
+    "version": "1.54.0",
+    "code": "44513fcce63119c9"
+  },
+  "home-fleet": {
+    "version": "1.54.0",
+    "code": "6c46cbaa967a7cbb"
+  },
+  "home-galaxy": {
+    "version": "1.55.0",
+    "code": "9aae96c48cfd73c3"
+  },
+  "home-journal": {
+    "version": "1.55.0",
+    "code": "fd37d66a309b4d87"
+  },
+  "home-menu": {
+    "version": "1.55.0",
+    "code": "f339c8d41223b013"
+  },
+  "home-orion": {
+    "version": "1.55.0",
+    "code": "6e10ba9765eac87a"
+  },
+  "home-planner": {
+    "version": "1.54.0",
+    "code": "ac47d1d00235ed9d"
+  },
+  "home-reserve-settings": {
+    "version": "1.55.0",
+    "code": "f369ff944408eaa2"
+  },
+  "home-scrap": {
+    "version": "1.54.0",
+    "code": "44513fcce63119c9"
+  },
+  "home-theme-nebula": {
+    "version": "1.55.0",
+    "code": "44513fcce63119c9"
+  },
+  "home-theme-neon": {
+    "version": "1.55.0",
+    "code": "44513fcce63119c9"
+  },
+  "home-theme-plancia": {
+    "version": "1.55.0",
+    "code": "44513fcce63119c9"
+  },
+  "home-theme-rame": {
+    "version": "1.55.0",
+    "code": "44513fcce63119c9"
+  },
+  "insights": {
+    "version": "1.55.0",
+    "code": "6e10ba9765eac87a"
+  },
+  "journal": {
+    "version": "1.55.0",
+    "code": "fd37d66a309b4d87"
+  },
+  "lifeforms": {
+    "version": "1.55.0",
+    "code": "44513fcce63119c9"
+  },
+  "mines": {
+    "version": "1.55.0",
+    "code": "44513fcce63119c9"
+  },
+  "orion": {
+    "version": "1.55.0",
+    "code": "6e10ba9765eac87a"
+  },
+  "orionjournal": {
+    "version": "1.55.0",
+    "code": "e2f1841a7b2e4929"
+  },
+  "planetcard": {
+    "version": "1.55.0",
+    "code": "f339c8d41223b013"
+  },
+  "planner": {
+    "version": "1.55.0",
+    "code": "ac47d1d00235ed9d"
+  },
+  "reserverules": {
+    "version": "1.55.0",
+    "code": "f369ff944408eaa2"
+  },
+  "reserves": {
+    "version": "1.55.0",
+    "code": "f369ff944408eaa2"
+  },
+  "scrap": {
+    "version": "1.55.0",
+    "code": "44513fcce63119c9"
+  },
+  "settings": {
+    "version": "1.55.0",
+    "code": "e73d185121abf686"
+  },
+  "sheet": {
+    "version": "1.55.0",
+    "code": "21c34f139cebdf6d"
+  },
+  "sync": {
+    "version": "1.55.0",
+    "code": "e73d185121abf686"
+  },
+  "targets": {
+    "version": "1.55.0",
+    "code": "21c34f139cebdf6d"
+  },
+  "tech": {
+    "version": "1.54.0",
+    "code": "65c145c8804c193d"
+  }
+}

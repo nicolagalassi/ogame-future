@@ -57,7 +57,7 @@ export const SCENES = [
     tour: false,
     title: 'settings.cardGroup',
     url: '/game/index.php?page=ingame&component=overview',
-    hover: '#planetList .smallplanet@8',
+    hover: '#planetList .smallplanet@8 a.planetlink',
     clip: { union: ['#fut-planet-card', '#rechts'], pad: 12, side: 12 },
     extra: [
       { at: '#fut-planet-card', title: 'settings.cardGroup', text: ['settings.cardHint'], tips: [['settings.cardParts', 'settings.cardPartsHint', 'settings.section.menu']] },
@@ -68,9 +68,6 @@ export const SCENES = [
   {
     id: 'targets',
     guide: 'targets',
-    tour: false,
-    heading: { en: 'The list', it: 'La lista' },
-    title: 'marks.title',
     url: '/game/index.php?page=ingame&component=overview',
     // The dock's second card (Targets) opens the side bar; Future remembers it open, so it is closed after the shot.
     before: CLOSE_SIDE,
@@ -79,27 +76,29 @@ export const SCENES = [
     prep: "(() => { const r = document.getElementById('fut-side').shadowRoot.querySelector('.round .sw'); if (!r.checked) r.click(); return new Promise((r) => setTimeout(r, 500)); })()",
     blur: ['win:fut-side .pname', 'win:fut-side .where2'],
     clip: { at: 'win:fut-side .side', bottom: 'win:fut-side .ps' },
-    extra: [
-      { at: 'win:fut-side .chips', title: 'marks.title', text: ['bar.targetsHint'] },
-      { at: 'win:fut-side .round', title: 'round.title', text: ['round.hint'] },
+    points: {
+      0: { at: 'win:fut-side .chips' },
+      1: { at: 'win:fut-side .empty', optional: true },
+      2: { at: 'win:fut-side .round' },
+      3: { at: 'win:fut-side .sort' },
       // Tight rows: the numbers sit left of these two, not on the row above.
-      { at: 'win:fut-side .row .fut-mk-flag', title: 'mark.flag.watch', text: ['mark.change'], mark: 'left' },
-      { at: 'win:fut-side .pname', title: 'marks.openSheet', text: [], mark: 'left' },
-    ],
+      4: { at: 'win:fut-side .ps .pname', mark: 'left' },
+    },
+    extra: [{ at: 'win:fut-side .row .fut-mk-flag', title: 'mark.flag.watch', text: ['mark.change'], mark: 'left' }],
     after: CLOSE_SIDE,
   },
   {
     id: 'bells',
-    guide: 'board',
+    guide: 'dashboard',
     tour: false,
     title: 'settings.remindGroup',
+    // The queues of the Dashboard: the bell only lights a reminder in Future, and is not pressed.
     url: '/game/index.php?page=ingame&component=overview',
-    // The game's event list, shown in the page only (its own toggle would be remembered by the game).
-    prep: "document.querySelector('#eventboxContent').style.display = 'block'",
-    clip: { at: '#eventboxContent', bottom: '#eventContent tr@7' },
+    open: ['.fut-toolbar > button.fut-cell@0'],
+    clip: { at: 'win:fut-dashboard .card.queues' },
     extra: [
       {
-        at: '#eventContent .fut-bell',
+        at: 'win:fut-dashboard .card.queues .fut-bell',
         title: 'settings.remindGroup',
         text: ['remind.add', 'dash.queuesHint'],
         tips: [['settings.remindDesktop', 'settings.remindDesktopHint', 'settings.section.journal']],
@@ -116,6 +115,7 @@ export const SCENES = [
       1: { at: 'win:fut-dashboard [data-tab="investments"]' },
       2: { at: 'win:fut-dashboard [data-tab="history"]' },
       3: { at: 'win:fut-dashboard [data-tab="mines"]' },
+      4: { at: 'win:fut-dashboard [data-tab="links"]' },
     },
     extra: [
       { at: 'win:fut-dashboard .card.moves', title: 'dash.moves', text: ['dash.movesHint'] },
@@ -154,7 +154,7 @@ export const SCENES = [
     tour: false,
     title: 'dash.tab.lifeforms',
     url: '/game/index.php?page=ingame&component=overview',
-    open: ['.fut-toolbar > button.fut-cell@0', 'win:fut-dashboard [data-tab="lifeforms"]'],
+    open: ['.fut-toolbar > button.fut-cell@0', 'win:fut-dashboard [data-tab="lifeforms"]', 'win:fut-dashboard [data-scope="research"]'],
     clip: { at: 'win:fut-dashboard .panel' },
     extra: [{ at: 'win:fut-dashboard p.hint', title: 'dash.tab.lifeforms', text: ['dash.lfHint'] }],
   },
@@ -290,27 +290,43 @@ export const SCENES = [
   {
     id: 'orion',
     guide: 'orion',
-    tour: false,
     url: '/game/index.php?page=ingame&component=orion&tab=scanner',
     ready: '.fut-or-box',
     // Future redraws Orion on page changes: an empty comment in the results is one, and changes nothing else.
     nudge: "document.querySelector('#scannerResultHolder')?.append(document.createComment(''))",
-    clip: { at: '#scannerResultHolder', top: '.fut-or-box', bottom: '.fut-or-card@1', pad: 12 },
-    extra: [
-      { at: '.fut-or-board-btn', title: 'orion.board', text: ['orion.boardHint'] },
-      { at: '.fut-or-sort', title: 'orion.sortLabel', text: ['orion.sortHint'] },
-    ],
+    // Down to the second anomaly; with none found (a scan costs lithium and is the player's), Future's box alone.
+    clip: { at: '#scannerResultHolder', top: '.fut-or-box', bottom: '.fut-or-card@1 || .fut-or-box', pad: 12 },
+    points: {
+      0: { at: '.fut-or-free' },
+      1: { at: '.fut-or-board-btn' },
+      2: { at: '.fut-or-insights-btn' },
+      3: { at: '.fut-or-sort' },
+      4: { at: '.fut-or-tag', optional: true },
+      5: { at: '.fut-or-worth', optional: true },
+      6: { at: '.fut-or-fold' },
+    },
+  },
+  {
+    id: 'insights',
+    guide: 'orion',
+    tour: false,
+    title: 'orion.in.title',
+    url: '/game/index.php?page=ingame&component=orion&tab=scanner',
+    ready: '.fut-or-box',
+    nudge: "document.querySelector('#scannerResultHolder')?.append(document.createComment(''))",
+    open: ['.fut-or-insights-btn'],
+    clip: { at: 'win:fut-orion-insights .panel' },
+    extra: [],
   },
   {
     id: 'orionjournal',
     guide: 'orion',
     tour: false,
-    title: 'orion.title',
+    title: 'exp.kind.orion',
     url: '/game/index.php?page=ingame&component=overview',
     open: ['[data-fut-dock="journal"] button.head', 'win:fut-journal .tabs .tab@2'],
     clip: { at: 'win:fut-journal .panel' },
     extra: [
-      { at: 'win:fut-journal .titles', title: 'orion.title', text: ['orion.byTypeHint'] },
       { at: 'win:fut-journal .hero', title: 'orion.balance', text: ['orion.balanceHint'] },
     ],
   },
@@ -321,7 +337,7 @@ export const SCENES = [
     // the account's own rows stay readable.
     url: '/game/index.php?page=ingame&component=galaxy',
     ready: '.fut-g-name',
-    prep: "document.querySelectorAll('#galaxyContent .ctContentRow').forEach((r) => { if (!r.querySelector('.cellPlayerName')?.textContent.includes('Dalinar')) r.classList.add('fut-shot-other'); })",
+    prep: "document.querySelectorAll('#galaxyContent .ctContentRow').forEach((r) => { if (!r.querySelector('.cellPlayerName')?.textContent.includes(document.querySelector('meta[name=ogame-player-name]').content)) r.classList.add('fut-shot-other'); })",
     blur: '#galaxyContent .fut-shot-other :is(.cellPlanetName, .cellAlliance, .fut-g-name, .fut-g-rank, .honorRank), #galaxy_input, #system_input',
     // The flag shows on the row under the pointer: the first other player's row, on its position number.
     hover: '#galaxyContent .ctContentRow:has(.fut-g-name) > .galaxyCell',
@@ -344,7 +360,9 @@ export const SCENES = [
     // A flagged player's sheet, from the targets side bar: name, ranks and coordinates blurred.
     before: CLOSE_SIDE,
     open: ['[data-fut-dock="targets"] button.head', 'win:fut-side .pname'],
-    blur: ['win:fut-side .head .name', 'win:fut-side .head .mono', 'win:fut-side .fold i', 'win:fut-side .score i', 'win:fut-side .coords', 'win:fut-side .where2'],
+    blur: ['win:fut-side .head .name', 'win:fut-side .head .mono', 'win:fut-side .fold i', 'win:fut-side .score i', 'win:fut-side .coords'],
+    // The round's next stop, there only while one is on.
+    blurIfThere: ['win:fut-side .where2'],
     // Without the empty room a tall window leaves under the planets.
     prep: "document.getElementById('fut-side').shadowRoot.querySelector('.scroll').style.flex = '0 0 auto'",
     clip: { at: 'win:fut-side .side', bottom: 'win:fut-side .actions', pad: 0 },
@@ -372,7 +390,9 @@ export const SCENES = [
     guide: 'settings',
     // The first page (Look): no key, team or OStats field in the shot.
     url: '/game/index.php?page=ingame&component=overview',
-    open: ['.fut-tool-settings'],
+    open: ['.fut-tool-settings', 'win:fut-settings-window .item[data-section="look"]'],
+    // The sidebar at its end: Data and Guide are its last rows, and Reserves is still in sight.
+    prep: "document.getElementById('fut-settings-window').shadowRoot.querySelector('.nav').scrollTop = 9999",
     clip: { at: 'win:fut-settings-window .panel' },
     points: {
       1: { at: 'win:fut-settings-window .page .row', optional: true },
@@ -384,25 +404,29 @@ export const SCENES = [
   },
   {
     id: 'sync',
-    guide: 'settings',
-    tour: false,
-    title: 'settings.section.sync',
+    guide: 'sync',
     // Before any code exists: a code opens the player's data, it never belongs in a photo. Neither button is pressed.
     url: '/game/index.php?page=ingame&component=overview',
     open: ['.fut-tool-settings', 'win:fut-settings-window .item[data-section="sync"]'],
     check: "!/[A-Z0-9]{4}-[A-Z0-9]{4}/.test(document.getElementById('fut-settings-window').shadowRoot.querySelector('.page').textContent)",
     clip: { at: 'win:fut-settings-window .panel' },
-    extra: [
-      { at: 'win:fut-settings-window .page .row:has(.fut-sync-code) ~ .row:not(:has(input, [role="switch"]))', title: 'dsync.create', text: ['dsync.createHint', 'dsync.codeHint'] },
-      { at: 'win:fut-settings-window .page .row:has(.fut-sync-code)', title: 'dsync.join', text: ['dsync.joinHint'] },
-    ],
+    points: {
+      0: { at: 'win:fut-settings-window .item[data-section="sync"]' },
+      1: { at: 'win:fut-settings-window [data-tour="parts"]' },
+      2: { at: 'win:fut-settings-window .row:has([data-tour="create"])', optional: true },
+      3: { at: 'win:fut-settings-window .row:has(.fut-sync-code)' },
+      // With a code only, and a code is never photographed.
+      4: { at: 'win:fut-settings-window .row:has(.fut-sync-shown)', optional: true },
+      5: { at: 'win:fut-settings-window .row:has([data-tour="now"])', optional: true },
+    },
   },
 ];
 
 /**
  * The home page's screenshots, same rules: public/img/<img>.webp at the window's own size and <img>-m.webp, the part
  * a phone shows (`phone`: x, y, width, height in the shot). `h`: only the top of the clip. Sizes go to home.json.
- * The journal is not here: the dev account has no expeditions, so its photo stays the one of a real month.
+ * The journal's comes from the player's own expeditions (stage.mjs, fillJournal); Orion's shows Insights, which needs no
+ * scan: scanning costs lithium and is the player's.
  */
 const DASHBOARD = '.fut-toolbar > button.fut-cell@0';
 const OVERVIEW = '/game/index.php?page=ingame&component=overview';
@@ -421,7 +445,8 @@ export const HOME = [
   { id: 'home-scrap', img: 'scrap', url: OVERVIEW, open: [DASHBOARD, 'win:fut-dashboard [data-tab="scrap"]', 'win:fut-dashboard .scrap-group@3 button'], clip: { at: 'win:fut-dashboard .panel' }, phone: [0, 40, 440, 380] },
   { id: 'home-fleet', img: 'fleet', url: '/game/index.php?page=ingame&component=fleetdispatch', clip: { at: '#inhalt', top: '#inhalt > .fleetStatus', bottom: '.fut-freserves', pad: 12 }, phone: [0, 0, 420, 300] },
   { id: 'home-reserve-settings', img: 'reserve-settings', url: OVERVIEW, open: ['.fut-tool-settings', 'win:fut-settings-window .item[data-section="bodies"]'], clip: { at: 'win:fut-settings-window .panel' }, phone: [200, 0, 440, 293] },
-  { id: 'home-orion', img: 'orion', url: '/game/index.php?page=ingame&component=orion&tab=scanner', ready: '.fut-or-box', clip: { at: '#scannerResultHolder', top: '.fut-or-box', bottom: '.fut-or-card@1', pad: 12 }, phone: [0, 0, 440, 330] },
+  { id: 'home-journal', img: 'journal', url: OVERVIEW, open: ['[data-fut-dock="journal"] button.head'], clip: { at: 'win:fut-journal .panel' }, phone: [0, 0, 440, 330] },
+  { id: 'home-orion', img: 'orion', url: '/game/index.php?page=ingame&component=orion&tab=scanner', ready: '.fut-or-box', open: ['.fut-or-insights-btn'], clip: { at: 'win:fut-orion-insights .panel' }, phone: [0, 0, 440, 330] },
   {
     id: 'home-galaxy',
     img: 'galaxy',

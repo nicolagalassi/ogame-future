@@ -30,6 +30,18 @@ const open = (store: Store, over: Partial<Parameters<typeof openSettings>[0]> = 
 };
 
 describe('settings window', () => {
+  it('«?» on a phone page goes back to the list its guide walks', () => {
+    const onHelp = vi.fn();
+    const w = open(new Store(new MemoryStore(), 'x'), { section: 'fleet', onHelp });
+    const atPage = () => w.root.querySelector('.shell')!.classList.contains('at-page');
+    const help = () => w.root.querySelector<HTMLButtonElement>('.close.help')!.click();
+    expect(atPage()).toBe(true);
+    help();
+    expect(atPage()).toBe(false);
+    expect(onHelp).toHaveBeenLastCalledWith('fleet');
+    closeSettings(document);
+  });
+
   it('changes the planet menu through the callback', () => {
     const w = open(new Store(new MemoryStore(), 'x'));
     w.seg('1:1:1', 'Totale nel riepilogo').click();

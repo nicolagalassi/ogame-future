@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.54.0
+// @version      1.55.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -4765,6 +4765,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   // src/data/news.ts
   var NEWS2 = [
     {
+      version: "1.55.0",
+      date: "2026-12-28",
+      items: [
+        ["new", {
+          it: "Guide: tre nuove, per Project Orion, Bersagli e Sincronizza. Partono dal ? della finestra o da Impostazioni, Guida.",
+          en: "Guides: three new ones, for Project Orion, Targets and Sync. Start them from the window’s ? or from Settings, Guide.",
+          fr: "Guides : trois nouveaux, pour Project Orion, Cibles et Synchro. Ils partent du ? de la fenêtre ou de Réglages, Guide.",
+          de: "Anleitungen: drei neue, für Project Orion, Ziele und Sync. Start über das ? im Fenster oder unter Einstellungen, Anleitung."
+        }],
+        ["better", {
+          it: "Guide: riviste con le finestre di oggi, dal Diario ai Bersagli sopra i pianeti.",
+          en: "Guides: brought up to date with today’s windows, from the Journal to Targets above the planets.",
+          fr: "Guides : mis à jour avec les fenêtres d’aujourd’hui, du Journal aux Cibles au-dessus des planètes.",
+          de: "Anleitungen: auf dem Stand der heutigen Fenster, vom Tagebuch bis zu den Zielen über den Planeten."
+        }]
+      ]
+    },
+    {
       version: "1.54.0",
       date: "2026-12-28",
       items: [
@@ -4857,60 +4875,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           en: "Orion: the × of a mission under way no longer takes its first waves for all the others. It counts the resources still to come, and the ships at their own lower yield.",
           fr: "Orion : le × d’une mission en cours n’étend plus les premières vagues à toutes les autres. Il compte les ressources encore à venir, et les vaisseaux à leur rendement, plus faible.",
           de: "Orion: Das × einer laufenden Mission überträgt die ersten Wellen nicht mehr auf alle anderen. Es zählt die noch kommenden Ressourcen und die Schiffe mit ihrem geringeren Ertrag."
-        }]
-      ]
-    },
-    {
-      version: "1.51.0",
-      date: "2026-12-26",
-      items: [
-        ["new", {
-          it: "Orion: la × distingue Centro controllo e potenziatore attivo, letti da soli una volta per sessione. Se cambi bonus, le rese si aggiornano subito.",
-          en: "Orion: the × tells the Control centre and the active amplifier apart, read on their own once per session. Change your bonuses and the yields follow at once.",
-          fr: "Orion : le × distingue le Centre de contrôle et l’amplificateur actif, lus tout seuls une fois par session. Si tes bonus changent, les rendements suivent aussitôt.",
-          de: "Orion: Das × unterscheidet Kontrollzentrum und aktiven Verstärker, einmal pro Sitzung von selbst gelesen. Ändern sich deine Boni, folgen die Erträge sofort."
-        }],
-        ["fix", {
-          it: "Spedizioni, simulatori e Orion: se le forme di vita non danno più bonus alle spedizioni, Future non usa più quello vecchio.",
-          en: "Expeditions, simulators and Orion: when lifeforms no longer give an expedition bonus, Future stops using the old one.",
-          fr: "Expéditions, simulateurs et Orion : si les formes de vie ne donnent plus de bonus d’expédition, Future n’utilise plus l’ancien.",
-          de: "Expeditionen, Simulatoren und Orion: Geben Lebensformen keinen Expeditionsbonus mehr, nutzt Future den alten nicht weiter."
-        }]
-      ]
-    },
-    {
-      version: "1.50.1",
-      date: "2026-12-26",
-      items: [
-        ["fix", {
-          it: "Orion, «Approfondimenti»: si vede quale potenziatore risorse è attivo, e sceglierne un altro lo sostituisce invece di sommarsi. Apri la Panoramica una volta per farlo leggere.",
-          en: "Orion, “Insights”: you can see which resource amplifier is active, and picking another one replaces it instead of adding to it. Open the Overview once to have it read.",
-          fr: "Orion, « Analyses » : on voit quel amplificateur de ressources est actif, et en choisir un autre le remplace au lieu de s’y ajouter. Ouvre une fois la Vue d’ensemble pour qu’il soit lu.",
-          de: "Orion, „Einblicke“: Du siehst, welcher Ressourcen-Verstärker aktiv ist, und ein anderer ersetzt ihn, statt dazuzukommen. Öffne einmal die Übersicht, damit er gelesen wird."
-        }]
-      ]
-    },
-    {
-      version: "1.50.0",
-      date: "2026-12-26",
-      items: [
-        ["new", {
-          it: "Orion: «Approfondimenti» confronta tutti i tipi di anomalia e la tua resa nel tempo. La finestrella sulla × spiega come nasce, con classe, potenziatore, ricerche e ondate.",
-          en: "Orion: “Insights” compares every anomaly type and your yield over time. The small window on the × explains how it is made, with class, amplifier, research and waves.",
-          fr: "Orion : « Analyses » compare tous les types d’anomalie et ton rendement au fil du temps. La petite fenêtre sur le × explique d’où il vient : classe, amplificateur, recherches et vagues.",
-          de: "Orion: „Einblicke“ vergleicht alle Anomalietypen und deinen Ertrag im Lauf der Zeit. Das kleine Fenster am × erklärt, wie es entsteht: Klasse, Verstärker, Forschung und Wellen."
-        }]
-      ]
-    },
-    {
-      version: "1.49.1",
-      date: "2026-12-26",
-      items: [
-        ["fix", {
-          it: "Orion: se un bonus cambia le ricompense, la × stimata, le classi S–C e il massimo possibile si adeguano subito alla resa di oggi. Le rese assurde salvate per sbaglio si correggono da sole.",
-          en: "Orion: when a bonus changes the rewards, the estimated ×, the S–C grades and the highest possible follow today’s yield at once. Absurd yields saved by mistake put themselves right.",
-          fr: "Orion : quand un bonus change les récompenses, le × estimé, les classes S–C et le maximum possible suivent aussitôt le rendement du jour. Les rendements absurdes enregistrés par erreur se corrigent seuls.",
-          de: "Orion: Ändert ein Bonus die Belohnungen, richten sich das geschätzte ×, die Klassen S–C und das mögliche Maximum sofort nach dem heutigen Ertrag. Versehentlich gespeicherte absurde Erträge korrigieren sich selbst."
         }]
       ]
     }
@@ -5045,6 +5009,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 `;
   var CSS = `${CARD_CSS}
 .veil { position: fixed; z-index: ${Z}; background: rgba(4, 6, 10, 0.66); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+@media (pointer: coarse) { .veil { background: ${tint("shade", 76)}; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .shield { position: fixed; z-index: ${Z}; }
 .ring { position: fixed; z-index: ${Z + 1}; border-radius: calc(6px * var(--fut-t-round, 1)); box-shadow: 0 0 0 2px var(--accent); pointer-events: none; }
 .veil, .shield, .ring { --move: 220ms cubic-bezier(0.65, 0, 0.35, 1); transition: left var(--move), top var(--move), width var(--move), height var(--move); }
@@ -5109,13 +5074,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       if (!host.isConnected) return;
       const vw = doc.documentElement.clientWidth || win2?.innerWidth || 1024;
       const vh = win2?.innerHeight || 768;
+      const wide = Math.max(vw, win2?.innerWidth ?? 0);
       const vv = win2?.visualViewport;
       const zoomed = !!vv && vv.scale < ZOOMED_OUT;
       if (target && !target.isConnected) target = live[i]?.at?.(doc) ?? null;
       const r = target?.getBoundingClientRect();
       const box = (v, l, t, w, h4) => Object.assign(v.style, { left: `${l}px`, top: `${t}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h4)}px` });
       if (!r) {
-        box(v0, 0, 0, vw, vh);
+        box(v0, 0, 0, wide, vh);
         for (const v of [v1, v2, v3]) box(v, 0, 0, 0, 0);
         ring2.style.display = shield.style.display = "none";
       } else {
@@ -5123,10 +5089,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         const y = r.top - PAD;
         const w = r.width + PAD * 2;
         const h4 = r.height + PAD * 2;
-        box(v0, 0, 0, vw, y);
-        box(v1, 0, y + h4, vw, vh - y - h4);
+        box(v0, 0, 0, wide, y);
+        box(v1, 0, y + h4, wide, vh - y - h4);
         box(v2, 0, y, x, h4);
-        box(v3, x + w, y, vw - x - w, h4);
+        box(v3, x + w, y, wide - x - w, h4);
         ring2.style.display = shield.style.display = "";
         box(ring2, x, y, w, h4);
         box(shield, x, y, w, h4);
@@ -7776,15 +7742,21 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "tour.name.galaxy": ["Galaxy", "Galassia", "Galaxie", "Galaxie"],
     "tour.name.messages": ["Messages", "Posta", 0, "Nachrichten"],
     "tour.name.tech": ["Buildings and research", "Costruzioni e ricerca", "Bâtiments et recherche", "Gebäude und Forschung"],
+    "tour.name.sync": ["Sync", "Sincronizza", "Synchro", 0],
+    "tour.name.orion": ["Project Orion", 0, 0, 0],
+    "tour.name.targets": ["Targets", "Bersagli", "Cibles", "Ziele"],
     "tour.where.board": ["Every page.", "Ogni pagina.", "Chaque page.", "Jede Seite."],
     "tour.where.fleet": ["Ships, missions, reserves.", "Navi, missioni, riserve.", "Vaisseaux, missions, réserves.", "Schiffe, Missionen, Reserven."],
     "tour.where.settings": ["Gear.", "Ingranaggio.", "Roue dentée.", "Zahnrad."],
     "tour.where.dashboard": ["Click Production.", "Clic su Produzione.", "Clic sur Production.", "Klick auf Produktion."],
     "tour.where.planner": ["Click Plan.", "Clic su Piano.", "Clic sur Plan.", "Klick auf Plan."],
-    "tour.where.journal": ["Click Journal.", "Clic su Diario.", "Clic sur Journal.", "Klick auf Tagebuch."],
+    "tour.where.journal": ["Click Today, under the menu.", "Clic su Oggi, sotto il menu.", "Clic sur Ce jour, sous le menu.", "Klick auf Heute, unter dem Menü."],
     "tour.where.galaxy": ["Flags, ranking, debris.", "Bandierine, classifica, detriti.", "Drapeaux, classement, débris.", "Fähnchen, Rangliste, Trümmer."],
     "tour.where.messages": ["Reports and spy reports.", "Rapporti e spiate.", "Rapports et espionnages.", "Berichte und Spionage."],
     "tour.where.tech": ["Buildings, with one picked.", "Costruzioni, con un edificio scelto.", "Bâtiments, un choisi.", "Gebäude, eines gewählt."],
+    "tour.where.sync": ["Settings, Sync.", "Impostazioni, Sincronizza.", "Réglages, Synchro.", "Einstellungen, Sync."],
+    "tour.where.orion": ["Orion page, Scanner.", "Pagina di Orion, Scanner.", "Page d'Orion, Scanner.", "Orion-Seite, Scanner."],
+    "tour.where.targets": ["Click Targets.", "Clic su Bersagli.", "Clic sur Cibles.", "Klick auf Ziele."],
     "tour.firstSteps": ["First steps", "Primi passi", "Premiers pas", "Erste Schritte"],
     "tour.stepDone": ["Done", "Fatto", "Fait", "Erledigt"],
     "tour.step.sync": ["Sync the data", "Sincronizza i dati", "Synchroniser les données", "Daten abgleichen"],
@@ -7895,6 +7867,12 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Mines et installations|Niveaux de toutes les planètes en tableau ; les cases colorées sont les files en cours.",
       "Minen und Anlagen|Stufen aller Planeten in einer Tabelle; farbige Zellen sind laufende Aufträge."
     ],
+    "tour.dashboard.4": [
+      "Links|Useful sites beside the game: calculators, guides and forums. They open in a new tab.",
+      "Link|I siti utili accanto al gioco: calcolatori, guide e forum. Si aprono in una scheda nuova.",
+      "Liens|Les sites utiles à côté du jeu : calculateurs, guides et forums. Ils s'ouvrent dans un nouvel onglet.",
+      "Links|Nützliche Seiten neben dem Spiel: Rechner, Anleitungen und Foren. Sie öffnen sich in einem neuen Tab."
+    ],
     "tour.planner.0": [
       "Plan|What everything in the plan costs, what you have and what is missing.",
       "Piano|Quanto costa ciò che hai in piano, quanto hai già e quanto manca.",
@@ -7920,10 +7898,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Leerer Plan|Öffne eine Gebäude- oder Forschungsseite, wähle etwas und drücke Plan."
     ],
     "tour.journal.0": [
-      "Journal|Expeditions read in your messages: resources, ships, dark matter, losses.",
-      "Diario|Le spedizioni lette nella posta: risorse, navi, materia oscura, perdite.",
-      "Journal|Les expéditions lues dans les messages : ressources, vaisseaux, antimatière, pertes.",
-      "Tagebuch|In den Nachrichten gelesene Expeditionen: Rohstoffe, Schiffe, Dunkle Materie, Verluste."
+      "Journal|Expeditions, artefacts, raids and Orion, read in your messages and the pages you open. One tab for each.",
+      "Diario|Spedizioni, artefatti, raid e Orion, letti nella posta e nelle pagine che apri. Una scheda per tipo.",
+      "Journal|Expéditions, artefacts, raids et Orion, lus dans les messages et les pages que tu ouvres. Un onglet pour chacun.",
+      "Tagebuch|Expeditionen, Artefakte, Raids und Orion, gelesen in den Nachrichten und den Seiten, die du öffnest. Ein Reiter für jede Art."
     ],
     "tour.journal.1": ["Period|Today, yesterday, 7 or 30 days, or all.", "Periodo|Oggi, ieri, 7 o 30 giorni, o tutto.", "Période|Aujourd'hui, hier, 7 ou 30 jours, ou tout.", "Zeitraum|Heute, gestern, 7 oder 30 Tage, oder alles."],
     "tour.journal.2": [
@@ -7946,10 +7924,10 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Das System auf einen Blick|Spieler, Inaktive und Trümmer des Systems in einer Zeile."
     ],
     "tour.galaxy.1": [
-      "Flags|Point at a player: a flag shows next to the name to mark them. You find them in Targets, under the menu.",
-      "Bandierine|Passa sopra un giocatore: accanto al nome compare la bandierina per segnarlo. Lo ritrovi in Bersagli, sotto il menu.",
-      "Drapeaux|Survole un joueur : un drapeau apparaît à côté du nom pour le marquer. Tu le retrouves dans Cibles, sous le menu.",
-      "Fähnchen|Zeige auf einen Spieler: neben dem Namen erscheint das Fähnchen zum Markieren. Du findest ihn unter Ziele."
+      "Flags|Point at a player: a flag shows next to the name to mark them. You find them in Targets, above the planets.",
+      "Bandierine|Passa sopra un giocatore: accanto al nome compare la bandierina per segnarlo. Lo ritrovi in Bersagli, sopra i pianeti.",
+      "Drapeaux|Survole un joueur : un drapeau apparaît à côté du nom pour le marquer. Tu le retrouves dans Cibles, au-dessus des planètes.",
+      "Fähnchen|Zeige auf einen Spieler: neben dem Namen erscheint das Fähnchen zum Markieren. Du findest ihn unter Ziele, über den Planeten."
     ],
     "tour.galaxy.2": [
       "Player sheet|Click the name: their planets and your notes in the side bar.",
@@ -7998,6 +7976,109 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Costo e tempo|Quanto costa, quanto ci vuole e quanto manca con le risorse di adesso.",
       "Coût et temps|Ce que ça coûte, combien de temps et ce qui manque avec le stock actuel.",
       "Kosten und Zeit|Was es kostet, wie lange es dauert und was mit dem jetzigen Lager fehlt."
+    ],
+    "tour.sync.0": [
+      "Sync|Keeps Future the same on your computer, phone and other browsers. Data is encrypted before it leaves: the server cannot read it.",
+      "Sincronizza|Tiene uguali Future sul PC, sul telefono e negli altri browser. I dati partono già cifrati: il server non può leggerli.",
+      "Synchro|Garde Future identique sur le PC, le téléphone et les autres navigateurs. Les données partent déjà chiffrées : le serveur ne peut pas les lire.",
+      "Sync|Hält Future auf PC, Handy und anderen Browsern gleich. Die Daten sind verschlüsselt, bevor sie rausgehen: Der Server kann sie nicht lesen."
+    ],
+    "tour.sync.1": [
+      "What goes across here|One switch for each kind of data and settings. It holds for this device only: turning one off deletes nothing.",
+      "Cosa passa qui|Una voce per ogni tipo di dati e di impostazioni. Vale solo per questo dispositivo: spegnerla non cancella niente.",
+      "Ce qui passe ici|Un interrupteur par type de données et de réglages. Il vaut seulement pour cet appareil : l'éteindre n'efface rien.",
+      "Was hier übertragen wird|Ein Schalter für jede Art von Daten und Einstellungen. Er gilt nur für dieses Gerät: Ausschalten löscht nichts."
+    ],
+    "tour.sync.2": [
+      "New code|On the first device: pick the universes, then create the code.",
+      "Nuovo codice|Sul primo dispositivo: scegli gli universi, poi crea il codice.",
+      "Nouveau code|Sur le premier appareil : choisis les univers, puis crée le code.",
+      "Neuer Code|Auf dem ersten Gerät: Wähle die Universen, dann erstelle den Code."
+    ],
+    "tour.sync.3": [
+      "I have a code|On every other one: type the code made on the first. The data is merged.",
+      "Ho già un codice|Su tutti gli altri: scrivi il codice creato sul primo. I dati si uniscono.",
+      "J'ai déjà un code|Sur tous les autres : écris le code créé sur le premier. Les données fusionnent.",
+      "Ich habe einen Code|Auf allen anderen: Gib den Code vom ersten Gerät ein. Die Daten werden vereint."
+    ],
+    "tour.sync.4": [
+      "Your code|Enter it on your other devices. Whoever has it can read your data: do not share it.",
+      "Il tuo codice|Inseriscilo sugli altri dispositivi. Chi ce l'ha può leggere i tuoi dati: non darlo ad altri.",
+      "Ton code|Entre-le sur tes autres appareils. Qui l'a peut lire tes données : ne le donne à personne.",
+      "Dein Code|Gib ihn auf deinen anderen Geräten ein. Wer ihn hat, kann deine Daten lesen: Gib ihn nicht weiter."
+    ],
+    "tour.sync.5": [
+      "Last sync|It runs by itself when you open a page, at most every 5 minutes. «Sync now» runs it at once.",
+      "Ultima sincronizzazione|Parte da sola quando apri una pagina, al massimo ogni 5 minuti. «Sincronizza ora» la fa partire subito.",
+      "Dernière synchro|Elle part toute seule quand tu ouvres une page, au plus toutes les 5 minutes. « Synchroniser » la lance tout de suite.",
+      "Letzter Abgleich|Er läuft von selbst, wenn du eine Seite öffnest, höchstens alle 5 Minuten. «Jetzt synchronisieren» startet ihn sofort."
+    ],
+    "tour.orion.0": [
+      "Free lithium|What you can spend, less the anomalies under way. Below: production, when the storage is full and how many scans you can make.",
+      "Litio libero|Quello che puoi spendere, tolte le anomalie in corso. Sotto: produzione, quando il deposito è pieno e quante scansioni puoi fare.",
+      "Lithium libre|Ce que tu peux dépenser, moins les anomalies en cours. Dessous : la production, quand le réservoir est plein et combien de scans tu peux faire.",
+      "Freies Lithium|Was du ausgeben kannst, ohne die laufenden Anomalien. Darunter: Produktion, wann der Speicher voll ist und wie viele Scans möglich sind."
+    ],
+    "tour.orion.1": [
+      "Ranking|Every anomaly found, one under the other, to compare.",
+      "Classifica|Tutte le anomalie trovate una sotto l'altra, a confronto.",
+      "Classement|Toutes les anomalies trouvées l'une sous l'autre, à comparer.",
+      "Rangliste|Alle gefundenen Anomalien untereinander, zum Vergleichen."
+    ],
+    "tour.orion.2": [
+      "Insights|What each type of anomaly pays with your bonuses, and your yield over time.",
+      "Approfondimenti|Quanto rende ogni tipo di anomalia con i tuoi bonus, e la tua resa nel tempo.",
+      "Analyses|Ce que rapporte chaque type d'anomalie avec tes bonus, et ton rendement au fil du temps.",
+      "Einblicke|Was jede Art von Anomalie mit deinen Boni bringt, und dein Ertrag im Lauf der Zeit."
+    ],
+    "tour.orion.3": [
+      "Sort|By yield, by hour of mission, by rarity or by a single reward. The cards follow the order.",
+      "Ordina|Per resa, per ora di missione, per rarità o per una sola ricompensa. Le schede seguono l'ordine.",
+      "Trier|Par rendement, par heure de mission, par rareté ou par une seule récompense. Les cartes suivent l'ordre.",
+      "Sortieren|Nach Ertrag, Missionsstunde, Seltenheit oder einer einzelnen Belohnung. Die Karten folgen der Reihenfolge."
+    ],
+    "tour.orion.4": [
+      "What it pays|The × says how many MSU each unit of lithium brings. After 100 offers seen the grade shows too, from S+ to C.",
+      "Quanto rende|La × dice quanti MSU porta ogni unità di litio. Dopo 100 offerte viste compare anche la classe, da S+ a C.",
+      "Ce qu'elle rapporte|Le × dit combien de MSU apporte chaque unité de lithium. Après 100 offres vues, la classe apparaît aussi, de S+ à C.",
+      "Was sie bringt|Das × zeigt, wie viele MSU jede Einheit Lithium bringt. Nach 100 gesehenen Angeboten kommt die Klasse dazu, von S+ bis C."
+    ],
+    "tour.orion.5": [
+      "Value and lithium|The whole value, the value per hour and whether you have the lithium to launch it. Launching stays your choice.",
+      "Valore e litio|Il valore totale, quello all'ora e se hai il litio per lanciarla. Lanciarla resta una tua scelta.",
+      "Valeur et lithium|La valeur totale, celle à l'heure et si tu as le lithium pour la lancer. La lancer reste ton choix.",
+      "Wert und Lithium|Der ganze Wert, der Wert pro Stunde und ob dein Lithium für den Start reicht. Starten bleibt deine Wahl."
+    ],
+    "tour.orion.6": [
+      "Show or hide|Takes Future's figures off the anomalies. The game's missions stay.",
+      "Mostra o nascondi|Toglie i dati di Future dalle anomalie. Le missioni del gioco restano.",
+      "Afficher ou masquer|Retire les chiffres de Future des anomalies. Les missions du jeu restent.",
+      "Zeigen oder verbergen|Nimmt die Zahlen von Future von den Anomalien. Die Missionen des Spiels bleiben."
+    ],
+    "tour.targets.0": [
+      "Targets|The players you marked with flags, one list for each kind. Recent has the ones you opened lately.",
+      "Bersagli|I giocatori segnati con le bandierine, una lista per tipo. In Recenti trovi quelli aperti da poco.",
+      "Cibles|Les joueurs marqués de drapeaux, une liste par type. Dans Récents, ceux que tu viens d'ouvrir.",
+      "Ziele|Die Spieler, die du mit Fähnchen markiert hast, eine Liste pro Art. Unter Zuletzt stehen die kürzlich geöffneten."
+    ],
+    "tour.targets.1": [
+      "Empty list|In Galaxy, point at a player and click the flag next to the name: you find them here.",
+      "Lista vuota|In Galassia passa sopra un giocatore e fai clic sulla bandierina accanto al nome: lo ritrovi qui.",
+      "Liste vide|Dans la Galaxie, survole un joueur et clique sur le drapeau à côté du nom : tu le retrouves ici.",
+      "Leere Liste|Zeige in der Galaxie auf einen Spieler und klicke auf das Fähnchen neben dem Namen: Du findest ihn hier."
+    ],
+    "tour.targets.2": [
+      "Round of all|When on, the M key takes you to the next planet of the whole list. One press, one system.",
+      "Giro di tutti|Acceso, il tasto M ti porta sul prossimo pianeta di tutta la lista. Una pressione, un sistema.",
+      "Tour de tous|Activé, la touche M t'amène à la planète suivante de toute la liste. Une pression, un système.",
+      "Runde durch alle|Eingeschaltet bringt dich die Taste M zum nächsten Planeten der ganzen Liste. Ein Druck, ein System."
+    ],
+    "tour.targets.3": ["Order|By fleet, to check, name or rank.", "Ordine|Per flotta, da rivedere, nome o classifica.", "Ordre|Par flotte, à revoir, nom ou rang.", "Reihenfolge|Nach Flotte, zu prüfen, Name oder Rang."],
+    "tour.targets.4": [
+      "Player sheet|Click the name: planets and moons, debris, activity, points and your notes.",
+      "Scheda del giocatore|Clic sul nome: pianeti e lune, detriti, attività, punti e le tue note.",
+      "Fiche du joueur|Clic sur le nom : planètes et lunes, débris, activité, points et tes notes.",
+      "Spielerblatt|Klick auf den Namen: Planeten und Monde, Trümmer, Aktivität, Punkte und deine Notizen."
     ],
     "tour.board.0": [
       "Welcome to Future|Future adds a board of figures, plans and shortcuts to the game.",
@@ -12070,7 +12151,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .title a { color: var(--on-band); font-weight: 400; font-size: 13px; text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .title a:hover { color: var(--accent-hi); } }
 .ib { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--on-band); cursor: pointer; flex: none; text-decoration: none; }
+.ib.two { width: 64px; }
 @media (hover: hover) and (pointer: fine) { .ib:hover { background: var(--band-2); color: var(--text); } }
+@media (pointer: coarse) { .head .ib { width: 40px; height: 40px; } .head .ib.two { width: 84px; } }
 
 .chips { display: flex; flex-wrap: wrap; gap: 3px; }
 .chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 1 0 auto; min-width: 30px; height: 28px; padding: 0 6px; border-radius: calc(4px * var(--fut-t-round, 1)); border: 0; background: var(--surface); color: var(--text-2); cursor: pointer; }
@@ -12421,8 +12504,9 @@ kbd { padding: 0 4px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)
       const back = iconButton(doc, "back", t("marks.back"));
       back.addEventListener("click", () => go({ player: null }));
       head2.append(back);
-    } else head2.append(el(doc, "span", "ib"));
+    } else head2.append(el(doc, "span", `ib${o.onHelp ? " two" : ""}`));
     head2.append(title);
+    if (view2.player === null && o.onHelp) head2.append(helpButton(doc, t("tour.help"), o.onHelp, "ib"));
     const x = iconButton(doc, "close", t("dash.close"));
     x.addEventListener("click", () => closeSide(doc, store));
     head2.append(x);
@@ -23989,6 +24073,7 @@ input.field { width: 190px; }
           pick.addEventListener("toggle", () => {
             partsOpen = pick.open;
           });
+          pick.dataset.tour = "parts";
           partRows((...e) => pick.append(...e));
           rows.push(pick);
         }
@@ -24005,6 +24090,7 @@ input.field { width: 190px; }
         rows.push(row3(t("dsync.join"), t("dsync.joinHint"), join));
         accountRows();
         const make = el4("span", "control");
+        make.dataset.tour = "create";
         button4(make, t("dsync.createBtn"), () => run(() => sy.start([...picks])));
         rows.push(row3(t("dsync.create"), t("dsync.createHint"), make));
       } else {
@@ -24025,6 +24111,7 @@ input.field { width: 190px; }
         }
         rows.push(row3(t("dsync.code"), t("dsync.codeHint"), code));
         const last2 = el4("span", "control");
+        last2.dataset.tour = "now";
         button4(last2, t("dsync.nowBtn"), () => run(sy.now));
         const when = state.ok ? new Date(state.ok).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
         const secs = (ms) => (ms / 1e3).toLocaleString(uiLang, { maximumFractionDigits: 1 });
@@ -24076,7 +24163,10 @@ input.field { width: 190px; }
         }
         rows.push(row3(t("dsync.wipe"), t("dsync.wipeHint"), wipe));
         accountRows();
-        partRows((...e) => rows.push(...e));
+        partRows((...e) => {
+          if (e[0]) e[0].dataset.tour = "parts";
+          rows.push(...e);
+        });
       }
       const st = el4("div", "status", syncStatus);
       st.setAttribute("role", "status");
@@ -24766,7 +24856,16 @@ input.field { width: 190px; }
       draw();
     });
     head2.append(titles, search);
-    if (o.onHelp) head2.append(helpButton(doc, t("tour.help"), o.onHelp));
+    if (o.onHelp) {
+      head2.append(helpButton(doc, t("tour.help"), () => {
+        if (section3 !== "sync" && atPage) {
+          search.value = "";
+          atPage = false;
+          draw();
+        }
+        o.onHelp?.(section3);
+      }));
+    }
     head2.append(close);
     const shell = el4("div", "shell");
     const nav = el4("nav", "nav");
@@ -24886,7 +24985,7 @@ input.field { width: 190px; }
   }
 
   // src/modules/guide/index.ts
-  var GUIDES = ["board", "fleet", "settings", "dashboard", "planner", "journal", "galaxy", "messages", "tech"];
+  var GUIDES = ["board", "fleet", "settings", "sync", "dashboard", "planner", "journal", "orion", "galaxy", "targets", "messages", "tech"];
   var SEEN_KEY = "tour.seen";
   var OFFER_KEY = "tour.offer";
   var GUIDE_PARAM = "futguide";
@@ -24898,6 +24997,8 @@ input.field { width: 190px; }
   var D = "fut-dashboard";
   var P = "fut-planner";
   var J = "fut-journal";
+  var T = "fut-side";
+  var rowOf = (sel) => (doc) => win(S, sel)(doc)?.closest(".row");
   var POINTS = {
     board: [
       null,
@@ -24932,9 +25033,12 @@ input.field { width: 190px; }
       win(S, '.item[data-section="data"]'),
       win(S, '.item[data-section="guide"]')
     ],
-    dashboard: [win(D, ".tabs"), win(D, '[data-tab="investments"]'), win(D, '[data-tab="history"]'), win(D, '[data-tab="mines"]')],
+    // Before a code: the two ways in. With one: the code and «Sync now».
+    sync: [win(S, ".pagehead h3"), win(S, '[data-tour="parts"]'), rowOf('[data-tour="create"]'), rowOf(".fut-sync-code"), rowOf(".fut-sync-shown"), rowOf('[data-tour="now"]')],
+    dashboard: [win(D, ".tabs"), win(D, '[data-tab="investments"]'), win(D, '[data-tab="history"]'), win(D, '[data-tab="mines"]'), win(D, '[data-tab="links"]')],
     planner: [win(P, ".kpis"), win(P, ".seg"), win(P, ".bring-all"), win(P, ".empty")],
     journal: [win(J, ".tabs"), win(J, ".tabs", 1), win(J, ".hero"), win(J, ".time"), win(J, ".deep-open")],
+    orion: [q(".fut-or-free"), q(".fut-or-board-btn"), q(".fut-or-insights-btn"), q(".fut-or-sort"), q(".fut-or-tag"), q(".fut-or-worth"), q(".fut-or-fold")],
     galaxy: [
       q("#fut-galaxy-bar"),
       // The flag shows on the row under the pointer: a set one, else the name cell where it appears.
@@ -24943,6 +25047,7 @@ input.field { width: 190px; }
       q(".fut-g-rank"),
       q(".fut-g-dval")
     ],
+    targets: [win(T, ".chips"), win(T, ".empty"), win(T, ".round"), win(T, ".sort"), win(T, ".ps .pname")],
     messages: [q(".fut-msg"), q("#fut-spypanel")],
     tech: [q(".fut-tp-plan"), q(".fut-tp-stepper"), q(".fut-tp")]
   };
@@ -24950,10 +25055,13 @@ input.field { width: 190px; }
     board: ".fut-toolbar",
     fleet: ".fut-facts",
     settings: `#${S}`,
+    sync: win(S, '.item[data-section="sync"][aria-current="page"]'),
     dashboard: `#${D}`,
     planner: `#${P}`,
     journal: `#${J}`,
+    orion: ".fut-or-box",
     galaxy: "#fut-galaxy-bar",
+    targets: `#${T}`,
     messages: ".fut-msg, #fut-spypanel",
     tech: ".fut-tp-plan"
   };
@@ -24964,7 +25072,10 @@ input.field { width: 190px; }
       return at ? { at, title, text } : { title, text };
     });
   }
-  var guideHere = (doc, id) => !!doc.querySelector(ROOTS[id]);
+  var guideHere = (doc, id) => {
+    const root = ROOTS[id];
+    return !!(typeof root === "string" ? doc.querySelector(root) : root(doc));
+  };
   var labels = (t) => ({
     next: t("tour.next"),
     back: t("tour.back"),
@@ -25074,27 +25185,43 @@ input.field { width: 190px; }
       if (left.some((id) => guideHere(doc, id))) offerGuides(d, []);
     });
   }
+  var READY_MS = 4e3;
   function startWhenReady(d, id) {
-    if (guideHere(d.doc, id)) return startGuide(d, id);
-    const observer = new MutationObserver(() => {
-      if (!guideHere(d.doc, id)) return;
+    const { doc } = d;
+    const steps = guideSteps(id, d.t);
+    let late;
+    const start2 = () => {
       observer.disconnect();
+      clearTimeout(late);
       startGuide(d, id);
-    });
-    observer.observe(d.doc.body, { childList: true, subtree: true });
+    };
+    const look = () => {
+      if (!guideHere(doc, id)) return;
+      if (liveSteps(doc, steps).length === steps.length) return start2();
+      late ?? (late = setTimeout(start2, READY_MS));
+    };
+    const observer = new MutationObserver(look);
+    observer.observe(doc.body, { childList: true, subtree: true });
+    look();
   }
   function guideFromUrl(href) {
     const id = new URL(href).searchParams.get(GUIDE_PARAM);
     return GUIDES.includes(id) ? id : null;
   }
-  var GUIDE_PAGES = { fleet: "fleetdispatch", galaxy: "galaxy", messages: "messages", tech: "supplies" };
+  var GUIDE_PAGES = {
+    fleet: { component: "fleetdispatch" },
+    galaxy: { component: "galaxy" },
+    messages: { component: "messages" },
+    tech: { component: "supplies" },
+    orion: { component: "orion", tab: "scanner" }
+  };
   function guideUrl(href, id) {
-    const component = GUIDE_PAGES[id];
-    if (!component) return null;
+    const page = GUIDE_PAGES[id];
+    if (!page) return null;
     const u = new URL(href);
     u.search = "";
     u.searchParams.set("page", "ingame");
-    u.searchParams.set("component", component);
+    for (const [k, v] of Object.entries(page)) u.searchParams.set(k, v);
     u.searchParams.set(GUIDE_PARAM, id);
     return u.toString();
   }
@@ -27488,7 +27615,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
     return ends;
   }
   function lineChart(doc, days2, value, fmt, label, locale) {
-    const W = 520, H = 140, L2 = 56, R = 8, T = 10, B = 22;
+    const W = 520, H = 140, L2 = 56, R = 8, T2 = 10, B = 22;
     const pts = days2.filter((d) => value(d) > 0);
     const box = h2("figure", "chart");
     box.append(h2("figcaption", "", label));
@@ -27504,7 +27631,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
       hi *= 1.01;
     }
     const x = (at) => L2 + (at - t0) / Math.max(1, t1 - t0) * (W - L2 - R);
-    const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const y = (v) => T2 + (1 - (v - lo) / (hi - lo)) * (H - T2 - B);
     const chart = svg2(doc, "svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${label}: ${fmt(vs[0])} → ${fmt(vs.at(-1))}` });
     const ends = axisEnds(lo, hi, fmt, locale);
     for (const [i, v] of [lo, hi].entries()) {
@@ -27520,7 +27647,7 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
       chart.append(tx);
     }
     chart.append(svg2(doc, "polyline", { points: pts.map((d) => `${x(d.at).toFixed(1)},${y(value(d)).toFixed(1)}`).join(" "), class: "line" }));
-    const cross = svg2(doc, "line", { y1: T, y2: H - B, class: "cross", visibility: "hidden" });
+    const cross = svg2(doc, "line", { y1: T2, y2: H - B, class: "cross", visibility: "hidden" });
     const dot = svg2(doc, "circle", { r: 4, class: "dot", visibility: "hidden" });
     const hit = svg2(doc, "rect", { x: L2, y: 0, width: W - L2 - R, height: H, fill: "transparent" });
     chart.append(cross, dot, hit);
@@ -31422,7 +31549,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         },
         section: section3,
         rules: { bodies: readPlanetList(document).map(({ planetId, moonId, name, coords }) => ({ planetId, moonId, name, coords })), bodyId: currentId, locale },
-        onHelp: () => startGuide(guide, "settings"),
+        onHelp: (at) => startGuide(guide, at === "sync" ? "sync" : "settings"),
         guide: (redraw) => guidePanel({ doc: document, t, store: guide.store, steps: firstSteps(), onStart: runGuide, redraw, onWelcome: () => {
           closeSettings(document);
           showWelcome({ ...guide, version: opened2.version, onGuide: () => startWhenReady(guide, "board"), onClose: () => {
@@ -31520,7 +31647,13 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     };
     const runGuide = (id) => {
       if (id !== "settings") closeSettings(document);
-      const windows = { dashboard: openDash, planner: () => openPlan(), journal: openJour };
+      const windows = {
+        dashboard: openDash,
+        planner: () => openPlan(),
+        journal: openJour,
+        targets: () => openSide(side, { player: null }),
+        sync: () => openFutureSettings("sync")
+      };
       windows[id]?.();
       if (id === "settings" || windows[id] || guideHere(document, id)) return startGuide(guide, id);
       const url = guideUrl(location.href, id);
@@ -31655,7 +31788,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
         }).observe(document.body, { childList: true, subtree: true });
       }
     });
-    const side = { doc: document, store, guard, t, locale, ptre: ptreDeps };
+    const side = { doc: document, store, guard, t, locale, ptre: ptreDeps, onHelp: () => startGuide(guide, "targets") };
     const journalDays = () => {
       const entries = recentEntries(store, Date.now());
       const prefs = dockJournal(store.get(DOCK_JOURNAL_KEY, null));
@@ -31874,7 +32007,7 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     await breathe2();
     safely("guides", () => {
       const asked2 = guideFromUrl(location.href);
-      const invites = () => offerGuides(guide, ["board", "fleet", "galaxy", "messages", "tech"]);
+      const invites = () => offerGuides(guide, ["board", "fleet", "galaxy", "targets", "orion", "messages", "tech"]);
       if (asked2) {
         const clean3 = new URL(location.href);
         clean3.searchParams.delete(GUIDE_PARAM);

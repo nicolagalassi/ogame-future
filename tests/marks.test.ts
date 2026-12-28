@@ -197,6 +197,19 @@ describe('targets side bar', () => {
     expect(root.querySelector('a[target="_blank"][href*="proxyforgame"]')).toBeNull();
   });
 
+  it('its list has a «?» for the guide; a player sheet has none', () => {
+    const store = new Store(new MemoryStore(), 'help');
+    const guard = new NetworkGuard(vi.fn(async () => new Response('')), 'http://localhost:3000');
+    const onHelp = vi.fn();
+    openSide({ doc: document, store, guard, t, locale: 'it', onHelp }, { player: null });
+    const help = () => document.getElementById(SIDE_ID)!.shadowRoot!.querySelector<HTMLButtonElement>(`.head button[aria-label="${t('tour.help')}"]`);
+    help()!.click();
+    expect(onHelp).toHaveBeenCalledOnce();
+    openSide({ doc: document, store, guard, t, locale: 'it', onHelp }, { player: 8 });
+    expect(help()).toBeNull();
+    closeSide(document, store);
+  });
+
   it('lists the flagged players, by rank when asked, with their status, ranks for all from one public file', async () => {
     expect(parseHighscoreXml('<?xml version="1.0"?><highscore category="1" type="0" timestamp="1"><player position="2" id="7" score="900"/><player position="18" id="5" score="20"/></highscore>', 4)).toEqual({ at: 4, ranks: { 7: [2, 900], 5: [18, 20] } });
     const store = new Store(new MemoryStore(), 'rk');
