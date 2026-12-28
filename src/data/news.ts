@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.55.0',
+    date: '2026-12-28',
+    items: [
+      ['new', {
+        it: 'Guide: tre nuove, per Project Orion, Bersagli e Sincronizza. Partono dal ? della finestra o da Impostazioni, Guida.',
+        en: 'Guides: three new ones, for Project Orion, Targets and Sync. Start them from the window’s ? or from Settings, Guide.',
+        fr: 'Guides : trois nouveaux, pour Project Orion, Cibles et Synchro. Ils partent du ? de la fenêtre ou de Réglages, Guide.',
+        de: 'Anleitungen: drei neue, für Project Orion, Ziele und Sync. Start über das ? im Fenster oder unter Einstellungen, Anleitung.',
+      }],
+      ['better', {
+        it: 'Guide: riviste con le finestre di oggi, dal Diario ai Bersagli sopra i pianeti.',
+        en: 'Guides: brought up to date with today’s windows, from the Journal to Targets above the planets.',
+        fr: 'Guides : mis à jour avec les fenêtres d’aujourd’hui, du Journal aux Cibles au-dessus des planètes.',
+        de: 'Anleitungen: auf dem Stand der heutigen Fenster, vom Tagebuch bis zu den Zielen über den Planeten.',
+      }],
+    ],
+  },
+  {
     version: '1.54.0',
     date: '2026-12-28',
     items: [
@@ -108,60 +126,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Orion: the × of a mission under way no longer takes its first waves for all the others. It counts the resources still to come, and the ships at their own lower yield.',
         fr: 'Orion : le × d’une mission en cours n’étend plus les premières vagues à toutes les autres. Il compte les ressources encore à venir, et les vaisseaux à leur rendement, plus faible.',
         de: 'Orion: Das × einer laufenden Mission überträgt die ersten Wellen nicht mehr auf alle anderen. Es zählt die noch kommenden Ressourcen und die Schiffe mit ihrem geringeren Ertrag.',
-      }],
-    ],
-  },
-  {
-    version: '1.51.0',
-    date: '2026-12-26',
-    items: [
-      ['new', {
-        it: 'Orion: la × distingue Centro controllo e potenziatore attivo, letti da soli una volta per sessione. Se cambi bonus, le rese si aggiornano subito.',
-        en: 'Orion: the × tells the Control centre and the active amplifier apart, read on their own once per session. Change your bonuses and the yields follow at once.',
-        fr: 'Orion : le × distingue le Centre de contrôle et l’amplificateur actif, lus tout seuls une fois par session. Si tes bonus changent, les rendements suivent aussitôt.',
-        de: 'Orion: Das × unterscheidet Kontrollzentrum und aktiven Verstärker, einmal pro Sitzung von selbst gelesen. Ändern sich deine Boni, folgen die Erträge sofort.',
-      }],
-      ['fix', {
-        it: 'Spedizioni, simulatori e Orion: se le forme di vita non danno più bonus alle spedizioni, Future non usa più quello vecchio.',
-        en: 'Expeditions, simulators and Orion: when lifeforms no longer give an expedition bonus, Future stops using the old one.',
-        fr: 'Expéditions, simulateurs et Orion : si les formes de vie ne donnent plus de bonus d’expédition, Future n’utilise plus l’ancien.',
-        de: 'Expeditionen, Simulatoren und Orion: Geben Lebensformen keinen Expeditionsbonus mehr, nutzt Future den alten nicht weiter.',
-      }],
-    ],
-  },
-  {
-    version: '1.50.1',
-    date: '2026-12-26',
-    items: [
-      ['fix', {
-        it: 'Orion, «Approfondimenti»: si vede quale potenziatore risorse è attivo, e sceglierne un altro lo sostituisce invece di sommarsi. Apri la Panoramica una volta per farlo leggere.',
-        en: 'Orion, “Insights”: you can see which resource amplifier is active, and picking another one replaces it instead of adding to it. Open the Overview once to have it read.',
-        fr: 'Orion, « Analyses » : on voit quel amplificateur de ressources est actif, et en choisir un autre le remplace au lieu de s’y ajouter. Ouvre une fois la Vue d’ensemble pour qu’il soit lu.',
-        de: 'Orion, „Einblicke“: Du siehst, welcher Ressourcen-Verstärker aktiv ist, und ein anderer ersetzt ihn, statt dazuzukommen. Öffne einmal die Übersicht, damit er gelesen wird.',
-      }],
-    ],
-  },
-  {
-    version: '1.50.0',
-    date: '2026-12-26',
-    items: [
-      ['new', {
-        it: 'Orion: «Approfondimenti» confronta tutti i tipi di anomalia e la tua resa nel tempo. La finestrella sulla × spiega come nasce, con classe, potenziatore, ricerche e ondate.',
-        en: 'Orion: “Insights” compares every anomaly type and your yield over time. The small window on the × explains how it is made, with class, amplifier, research and waves.',
-        fr: 'Orion : « Analyses » compare tous les types d’anomalie et ton rendement au fil du temps. La petite fenêtre sur le × explique d’où il vient : classe, amplificateur, recherches et vagues.',
-        de: 'Orion: „Einblicke“ vergleicht alle Anomalietypen und deinen Ertrag im Lauf der Zeit. Das kleine Fenster am × erklärt, wie es entsteht: Klasse, Verstärker, Forschung und Wellen.',
-      }],
-    ],
-  },
-  {
-    version: '1.49.1',
-    date: '2026-12-26',
-    items: [
-      ['fix', {
-        it: 'Orion: se un bonus cambia le ricompense, la × stimata, le classi S–C e il massimo possibile si adeguano subito alla resa di oggi. Le rese assurde salvate per sbaglio si correggono da sole.',
-        en: 'Orion: when a bonus changes the rewards, the estimated ×, the S–C grades and the highest possible follow today’s yield at once. Absurd yields saved by mistake put themselves right.',
-        fr: 'Orion : quand un bonus change les récompenses, le × estimé, les classes S–C et le maximum possible suivent aussitôt le rendement du jour. Les rendements absurdes enregistrés par erreur se corrigent seuls.',
-        de: 'Orion: Ändert ein Bonus die Belohnungen, richten sich das geschätzte ×, die Klassen S–C und das mögliche Maximum sofort nach dem heutigen Ertrag. Versehentlich gespeicherte absurde Erträge korrigieren sich selbst.',
       }],
     ],
   },

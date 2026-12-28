@@ -9,7 +9,7 @@
 const side = "document.getElementById('fut-side').shadowRoot";
 
 /** The targets bar on its list, the round off and set to skip who is away: where the film begins (and ends). */
-const TARGETS_LIST = `(async () => {
+export const TARGETS_LIST = `(async () => {
   const w = (ms) => new Promise((r) => setTimeout(r, ms));
   if (!document.getElementById('fut-side')) { document.querySelector('[data-fut-dock="targets"] button.head').click(); await w(1500); }
   const q = (s) => ${side}.querySelector(s);
@@ -17,7 +17,8 @@ const TARGETS_LIST = `(async () => {
   ${side}.querySelectorAll('.chip')[1].click(); await w(300);
   // Each sheet once: the public list of that player's planets.
   for (let i = 0; i < ${side}.querySelectorAll('.ps .pname').length; i++) {
-    if (!/\\+$/.test(${side}.querySelectorAll('.ps .row > .cell-r:nth-child(3)')[i].textContent)) continue;
+    // «—» or «3+»: not all known yet.
+    if (/^\\d+$/.test(${side}.querySelectorAll('.ps .row > .cell-r:nth-child(3)')[i].textContent.trim())) continue;
     ${side}.querySelectorAll('.ps .pname')[i].click();
     for (let k = 0; k < 40 && !(q('.sum') && q('.pl .row')); k++) await w(150);
     q('.head > button.ib').click(); await w(300);
@@ -135,7 +136,7 @@ export const FILMS = [
       { chapter: 'rules', wait: 600 },
       { click: '.fut-frules-open', wait: 1400 },
       { chapter: 'value', click: 'win:fut-settings-window details.fut-freserve@0 > summary', wait: 600 },
-      { type: { at: 'win:fut-settings-window .page input@11', text: '4000' }, wait: 1000 },
+      { type: { at: 'win:fut-settings-window .page input@11', text: '400' }, wait: 1000 },
       { chapter: 'chip', click: 'win:fut-settings-window .close:not(.help)', wait: 900 },
       { point: '.fut-freserves .fut-fchips button', wait: 1100 },
       { chapter: 'kept', key: 'l', tap: '.fut-fbar button[data-mode="moon"]', wait: 2300 },
@@ -164,16 +165,15 @@ export const FILMS = [
     url: '/game/index.php?page=ingame&component=orion&tab=scanner',
     ready: '.fut-or-box',
     scroll: '.fut-or-box',
-    clip: { pc: ['#scannerResultHolder'] },
+    clip: { pc: WINDOW },
     phoneZoom: '#scannerResultHolder',
     phoneAt: '.fut-or-box',
+    // No anomaly on camera: finding one is a scan, which costs lithium and is the player's.
     steps: [
-      { chapter: 'board', wait: 2000 },
-      { chapter: 'sort', choose: { at: '.fut-or-sort select', value: 'hour' }, wait: 1800 },
-      { choose: { at: '.fut-or-sort select', value: 'total' }, wait: 1300 },
-      { chapter: 'cards', scroll: '.fut-or-card', wait: 2600 },
-      // Shown, not pressed: launching is the player's.
-      { chapter: 'worth', point: '.fut-or-worth', wait: 1700 },
+      { chapter: 'lithium', point: '.fut-or-free', wait: 2000 },
+      { chapter: 'insights', click: '.fut-or-insights-btn', wait: 2400 },
+      { chapter: 'amplifier', click: 'win:fut-orion-insights .what button@7', wait: 2000 },
+      { chapter: 'back', click: 'win:fut-orion-insights .close', wait: 1400 },
     ],
   },
   {

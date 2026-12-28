@@ -28,13 +28,18 @@ node scripts/bench.mjs shots /tmp/after --theme neon   # every page, window and 
 
 ```bash
 FUTDEV_HEADLESS=1 npm run dev   # draws with the screen off too; logged in, with at least four flagged targets
-npm run site:shoot              # every photo and film again (~10 minutes), then puts back what Future remembered
+npm run site:fresh              # which photos and films no longer show today's code; 0 before going online
+npm run site:shoot              # every photo and film again (~25 minutes), then puts back what Future remembered
+node site/shoot.mjs --photos orion home-orion   # only these, with the same preparation (--films film-orion)
 node site/film.mjs plan --device phone ; node site/capture.mjs settings   # or one at a time, never two at once
+node site/tours.mjs --shots /tmp/tours   # every guide of the tool walked to its end, computer and phone; names steps that never show
 npm run site:build && node site/check.mjs /tmp/site    # the built pages in a real browser, both languages, three widths
 ```
 
 - Each stops by itself if another player's name or coordinates can be read, or if a click would land on the game's own button.
-- The journal and the bells keep their older photo: the dev account has no expeditions and no events.
+- With no expeditions on the account, the journal's photos use the player's own earlier account kept in this browser (`fillJournal`).
+- The browser opens no game server but Singularity (`scripts/dev-browser.mjs`, `site/browser.mjs`).
+- A new window or page in a photo goes in `DRAWN` (`site/fresh.mjs`), or its changes are not seen.
 - Going online is a separate step, after Nicola has seen it: `npx wrangler deploy -c site/wrangler.jsonc`.
 
 ## Testing in the real game (dev browser)

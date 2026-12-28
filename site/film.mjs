@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EL, LOOK, openTab, otherPlayers, sleep } from './browser.mjs';
 import { FILMS } from './films.mjs';
+import { noteTaken } from './fresh.mjs';
 import { putBack, remembered } from './stage.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -230,6 +231,7 @@ async function shoot(film, device) {
 try {
   for (const film of films) for (const device of devices) await shoot(film, device);
   writeFileSync(JSON_FILE, `${JSON.stringify(meta, null, 2)}\n`);
+  if (devices.length === 2) for (const film of films) noteTaken(`film-${film.id}`, film.guide);
 } finally {
   await send('Emulation.clearDeviceMetricsOverride');
   await send('Emulation.setTouchEmulationEnabled', { enabled: false });
