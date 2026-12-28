@@ -44,6 +44,9 @@ Informativa privacy: `docs/PRIVACY.md`.
    con una versione precedente, nel thread vanno scritti il passaggio e le aree grigie 1 e 2 cambiate.
    **2026-12-26:** Nicola porta su main tutto `fixes` (1.53.1); il modulo è aggiornato. Se la richiesta è già sul forum
    con una versione precedente, nel thread vanno scritti il passaggio e l'area grigia 9 cambiata (galassia a OStats).
+   **2026-12-28:** Nicola porta su main tutto `fixes` (1.57.0); il modulo è aggiornato. Se la richiesta è già sul forum
+   con una versione precedente, nel thread vanno scritti il passaggio, l'area grigia 11 cambiata (i rapporti nuovi partono
+   appena letti) e la chiamata a Greasy Fork dal clic su «Verifica aggiornamenti».
 4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): la lista pagina per pagina, su PC e telefono,
    è in `docs/RELEASE.md`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
@@ -202,7 +205,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 
 ## Main congelato durante la revisione
 
-Dalla richiesta sul forum (prima 1.19.5, poi 1.30.1, dal 2026-12-22 la 1.35.12, dal 2026-12-23 la 1.36.1, dal 2026-12-24 la 1.44.1, dal 2026-12-26 la 1.53.1) il codice su main resta quello inviato ai ToolDev: è la versione che
+Dalla richiesta sul forum (prima 1.19.5, poi 1.30.1, dal 2026-12-22 la 1.35.12, dal 2026-12-23 la 1.36.1, dal 2026-12-24 la 1.44.1, dal 2026-12-26 la 1.53.1, dal 2026-12-28 la 1.57.0) il codice su main resta quello inviato ai ToolDev: è la versione che
 ricevono gli utenti da GitHub e da Greasy Fork. Niente merge su main. Le correzioni vanno sul branch `fixes` (PR verso
 `fixes`, versione alzata lì); su main arrivano solo quando Nicola lo dice, dopo la risposta dei ToolDev o, per un
 bug grave, avvisando nel thread. Gli store ricevono versioni nuove solo da main. Il passaggio da `fixes` a main
@@ -222,7 +225,7 @@ Titolo: `Future for OGame – all-in-one tool (userscript + extension)`. Allegat
 ```text
 TOOL INFORMATION
 Tool Name: Future for OGame
-Current Version: 1.53.1
+Current Version: 1.57.0
 Author / Team: Nicola Galassi
 Website / Repository: https://github.com/nicolagalassi/ogame-future (presentation site: https://future.ovalue.net)
 Support / Contact: https://github.com/nicolagalassi/ogame-future/issues
@@ -312,7 +315,7 @@ Each one can be changed or removed on its own if you do not approve it.
 13. Browser notification for a reminder the player set by hand; off by default.
 
 CHANGELOG
-Version 1.53.1. My earlier requests (1.19.5 on 2026-12-08, then 1.30.1) were lost with forum updates; this one replaces them. New since 1.30.1: sync between devices (gray area 11), redesigned Orion pages with a ranking of the scanner's offers, Orion journal by anomaly type, a "Future" news tab in the inbox, explanations on tap for phones, faster start, a target list built around fleets and planets with a "Round of all" (the M key or its button opens the next system of the listed players in the galaxy: one press, one system, nothing moves by itself; gray area 12). The fleet page, journal, dashboard and planet menu were also redesigned, with an optional larger planet menu (gray area 1) and an outline on the Merchant entry (gray area 2). Latest: galaxy systems sent to OStats Sync once connected (gray area 9), an Orion "Insights" window with the yield of each anomaly type and what changed it over time, small windows explaining each Orion figure, and a setting to turn Orion's graphics off. New since 1.19.5: message cards, expedition journal by rarity, Orion values and rarity, fleet page layout, debris field in the galaxy (gray area 10), local error log. Full list: https://github.com/nicolagalassi/ogame-future/blob/main/docs/RELEASE.md
+Version 1.57.0. My earlier requests (1.19.5 on 2026-12-08, then 1.30.1) were lost with forum updates; this one replaces them. New since 1.30.1: sync between devices (gray area 11), redesigned Orion pages with a ranking of the scanner's offers, Orion journal by anomaly type, a "Future" news tab in the inbox, explanations on tap for phones, faster start, a target list built around fleets and planets with a "Round of all" (the M key or its button opens the next system of the listed players in the galaxy: one press, one system, nothing moves by itself; gray area 12). The fleet page, journal, dashboard and planet menu were also redesigned, with an optional larger planet menu (gray area 1) and an outline on the Merchant entry (gray area 2). Latest: galaxy systems sent to OStats Sync once connected (gray area 9), an Orion "Insights" window with the yield of each anomaly type and what changed it over time, small windows explaining each Orion figure, and a setting to turn Orion's graphics off; the player chooses what the device sync carries, and new reports go to it as soon as they are read (gray area 11); a "Check for updates" button that asks Greasy Fork on the player's click. New since 1.19.5: message cards, expedition journal by rarity, Orion values and rarity, fleet page layout, debris field in the galaxy (gray area 10), local error log. Full list: https://github.com/nicolagalassi/ogame-future/blob/main/docs/RELEASE.md
 
 COMPLIANCE DECLARATION
 I confirm that this tool:
@@ -323,5 +326,5 @@ I confirm that this tool:
 - Is my own work, written from scratch. I used OGLight (MIT) as a reference to compare behaviour and for the data format PTRE expects; no code was copied. Some game data and formulas come from it (cost constants, expedition limits and item bonuses, jump gate recharge time), credited in NOTICE.
 
 CODE FREEZE DURING REVIEW
-From this submission on, the code on the main branch stays unchanged, so the version you review (1.53.1) is the one users get from GitHub and Greasy Fork. Further work goes to a separate branch.
+From this submission on, the code on the main branch stays unchanged, so the version you review (1.57.0) is the one users get from GitHub and Greasy Fork. Further work goes to a separate branch.
 ```
