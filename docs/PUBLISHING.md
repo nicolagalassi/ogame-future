@@ -176,7 +176,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 | 8 | PTRE con team key: invii su clic, «Invii mentre giochi» spento di default | `data/ptre.ts`, `docs/PTRE.md` | tabella di compatibilità PTRE di OGLight |
 | 9 | OStats Sync (solo userscript), dopo che il giocatore collega il suo account OStats: ogni sistema aperto in galassia, senza i suoi pianeti (dalla 1.45.0; chi era già collegato conferma una volta), rapporti su clic, pianeti di un giocatore all'apertura della scheda (non prima di 2 minuti), note e ore su clic | `data/ostats-sync.ts`, `core/guard.ts` | OGLight si collega allo stesso servizio (dal commento in `guard.ts`), **non verificato** |
 | 10 | Galassia: un clic sul valore del campo detriti preme il «Ricicla» del gioco nella sua scheda, senza aprirla; un clic, un invio delle riciclatrici del gioco. Nata alla 1.19.20 | `galaxy/index.ts` (`value` in `decorate`) | OGLight 5.4.2 (`updateDebris`, verificato; regola 18 in `docs/OGLIGHT-RULES.md`) |
-| 11 | Sincronizzazione tra i dispositivi del giocatore su un server di Future, spenta finché non si crea un codice, dati cifrati sul dispositivo; può finire in background dopo il caricamento che l'ha avviata | `data/device-sync.ts`, `core/guard.ts` (`openSyncPass`), `sync/` | nessuno |
+| 11 | Sincronizzazione tra i dispositivi del giocatore su un server di Future, spenta finché non si crea un codice, dati cifrati sul dispositivo; può finire in background dopo il caricamento che l'ha avviata; dalla 1.56.0 parte anche quando il giocatore apre rapporti nuovi per il Diario o Orion, quindi anche a pagina già caricata | `data/device-sync.ts`, `core/guard.ts` (`openSyncPass`), `sync/` | nessuno |
 | 12 | Scorciatoie da tastiera e barra touch: un tasto, un'azione; nella barra touch Avanti / Invia preme il pulsante del gioco | `shortcuts/index.ts` | OGLight (barra con Invio) |
 | 13 | Notifica del browser per un promemoria messo a mano, spenta di default | `reminders/index.ts` | non verificato |
 
@@ -265,7 +265,7 @@ Yes. Every request goes through one file, src/core/guard.ts, which refuses anyth
 - In-game endpoints, on page load or when the player presses Future's Sync button: externaldataexport accountInfo (once per session), speciesBonuses and importExportInfo; eventList (not within 10 s of the previous); productionqueue.
 - PTRE: the public rankings on the highscore page, at most every 6 hours; team scripts only with a team key.
 - OStats Sync: only after the player connects their account. Each system the player opens in the galaxy is then sent to it, without the player's own planets (gray area 9); nothing is opened or requested from the game for this.
-- Future's own sync server, future-sync.ovalue.net: only after the player makes or enters a sync code. Started by a page load, at most every 5 minutes, or by "Sync now". It may finish after the page is drawn; it talks only to that server, never to the game.
+- Future's own sync server, future-sync.ovalue.net: only after the player makes or enters a sync code. Started by a page load, at most every 5 minutes; by the player opening expedition, raid or anomaly reports Future had not recorded yet (one call per reading, only those records, at most 20 a minute, no timer and no retry); or by "Sync now". It may start or finish after the page is drawn; it talks only to that server, never to the game.
 - No timers that call a server, no polling, no auto-refresh, no cp= in background requests.
 
 UI MODIFICATIONS
@@ -306,7 +306,7 @@ Each one can be changed or removed on its own if you do not approve it.
 8. PTRE with team key; "Send while you play" is a separate switch, off by default.
 9. OStats Sync after the player connects their account: from then on, every system the player opens in the galaxy is sent to OStats by itself (coordinates, players, alliances, status, planets, moons, debris, activity, empty positions), never the player's own planets. Players who had connected before this was added confirm once. Spy reports are sent on a click.
 10. Galaxy: a click on the debris field's value presses the game's own "Recycle" link of that tooltip without opening it; one click, one send of the game's recyclers.
-11. Sync between the player's devices on Future's own server: off until the player makes a code, encrypted on the device. It can finish in the background after the page load that started it.
+11. Sync between the player's devices on Future's own server: off until the player makes a code, encrypted on the device. It can finish in the background after the page load that started it. It also sends new reports as soon as the player opens them in the inbox, so that call can start after the page has loaded; it goes only to Future's server, never to the game, and shows no activity.
 12. Keyboard shortcuts and touch bar: one key or tap is one action. The Next / Send key of the touch bar presses the game's own button; keyboard shortcuts only prepare fleets and never send them.
 13. Browser notification for a reminder the player set by hand; off by default.
 

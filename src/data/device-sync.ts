@@ -11,7 +11,7 @@
  * COMPLIANCE (AGENTS.md §1.9, §4): data leaves the browser only after the player made or entered a code, after
  * reading what goes; encrypted on the device. Calls go through core/guard.ts: started by a page load (at most once
  * every few minutes, never from a timer; it may finish after the page is drawn, its own calls only, through the
- * guard's sync pass) or on the player's click.
+ * guard's sync pass), by a report the player opened that was not logged yet (syncAfterReading), or on the player's click.
  * GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §3 (a server of Future's own).
  */
 import { DEVICE_SYNC_BASE, type CallReason, type NetworkGuard } from '../core/guard';
@@ -72,6 +72,8 @@ function clearInbox(kv: KeyValueStore): void {
  * when an account is chosen, and once a day (a write this page could not see: another tab of an older version).
  */
 export const MARK_PREFIX = 'future:sync.dirty:';
+/** Counts the readings of new reports not yet through a sync: the next page load then syncs at once. */
+const READ_KEY = 'future:sync.read';
 const FULL_EVERY = 24 * 3_600_000;
 /** The daily full read: this much (ms) on each sync, at least one key, until it has gone round. */
 const FULL_SLICE = 150;
@@ -273,6 +275,8 @@ export interface SyncDeps {
    * Future's keys is written, so nothing the player sees changes under them.
    */
   background?: boolean;
+  /** Started by reports just read: only the Journal and Orion go, and the page loads keep their own pace. */
+  read?: boolean;
   /** The time (ms) a sync gives the daily full read, instead of FULL_SLICE (tests). */
   slice?: number;
   now?: () => number;
@@ -413,7 +417,7 @@ export const loadSyncState = (kv: KeyValueStore): SyncState | null => {
 /** A page load syncs when sync is on and the last one is old enough, or something waits to go. */
 export function syncDue(kv: KeyValueStore, now: number): boolean {
   const s = loadSyncState(kv);
-  return !!s && (!!s.pending || now - (s.at || 0) >= SYNC_EVERY);
+  return !!s && (!!s.pending || kv.get<number>(READ_KEY, 0) > 0 || now - (s.at || 0) >= SYNC_EVERY);
 }
 
 interface Pulled {
@@ -446,13 +450,14 @@ const BACKGROUND_WAIT = 30_000;
 
 /** Requests of one sync at most: a join reads before it sends, and what a join or a newly chosen account brings goes up at once. */
 const ROUNDS = 3;
+type SyncReason = Extract<CallReason, 'page-load' | 'user-sync' | 'report-read'>;
 
 /**
  * One sync: what changed here goes up, what changed on the other devices comes down and is joined.
  * `reason`: 'page-load' started by the page load (only when due; in the background, `d.background`, it finishes
  * after the page is drawn), 'user-sync' from the player's click.
  */
-export async function runSync(d: SyncDeps, reason: Extract<CallReason, 'page-load' | 'user-sync'>): Promise<SyncOutcome> {
+export async function runSync(d: SyncDeps, reason: SyncReason): Promise<SyncOutcome> {
   // This tab's own sync still running (the page load's, in the background): this one waits its turn.
   while (running) await running.catch(() => undefined);
   const run = syncOnce(d, reason);
@@ -462,6 +467,33 @@ export async function runSync(d: SyncDeps, reason: Extract<CallReason, 'page-loa
   } finally {
     if (running === run) running = null;
   }
+}
+
+/** Reports logged here that still have to go, of what this device syncs. */
+const toTell = (kv: KeyValueStore): string[] => {
+  const accounts = loadAccounts(kv.get<unknown>(ACCOUNTS_KEY, null));
+  const off = partsOff(kv);
+  return markNames(kv).filter((n) => isReport(n) && isSynced(n, accounts, off));
+};
+const isReport = (name: string) => ['journal', 'orion'].includes(partOf(name) ?? '');
+
+let waiting = false;
+/**
+ * The player opened reports Future had not logged: they go at once, so they are on the other devices even if the
+ * page is closed next. One sync at a time; whatever is read while one runs goes in a single one after it.
+ * COMPLIANCE (AGENTS.md §4): never from a timer, nothing retried, nothing to the game; without something new, no call.
+ * GRAY AREA: requires ToolDev approval before publishing — it can start after the page has loaded.
+ */
+export async function syncAfterReading(d: SyncDeps & { guard: Pick<NetworkGuard, 'request' | 'reportRead'> }): Promise<SyncOutcome | null> {
+  if (!loadSyncState(d.kv) || !toTell(d.kv).length) return null;
+  d.kv.set(READ_KEY, d.kv.get<number>(READ_KEY, 0) + 1);
+  if (waiting) return null;
+  waiting = true;
+  await settled();
+  waiting = false;
+  if (!toTell(d.kv).length) d.kv.delete(READ_KEY);
+  else if (d.guard.reportRead()) return runSync({ ...d, background: true, read: true }, 'report-read');
+  return null;
 }
 
 /** This tab's sync under way, if any. */
@@ -474,7 +506,7 @@ async function settled(): Promise<void> {
 /** The state this sync started from is still the one stored: not turned off or onto another code meanwhile. */
 const stillOn = (kv: KeyValueStore, code: string): boolean => loadSyncState(kv)?.code === code;
 
-async function syncOnce(d: SyncDeps, reason: Extract<CallReason, 'page-load' | 'user-sync'>): Promise<SyncOutcome> {
+async function syncOnce(d: SyncDeps, reason: SyncReason): Promise<SyncOutcome> {
   const now = d.now ?? Date.now;
   const state = loadSyncState(d.kv);
   if (!state) return { ok: false, sent: 0, got: 0, error: 'off' };
@@ -482,6 +514,8 @@ async function syncOnce(d: SyncDeps, reason: Extract<CallReason, 'page-load' | '
   const lock = d.kv.get<number | null>(LOCK_KEY, null);
   if (lock !== null && now() - lock < LOCK_FOR) return { ok: false, sent: 0, got: 0, error: 'busy' };
   d.kv.set(LOCK_KEY, now());
+  const readings = d.kv.get<number>(READ_KEY, 0);
+  let more = false;
   const t0 = performance.now();
   meter = newMeter();
   track(d.kv, true);
@@ -525,19 +559,23 @@ async function syncOnce(d: SyncDeps, reason: Extract<CallReason, 'page-load' | '
       readOnly = false;
     }
     const took = Math.round(performance.now() - t0);
-    d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), ok: now(), ...total, took, phases: rounded(meter), error: undefined } satisfies SyncState);
+    d.kv.set(SYNC_STATE_KEY, { ...s, at: d.read ? state.at : now(), ok: now(), ...total, took, phases: rounded(meter), error: undefined } satisfies SyncState);
+    // Joined with what came back first: it goes from the next page load.
+    more = !!d.read && toTell(d.kv).length > 0;
     return { ok: true, sent: total.sent, got: total.got };
   } catch (e) {
     // Out of time: what a finished request brought is kept (s), the rest goes on a later sync.
     const error = deadline.aborted ? 'timeout' : e instanceof Error ? e.message : String(e);
     // The keys read for a round that did not finish: read again next time.
     for (const name of markNames(d.kv)) mark(d.kv, name);
-    if (stillOn(d.kv, state.code)) d.kv.set(SYNC_STATE_KEY, { ...s, at: now(), error } satisfies SyncState);
+    if (stillOn(d.kv, state.code)) d.kv.set(SYNC_STATE_KEY, { ...s, at: d.read ? state.at : now(), error } satisfies SyncState);
     // What was kept aside and is now written still reloads the page.
     return { ok: false, sent: 0, got: total.got, error };
   } finally {
     memoHashes(false);
     meter = null;
+    // Sent, or left to the next page load's own time; those read meanwhile still count.
+    if (readings && !more && d.kv.get<number>(READ_KEY, 0) === readings) d.kv.delete(READ_KEY);
     d.kv.delete(LOCK_KEY);
   }
 }
@@ -571,7 +609,7 @@ export function choosePart(kv: KeyValueStore, part: Part, on: boolean): void {
 }
 
 /** One request to the vault and what it brings. */
-async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Extract<CallReason, 'page-load' | 'user-sync'>, readOnly: boolean, deadline: AbortSignal): Promise<Round> {
+async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: SyncReason, readOnly: boolean, deadline: AbortSignal): Promise<Round> {
   let accounts = loadAccounts(d.kv.get<unknown>(ACCOUNTS_KEY, null));
   const followed = new Set(s.accounts ?? []);
   // An account chosen since the last sync: its keys were never read, so everything is read again from the start.
@@ -583,7 +621,7 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
   const joining = (name: string): boolean => s.joining || (back.size > 0 && back.has(partOf(name)!));
   // The keys written since the last sync, or all of them. Nothing goes up on a join's first round.
   const at = (d.now ?? Date.now)();
-  const full = since === 0 || !s.full || s.fullFrom !== undefined || at - s.full >= FULL_EVERY;
+  const full = since === 0 || (!d.read && (!s.full || s.fullFrom !== undefined || at - s.full >= FULL_EVERY));
   const marked = readOnly ? [] : markNames(d.kv);
   const local = new Map<string, unknown>();
   const read = async (name: string) => {
@@ -614,7 +652,10 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     told.set(name, to);
     return true;
   };
+  // After a deletion everything goes together, or the others would put back what was deleted.
+  const reportsOnly = d.read && !marked.some((n) => shortName(n) === ERASED_KEY);
   for (const name of marked) {
+    if (reportsOnly && !isReport(name)) continue;
     // Of a part off here the mark stays: what was written meanwhile is told once it is on again.
     if (waits.has(name) || local.has(name) || isOff(name, off)) continue;
     if (isSynced(name, accounts)) (await tell(name)) || (await read(name));
@@ -669,6 +710,8 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
     headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
     body,
     signal: deadline,
+    // Reports just read: the browser finishes the call even if the page is closed (it takes 64 KB at most).
+    ...(d.read && body.length < 60_000 ? { keepalive: true } : {}),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = await res.text();
@@ -781,7 +824,7 @@ async function syncRound(d: SyncDeps, keys: VaultKeys, s: SyncState, reason: Ext
   }
   // In the background a join not finished stays one until what it received is joined (applyInbox).
   // With nothing kept aside it is over: the next sync sends this device's data.
-  const state: SyncState = { ...s, since: stuck ? 0 : answer.rev, base: baseFor(base, accounts, off), parts: partsOn(off), joining: d.background ? s.joining && got > 0 : false, pending: pending || fullFrom !== undefined || (d.background && s.joining), accounts: before, ...(full && !readOnly ? { fullFrom, ...(fullFrom === undefined ? { full: at, sweep: true } : {}) } : {}), whole: [...whole] };
+  const state: SyncState = { ...s, since: stuck ? 0 : answer.rev, base: baseFor(base, accounts, off), parts: partsOn(off), joining: d.background ? s.joining && got > 0 : false, pending: pending || fullFrom !== undefined || (d.background && s.joining) || (!!d.read && !!s.pending), accounts: before, ...(full && !readOnly ? { fullFrom, ...(fullFrom === undefined ? { full: at, sweep: true } : {}) } : {}), whole: [...whole] };
   return { state, sent: Object.keys(answer.accepted).length, got, net, bytes, again, wiped: false };
 }
 

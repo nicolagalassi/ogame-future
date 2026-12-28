@@ -13,7 +13,7 @@ import { connectExtension } from './extension/store';
 import { downloadBackup, importBackup } from './core/backup';
 import { watchHoverCards } from './core/hover-card';
 import { watchTapTips } from './core/tap-tip';
-import { applyInbox, BOOT_BUDGET, chooseAccount, choosePart, partsOff, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, markWrites, releaseSyncLock, rememberAccountName, removedAt, restoreRemoved, runSync, startSync, syncDue, syncedAccount } from './data/device-sync';
+import { applyInbox, BOOT_BUDGET, chooseAccount, choosePart, partsOff, describeAccounts, followOpenAccount, forgetAccount, joinSync, leaveSync, loadSyncState, markWrites, releaseSyncLock, rememberAccountName, removedAt, restoreRemoved, runSync, startSync, syncAfterReading, syncDue, syncedAccount } from './data/device-sync';
 import { mountNewsTab } from './modules/news';
 import { isStatsKey, mergeStored } from './engines/merge';
 import { IdleSaver } from './core/idle-saver';
@@ -184,6 +184,12 @@ async function bootstrap(): Promise<void> {
   const meta = (name: string) => document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') ?? '';
   rememberAccountName(gm, openAccount, [meta('ogame-universe-name'), meta('ogame-player-name')].filter(Boolean).join(' · '));
   followOpenAccount(gm, openAccount);
+  /** A sync left halfway (the player moved on): the lock goes with the page, so the next one syncs at once. */
+  const untilLeft = (sync: Promise<unknown>) => {
+    const leave = () => releaseSyncLock(gm);
+    window.addEventListener('pagehide', leave);
+    return sync.catch((e: unknown) => recordError('sync', e)).finally(() => window.removeEventListener('pagehide', leave));
+  };
   try {
     const boot = Promise.allSettled([
       hydrateAccountOncePerSession({ guard, store, session: window.sessionStorage }),
@@ -896,6 +902,8 @@ async function bootstrap(): Promise<void> {
       doc: document, store, playerId: ownPlayerId(document), locale, t,
       // "Diario oggi" in the toolbar follows the reports as they are read.
       onJournal: () => draw(),
+      // The reports just logged go to the player's other devices at once (Settings › Sync, after a code).
+      onReport: () => void untilLeft(syncAfterReading({ guard, kv: gm, open: openAccount })),
       ptre: ptreDeps,
       spy,
     });
@@ -941,15 +949,7 @@ async function bootstrap(): Promise<void> {
   // Last: the sync of this page load, in the background. What it receives waits for the next page (applyInbox).
   if (endSyncPass) {
     const end = endSyncPass;
-    // Left mid-sync (the player moved on): the lock goes with the page, so the next one syncs at once.
-    const leave = () => releaseSyncLock(gm);
-    window.addEventListener('pagehide', leave);
-    void runSync({ guard, kv: gm, open: openAccount, background: true }, 'page-load')
-      .catch((e: unknown) => recordError('sync', e))
-      .finally(() => {
-        window.removeEventListener('pagehide', leave);
-        end();
-      });
+    void untilLeft(runSync({ guard, kv: gm, open: openAccount, background: true }, 'page-load')).finally(end);
   }
 }
 

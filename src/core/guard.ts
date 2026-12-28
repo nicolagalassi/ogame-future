@@ -33,7 +33,9 @@
  *   sync on with a code (data/device-sync): one vault's sync started by the page load ('page-load', at most every
  *   few minutes; it may finish after the page is drawn through `openSyncPass`, its own calls only, never the
  *   game's) or on the player's click ('user-sync'), and the vault's deletion only from a click. What goes
- *   is encrypted on the device; no cookies.
+ *   is encrypted on the device; no cookies. A report just read in the inbox that Future had not logged yet sends its
+ *   news at once ('report-read'): one call per such reading (`reportRead`), at most REPORTS_PER_MINUTE, never
+ *   on a timer and never to another address. GRAY AREA: it can go after the page has loaded (AGENTS.md §4).
  *   GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §3 (a server of Future's own).
  * - The `cp` (change planet) parameter is refused on every game URL:
  *   it mutates the session's active planet.
@@ -41,7 +43,10 @@
  *   behaviour can be shown to a ToolDev during review.
  */
 
-export type CallReason = 'page-load' | 'user-sync' | 'user-view' | 'user-browse';
+export type CallReason = 'page-load' | 'user-sync' | 'user-view' | 'user-browse' | 'report-read';
+
+/** Syncs started by reading reports, per page and minute: under the 30 the sync server takes from one address. */
+export const REPORTS_PER_MINUTE = 20;
 
 /** PTRE's scripts: the only outside addresses Future may call. */
 export const PTRE_BASE = 'https://ptre.chez.gg/scripts/';
@@ -166,6 +171,9 @@ export class NetworkGuard {
   private pageLoadOpen = true;
   /** The device sync started by this page load and still under way (openSyncPass). */
   private syncPass = false;
+  /** When each sync for reports just read was granted (reportRead), and those not used yet. */
+  private readings: number[] = [];
+  private readingsLeft = 0;
   readonly log: GuardLogEntry[] = [];
 
   constructor(
@@ -203,6 +211,19 @@ export class NetworkGuard {
     return () => {
       this.syncPass = false;
     };
+  }
+
+  /**
+   * A report the player just opened was new to Future: grants one 'report-read' call to the sync server.
+   * False when this minute has had its share: the news then wait for the next page load.
+   */
+  reportRead(): boolean {
+    const now = this.now();
+    this.readings = this.readings.filter((at) => now - at < 60_000);
+    if (this.readings.length >= REPORTS_PER_MINUTE) return false;
+    this.readings.push(now);
+    this.readingsLeft = 1;
+    return true;
   }
 
   async request(url: string, reason: CallReason, init: RequestInit = {}): Promise<Response> {
@@ -245,6 +266,7 @@ export class NetworkGuard {
     if (reason === 'page-load' && !this.pageLoadOpen && !(this.syncPass && this.isDeviceSync(url))) {
       return 'Background call refused: the page has finished loading (AGENTS.md §4).';
     }
+    if (reason === 'report-read' && !this.isDeviceSync(url)) return "Call refused: 'report-read' reaches only Future's sync server.";
     if (reason === 'user-view' && !this.isPublicApi(url) && !this.isPtre(url)) {
       return "Call refused: 'user-view' reaches only the universe's public API and PTRE (AGENTS.md §6).";
     }
@@ -290,6 +312,9 @@ export class NetworkGuard {
   /** Future's sync server: a vault's sync while the page loads or on a click, its deletion only on a click. */
   private checkDeviceSync(url: string, reason: CallReason, method: string): string | null {
     const call = `${method.toUpperCase()} ${new URL(url).pathname.slice(new URL(DEVICE_SYNC_BASE).pathname.length)}`;
+    if (DEVICE_SYNC_CALLS.sync.test(call) && reason === 'report-read') {
+      return this.readingsLeft-- > 0 ? null : ((this.readingsLeft = 0), 'Call refused: one sync for each reading of new reports.');
+    }
     if (DEVICE_SYNC_CALLS.sync.test(call)) return reason === 'page-load' || reason === 'user-sync' ? null : 'Call refused: the device sync goes while the page loads or on the player\'s click.';
     if (DEVICE_SYNC_CALLS.wipe.test(call)) return reason === 'user-sync' ? null : 'Call refused: a vault is deleted only on the player\'s click.';
     return `Call refused: ${call} is not a call of Future's sync server.`;
