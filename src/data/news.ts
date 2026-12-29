@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.58.0',
+    date: '2026-12-29',
+    items: [
+      ['new', {
+        it: 'Piano: quello che avvii resta nel piano come «in corso» fino alla fine. Se lo annulli, torna tra le cose da fare.',
+        en: 'Plan: what you start stays in the plan as “under way” until it is done. If you cancel it, it comes back to the list.',
+        fr: 'Plan : ce que tu lances reste dans le plan « en cours » jusqu’à la fin. Si tu l’annules, il revient dans la liste.',
+        de: 'Plan: Was du startest, bleibt als „läuft“ im Plan, bis es fertig ist. Brichst du ab, kommt es zurück auf die Liste.',
+      }],
+      ['fix', {
+        it: 'Orion: i comandi sopra le anomalie restano dentro il riquadro, in ogni lingua.',
+        en: 'Orion: the controls above the anomalies stay inside their box, in every language.',
+        fr: 'Orion : les commandes au-dessus des anomalies restent dans leur cadre, dans toutes les langues.',
+        de: 'Orion: Die Bedienelemente über den Anomalien bleiben in jeder Sprache in ihrem Kasten.',
+      }],
+    ],
+  },
+  {
     version: '1.57.0',
     date: '2026-12-28',
     items: [

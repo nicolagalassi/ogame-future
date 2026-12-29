@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.57.1
+// @version      1.58.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3373,7 +3373,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     delete next[String(bodyId)];
     return next;
   }
-  function prune(plan2, bodyId, levels2) {
+  function prune(plan2, bodyId, levels2, leaving) {
     let changed = false;
     const next = {};
     for (const [key2, list] of Object.entries(plan2)) {
@@ -3383,6 +3383,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         const reached = levels2[item.id];
         if (here && reached !== void 0 && reached >= item.level) {
           changed = true;
+          leaving?.(item, Number(key2));
           return false;
         }
         return true;
@@ -3452,16 +3453,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     return list.filter((s) => (plan2[String(s.target)]?.length ?? 0) > 0 && s.arriveAt > seenAtOf(s.target));
   }
   var norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  function pruneByQueues(plan2, queues2) {
+  function pruneByQueues(plan2, queues2, leaving) {
     let changed = false;
     const started = [];
-    for (const [body, items] of Object.entries(queues2)) for (const q2 of items) if (q2.level > 0 && q2.name) started.push({ body, name: norm(q2.name), level: q2.level });
+    for (const [body, items] of Object.entries(queues2)) for (const q2 of items) if (q2.level > 0 && q2.name) started.push({ body, name: norm(q2.name), level: q2.level, entry: q2 });
     const next = {};
     for (const [key2, list] of Object.entries(plan2)) {
       const kept = list.filter((item) => {
         if (item.level === void 0) return true;
-        const hit = started.some((s) => (s.body === key2 || isResearch(item.id)) && s.name === norm(item.name) && s.level >= item.level);
-        if (hit) changed = true;
+        const hit = started.find((s) => (s.body === key2 || isResearch(item.id)) && s.name === norm(item.name) && s.level >= item.level);
+        if (hit) {
+          changed = true;
+          leaving?.(item, Number(key2), hit.entry, Number(hit.body));
+        }
         return !hit;
       });
       if (kept.length) next[key2] = kept;
@@ -3545,6 +3549,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function reservedFor(queued2, bodyId) {
     const out = { metal: 0, crystal: 0, deuterium: 0 };
     for (const q2 of queued2[String(bodyId)] ?? []) {
+      if (q2.running) continue;
       out.metal += q2.cost.metal;
       out.crystal += q2.cost.crystal;
       out.deuterium += q2.cost.deuterium;
@@ -3574,25 +3579,74 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function releaseQueued(queued2, o) {
     let changed = false;
     const next = {};
+    const back = [];
     const running2 = (key2, kind, at) => {
       const lists = kind === "research" ? Object.values(o.queues?.bodies ?? {}) : [o.queues?.bodies[key2] ?? []];
       return lists.flat().filter((r) => r.kind === kind && r.end > at);
     };
+    const follow = (key2, q2) => {
+      const about = (body) => body === Number(key2) || isResearch(q2.id);
+      const started = (end = q2.end) => !q2.planned ? null : q2.running && end === q2.end ? q2 : { ...q2, running: true, end };
+      const gone = (at) => {
+        if (q2.planned && !(q2.end && q2.end <= at + END_SLACK_MS)) back.push(q2);
+        return null;
+      };
+      if (o.built && about(o.built.bodyId)) {
+        const built = o.built.levels[q2.id];
+        if (built !== void 0 && built >= q2.level) return null;
+        const tile2 = o.built.running?.[q2.id];
+        if (tile2?.level === q2.level) return started(tile2.end);
+      }
+      const snap = o.queues && o.queues.at > q2.queuedAt ? o.queues : null;
+      const now = snap ? running2(key2, q2.kind, snap.at) : [];
+      const hit = now.find((r) => norm(r.name) === norm(q2.name) ? q2.running || r.level >= q2.level : q2.running && r.level === q2.level);
+      const box = o.page && o.page.at > q2.queuedAt && about(o.page.bodyId) ? o.page.boxes[q2.kind] : void 0;
+      if (box) {
+        const own2 = box.running?.id === q2.id ? box.running : null;
+        if (own2 && own2.level > q2.level) return null;
+        if (own2 && (q2.running || own2.level === q2.level)) return started(hit?.end);
+        if (q2.running || box.waiting && !box.waiting.includes(q2.id)) return gone(o.page.at);
+      }
+      if (hit) return hit.level > q2.level && norm(hit.name) === norm(q2.name) ? null : started(hit.end);
+      return snap && (!now.length || q2.running) ? gone(snap.at) : q2;
+    };
     for (const [key2, list] of Object.entries(queued2)) {
-      const kept = list.filter((q2) => {
-        const box = o.page && o.page.at > q2.queuedAt && (o.page.bodyId === Number(key2) || isResearch(q2.id)) ? o.page.boxes[q2.kind] : void 0;
-        if (box && (box.running?.id === q2.id && box.running.level >= q2.level || box.waiting && !box.waiting.includes(q2.id))) return changed = true, false;
-        const built = o.built && (o.built.bodyId === Number(key2) || isResearch(q2.id)) ? o.built.levels[q2.id] : void 0;
-        if (built !== void 0 && built >= q2.level) return changed = true, false;
-        const snap = o.queues;
-        if (!snap || snap.at <= q2.queuedAt) return true;
-        const now = running2(key2, q2.kind, snap.at);
-        if (!now.length || now.some((r) => norm(r.name) === norm(q2.name) && r.level >= q2.level)) return changed = true, false;
-        return true;
+      const kept = list.flatMap((q2) => {
+        const after = follow(key2, q2);
+        if (after !== q2) changed = true;
+        return after ?? [];
       });
       if (kept.length) next[key2] = kept;
     }
-    return { queued: changed ? next : queued2, changed };
+    return { queued: changed ? next : queued2, changed, back };
+  }
+  var END_SLACK_MS = 6e4;
+  function settlePlan(plan2, queued2, seen3) {
+    let held2 = queued2;
+    const hold = (item, planned, kind, body, queuedAt, end) => {
+      const twin = isResearch(item.id) && Object.values(held2).flat().some((q2) => q2.id === item.id && q2.level === item.level);
+      if (kind && !twin) held2 = holdQueued(held2, body, { ...item, level: item.level, kind, queuedAt, planned, running: true, end });
+    };
+    let next = plan2;
+    const { queues: queues2, built } = seen3;
+    if (queues2) next = pruneByQueues(next, queues2.bodies, (item, home, r, body) => r.level === item.level && r.end > queues2.at && hold(item, home, queueKindOf(item.id), body, queues2.at, r.end)).plan;
+    if (built?.running) {
+      const tiles = built.running;
+      const reached = { ...built.levels };
+      for (const [id, r] of Object.entries(tiles)) reached[Number(id)] = r.level;
+      next = prune(next, built.bodyId, reached, (item, home) => tiles[item.id]?.level === item.level && hold(item, home, queueKindOf(item.id), built.bodyId, seen3.now ?? Date.now(), tiles[item.id].end)).plan;
+    }
+    const released = releaseQueued(held2, seen3);
+    for (const { id, level: level2, name, cost, added, planned } of released.back) next = addToPlan(next, planned, [{ id, level: level2, name, cost, added }]);
+    return { plan: next, queued: released.queued, changed: next !== plan2 || released.queued !== queued2 };
+  }
+  function forgetStarted(queued2, bodyId) {
+    const next = {};
+    for (const [key2, list] of Object.entries(queued2)) {
+      const kept = list.flatMap((q2) => !q2.planned || bodyId !== void 0 && q2.planned !== bodyId ? [q2] : q2.running ? [] : [{ ...q2, planned: void 0 }]);
+      if (kept.length) next[key2] = kept;
+    }
+    return next;
   }
   var queuedId = (body, q2) => `${body}|${q2.id}|${q2.level}|${q2.queuedAt}`;
   var queuedIds = (queued2) => Object.entries(queued2).flatMap(([body, list]) => list.map((q2) => queuedId(body, q2))).sort();
@@ -3601,13 +3655,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const gone = new Set(was.filter((id) => !m.has(id) || !t.has(id)));
     let out = {};
     for (const side of [mine, theirs]) {
-      for (const [body, list] of Object.entries(side)) for (const q2 of list) if (!gone.has(queuedId(body, q2))) out = holdQueued(out, Number(body), q2);
+      for (const [body, list] of Object.entries(side)) for (const q2 of list) {
+        const known = out[body]?.find((x) => x.id === q2.id && x.level === q2.level);
+        if (!gone.has(queuedId(body, q2)) && !(known?.running && !q2.running)) out = holdQueued(out, Number(body), q2);
+      }
     }
     return out;
   }
   function withQueued(plan2, queued2) {
     const out = { ...plan2 };
-    for (const [key2, list] of Object.entries(queued2)) if (list.length) out[key2] = [...out[key2] ?? [], ...list];
+    for (const [key2, list] of Object.entries(queued2)) {
+      const held2 = list.filter((q2) => !q2.running);
+      if (held2.length) out[key2] = [...out[key2] ?? [], ...held2];
+    }
     return out;
   }
 
@@ -4824,6 +4884,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
   // src/data/news.ts
   var NEWS2 = [
+    {
+      version: "1.58.0",
+      date: "2026-12-29",
+      items: [
+        ["new", {
+          it: "Piano: quello che avvii resta nel piano come «in corso» fino alla fine. Se lo annulli, torna tra le cose da fare.",
+          en: "Plan: what you start stays in the plan as “under way” until it is done. If you cancel it, it comes back to the list.",
+          fr: "Plan : ce que tu lances reste dans le plan « en cours » jusqu’à la fin. Si tu l’annules, il revient dans la liste.",
+          de: "Plan: Was du startest, bleibt als „läuft“ im Plan, bis es fertig ist. Brichst du ab, kommt es zurück auf die Liste."
+        }],
+        ["fix", {
+          it: "Orion: i comandi sopra le anomalie restano dentro il riquadro, in ogni lingua.",
+          en: "Orion: the controls above the anomalies stay inside their box, in every language.",
+          fr: "Orion : les commandes au-dessus des anomalies restent dans leur cadre, dans toutes les langues.",
+          de: "Orion: Die Bedienelemente über den Anomalien bleiben in jeder Sprache in ihrem Kasten."
+        }]
+      ]
+    },
     {
       version: "1.57.0",
       date: "2026-12-28",
@@ -7330,6 +7408,7 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
     "plan.sec.arriving": ["On the way", "In arrivo", "En route", "Unterwegs"],
     "plan.sec.unknown": ["Resources unknown", "Risorse non note", "Ressources inconnues", "Ressourcen unbekannt"],
     "plan.sec.ready": ["Ready", "Pronti", "Prêts", "Bereit"],
+    "plan.sec.running": ["Under way", "In corso", "En cours", "Läuft"],
     "plan.colMissing": ["missing (metal · crystal · deuterium)", "mancano (metallo · cristallo · deuterio)", "manque (métal · cristal · deutérium)", "fehlt (Metall · Kristall · Deuterium)"],
     "plan.colCost": ["cost", "costo", "coût", "Kosten"],
     "plan.queued": ["queued", "in coda", "en file", "in Warteschlange"],
@@ -7340,6 +7419,13 @@ ${KINDS.map((k) => `#${PANEL} .${k} { --tone: var(--tone-${k}); }`).join("\n")}
       "Im Spiel in der Warteschlange, noch nicht bezahlt: seine Ressourcen werden zurückgehalten und zählen weder für den Plan noch für Transporte"
     ],
     "plan.unhold": ["Stop holding back (already started or cancelled)", "Non tenere più da parte (già partito o annullato)", "Ne plus mettre de côté (déjà lancé ou annulé)", "Nicht mehr zurückhalten (schon gestartet oder abgebrochen)"],
+    "plan.running": ["under way", "in corso", "en cours", "läuft"],
+    "plan.runningHint": [
+      "Already paid for and being built: it leaves the plan when done. If you cancel it, it comes back to the list",
+      "Già pagato e in costruzione: esce dal piano quando è finito. Se lo annulli, torna tra le cose da fare",
+      "Déjà payé et en construction : il quitte le plan une fois terminé. Si tu l’annules, il revient dans la liste",
+      "Schon bezahlt und im Bau: verlässt den Plan, wenn es fertig ist. Brichst du ab, kommt es zurück auf die Liste"
+    ],
     "fleet.mainShipIs": ["Main ship for automatic transports", "Nave principale dei trasporti automatici", "Vaisseau principal des transports automatiques", "Hauptschiff für automatische Transporte"],
     "fleet.mainShipPick": [
       "Use this ship for automatic transports (moon, collection, plan)",
@@ -14998,6 +15084,20 @@ ${on(" .textlabel")} { color: var(--ie) !important; text-shadow: 0 0 4px color-m
       bodies[String(id)] = items;
     }
     return { at: now, bodies };
+  }
+  function withoutCancelled(snap, page) {
+    if (snap.at >= page.at) return snap;
+    let changed = false;
+    const bodies = {};
+    for (const [body, items] of Object.entries(snap.bodies)) {
+      bodies[body] = items.filter((i) => {
+        const box = i.kind !== "ship" && (i.kind === "research" || body === String(page.bodyId)) ? page.boxes[i.kind] : void 0;
+        const on2 = !box || box.running !== null && [i.level, i.level + 1].includes(box.running.level);
+        if (!on2) changed = true;
+        return on2;
+      });
+    }
+    return changed ? { ...snap, bodies } : snap;
   }
   var queueKindKey = (i) => i.mecha ? "queue.shipMecha" : `queue.${i.kind}`;
   var queueLabel = (i, locale) => i.kind === "ship" ? `${i.level ? `${i.level.toLocaleString(locale)}× ` : ""}${i.name}` : `${i.name}${i.level ? ` → ${i.level}` : ""}`;
@@ -28683,7 +28783,8 @@ table.history th:last-child, table.history td:last-child { padding-right: 0; }
       const built = num4(el4.querySelector(".level")?.getAttribute("data-value"));
       if (!id || built === null) return [];
       const target = num4(el4.querySelector(".targetlevel")?.getAttribute("data-value"));
-      return [{ id, name: el4.getAttribute("aria-label") ?? el4.getAttribute("title") ?? String(id), built, level: Math.max(built, target ?? 0) }];
+      const end = Number(el4.getAttribute("data-end")) * 1e3;
+      return [{ id, name: el4.getAttribute("aria-label") ?? el4.getAttribute("title") ?? String(id), built, level: Math.max(built, target ?? 0), ...end > 0 ? { end } : {} }];
     });
   }
   function levelsOf(list) {
@@ -29107,6 +29208,7 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
 .bring-all:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pchip.qchip { border-style: dashed; background: none; color: var(--muted); cursor: default; }
 @media (hover: hover) and (pointer: fine) { .pchip.qchip:hover { border-color: var(--line); color: var(--muted); } }
+.pchip.qchip.run, .pchip.qchip.run:hover, .run .qtag { border-style: solid; border-color: var(--ok); color: var(--ok); }
 .grow.queued .gbody { align-items: center; padding-left: 2px; color: var(--muted); white-space: nowrap; }
 .grow.queued .gbody > span { white-space: nowrap; }
 .qtag { padding: 0 5px; border: 1px dashed var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); color: var(--muted); font-size: 11px; white-space: nowrap; }
@@ -29636,17 +29738,16 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
     const { doc } = o;
     const list = readTechList(doc);
     if (!list.length) return;
-    const levels2 = levelsOf(list);
-    const pruned = prune(loadPlan(o.store), o.bodyId, levels2);
-    if (pruned.changed) {
-      o.store.set(PLAN_KEY, pruned.plan);
-      o.onPlanChange?.();
-    }
-    const released = releaseQueued(o.store.get(QUEUED_KEY, {}), { built: { bodyId: o.bodyId, levels: Object.fromEntries(list.map((e) => [e.id, e.built])) } });
-    if (released.changed) {
-      o.store.set(QUEUED_KEY, released.queued);
-      o.onPlanChange?.();
-    }
+    const [plan2, queued2] = [loadPlan(o.store), o.store.get(QUEUED_KEY, {})];
+    const after = settlePlan(plan2, queued2, { built: {
+      bodyId: o.bodyId,
+      levels: Object.fromEntries(list.map((e) => [e.id, e.built])),
+      running: Object.fromEntries(list.filter((e) => e.level > e.built).map((e) => [e.id, { level: e.level, end: e.end }]))
+    } });
+    const left = prune(after.plan, o.bodyId, levelsOf(list)).plan;
+    if (left !== plan2) o.store.set(PLAN_KEY, left);
+    if (after.queued !== queued2) o.store.set(QUEUED_KEY, after.queued);
+    if (left !== plan2 || after.queued !== queued2) o.onPlanChange?.();
     whenQuiet(doc, () => rememberTechIcons(doc, o.store));
   }
   function watchTechPages(o) {
@@ -29671,16 +29772,18 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         const change = isLevelled(id) ? startBuild(plan2, o.bodyId, id, { level: level2 + levels2 - 1 }) : startBuild(plan2, o.bodyId, id, { amount: Math.max(1, Math.floor(Number(amountInput?.value) || 1)) });
         if (change.changed) o.store.set(PLAN_KEY, change.plan);
         const first2 = kind && queueBusy(doc, o.store, o.bodyId, kind, Date.now()) ? 0 : 1;
-        if (kind && first2 < levels2) {
-          const own2 = isResearch(id) ? Object.values(plan2).flat() : plan2[String(o.bodyId)] ?? [];
+        if (kind) {
+          const own2 = Object.entries(plan2).flatMap(([body, list]) => isResearch(id) || body === String(o.bodyId) ? list.map((x) => ({ ...x, body: Number(body) })) : []);
           const details = readTechDetails(doc);
           const discount2 = details && details.id === id ? startLevel(details, entry?.level, entry?.built).discount : 0;
           let held2 = queued2;
-          for (let l = level2 + first2; l < level2 + levels2; l++) {
+          for (let l = level2; l < level2 + levels2; l++) {
             const planned = own2.find((x) => x.id === id && x.level === l);
-            held2 = holdQueued(held2, o.bodyId, { id, level: l, kind, name: planned?.name ?? entry?.name ?? String(id), cost: planned?.cost ?? levelCost(id, l, discount2), added: planned?.added ?? Date.now(), queuedAt: Date.now() });
+            const running2 = l < level2 + first2;
+            if (running2 && !planned) continue;
+            held2 = holdQueued(held2, o.bodyId, { id, level: l, kind, name: planned?.name ?? entry?.name ?? String(id), cost: planned?.cost ?? levelCost(id, l, discount2), added: planned?.added ?? Date.now(), queuedAt: Date.now(), ...planned ? { planned: planned.body } : {}, ...running2 ? { running: running2, ...details?.id === id && details.durationMs ? { end: Date.now() + details.durationMs } : {} } : {} });
           }
-          o.store.set(QUEUED_KEY, held2);
+          if (held2 !== queued2) o.store.set(QUEUED_KEY, held2);
         }
         if (change.changed || kind) o.onPlanChange?.();
       },
@@ -29817,6 +29920,11 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       const titles = h3("div", "titles");
       titles.append(h3("h2", "", t("plan.title")), h3("span", "sub", t("plan.sub")));
       head2.append(titles);
+      const held2 = Object.keys(queued2).length > 0;
+      const forget = (next, bodyId) => {
+        o.store.set(QUEUED_KEY, forgetStarted(o.store.get(QUEUED_KEY, {}), bodyId));
+        save(next);
+      };
       if (groups.length) {
         const clear = h3("button", `act ghost${confirmClear ? " danger" : ""}`, confirmClear ? t("plan.clearConfirm") : t("plan.clearAll"));
         clear.type = "button";
@@ -29826,7 +29934,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
             return draw();
           }
           confirmClear = false;
-          save({});
+          forget({});
         });
         head2.append(clear);
       }
@@ -29837,7 +29945,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       close.addEventListener("click", () => closePlanner(doc));
       if (o.onHelp) head2.append(helpButton(doc, t("tour.help"), o.onHelp));
       head2.append(close);
-      if (!groups.length) {
+      if (!groups.length && !held2) {
         panel2.replaceChildren(head2, h3("p", "empty", t("plan.empty")));
         return;
       }
@@ -29878,15 +29986,16 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         seg.append(b);
       }
       const list = h3("div", "groups");
-      if (view === "tech") for (const g of groups) list.append(groupTile(g, plan2, haveOf, pendingOf, save));
+      if (view === "tech" && groups.length) for (const g of groups) list.append(groupTile(g, plan2, haveOf, pendingOf, save));
       else {
-        const ids = Object.keys(plan2).map(Number).sort((a, b) => (a === o.focus ? -1 : b === o.focus ? 1 : 0) || (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
-        const stateOf = (id) => planStatus(plan2[String(id)] ?? [], freeOf(id), pendingOf(id), o.now).state;
+        const ids = [...new Set([...Object.keys(plan2), ...Object.keys(queued2)])].map(Number).sort((a, b) => (a === o.focus ? -1 : b === o.focus ? 1 : 0) || (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
+        const stateOf = (id) => !plan2[String(id)]?.length ? "running" : planStatus(plan2[String(id)] ?? [], freeOf(id), pendingOf(id), o.now).state;
         const sections = [
           { key: "missing", states: ["missing"], numbers: "gap" },
           { key: "arriving", states: ["arriving", "arrived"], numbers: "cost" },
           { key: "unknown", states: ["unknown"], numbers: "cost" },
-          { key: "ready", states: ["ready"], numbers: "cost" }
+          { key: "ready", states: ["ready"], numbers: "cost" },
+          { key: "running", states: ["running"], numbers: "cost" }
         ];
         const states = new Map(ids.map((id) => [id, stateOf(id)]));
         const focusState = o.focus !== void 0 ? states.get(o.focus) : void 0;
@@ -29897,10 +30006,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           const bar = h3("div", `sec sec-${sec.key}`);
           bar.append(h3("span", "sec-name", `${t(`plan.sec.${sec.key}`)} · ${here.length}`), h3("span", "sec-col", t(sec.numbers === "gap" ? "plan.colMissing" : "plan.colCost")));
           list.append(bar);
-          for (const id of here) list.append(bodyTile(id, plan2, haveOf, pendingOf, save, sec.numbers, queued2));
+          for (const id of here) list.append(bodyTile(id, plan2, haveOf, pendingOf, save, sec.numbers, queued2, forget));
         }
       }
-      panel2.replaceChildren(head2, kpis, seg, list);
+      panel2.replaceChildren(head2, ...groups.length ? [kpis, seg] : [], list);
       if (focusPending) {
         focusPending = false;
         const tile2 = list.querySelector(`.group.body[data-body="${o.focus}"]`);
@@ -29972,10 +30081,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       row3.append(chips);
       return row3;
     };
-    const bodyTile = (bodyId, plan2, haveOf, pendingOf, save, numbers, queued2) => {
+    const bodyTile = (bodyId, plan2, haveOf, pendingOf, save, numbers, queued2, forget) => {
       const items = plan2[String(bodyId)] ?? [];
       const waiting2 = queued2[String(bodyId)] ?? [];
-      const have = haveOf(bodyId);
+      const have = items.length ? haveOf(bodyId) : null;
       const chosen2 = picked.get(bodyId) ?? new Set();
       const rows = [];
       items.forEach((item, index) => {
@@ -30021,7 +30130,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         chip2.addEventListener("click", () => toggle(r, on2));
         chips.append(chip2);
       }
-      for (const q2 of waiting2) chips.append(queuedChip(q2));
+      for (const q2 of waiting2) chips[q2.running ? "prepend" : "append"](queuedChip(q2));
       const many = rows.length + waiting2.length > 1;
       const open2 = many && opened.has(bodyId);
       if (many) {
@@ -30054,7 +30163,7 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
         bring.title = `${onWay && !chosen2.size ? t("plan.complete") : label2}: ${fmt(gap.metal)} · ${fmt(gap.crystal)} · ${fmt(gap.deuterium)} — ${t("plan.bringHint")}`;
         bring.addEventListener("click", () => bringTo(bodyId, gap));
         acts.append(bring);
-      } else if (gap) {
+      } else if (gap && items.length) {
         const ok = h3("span", "okmark");
         ok.append(icon(doc, "check", 12));
         ok.title = t("plan.readyHere");
@@ -30079,7 +30188,10 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
       remove.append(icon(doc, "close", 13));
       remove.title = t("plan.removeBody");
       remove.setAttribute("aria-label", `${remove.title}: ${labelOf(bodyId)}`);
-      remove.addEventListener("click", () => save(clearBody(plan2, bodyId)));
+      remove.addEventListener("click", () => {
+        if (!items.length) o.store.set(QUEUED_KEY, clearBody(queued2, bodyId));
+        forget(clearBody(plan2, bodyId), bodyId);
+      });
       acts.append(remove);
       top.append(acts);
       tile2.append(top);
@@ -30112,17 +30224,17 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           list.append(row3);
         }
         waiting2.forEach((q2, index) => {
-          const row3 = h3("div", "grow queued");
+          const row3 = h3("div", `grow queued${q2.running ? " run" : ""}`);
           const label2 = h3("span", "gbody");
-          label2.append(techIconEl(doc, icons[String(q2.id)], 20), h3("span", "", q2.name), h3("span", "lv", what({ from: q2.level, to: q2.level })), h3("span", "qtag", t("plan.queued")));
-          label2.title = t("plan.queuedHint");
-          row3.append(label2, h3("span"), ...triple(q2.cost));
+          label2.append(techIconEl(doc, icons[String(q2.id)], 20), h3("span", "", q2.name), h3("span", "lv", what({ from: q2.level, to: q2.level })), h3("span", "qtag", t(q2.running ? "plan.running" : "plan.queued")));
+          label2.title = t(q2.running ? "plan.runningHint" : "plan.queuedHint");
+          row3.append(label2, h3("span"), ...triple(q2.running ? ZERO_COST : q2.cost));
           const a = h3("div", "acts");
           const x = h3("button", "x");
           x.type = "button";
           x.append(icon(doc, "close", 13));
-          x.title = t("plan.unhold");
-          x.setAttribute("aria-label", `${t("plan.unhold")}: ${q2.name}`);
+          x.title = t(q2.running ? "plan.remove" : "plan.unhold");
+          x.setAttribute("aria-label", `${x.title}: ${q2.name}`);
           x.addEventListener("click", () => {
             o.store.set(QUEUED_KEY, dropQueued(o.store.get(QUEUED_KEY, {}), bodyId, index));
             o.onChange?.();
@@ -30130,15 +30242,16 @@ ${o.t("tech.endIfNow", { time: new Date(end).toLocaleString(o.locale, { weekday:
           });
           a.append(x);
           row3.append(a);
-          list.append(row3);
+          list[q2.running ? "prepend" : "append"](row3);
         });
         tile2.append(list);
       }
       return tile2;
     };
     const queuedChip = (q2) => {
-      const chip2 = h3("span", "pchip qchip");
-      chip2.title = `${q2.name} · ${t("plan.level", { level: q2.level })} · ${t("plan.queued")} — ${t("plan.queuedHint")} (${fmt(q2.cost.metal)} / ${fmt(q2.cost.crystal)} / ${fmt(q2.cost.deuterium)})`;
+      const chip2 = h3("span", `pchip qchip${q2.running ? " run" : ""}`);
+      const [state, hint] = q2.running ? ["plan.running", "plan.runningHint"] : ["plan.queued", "plan.queuedHint"];
+      chip2.title = `${q2.name} · ${t("plan.level", { level: q2.level })} · ${t(state)} — ${t(hint)} (${fmt(q2.cost.metal)} / ${fmt(q2.cost.crystal)} / ${fmt(q2.cost.deuterium)})`;
       chip2.append(techIconEl(doc, icons[String(q2.id)], 20), h3("span", "", String(q2.level)));
       return chip2;
     };
@@ -31426,12 +31539,12 @@ ${face2(barlow_semi_condensed_600_default, "501 900")}`;
     if (bodyId) store.set(VISITED_KEY, markVisited(store.get(VISITED_KEY, {}), bodyId, Date.now()));
     const boxes = bodyId ? { bodyId, at: Date.now(), boxes: readQueueBoxes(document) } : void 0;
     const pruneQueued = () => {
-      if (queues2) {
-        const pruned = pruneByQueues(store.get(PLAN_KEY, {}), queues2.bodies);
-        if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
-      }
-      const released = releaseQueued(store.get(QUEUED_KEY, {}), { queues: queues2, page: boxes });
-      if (released.changed) store.set(QUEUED_KEY, released.queued);
+      const seen3 = queues2 && boxes ? withoutCancelled(queues2, boxes) : queues2;
+      if (seen3 !== queues2) store.set(QUEUES_KEY, queues2 = seen3);
+      const [plan2, queued2] = [store.get(PLAN_KEY, {}), store.get(QUEUED_KEY, {})];
+      const after = settlePlan(plan2, queued2, { queues: queues2, page: boxes });
+      if (after.plan !== plan2) store.set(PLAN_KEY, after.plan);
+      if (after.queued !== queued2) store.set(QUEUED_KEY, after.queued);
     };
     pruneQueued();
     const items = readActiveItems(document);

@@ -45,7 +45,7 @@ import { isTraderPage, markMerchant } from './modules/merchant';
 import { loadMarks, MARKS_KEY, migrateOld, type Marks } from './engines/marks';
 import { convertOglight, convertOglightStats, isOglightDb } from './engines/oglight-import';
 import { POSITIONS_KEY, POSITIONS_SURE_KEY, type Positions } from './engines/positions';
-import { QUEUES_KEY, loadQueuesOnPageLoad, syncQueuesOnUserClick, type QueueSnapshot } from './data/queues';
+import { QUEUES_KEY, loadQueuesOnPageLoad, syncQueuesOnUserClick, withoutCancelled, type QueueSnapshot } from './data/queues';
 import { readQueueBoxes } from './data/queue-box';
 import { EVENTS_KEY, eventsByBody, loadEventsOnPageLoad, syncEventsOnUserClick, watchPageEvents, type Events } from './data/events';
 import { ITEMS_KEY, LF_BONUS_KEY, fetchLfBonuses, hydrateLfOncePerSession, orionItemBoost, readActiveItems, type ActiveItems, type LfBonuses } from './data/bonuses';
@@ -69,7 +69,7 @@ import { holdTouchBar, mountTouchBar, registerActions, setTouchSettings, switchB
 import { nextBody, SETTINGS_KEY as FLEET_SETTINGS_KEY } from './engines/fleet';
 import { syncTechList, watchTechPages } from './modules/tech';
 import { accountResources, openPlanner } from './modules/tech/planner-view';
-import { accountGap, lessReserved, PLAN_KEY, pendingFor, planCount, planLines, planLineText, planStatus, pruneByQueues, QUEUED_KEY, releaseQueued, reservedFor, SENT_KEY, withQueued, type Plan, type Queued, type Shipment } from './engines/planner';
+import { accountGap, lessReserved, PLAN_KEY, pendingFor, planCount, planLines, planLineText, planStatus, QUEUED_KEY, reservedFor, SENT_KEY, settlePlan, withQueued, type Plan, type Queued, type Shipment } from './engines/planner';
 import { estimateResources } from './engines/resources';
 import { JOURNAL_KEY, periodRange, sourceTotals, type Journal } from './engines/expeditions';
 import { isMessagesPage, ownPlayerId } from './data/messages';
@@ -244,15 +244,15 @@ async function bootstrap(): Promise<void> {
 
   // The game's own queue boxes on this page, as it was loaded.
   const boxes = bodyId ? { bodyId, at: Date.now(), boxes: readQueueBoxes(document) } : undefined;
-  // Planned levels already in the construction queues leave the plan, on every page.
+  // On every page: planned levels under way are followed until they are built, the cancelled ones go back to the
+  // plan, and what the game has started (resources taken), built or dropped is no longer held back.
   const pruneQueued = () => {
-    if (queues) {
-      const pruned = pruneByQueues(store.get<Plan>(PLAN_KEY, {}), queues.bodies);
-      if (pruned.changed) store.set(PLAN_KEY, pruned.plan);
-    }
-    // Queued levels the game has started (resources taken), built or dropped are no longer held back.
-    const released = releaseQueued(store.get<Queued>(QUEUED_KEY, {}), { queues, page: boxes });
-    if (released.changed) store.set(QUEUED_KEY, released.queued);
+    const seen = queues && boxes ? withoutCancelled(queues, boxes) : queues;
+    if (seen !== queues) store.set(QUEUES_KEY, (queues = seen));
+    const [plan, queued] = [store.get<Plan>(PLAN_KEY, {}), store.get<Queued>(QUEUED_KEY, {})];
+    const after = settlePlan(plan, queued, { queues, page: boxes });
+    if (after.plan !== plan) store.set(PLAN_KEY, after.plan);
+    if (after.queued !== queued) store.set(QUEUED_KEY, after.queued);
   };
   pruneQueued();
 
