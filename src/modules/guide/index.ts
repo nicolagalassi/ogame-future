@@ -109,7 +109,6 @@ const ROOTS: Record<GuideId, string | Find> = {
 
 /** The fleet bar's zones and the step that speaks of each (their «?»). */
 export const FLEET_ZONES = { mission: 6, dest: 7, reserves: 4, round: 5 } as const;
-export type FleetZone = keyof typeof FLEET_ZONES;
 
 export function guideSteps(id: GuideId, t: T): TourStep[] {
   return POINTS[id].map((at, n) => {

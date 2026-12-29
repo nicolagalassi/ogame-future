@@ -13,7 +13,7 @@ import { icon, type IconName } from '../../core/icons';
 import { CARD_CSS } from '../../core/tour';
 import { followViewport, ZOOMED_OUT } from '../../core/viewport';
 import logo from '../../assets/logo-mark.webp';
-import { tint } from '../../core/sheet';
+import { tint, round } from '../../core/sheet';
 
 /** In the store shared by every universe: 'pending' from the first run until the player answers, then the time. */
 export const WELCOME_KEY = 'welcome';
@@ -59,7 +59,7 @@ const CSS = `${CARD_CSS}
 /* The answers stay in reach while the card scrolls. */
 .acts { position: sticky; bottom: 0; background: var(--raised); padding-top: 8px; }
 .head { display: flex; align-items: center; gap: 14px; }
-.logo { width: 56px; height: 56px; border-radius: calc(6px * var(--fut-t-round, 1)); flex: none; }
+.logo { width: 56px; height: 56px; border-radius: ${round(6)}; flex: none; }
 .head h3 { font-size: 19px; }
 .sub { margin: 2px 0 0; font: var(--fut-t-display-weight, 600) 12px var(--display); color: var(--label); letter-spacing: 0.02em; }
 .intro { margin: 14px 0 0; }

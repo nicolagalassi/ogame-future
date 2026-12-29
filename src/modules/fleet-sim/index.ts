@@ -15,7 +15,7 @@
  */
 import { icon } from '../../core/icons';
 import type { T } from '../../core/i18n';
-import { themed, WINDOW_TOKENS } from '../../core/sheet';
+import { themed, WINDOW_TOKENS, round } from '../../core/sheet';
 import { parseFleetTooltip } from '../../data/flights';
 import { fleetSimPrefill, prefillLink, type Attacker, type HomeUnits, type SeenFleet, type SimTool } from '../../engines/sim-links';
 
@@ -136,7 +136,7 @@ export function phalanxClock(o: FleetSimOptions): () => void {
 const CSS = `
 .fut-fsim { ${WINDOW_TOKENS} }
 .fut-fsim { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 6px; padding: 4px 8px;
-  border: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text);
+  border: 1px solid var(--line); border-radius: ${round(4)}; background: var(--bg); color: var(--text);
   font: 600 11px/1.2 inherit; cursor: pointer; }
 .fut-fsim:hover, .fut-fsim:focus-visible { border-color: var(--accent); color: var(--accent); }
 .fut-fsim svg { flex: none; }

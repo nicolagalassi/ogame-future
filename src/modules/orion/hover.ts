@@ -7,13 +7,13 @@
 import { GRADES, gradeSpot, STAR } from '../../data/orion-rarity';
 import { el as h } from '../../core/dom';
 import { icon } from '../../core/icons';
-import { PAGE_TOKENS, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
+import { PAGE_TOKENS, tint, WINDOW_TOKENS_NO_LINES, round } from '../../core/sheet';
 import { waveBonus, type LaunchPlan, type LedgerRecord, type Lithium, type Prize } from '../../engines/orion';
 import { BASE_YIELD } from '../../engines/orion-yield';
 
 export const HOVER_CSS = `
 .fut-hc { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint('tile', 10)}; --line: ${tint('tile', 14)};
-  position: fixed; left: 0; top: 0; z-index: 2147483646; box-sizing: border-box; display: grid; gap: 9px; width: 300px; padding: 12px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--raised);
+  position: fixed; left: 0; top: 0; z-index: 2147483646; box-sizing: border-box; display: grid; gap: 9px; width: 300px; padding: 12px; border-radius: ${round(8)}; background: var(--raised);
   box-shadow: 0 0 0 1px var(--line), 0 12px 32px ${tint('shade', 60)}; color: var(--txt); font: 12px/16px Verdana, Arial, Helvetica, sans-serif; font-variant-numeric: tabular-nums; text-align: left; pointer-events: none; transform-origin: 0 0; }
 .fut-hc * { box-sizing: border-box; }
 .fut-hc b { font: var(--fut-t-display-weight, 600) 15px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); color: var(--hi); white-space: nowrap; }
@@ -23,7 +23,7 @@ export const HOVER_CSS = `
 .fut-hc .hd > span:first-child { min-width: 0; color: var(--hi); font-weight: 700; overflow-wrap: anywhere; }
 .fut-hc .hd > small { flex: none; max-width: 72%; text-align: right; }
 .fut-hc .hd b { flex: none; font-size: 26px; line-height: 26px; color: var(--t, var(--hi)); }
-.fut-hc .bar { display: flex; gap: 2px; height: 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
+.fut-hc .bar { display: flex; gap: 2px; height: 8px; border-radius: ${round(4)}; background: var(--bg); overflow: hidden; }
 .fut-hc .bar i { flex: none; min-width: 2px; height: 100%; background: var(--k, var(--mute)); }
 .fut-hc .ok { --k: var(--ok); } .fut-hc .li { --k: var(--link); } .fut-hc .bad { --k: var(--warn); } .fut-hc .tier { --k: var(--t); } .fut-hc .dim { --k: var(--mute); }
 .fut-hc .rows { display: grid; grid-template-columns: 18px max-content minmax(40px, 1fr) max-content; align-items: center; gap: 5px 8px; }
@@ -37,7 +37,7 @@ export const HOVER_CSS = `
 .fut-hc .dot { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--k); color: var(--bg); }
 .fut-hc .grades { position: relative; display: flex; gap: 2px; padding-top: 10px; }
 .fut-hc .grades i { display: grid; place-items: center; height: 16px; background: var(--t); color: var(--bg); font: normal var(--fut-t-display-weight, 600) 13px/16px var(--display); }
-.fut-hc .grades i:first-child { border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); } .fut-hc .grades i:nth-child(5) { border-radius: 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0; }
+.fut-hc .grades i:first-child { border-radius: ${round(4)} 0 0 ${round(4)}; } .fut-hc .grades i:nth-child(5) { border-radius: 0 ${round(4)} ${round(4)} 0; }
 .fut-hc .grades .fut-or-t-top { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
 .fut-hc .grades .fut-or-t-best { grid-auto-flow: column; justify-content: center; gap: 3px; } .fut-hc .grades .fut-or-t-best::before { content: ""; width: 9px; height: 9px; background: currentColor; clip-path: ${STAR}; }
 .fut-hc .grades u { position: absolute; top: 0; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid var(--hi); border-bottom: 0; }

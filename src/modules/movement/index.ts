@@ -1,4 +1,4 @@
-import { GAME_MISSION_TONES, themed, tint, WINDOW_TOKENS } from '../../core/sheet';
+import { GAME_MISSION_TONES, themed, tint, WINDOW_TOKENS, round } from '../../core/sheet';
 
 export { GAME_MISSION_TONES };
 
@@ -15,7 +15,7 @@ export { GAME_MISSION_TONES };
 export const MISSION_STYLE = `${Object.entries(GAME_MISSION_TONES).map(([m, c]) => `[data-mission-type="${m}"] { --fut-mt: ${c}; }`).join('\n')}
 #eventContent tr td.countDown .friendly, #movementcomponent .fleetDetails .mission { color: var(--fut-mt, inherit); }
 /* Under the game's recall link, on the empty top band of the route (the dotted line and the fleet run lower). */
-.fut-recall { ${WINDOW_TOKENS} position: absolute; top: 26px; transform: translateX(-50%); padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1));
+.fut-recall { ${WINDOW_TOKENS} position: absolute; top: 26px; transform: translateX(-50%); padding: 0 5px; border-radius: ${round(3)};
   background: ${tint('bg', 80)}; color: var(--fut-mt, var(--muted)); font: 11px/16px ${themed('body')}; white-space: nowrap; cursor: help; z-index: 2; }`;
 
 /** A game date and time ("08.12.2026<br>18:20:05", "08.12.2026 16:14:32") as milliseconds of that wall clock, or null. */

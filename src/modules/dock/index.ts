@@ -1,4 +1,4 @@
-import { FLAG_COLORS, RES_COLORS, SOURCE_COLORS, WINDOW_TOKENS } from '../../core/sheet';
+import { FLAG_COLORS, RES_COLORS, SOURCE_COLORS, WINDOW_TOKENS, display, round, MOUSE } from '../../core/sheet';
 /**
  * Future's dock: a small panel in the free space under the game's left menu, as OGLight does with
  * its own. Two things that say something before they are opened: the journal (today's gain, from the
@@ -84,14 +84,14 @@ ${AT} * { box-sizing: border-box; }
 ${AT} button { margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
 ${AT} button:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
 /* Padding, margin and height said in full: the settings window has cards and heads of its own. */
-${AT} .card { display: block; margin: 0; padding: 0; border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); overflow: hidden; }
+${AT} .card { display: block; margin: 0; padding: 0; border: 0; border-radius: ${round(6)}; background: var(--raised); overflow: hidden; }
 /* Head: on the board's band, like a window's; what the card is and, on the right, its one number. */
 ${AT} .head { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; min-height: 0; margin: 0; padding: 0 8px; border: 0; border-radius: 0; background: var(--band); }
-${AT} .head b { flex: 1; min-width: 0; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+${AT} .head b { flex: 1; min-width: 0; color: var(--text); font: ${display('14px')}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 ${AT} .head svg { flex: none; color: var(--on-band); }
 ${AT} .head .n { color: var(--on-band); font: var(--fut-t-display-stretch, condensed) 13px var(--display); }
 /* Hover only where there is a pointer (a tap would leave it stuck on a phone); pressing shows on touch too. */
-@media (hover: hover) and (pointer: fine) {
+@media ${MOUSE} {
   ${AT} .head:hover { background: var(--band-2); }
   ${AT} .jday:hover { background: var(--hover); }
   ${AT} .flag:hover { background: var(--hover); box-shadow: inset 0 0 0 1px currentColor; }
@@ -102,38 +102,38 @@ ${AT} .flag { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
 ${AT} .flag:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { ${AT} .flag:active { transform: none; } }
 /* Journal: today's gain in the head; under it one bar split in proportion, and each part's name over its figure. */
-${AT} .gain { flex: none; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px var(--display); color: var(--text); white-space: nowrap; }
+${AT} .gain { flex: none; font: ${display('17px')}; color: var(--text); white-space: nowrap; }
 ${AT} .gain.none { color: var(--quiet); }
 ${AT} .unit { flex: none; align-self: flex-end; margin: 0 0 7px -3px; font: 500 var(--fut-t-display-stretch, condensed) 11px/13px var(--display); color: var(--on-band); }
 ${AT} .jday { display: block; width: 100%; padding: 6px 8px 5px; border: 0; background: none; }
 ${AT} .bar { display: flex; gap: 2px; height: 6px; margin-bottom: 3px; }
-${AT} .bar i { flex: 1 1 0; min-width: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--k); }
+${AT} .bar i { flex: 1 1 0; min-width: 4px; border-radius: ${round(2)}; background: var(--k); }
 /* What was lost is striped as well as red: it reads without the colour. */
 ${AT} .bar i.lost { background: repeating-linear-gradient(135deg, var(--bad) 0 2px, transparent 2px 4px); }
 ${AT} .parts { display: flex; justify-content: space-between; gap: 4px; }
 ${AT} .part { display: flex; flex-direction: column; flex: none; white-space: nowrap; }
 ${AT} .part + .part:last-child { text-align: right; }
 ${AT} .part b { font: 500 var(--fut-t-display-stretch, condensed) 12px/13px var(--display); color: var(--k, var(--label)); }
-${AT} .part i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/16px var(--display); color: var(--text); }
+${AT} .part i { font: normal ${display('14px/16px')}; color: var(--text); }
 /* Three side by side: a size down, so three long losses still fit. */
 ${AT} .part:nth-last-child(3) i, ${AT} .part:nth-last-child(3) ~ .part i { font-size: 13px; }
 ${AT} .gain.neg, ${AT} .part i.neg { color: var(--bad); }
 ${AT} .quiet { display: block; font-size: 12px; line-height: 17px; color: var(--text-2); }
 /* Targets under the menu: the lists in use on one line, the mark over its count. */
 ${AT} .flags { display: flex; gap: 1px; padding: 3px 4px 4px; }
-${AT} .flag { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 1px; min-width: 0; height: 31px; padding: 3px 0 2px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; }
-${AT} .flag i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/14px var(--display); color: var(--text); }
+${AT} .flag { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 1px; min-width: 0; height: 31px; padding: 3px 0 2px; border: 0; border-radius: ${round(4)}; background: none; }
+${AT} .flag i { font: normal ${display('13px/14px')}; color: var(--text); }
 ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; line-height: 1.4; }
 /* Targets over the planets: a line of the toolbar (planet-menu/style.ts), a key per list. */
 #planetbarcomponent .fut-tgline { grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: stretch; height: 30px; padding: 0 4px 0 0; border-top: 2px solid var(--bg); }
 #planetbarcomponent .fut-tgline button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 3px; margin: 0; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 #planetbarcomponent .fut-tgline .fut-tgopen { flex: none; gap: 6px; padding: 0 6px 0 8px; font: 11px/14px var(--body); color: var(--on-band); }
-#planetbarcomponent .fut-tgline .flag { flex: 1; min-width: 0; border-radius: calc(4px * var(--fut-t-round, 1)); }
-#planetbarcomponent .fut-tgline .flag i { font: normal var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/14px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+#planetbarcomponent .fut-tgline .flag { flex: 1; min-width: 0; border-radius: ${round(4)}; }
+#planetbarcomponent .fut-tgline .flag i { font: normal ${display('13px/14px')}; font-variant-numeric: tabular-nums; color: var(--text); }
 #planetbarcomponent .fut-tgline svg { flex: none; }
 #planetbarcomponent .fut-tgline button:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
 #planetbarcomponent .fut-tgline button:active { background: var(--band-2); }
-@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-tgline button:hover { background: var(--band-2); } }
+@media ${MOUSE} { #planetbarcomponent .fut-tgline button:hover { background: var(--band-2); } }
 `;
 
 /** What the dock on the page was drawn from. */

@@ -7,7 +7,7 @@
  */
 import logo from '../../assets/logo-mark.webp';
 import type { Locale, T } from '../../core/i18n';
-import { GAME_UNREAD, NEWS_TONES, PAGE_TOKENS, WINDOW_TOKENS } from '../../core/sheet';
+import { GAME_UNREAD, NEWS_TONES, PAGE_TOKENS, WINDOW_TOKENS, round, MOUSE } from '../../core/sheet';
 import type { Store } from '../../core/storage';
 import { NEWS, newerVersion } from '../../data/news';
 import { DONATE_URL } from '../welcome';
@@ -37,11 +37,11 @@ const CSS = `
 .${TAB} { ${WINDOW_TOKENS} cursor: pointer; }
 /* Our own frame in the tones of the game's tab icons: a blue tile with a dark edge and a light bevel. */
 .${TAB} .fut-newsimg { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 52px; height: 52px; margin: 8px 0 0;
-  border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--link) 25%, var(--band-2)); box-shadow: 0 0 0 1px var(--bg), inset 0 1px 0 color-mix(in srgb, var(--on-band) 28%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--on-band) 14%, transparent);
+  border-radius: ${round(6)}; background: color-mix(in srgb, var(--link) 25%, var(--band-2)); box-shadow: 0 0 0 1px var(--bg), inset 0 1px 0 color-mix(in srgb, var(--on-band) 28%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--on-band) 14%, transparent);
   transition: filter 150ms ease-out; }
 /* The mark's own dark square melts into the tile: the gold glyph stands on the tile face, as the game's do. */
 .${TAB} .fut-newsimg img { width: 40px; height: 40px; mix-blend-mode: lighten; }
-@media (hover: hover) and (pointer: fine) { .${TAB}:hover .fut-newsimg { filter: brightness(1.1); } }
+@media ${MOUSE} { .${TAB}:hover .fut-newsimg { filter: brightness(1.1); } }
 .${TAB}:active .fut-newsimg { filter: brightness(0.9); }
 .${TAB}:focus-visible { outline: none; }
 .${TAB}:focus-visible .fut-newsimg { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -49,19 +49,19 @@ const CSS = `
    (ground, title, date), so it follows the game's look. Not «messagesHolder» nor «msg_new»: the game empties the first
    and counts the second. */
 #messagescomponent .messageContent.${PANEL}-on > :not(#${PANEL}) { display: none !important; }
-#${PANEL} { ${WINDOW_TOKENS} ${PAGE_TOKENS} ${toneRules()} padding: 5px; border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); color: var(--txt); font: 11px/15px Verdana, Arial, sans-serif; }
+#${PANEL} { ${WINDOW_TOKENS} ${PAGE_TOKENS} ${toneRules()} padding: 5px; border-radius: ${round(5)}; background: var(--bg); color: var(--txt); font: 11px/15px Verdana, Arial, sans-serif; }
 #${PANEL} .top { display: flex; align-items: center; gap: 8px; padding: 3px 6px 8px 8px; color: var(--mute); }
 #${PANEL} .top img { width: 24px; height: 24px; mix-blend-mode: lighten; }
 #${PANEL} .top span { flex: 1; }
-#${PANEL} .top a { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: calc(13px * var(--fut-t-round, 1)); color: var(--txt); text-decoration: none; transition: transform 140ms var(--ease-out), background-color 150ms ease; }
+#${PANEL} .top a { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: ${round(13)}; color: var(--txt); text-decoration: none; transition: transform 140ms var(--ease-out), background-color 150ms ease; }
 #${PANEL} .top a:active { transform: scale(0.97); }
 #${PANEL} .top a.give { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 #${PANEL} .top a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-@media (hover: hover) and (pointer: fine) { #${PANEL} .top a:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--hi); } }
+@media ${MOUSE} { #${PANEL} .top a:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--hi); } }
 /* The game's page is drawn scaled down on a phone: room for a finger. */
-@media (pointer: coarse) { #${PANEL} .top a { padding: 11px 14px; border-radius: calc(19px * var(--fut-t-round, 1)); } }
+@media (pointer: coarse) { #${PANEL} .top a { padding: 11px 14px; border-radius: ${round(19)}; } }
 @media (prefers-reduced-motion: reduce) { #${PANEL} .top a { transition: none; } #${PANEL} .top a:active { transform: none; } }
-#messagescomponent #${PANEL} .msg { margin: 0 0 6px; padding: 8px 10px 9px; border-radius: calc(7px * var(--fut-t-round, 1)); }
+#messagescomponent #${PANEL} .msg { margin: 0 0 6px; padding: 8px 10px 9px; border-radius: ${round(7)}; }
 #messagescomponent #${PANEL} .msg:last-child { margin: 0; }
 #messagescomponent #${PANEL} .msg.unread { background: ${GAME_UNREAD.ground}; }
 #messagescomponent #${PANEL} .msgHead { align-items: baseline; gap: 8px; min-height: 0; padding: 0 0 4px 36px; }
