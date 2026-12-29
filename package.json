@@ -1,6 +1,6 @@
 {
   "name": "ogame-future",
-  "version": "1.58.2",
+  "version": "1.58.3",
   "private": true,
   "description": "Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.",
   "license": "MIT",
@@ -11,7 +11,7 @@
     "package:extension": "node scripts/package-extension.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run typecheck && node scripts/constraints.mjs src && node scripts/floor-guard.mjs && vitest run --coverage && npm run build && node scripts/constraints.mjs dist coverage",
+    "check": "npm run typecheck && node scripts/constraints.mjs src && node scripts/floor-guard.mjs && vitest run --coverage && npm run build && node scripts/constraints.mjs dist coverage && node scripts/weight.mjs",
     "dev": "node scripts/build.mjs && (node scripts/build.mjs --watch & node scripts/dev-browser.mjs)",
     "dev:reload": "node scripts/dev-browser.mjs reload",
     "dev:eval": "node scripts/dev-browser.mjs eval",

@@ -5,7 +5,7 @@
  * plus !important on layout properties to win reliably.
  */
 import { SUMMARY_CSS } from './summary';
-import { RES_COLORS, STATE_COLORS, themed, tint, WINDOW_TOKENS } from '../../core/sheet';
+import { RES_COLORS, STATE_COLORS, themed, tint, WINDOW_TOKENS, display, round, MOUSE } from '../../core/sheet';
 /** Width of the side-by-side menu (tolerated OGLight uses 208px; ours is a bit wider for larger text). */
 export const MENU_WIDTH = 225;
 /** Native width of the planet column (#rechts) in OGame 13. */
@@ -19,7 +19,7 @@ const MOON_W = 54;
 export const TOTALS_CSS = `
 /* Totals: a table, resource by resource: in stock now, made in a day. Numbers in one bright colour, right-aligned. */
 .fut-totals {
-  box-sizing: border-box; margin-top: 4px; padding: 0 0 4px; border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed('panel-fill')}; overflow: hidden;
+  box-sizing: border-box; margin-top: 4px; padding: 0 0 4px; border-radius: ${round(6)}; background: ${themed('panel-fill')}; overflow: hidden;
   font: 12px/1.3 var(--body); font-variant-numeric: tabular-nums;
 }
 ${SUMMARY_CSS}
@@ -32,7 +32,7 @@ ${SUMMARY_CSS}
 .fut-totals .fut-trow.fut-m .fut-tname, .fut-totals .fut-trow.fut-c .fut-tname, .fut-totals .fut-trow.fut-d .fut-tname { color: var(--res); }
 .fut-totals .fut-tico { flex: none; display: inline-flex; width: 13px; justify-content: center; }
 .fut-totals .fut-tlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
-.fut-totals .fut-tnum { text-align: right; white-space: nowrap; color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px var(--display); }
+.fut-totals .fut-tnum { text-align: right; white-space: nowrap; color: var(--text); font: ${display('14px')}; }
 .fut-totals .fut-tnum:last-child { color: var(--label); font: 400 var(--fut-t-display-stretch, condensed) 13px var(--display); }
 .fut-totals .fut-fleetrow .fut-tname { color: var(--old); }
 /* One size on the row (11px), inherited: set on name and label too it shrank three times over (9px). */
@@ -44,7 +44,7 @@ ${SUMMARY_CSS}
 .fut-totals .fut-msu .fut-tname, .fut-totals .fut-msu .fut-tlabel { color: var(--text); font-weight: 600; }
 .fut-totals .fut-msu .fut-tico { color: var(--on-band); }
 .fut-totals .fut-msu .fut-tnum { font-size: 15px; }
-.fut-totals .fut-msu .fut-tnum:last-child { color: var(--text); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px var(--display); }
+.fut-totals .fut-msu .fut-tnum:last-child { color: var(--text); font: ${display('13px')}; }
 
 `;
 
@@ -54,7 +54,7 @@ export const CARD_CSS = `
    with 2px seams of --raised, figures in the board face; only the card itself lifts (popover shadow).
    Opens left of the row, never over the moon or the banner. */
 .fut-pcard { position: fixed; z-index: 100000; width: 288px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
-  max-height: calc((100vh - 8px) / var(--fut-zoom, 1)); overflow: hidden auto; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: 0 10px 30px ${tint('shade', 60)};
+  max-height: calc((100vh - 8px) / var(--fut-zoom, 1)); overflow: hidden auto; border-radius: ${round(6)}; background: var(--raised); box-shadow: 0 10px 30px ${tint('shade', 60)};
   color: var(--text-2); font: 12px/1.35 var(--body); text-align: left;
   animation: fut-pc-in 140ms var(--ease-out); transform-origin: right center; }
 @keyframes fut-pc-in { from { opacity: 0; transform: translateX(4px) scale(0.98); } }
@@ -124,7 +124,7 @@ ${L} { width: 100% !important; display: flex !important; flex-direction: column;
 ${L} .smallplanet.fut-row {
   position: relative !important; display: flex !important; flex-direction: row; align-items: stretch;
   width: 100% !important; height: var(--fut-row-h, 40px) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
-  border: 1px solid ${themed('row-line')}; border-radius: calc(7px * var(--fut-t-round, 1)); background: ${themed('row-fill')} !important; box-shadow: ${themed('row-shadow')}; overflow: hidden; box-sizing: border-box;
+  border: 1px solid ${themed('row-line')}; border-radius: ${round(7)}; background: ${themed('row-fill')} !important; box-shadow: ${themed('row-shadow')}; overflow: hidden; box-sizing: border-box;
 }
 /* No frame on the row you are on: only the body you are on (planet or moon) is marked (Nicola, 2026-12-08: a frame on the
    row went round the planet too when the moon was selected, two frames in one colour, and the eye lost which one counted). */
@@ -161,9 +161,9 @@ ${L} .fut-name .planet-koords { font: 400 12px/14px var(--display) !important; f
 /* Resources: one per line (metal, crystal, deuterium), in the board's condensed figures (DESIGN.md). */
 ${L} .fut-res {
   position: relative; flex-shrink: 0; width: 42px; display: flex; flex-direction: column; justify-content: center;
-  gap: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px/12px var(--display); font-variant-numeric: tabular-nums; text-align: right;
+  gap: 0; font: ${display('12px/12px')}; font-variant-numeric: tabular-nums; text-align: right;
 }
-${L} .fut-cell { display: block; padding: 0 2px; border-radius: calc(2px * var(--fut-t-round, 1)); white-space: nowrap; overflow: hidden; }
+${L} .fut-cell { display: block; padding: 0 2px; border-radius: ${round(2)}; white-space: nowrap; overflow: hidden; }
 /* Storage fill painted behind the number (planets only): no extra space needed. */
 ${L} .fut-cell.fut-has-fill {
   background: linear-gradient(90deg, color-mix(in srgb, currentColor 15%, transparent) var(--fut-fill),
@@ -184,7 +184,7 @@ ${L} .fut-fleet { display: none; align-items: center; gap: 5px; min-width: 0; fo
 ${L} .fut-fleet-peek { display: none; }
 /* The moon's veil leaves its tile to the left: the tile must not clip it (the row still does, at the planet's edge). */
 ${L} a.moonlink { overflow: visible !important; }
-@media (hover: hover) and (pointer: fine) {
+@media ${MOUSE} {
   /* The body under the pointer: a clear step lighter than both the row (raised) and the moon tile (line). */
   ${L} a.planetlink:hover, ${L} a.moonlink:hover { background: var(--line-strong) !important; }
   ${L} a.planetlink:hover .fut-peek-planet, ${L} a.moonlink:hover .fut-peek-moon { display: flex; }
@@ -246,11 +246,11 @@ ${L} .fut-move-warn { color: var(--warn); }
    (both layouts). The row lets the tab out on the right only: still clipped to its rounded left end, and the plan
    column rounds the right end itself. Without room beside the bar the tab sits on the moon tile, over its figures. */
 ${L} .smallplanet.fut-row.fut-gate-out { overflow: visible !important; clip-path: inset(0 -160px 0 0 round 7px 0 0 7px); }
-${L} .fut-gate-out .fut-plancol { border-radius: 0 calc(6px * var(--fut-t-round, 1)) calc(6px * var(--fut-t-round, 1)) 0; overflow: hidden; }
+${L} .fut-gate-out .fut-plancol { border-radius: 0 ${round(6)} ${round(6)} 0; overflow: hidden; }
 ${L} .fut-gate {
   position: absolute; z-index: 3; left: calc(100% + 1px); top: 50%; transform: translateY(-50%);
   display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px 0 5px; box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--link) 60%, transparent); border-left: 0; border-radius: 0 calc(6px * var(--fut-t-round, 1)) calc(6px * var(--fut-t-round, 1)) 0;
+  border: 1px solid color-mix(in srgb, var(--link) 60%, transparent); border-left: 0; border-radius: 0 ${round(6)} ${round(6)} 0;
   background: color-mix(in srgb, var(--link) 18%, var(--raised)); color: var(--link);
   font: 700 13px/1 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help;
 }
@@ -308,7 +308,7 @@ ${L} a.planetlink.active .planet-name { color: var(--accent-hi) !important; }
 
 /* Data age: minutes since this body's numbers were last read (green < 15, amber < 30, red after). */
 ${L} .fut-age {
-  position: absolute; left: 1px; top: 1px; z-index: 2; min-width: 14px; padding: 0 2px; border-radius: calc(4px * var(--fut-t-round, 1));
+  position: absolute; left: 1px; top: 1px; z-index: 2; min-width: 14px; padding: 0 2px; border-radius: ${round(4)};
   font: 700 11px/13px Arial, sans-serif; text-align: center; background: rgba(5,10,18,0.85);
 }
 ${L} a.moonlink .fut-age { left: 1px; top: auto; bottom: 1px; }
@@ -318,7 +318,7 @@ ${L} .fut-age-old { color: var(--old); }
 
 /* What is being built: one dot per queue kind (OGLight colours) where the game's wrench was; details in the tooltip. */
 ${L} .smallplanet .constructionIcon { display: none !important; }
-${L} .fut-queue { position: absolute; left: 2px; bottom: 2px; z-index: 2; display: flex; gap: 2px; padding: 2px; border-radius: calc(6px * var(--fut-t-round, 1)); background: rgba(5,10,18,0.85); }
+${L} .fut-queue { position: absolute; left: 2px; bottom: 2px; z-index: 2; display: flex; gap: 2px; padding: 2px; border-radius: ${round(6)}; background: rgba(5,10,18,0.85); }
 /* The plan: a slim column at the outer end of each row, right of the moon; one tile per body
    (planet on top, moon below). Quiet where nothing is planned: the column alone says where a plan would show. */
 ${L} .fut-plancol { flex-shrink: 0; display: flex; flex-direction: column; width: 20px; border-left: 1px solid var(--line); background: var(--surface); }
@@ -328,8 +328,8 @@ ${L} .fut-plancol > :last-child { border-top: 1px solid var(--line-soft); }
    orange = resources missing, blue = on their way, amber = landed (not read yet), green = all there, grey = unknown.
    The number and the hover card carry the state too, so it is never colour alone. */
 ${L} .fut-plan { display: flex; align-items: center; justify-content: center;
-  font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 13px/1 var(--display); color: var(--st); box-shadow: inset 2px 0 0 var(--st); cursor: pointer; outline: none; --st: var(--muted); }
-@media (hover: hover) and (pointer: fine) { ${L} .fut-plan:hover { background: var(--hover); } }
+  font: ${display('13px/1')}; color: var(--st); box-shadow: inset 2px 0 0 var(--st); cursor: pointer; outline: none; --st: var(--muted); }
+@media ${MOUSE} { ${L} .fut-plan:hover { background: var(--hover); } }
 ${L} .fut-plan:active, ${L} .fut-plan:focus-visible { background: var(--hover); }
 ${L} .fut-plan:focus-visible { box-shadow: inset 2px 0 0 var(--st), inset 0 0 0 1px var(--accent); }
 ${L} .fut-plan-missing { --st: var(--warn); }
@@ -356,7 +356,7 @@ ${L} .smallplanet a.alert {
    name on top and number below; sync and settings stacked on the right. */
 #planetbarcomponent .fut-toolbar {
   box-sizing: border-box; display: grid !important; height: auto !important; padding: 0 !important; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; margin: 0 0 3px;
-  border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed('band-fill')}; overflow: hidden;
+  border: 0; border-radius: ${round(6)}; background: ${themed('band-fill')}; overflow: hidden;
 }
 /* The board's band: two printed tiles (production → Dashboard, plan → Plan), figures in the board's face. */
 #planetbarcomponent .fut-toolbar .fut-cell {
@@ -364,14 +364,14 @@ ${L} .smallplanet a.alert {
   display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 3px; min-width: 0; padding: 0 6px 0 8px; margin: 0;
   border: 0 !important; border-right: 2px solid var(--bg) !important; background: none !important; color: inherit; text-align: left; cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-toolbar .fut-cell:hover:not(:disabled) { background: var(--band-2) !important; } }
-@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-toolbar .fut-cell:hover:not(:disabled) .fut-cell-k { color: var(--text); } }
+@media ${MOUSE} { #planetbarcomponent .fut-toolbar .fut-cell:hover:not(:disabled) { background: var(--band-2) !important; } }
+@media ${MOUSE} { #planetbarcomponent .fut-toolbar .fut-cell:hover:not(:disabled) .fut-cell-k { color: var(--text); } }
 #planetbarcomponent .fut-toolbar .fut-cell:focus-visible, #planetbarcomponent .fut-tool:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
 #planetbarcomponent .fut-toolbar .fut-cell:disabled { cursor: default; }
 #planetbarcomponent .fut-cell-t { display: flex; align-items: center; gap: 5px; min-width: 0; }
 #planetbarcomponent .fut-cell-i { flex: none; display: inline-flex; color: var(--on-band); }
 #planetbarcomponent .fut-cell-k { min-width: 0; font: 11px/12px var(--body); color: var(--on-band); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#planetbarcomponent .fut-cell-v { min-width: 0; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/16px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#planetbarcomponent .fut-cell-v { min-width: 0; font: ${display('15px/16px')}; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #planetbarcomponent .fut-cell-v small { margin-left: 2px; font: 11px/14px var(--body); color: var(--on-band); font-weight: 400; }
 #planetbarcomponent .fut-cell-v.fut-warn { color: var(--warn); } #planetbarcomponent .fut-cell-v.fut-ok { color: var(--ok); }
 /* Sync and settings side by side, each a full-height key: stacked they were 20px tall, too small to hit (Nicola). */
@@ -381,7 +381,7 @@ ${L} .smallplanet a.alert {
   grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px;
   border-top: 2px solid var(--bg); font: 11px/14px var(--body); color: var(--on-band); white-space: nowrap; cursor: default;
 }
-#planetbarcomponent .fut-colonies b { flex: none; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 14px/16px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+#planetbarcomponent .fut-colonies b { flex: none; font: ${display('14px/16px')}; font-variant-numeric: tabular-nums; color: var(--text); }
 #planetbarcomponent .fut-colonies-free { flex: none; margin-left: auto; color: var(--ok); }
 #planetbarcomponent .fut-tool {
   position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 32px; padding: 0;
@@ -389,7 +389,7 @@ ${L} .smallplanet a.alert {
 }
 #planetbarcomponent .fut-tool + .fut-tool { border-left: 2px solid var(--bg) !important; }
 #planetbarcomponent .fut-tool svg { width: 16px; height: 16px; }
-@media (hover: hover) and (pointer: fine) { #planetbarcomponent .fut-tool:hover { background: var(--band-2) !important; color: var(--text); } }
+@media ${MOUSE} { #planetbarcomponent .fut-tool:hover { background: var(--band-2) !important; color: var(--text); } }
 #planetbarcomponent .fut-tool:disabled { opacity: 0.35; cursor: default; background: none; }
 #planetbarcomponent .fut-tool[aria-expanded="true"] { background: var(--accent-soft) !important; color: var(--accent); }
 #planetbarcomponent .fut-tool.fut-stale { color: var(--warn); }
@@ -418,7 +418,7 @@ ${TOTALS_CSS}
 
 /* The plan's hover card, in the game's tooltip style (dark blue gradient, thin frame, centred title). */
 .fut-plan-tip { position: fixed; z-index: 100000; min-width: 170px; max-width: 260px; padding: 10px 12px; box-sizing: border-box;
-  border: 1px solid var(--line-strong); border-radius: calc(6px * var(--fut-t-round, 1)); background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 100%);
+  border: 1px solid var(--line-strong); border-radius: ${round(6)}; background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 100%);
   box-shadow: 0 6px 18px ${tint('shade', 60)}; color: var(--text-2); font: 11px/1.45 Verdana, Arial, sans-serif; pointer-events: none; }
 .fut-plan-tip .fut-pt-head { display: flex; flex-direction: column; align-items: center; margin-bottom: 6px; }
 .fut-info-tip .fut-pt-items li { color: var(--text-2); }

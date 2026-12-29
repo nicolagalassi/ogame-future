@@ -5,7 +5,7 @@
  */
 import { el as make } from '../../core/dom';
 import type { T } from '../../core/i18n';
-import { RES_COLORS, SCORE_COLORS, SPECIES_COLORS, themed } from '../../core/sheet';
+import { RES_COLORS, SCORE_COLORS, SPECIES_COLORS, themed, display, round, MOUSE } from '../../core/sheet';
 
 /**
  * One hand for all nine (64x64): solid shapes in the card's colour (--sp), its darker tone (--lo), a light glint (--hi)
@@ -72,19 +72,19 @@ export const LINKS_CSS = `
 .lk-three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lk-four { grid-template-columns: repeat(4, minmax(0, 1fr)); } .lk-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .lk-row li { display: grid; min-width: 0; }
 .lk { --ink: var(--bg); --hi: color-mix(in srgb, var(--sp) 30%, ${themed('glare')}); --lo: color-mix(in srgb, var(--sp) 62%, var(--bg));
-  display: grid; grid-template-rows: auto 1fr; min-width: 0; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2);
+  display: grid; grid-template-rows: auto 1fr; min-width: 0; border-radius: ${round(8)}; background: var(--surface); color: var(--text-2);
   text-decoration: none; overflow: hidden; transition: background-color 120ms ease, transform 120ms var(--ease-out); }
 .lk-pic { display: flex; align-items: center; justify-content: center; height: 104px; background: color-mix(in srgb, var(--sp) 20%, var(--surface)); }
 .lk-pic svg { display: block; width: 78px; height: 78px; transition: transform 160ms var(--ease-out); }
 .lk-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px 12px; }
-.lk-t b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/20px var(--display); color: var(--text); }
+.lk-t b { font: ${display('16px/20px')}; color: var(--text); }
 .lk-d { font-size: 12px; line-height: 16px; color: var(--label); text-wrap: pretty; }
 .lk-u { font-size: 11px; line-height: 14px; color: var(--quiet); overflow-wrap: anywhere; }
 .lk-four .lk-t { align-items: center; }
 .lk-two .lk { grid-template: none / 72px minmax(0, 1fr); } .lk-two .lk-pic { height: auto; } .lk-two .lk-pic svg { width: 48px; height: 48px; } .lk-two .lk-t { justify-content: center; }
 .lk:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (hover: hover) and (pointer: fine) { .lk:hover { background: var(--hover); } .lk:hover b { color: var(--accent-hi); } }
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { .lk:hover .lk-pic svg { transform: translateY(-2px) rotate(-4deg); } }
+@media ${MOUSE} { .lk:hover { background: var(--hover); } .lk:hover b { color: var(--accent-hi); } }
+@media ${MOUSE} and (prefers-reduced-motion: no-preference) { .lk:hover .lk-pic svg { transform: translateY(-2px) rotate(-4deg); } }
 @media (prefers-reduced-motion: no-preference) { .lk:active { transform: scale(0.98); } }
 /* Not about the account: the last tab stands apart from the others. */
 .tab[data-tab="links"] { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-left: auto; }

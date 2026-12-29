@@ -19,7 +19,7 @@ import type { Store } from '../../core/storage';
 import { formatUnits, groupInt } from '../../core/format';
 import { resIconSvg } from '../../core/res-icons';
 import { icon } from '../../core/icons';
-import { OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
+import { OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES, display, round, MOUSE } from '../../core/sheet';
 import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
 import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readCollectRow, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
@@ -95,14 +95,14 @@ const CSS = `${HOVER_CSS}
 /* The game's title casts a text shadow on everything in it: off in the tag, or its figures blur. */
 .fut-or-tagbox, .fut-or-tagbox * { text-shadow: none !important; }
 .fut-or-tagbox { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; padding: 3px 0; }
-.fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(9px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
+.fut-or-tag { display: inline-flex; align-items: stretch; height: 32px; border-radius: ${round(4)} ${round(9)} ${round(9)} ${round(4)}; background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring); color: var(--txt); white-space: nowrap; cursor: default; }
 /* The tag's hole: a price tag on the card. */
 .fut-or-tag::before { content: ""; align-self: center; flex: none; width: 6px; height: 6px; margin: 0 2px 0 9px; border-radius: 50%; background: var(--t); }
-.fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font-size: 15px; line-height: 20px; text-align: center; }
+.fut-or-tag .fut-or-g { align-self: center; margin-left: 6px; min-width: 18px; height: 20px; padding: 0 4px; border-radius: ${round(3)}; background: var(--t); color: var(--bg); font-size: 15px; line-height: 20px; text-align: center; }
 /* S+: a full block at the head of the tag with a star, where S has only its outline: told apart by shape, not by
    colour alone (Nicola, 2026-12-26). */
 .fut-or-tag.fut-or-t-best::before { display: none; }
-.fut-or-tag .fut-or-g-Sp { align-self: stretch; display: inline-flex; align-items: center; gap: 4px; height: auto; margin: 0 2px 0 0; padding: 0 8px 0 7px; border-radius: calc(4px * var(--fut-t-round, 1)) 0 0 calc(4px * var(--fut-t-round, 1)); font-size: 18px; }
+.fut-or-tag .fut-or-g-Sp { align-self: stretch; display: inline-flex; align-items: center; gap: 4px; height: auto; margin: 0 2px 0 0; padding: 0 8px 0 7px; border-radius: ${round(4)} 0 0 ${round(4)}; font-size: 18px; }
 .fut-or-g-Sp::before { content: ""; flex: none; width: 12px; height: 12px; background: currentColor; clip-path: ${STAR}; }
 .fut-or-tag .fut-or-g-S { background: none; color: var(--t); box-shadow: inset 0 0 0 1.5px var(--t); }
 .fut-or-tag .fut-or-val { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; }
@@ -115,12 +115,12 @@ const CSS = `${HOVER_CSS}
    The reward worth most as a picture with its figure, the next ones beside it, «+n» for the others. */
 .fut-or-prize { display: flex; align-items: center; gap: 9px; height: 40px; max-width: 179px; margin-left: 10px; }
 .anomalyMission.expanded .fut-or-prize { display: none; }
-:is(.fut-or-prize, .fut-hc) .pic { --k: var(--mute); position: relative; flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--k) 18%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); color: var(--k); }
+:is(.fut-or-prize, .fut-hc) .pic { --k: var(--mute); position: relative; flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: ${round(4)}; background: color-mix(in srgb, var(--k) 18%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent); color: var(--k); }
 :is(.fut-or-prize, .fut-hc) .pic img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 :is(.fut-or-prize, .fut-hc) .pic > svg { width: 64%; height: 64%; }
 :is(.fut-or-prize, .fut-hc) .k-metal { --k: ${RES_COLORS.metal}; } :is(.fut-or-prize, .fut-hc) .k-crystal { --k: ${RES_COLORS.crystal}; } :is(.fut-or-prize, .fut-hc) .k-deuterium { --k: ${RES_COLORS.deuterium}; }
 :is(.fut-or-prize, .fut-hc) .k-artifacts { --k: var(--warn); } :is(.fut-or-prize, .fut-hc) .k-experience { --k: ${RARITY_COLORS[0]}; } :is(.fut-or-prize, .fut-hc) .k-ships, :is(.fut-or-prize, .fut-hc) .k-ship { --k: var(--hi); }
-:is(.fut-or-prize, .fut-hc) .pic.big { width: 38px; height: 38px; border-radius: calc(9px * var(--fut-t-round, 1)); }
+:is(.fut-or-prize, .fut-hc) .pic.big { width: 38px; height: 38px; border-radius: ${round(9)}; }
 .fut-or-prize .mark { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); color: var(--txt); }
 .fut-or-prize.ready .pic { box-shadow: 0 0 0 1.5px var(--ok); }
 .fut-or-prize.ready .mark { background: var(--ok); color: var(--bg); }
@@ -133,8 +133,8 @@ const CSS = `${HOVER_CSS}
 .fut-or-prize.ready .top small { color: var(--ok); }
 .fut-or-prize .more { display: flex; align-items: center; gap: 3px; }
 .fut-or-prize .more b + .pic, .fut-or-prize .more b + .n { margin-left: 2px; }
-.fut-or-prize .more .n { padding: 0 5px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); }
-@media (hover: hover) and (pointer: fine) { :is(.fut-or-prize, .fut-hc) .pic.big { transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1); } .fut-or-prize:hover .pic.big { transform: scale(1.06); } }
+.fut-or-prize .more .n { padding: 0 5px; border-radius: ${round(9)}; background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); }
+@media ${MOUSE} { :is(.fut-or-prize, .fut-hc) .pic.big { transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1); } .fut-or-prize:hover .pic.big { transform: scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { :is(.fut-or-prize, .fut-hc) .pic.big { transition: none; } .fut-or-prize:hover .pic.big { transform: none; } }
 /* An estimate wears «≈» and says so; a real value has neither (the state: «vera», «2/3 vere», «stima»). */
 .fut-or-tag .fut-or-val .fut-or-about { margin-right: -5px; font: 400 15px/1 Verdana, Arial, sans-serif; color: var(--mute); }
@@ -156,7 +156,7 @@ const CSS = `${HOVER_CSS}
 @media (pointer: coarse) { .fut-or-tag .fut-or-val small > span:not(.fut-or-word, .fut-or-state) { display: none; } .fut-or-tag .fut-or-val small .fut-or-word { font-size: 13px; } }
 .fut-or-tag .fut-or-pay { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 1.5px dashed var(--ring); color: var(--hi); font-size: 17px; }
 /* The rarity beside the tag: four gems, as many filled as the type is rare, in the game's rarity colours. */
-.fut-or-pips { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 32px; padding: 0 9px; border-radius: calc(6px * var(--fut-t-round, 1)); background: color-mix(in srgb, currentColor 14%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); color: var(--mute); cursor: default; }
+.fut-or-pips { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 32px; padding: 0 9px; border-radius: ${round(6)}; background: color-mix(in srgb, currentColor 14%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); color: var(--mute); cursor: default; }
 .fut-or-gems { display: inline-flex; gap: 4px; }
 .fut-or-pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.5; }
 .fut-or-pips i.on { background: currentColor; opacity: 1; }
@@ -166,7 +166,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
    in the pawn's colour (it is the one to act on). The padding is room for the pointer. */
 .fut-or-tagbox.fut-or-waved { position: relative; padding: 0 0 6px; }
 .fut-or-waves { position: absolute; left: 0; right: 0; bottom: -6px; display: flex; gap: 3px; padding: 4px 0; }
-.fut-or-waves i { flex: 1; height: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: ${tint('tile', 30)}; }
+.fut-or-waves i { flex: 1; height: 4px; border-radius: ${round(2)}; background: ${tint('tile', 30)}; }
 .fut-or-waves i.done { background: var(--mute); }
 .fut-or-waves i.now { background: var(--accent); }
 .fut-or-pips.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
@@ -175,9 +175,9 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
 /* ---------- what the mission is worth: one shape, one place on every card (issue 444) ---------- */
 /* Beside the button that launches it on the scanner, beside the briefing on a mission: the rewards keep their whole
    row and wrap there as the game lets them. MSU over MSU an hour, figures and units each in a column. */
-.fut-or-worth { display: grid; flex: 0 0 auto; box-sizing: border-box; width: 206px; grid-template-columns: auto auto 1fr; grid-auto-rows: 18px; align-content: center; align-items: center; column-gap: 4px; padding: 1px 10px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); font: 11px/18px Verdana, Arial, sans-serif; white-space: nowrap; }
+.fut-or-worth { display: grid; flex: 0 0 auto; box-sizing: border-box; width: 206px; grid-template-columns: auto auto 1fr; grid-auto-rows: 18px; align-content: center; align-items: center; column-gap: 4px; padding: 1px 10px; border-radius: ${round(4)}; background: var(--tile); color: var(--mute); font: 11px/18px Verdana, Arial, sans-serif; white-space: nowrap; }
 .fut-or-worth .fut-or-total, .fut-or-worth .fut-or-hour { display: contents; }
-.fut-or-worth .fut-or-total b { justify-self: end; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 17px/18px var(--display); font-variant-numeric: tabular-nums; }
+.fut-or-worth .fut-or-total b { justify-self: end; color: var(--hi); font: ${display('17px/18px')}; font-variant-numeric: tabular-nums; }
 .fut-or-worth .fut-or-hour b { grid-column: 1; }
 .fut-or-worth .fut-or-hour.fut-or-rank b { box-shadow: inset 0 -2px 0 var(--accent); }
 .fut-or-worth .fut-or-of { grid-column: 1 / -1; }
@@ -186,7 +186,7 @@ ${RARITY_TIERS.map((k, i) => `.fut-or-rar-${k} { color: ${[RARITY_COLORS[2], RAR
 #orioncomponent .anomalyMission.fut-or-card .possibleRewardsList { justify-content: flex-start; }
 /* What the order picked reads, and a delivery's hold: after the rewards, wrapping with them. */
 .fut-or-pills { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: calc(11px * var(--fut-t-round, 1)); background: var(--tile); color: var(--mute); white-space: nowrap; }
+.fut-or-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 9px; border-radius: ${round(11)}; background: var(--tile); color: var(--mute); white-space: nowrap; }
 .fut-or-pill b { font-size: 15px; line-height: 1; color: var(--hi); }
 .fut-or-pill.fut-or-rank { box-shadow: inset 0 0 0 1px var(--accent); }
 .fut-or-pill.fut-or-rank.none { box-shadow: none; color: var(--dim); }
@@ -203,29 +203,29 @@ html:not([data-fut-or-hidden]) .fut-or-clamp { display: -webkit-box !important; 
 html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 
 /* ---------- the lithium box ---------- */
-.fut-or-box { margin: 6px 0 10px; padding: 10px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
+.fut-or-box { margin: 6px 0 10px; padding: 10px 14px; border-radius: ${round(6)}; background: var(--raised); }
 .fut-or-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .fut-or-free { display: inline-flex; align-items: baseline; gap: 6px; flex: none; color: var(--mute); }
 .fut-or-free b { font-size: 28px; line-height: 1; color: var(--ok); }
 .fut-or-free.neg b { color: var(--neg); }
 .fut-or-tank, .fut-or-grow { flex: 1 1 auto; min-width: 28px; }
-.fut-or-tank { display: flex; height: 10px; border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.fut-or-tank { display: flex; height: 10px; border-radius: ${round(5)}; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
 .fut-or-tank i { display: block; height: 100%; }
 .fut-or-tank .held { background: var(--dim); } .fut-or-tank .free { background: var(--ok); } .fut-or-tank .neg { background: var(--neg); }
 .fut-or-tools { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; }
-.fut-or-tool, .fut-or-fold { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 7px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; cursor: pointer;
+.fut-or-tool, .fut-or-fold { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 7px; border: 0; border-radius: ${round(4)}; background: var(--band-2); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; cursor: pointer;
   transition: transform 160ms var(--ease-out), box-shadow 140ms ease; }
 .fut-or-fold { width: 26px; padding: 0; }
 .fut-or-tool[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
 .fut-or-fold[aria-pressed="false"] { color: var(--mute); }
-@media (hover: hover) and (pointer: fine) { .fut-or-tool:hover, .fut-or-fold:hover { box-shadow: inset 0 0 0 1px ${tint('tile', 55)}; } .fut-or-tool[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--accent); } }
+@media ${MOUSE} { .fut-or-tool:hover, .fut-or-fold:hover { box-shadow: inset 0 0 0 1px ${tint('tile', 55)}; } .fut-or-tool[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--accent); } }
 .fut-or-tool:active, .fut-or-fold:active { transform: scale(0.96); }
 .fut-or-tool:focus-visible, .fut-or-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (pointer: coarse) { .fut-or-tool, .fut-or-fold, .fut-or-sort select { height: 40px; } .fut-or-fold { width: 40px; } }
 .fut-or-tool, .fut-or-fold, .fut-or-brow, .fut-or-sort select, .fut-or-sw { -webkit-tap-highlight-color: transparent; }
 .fut-or-sort { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
-.fut-or-sort select { field-sizing: content; height: 26px; padding: 0 6px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: inherit; cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { box-shadow: inset 0 0 0 1px ${tint('tile', 55)}; } }
+.fut-or-sort select { field-sizing: content; height: 26px; padding: 0 6px; border: 0; border-radius: ${round(4)}; background: var(--band-2); color: var(--hi); font: inherit; cursor: pointer; }
+@media ${MOUSE} { .fut-or-sort select:hover { box-shadow: inset 0 0 0 1px ${tint('tile', 55)}; } }
 .fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fut-or-kline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; }
 .fut-or-k { display: inline-flex; align-items: center; color: var(--mute); white-space: pre; }
@@ -237,17 +237,17 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-box.folded .fut-or-free b { font-size: 20px; }
 /* The ranking board: one row per offer, the bar in the verdict's colour; a click shows its card. */
 .fut-or-board { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
-.fut-or-brow { display: grid; grid-template-columns: 18px minmax(0, 1fr) 80px 196px 78px 16px; align-items: center; column-gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
+.fut-or-brow { display: grid; grid-template-columns: 18px minmax(0, 1fr) 80px 196px 78px 16px; align-items: center; column-gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: ${round(4)}; background: var(--surface); color: var(--txt); font: inherit; text-align: left; cursor: pointer;
   transition: background-color 140ms ease, transform 160ms var(--ease-out); }
-@media (hover: hover) and (pointer: fine) { .fut-or-brow:hover { background: var(--hover); } }
+@media ${MOUSE} { .fut-or-brow:hover { background: var(--hover); } }
 .fut-or-brow:active { background: var(--hover); transform: scale(0.99); }
 .fut-or-brow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fut-or-brow .rk { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/1 var(--display); color: var(--dim); text-align: center; }
+.fut-or-brow .rk { font: ${display('16px/1')}; color: var(--dim); text-align: center; }
 .fut-or-brow:first-child .rk { color: var(--accent); }
 .fut-or-brow .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
 .fut-or-brow .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
-.fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); overflow: hidden; }
-.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--t); }
+.fut-or-brow .bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: ${round(4)}; background: var(--bg); overflow: hidden; }
+.fut-or-brow .bar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 46px; border-radius: ${round(4)}; background: var(--fill); box-shadow: inset 0 0 0 1px var(--ring), inset 3px 0 0 var(--t); }
 .fut-or-brow .bar i[hidden] { display: none; }
 .fut-or-brow .bar b { position: relative; padding-left: 9px; font-size: 15px; line-height: 1; color: var(--t); }
 .fut-or-brow .bar b svg { margin-right: 4px; vertical-align: -1px; }
@@ -262,7 +262,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 /* The rewards in short: as many as their column holds whole (BOARD_ROOM), the others counted. */
 .fut-or-brow .rw { display: flex; align-items: center; gap: 9px; min-width: 0; white-space: nowrap; }
 .fut-or-brow .rw b { font-size: 14px; line-height: 16px; }
-.fut-or-brow .rw .n { flex: none; padding: 0 6px; border-radius: calc(9px * var(--fut-t-round, 1)); background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); }
+.fut-or-brow .rw .n { flex: none; padding: 0 6px; border-radius: ${round(9)}; background: var(--tile); color: var(--txt); font: var(--fut-t-display-weight, 600) 13px/18px var(--display); font-stretch: var(--fut-t-display-stretch, condensed); }
 .fut-or-brow .rw .slim { display: none; }
 .fut-or-brow .pay { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--hi); font-size: 14px; white-space: nowrap; }
 
@@ -280,31 +280,31 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-chip small { margin-left: 2px; font-size: 11px; font-weight: 400; color: var(--mute); }
 /* The anomalies held back for (scanner): the lithium's own detail, right under its figures. One tile each, two a
    line, built like the board's rows; the whole tile is the switch. */
-.fut-or-k .held { width: 10px; height: 10px; margin-right: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--dim); }
+.fut-or-k .held { width: 10px; height: 10px; margin-right: 6px; border-radius: ${round(3)}; background: var(--dim); }
 .fut-or-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
-.fut-or-row.fut-or-sw { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 5px 10px 5px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); text-align: left;
+.fut-or-row.fut-or-sw { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 5px 10px 5px 8px; border-radius: ${round(4)}; background: var(--surface); text-align: left;
   transition: background-color 140ms ease, transform 160ms var(--ease-out); }
 .fut-or-row:last-child:nth-child(odd) { grid-column: 1 / -1; }
-@media (hover: hover) and (pointer: fine) { .fut-or-row.fut-or-sw:hover { background: var(--hover); } }
+@media ${MOUSE} { .fut-or-row.fut-or-sw:hover { background: var(--hover); } }
 .fut-or-row.fut-or-sw:active { transform: scale(0.99); }
 .fut-or-row .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
 .fut-or-row .n small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mute); font-size: 10px; line-height: 13px; }
 .fut-or-row .n .over { color: var(--warn); }
-.fut-or-row .v { display: inline-flex; align-items: center; gap: 4px; color: var(--hi); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 15px/1 var(--display); white-space: nowrap; }
+.fut-or-row .v { display: inline-flex; align-items: center; gap: 4px; color: var(--hi); font: ${display('15px/1')}; white-space: nowrap; }
 .fut-or-row .v.partial { color: var(--warn); }
 .fut-or-row.off { background: transparent; box-shadow: inset 0 0 0 1px ${tint('tile', 12)}; }
 .fut-or-row.off .n { color: var(--mute); }
 .fut-or-row.off .v { color: var(--mute); text-decoration: line-through; }
 .fut-or-row.off .v svg { opacity: 0.5; }
 .fut-or-sw { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--txt); font: inherit; cursor: pointer; }
-.fut-or-sw i { position: relative; width: 26px; height: 14px; border-radius: calc(7px * var(--fut-t-round, 1)); background: #3A4756; flex: none; transition: background-color 140ms ease; }
+.fut-or-sw i { position: relative; width: 26px; height: 14px; border-radius: ${round(7)}; background: #3A4756; flex: none; transition: background-color 140ms ease; }
 .fut-or-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--txt); transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
 .fut-or-sw[aria-checked="true"] i { background: var(--accent); }
 .fut-or-sw[aria-checked="true"] i::after { transform: translateX(12px); background: var(--bg); }
-.fut-or-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: calc(3px * var(--fut-t-round, 1)); }
-@media (hover: hover) and (pointer: fine) { .fut-or-sw:hover i { background: #4A5768; } .fut-or-sw[aria-checked="true"]:hover i { background: var(--accent); } }
+.fut-or-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: ${round(3)}; }
+@media ${MOUSE} { .fut-or-sw:hover i { background: #4A5768; } .fut-or-sw[aria-checked="true"]:hover i { background: var(--accent); } }
 /* The missions under way, whole: their sum under the lithium box. */
-.fut-or-sum { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 10px; padding: 8px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
+.fut-or-sum { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 10px; padding: 8px 14px; border-radius: ${round(6)}; background: var(--raised); }
 .fut-or-sum .fut-or-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .fut-or-sum .fut-or-cap { color: var(--hi); font-weight: 700; }
 .fut-or-sum .fut-or-val { display: inline-flex; align-items: baseline; gap: 6px; }
@@ -315,21 +315,21 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-sum .fut-or-off:not(.fut-or-risk ~ *) { margin-left: auto; }
 .fut-or-sum > .fut-or-chips { padding-top: 6px; border-top: 1px solid var(--line); }
 .fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
-@media (hover: hover) and (pointer: fine) { .fut-or-sim:hover { color: var(--text); } }
+@media ${MOUSE} { .fut-or-sim:hover { color: var(--text); } }
 /* The game's figures of a card (level, target, duration, waves, distance, type, cost) as Future's tiles:
    label on top, value under it, one tile per column. CSS only: the game's nodes, links and handlers stay. */
 .scannerResultCard.fut-or-card .scannerResultTable { display: grid !important; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr) max-content !important; column-gap: 6px !important; row-gap: 0 !important; }
 .scannerResultCard.fut-or-card .scannerResultRow { display: contents !important; }
 .scannerResultCard.fut-or-card .scannerResultRow > .cell { display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 4px !important; min-width: 0 !important; margin: 0 !important; background: var(--tile) !important; text-align: left !important; white-space: nowrap !important; }
-.scannerResultCard.fut-or-card .scannerResultRow.header > .cell { padding: 6px 9px 1px !important; border-radius: calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) 0 0 !important; color: var(--mute) !important; font: 400 10px/13px Verdana, Arial, sans-serif !important; }
-.scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell { padding: 2px 9px 7px !important; border-radius: 0 0 calc(4px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)) !important; color: var(--hi) !important; font: 700 13px/17px Verdana, Arial, sans-serif !important; font-variant-numeric: tabular-nums !important; }
+.scannerResultCard.fut-or-card .scannerResultRow.header > .cell { padding: 6px 9px 1px !important; border-radius: ${round(4)} ${round(4)} 0 0 !important; color: var(--mute) !important; font: 400 10px/13px Verdana, Arial, sans-serif !important; }
+.scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell { padding: 2px 9px 7px !important; border-radius: 0 0 ${round(4)} ${round(4)} !important; color: var(--hi) !important; font: 700 13px/17px Verdana, Arial, sans-serif !important; font-variant-numeric: tabular-nums !important; }
 .scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell a { color: var(--link, ${themed('link')}) !important; text-decoration: none !important; }
-@media (hover: hover) and (pointer: fine) { .scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell a:hover { color: var(--hi) !important; text-decoration: underline !important; } }
+@media ${MOUSE} { .scannerResultCard.fut-or-card .scannerResultRow:not(.header) > .cell a:hover { color: var(--hi) !important; text-decoration: underline !important; } }
 .scannerResultCard.fut-or-card .scannerResultRow .headerLabelWithInfo { display: inline-flex !important; align-items: center !important; gap: 3px !important; }
-.anomalyMission.fut-or-card .missionDetailsRow > .cell { align-items: flex-start !important; justify-content: flex-start !important; padding: 6px 9px 7px !important; border-radius: calc(4px * var(--fut-t-round, 1)) !important; background: var(--tile) !important; text-align: left !important; color: var(--hi) !important; font-weight: 700 !important; font-variant-numeric: tabular-nums !important; }
+.anomalyMission.fut-or-card .missionDetailsRow > .cell { align-items: flex-start !important; justify-content: flex-start !important; padding: 6px 9px 7px !important; border-radius: ${round(4)} !important; background: var(--tile) !important; text-align: left !important; color: var(--hi) !important; font-weight: 700 !important; font-variant-numeric: tabular-nums !important; }
 .anomalyMission.fut-or-card .missionDetailsRow > .cell .cellLabel { margin: 0 0 4px !important; color: var(--mute) !important; font: 400 10px/13px Verdana, Arial, sans-serif !important; text-align: left !important; }
 .anomalyMission.fut-or-card .missionDetailsRow > .cell.briefingCell, .anomalyMission.fut-or-card .missionDetailsRow > .cell.possibleRewardsCell { font-weight: 400 !important; }
-.fut-or-warn { margin: 6px 0; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg, var(--bad)) 16%, var(--raised)); box-shadow: inset 0 0 0 1px var(--bad); color: #FFD7D2; font: 12px/16px Verdana, Arial, sans-serif; }
+.fut-or-warn { margin: 6px 0; padding: 8px 12px; border-radius: ${round(4)}; background: color-mix(in srgb, var(--neg, var(--bad)) 16%, var(--raised)); box-shadow: inset 0 0 0 1px var(--bad); color: #FFD7D2; font: 12px/16px Verdana, Arial, sans-serif; }
 .fut-or-warn b { color: ${themed('glare')}; }
 @media (max-width: 640px) {
   /* The reward worth most, and how many others. */

@@ -2,9 +2,8 @@
  * The journal window's sheet (Shadow DOM): one layout for its five tabs. Spacing on steps of 4, three sizes of figures
  * (32, 16, 14), the display face for every number.
  */
-import { CHART_COLORS, RARITY_COLORS, themed, figure } from '../../core/sheet';
+import { CHART_COLORS, RARITY_COLORS, themed, figure, round, MOUSE } from '../../core/sheet';
 
-const round = (px: number) => `calc(${px}px * var(--fut-t-round, 1))`;
 
 export const JOURNAL_CSS = `
 :host { --panel-w: 860px; }
@@ -83,7 +82,7 @@ export const JOURNAL_CSS = `
 .col .loss i { display: block; width: 100%; background: ${CHART_COLORS.down}; border-radius: 0 0 ${round(2)} ${round(2)}; }
 /* A label may overhang its neighbours, which have none: centred on its own column. */
 .col .lbl { height: 16px; display: flex; justify-content: center; color: var(--muted); font-size: 11px; line-height: 16px; white-space: nowrap; }
-@media (hover: hover) and (pointer: fine) { .col:hover { background: var(--hover); } .col:hover .lbl { color: var(--text); } }
+@media ${MOUSE} { .col:hover { background: var(--hover); } .col:hover .lbl { color: var(--text); } }
 .col:focus-visible, .go:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; border-radius: ${round(2)}; }
 .col.on { background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
 .col.on .lbl { color: var(--accent); }
@@ -98,7 +97,7 @@ export const JOURNAL_CSS = `
 .outs.raids { grid-template-columns: max-content max-content minmax(40px, 1fr) auto; }
 .outs .o-x { color: var(--muted); font-size: 12px; }
 .outs a.o-l { color: var(--link); text-decoration: none; font-variant-numeric: tabular-nums; }
-@media (hover: hover) and (pointer: fine) { .outs a.o-l:hover { color: var(--text); text-decoration: underline; } }
+@media ${MOUSE} { .outs a.o-l:hover { color: var(--text); text-decoration: underline; } }
 .sizes { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; }
 ${RARITY_COLORS.map((c, i) => `.rar-${i} { --rar: ${c}; }`).join(' ')}
 .sizes .sz { color: var(--rar); font-size: 12px; } .sizes .sz b { font-variant-numeric: tabular-nums; }
@@ -124,7 +123,7 @@ tr.sum td { height: 32px; border-bottom: 0; border-top: 1px solid var(--line-str
 .go:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .go:active { transform: none; } }
 .go { transition: transform 140ms var(--ease-out); display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0; border: 0; background: none; color: var(--text-2); font: 13px var(--body); cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .go:hover { color: var(--text); text-decoration: underline; } }
+@media ${MOUSE} { .go:hover { color: var(--text); text-decoration: underline; } }
 .foot { display: flex; justify-content: flex-end; }
 .panel > .foot { margin: 0; padding: 12px; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; }
