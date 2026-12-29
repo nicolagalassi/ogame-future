@@ -6,6 +6,7 @@ import { context } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { stripCssComments } from './css-comments.mjs';
+import { tabIndent } from './indent.mjs';
 import { LANGS, oneLanguage, textRows } from './same-text.mjs';
 
 // Read on every build: the watcher must not write an older version over a newer one.
@@ -101,7 +102,7 @@ const ctx = await context({
         const pkg = readPkg();
         for (const out of result.outputFiles ?? []) {
           // esbuild's own marks for other bundlers: nothing reads them in the finished script.
-          const text = out.text.replaceAll('/* @__PURE__ */ ', '');
+          const text = tabIndent(out.text.replaceAll('/* @__PURE__ */ ', ''));
           for (const { file, branch } of CHANNELS) writeFileSync(new URL(`../${file}`, import.meta.url), headerFor(pkg, branch, file) + '\n' + text);
         }
       });
