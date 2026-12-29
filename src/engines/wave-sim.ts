@@ -37,7 +37,8 @@ export interface FleetResult {
   /** Losses and deuterium together, MSU. */
   total: number;
 }
-export interface SearchState { tried: number; best: FleetResult[]; done: boolean }
+/** `late`: none of those tried gets there before the last wave. */
+export interface SearchState { tried: number; best: FleetResult[]; done: boolean; late?: boolean }
 
 /** Self-contained (nothing from outside the function): its own source is what the worker runs. */
 export function waveLab() {
@@ -283,6 +284,7 @@ export function waveLab() {
     let found: FleetResult[] = [];
     /** The best of each mix of ship types: five near copies of one fleet would tell nothing. Only fleets that can beat every wave. */
     const mixes = new Map<string, FleetResult>();
+    let late = true;
     const top = (n: number) => [...mixes.values()].sort((a, b) => score(a) - score(b)).slice(0, n);
     const attempt = (part: number[]) => {
       const fleet: Fleet = {};
@@ -293,6 +295,7 @@ export function waveLab() {
       const r = simulate(input, fleet, 2);
       found = [...found, r].sort((a, b) => score(a) - score(b)).slice(0, 12);
       const mix = Object.keys(fleet).join();
+      if (r.missed < input.waves.length) late = false;
       const best = mixes.get(mix);
       if (r.won && (!best || score(r) < score(best))) mixes.set(mix, r);
     };
@@ -322,7 +325,7 @@ export function waveLab() {
     }
     // Two runs are enough to pick, not to print: the finalists fight again.
     const best = top(10).map((r) => simulate(input, r.fleet, 12)).filter((r) => r.won).sort((a, b) => score(a) - score(b)).slice(0, 5);
-    tell({ tried: seen.size, best, done: true });
+    tell({ tried: seen.size, best, done: true, late });
   };
   return { simulate, search };
 }

@@ -147,7 +147,9 @@ describe('the window', () => {
     dead = false;
     constructor() { FakeWorker.last = this; }
     terminate() { this.dead = true; }
-    postMessage(data: { find?: boolean }) {
+    order!: { fleet: Fleet };
+    postMessage(data: { find?: boolean; fleet: Fleet }) {
+      this.order = data;
       const scope: { onmessage?: (e: { data: unknown }) => void } = {};
       new Function('scope', 'postMessage', workerSource().replace('onmessage =', 'scope.onmessage ='))(scope, (r: unknown) => { if (!this.dead) this.onmessage?.({ data: r }); });
       if (!data.find) scope.onmessage!({ data });
@@ -161,7 +163,7 @@ describe('the window', () => {
     universe: { galaxies: 9, systems: 499, donutGalaxy: true, donutSystem: true, fleetSpeed: 1 }, read: { research: 1, lf: 1 }, ...over,
   });
   const root = () => document.querySelector('#fut-orion-waves')!.shadowRoot!;
-  const buttons = () => Array.from(root().querySelectorAll<HTMLButtonElement>('.bar > .act'));
+  const buttons = () => Array.from(root().querySelectorAll<HTMLButtonElement>('.bar > .act, .now > .act'));
   const enter = (name: string, v: string) => {
     const i = root().querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!;
     i.value = v;
@@ -299,6 +301,34 @@ describe('the window', () => {
     expect(word()).toBe('orion.ws.find');
     expect(FakeWorker.last.dead).toBe(true);
     expect(root().querySelectorAll('button.try')).toHaveLength(1);
+  });
+  it('leads with the search, opens its best by itself, and still searches among all the ships', () => {
+    setup();
+    openWaves(facts());
+    const [find, run] = buttons();
+    expect([find!.className, run!.className]).toEqual(['act', 'act ghost']);
+    find!.click();
+    const all = FakeWorker.last.order.fleet;
+    const one: FleetResult = { fleet: { 207: 5 }, waves: [], won: 1, lost: 5, worst: 6, missed: 0, seconds: 1, hold: 1, deut: 7, total: 26 };
+    FakeWorker.last.onmessage!({ data: { tried: 400, best: [one, { ...one, fleet: { 207: 6 }, total: 30 }], done: true } satisfies SearchState });
+    expect(root().querySelector('button.try')!.getAttribute('aria-pressed')).toBe('true');
+    expect(root().querySelector<HTMLButtonElement>('.foot .act')!.disabled).toBe(false);
+    enter('Cruiser', '3');
+    find!.click();
+    expect(FakeWorker.last.order.fleet).toEqual({ ...all, 206: 3 });
+  });
+  it('says when no fleet gets there in time, instead of asking for more ships', () => {
+    const states: SearchState[] = [];
+    const soon = (at: number) => ({ me: { tech: [16, 16, 16], units: { 207: { n: 0 } } }, waves: [{ tech: [1, 1, 1], units: { 204: { n: 1 } }, at }], value: { 207: 67.5 }, flight: { ships: { 207: { fuel: 250, speed: 28_748 } }, distance: 20_000, fleetSpeed: 1, end: 1e6 } }) as unknown as Parameters<ReturnType<typeof waveLab>['search']>[0];
+    waveLab().search(soon(1), { 207: 50 }, (s) => states.push(s));
+    waveLab().search(soon(9e5), { 207: 50 }, (s) => states.push(s));
+    expect(states.filter((s) => s.done).map((s) => [s.late, s.best.length > 0])).toEqual([[true, false], [false, true]]);
+    setup();
+    openWaves(facts());
+    buttons()[0]!.click();
+    FakeWorker.last.onmessage!({ data: { tried: 9, best: [], done: true, late: true } satisfies SearchState });
+    expect(root().querySelector('.board > .hint')!.textContent).toContain('orion.ws.tooLate');
+    expect(root().querySelector<HTMLElement>('.cols')!.hidden).toBe(true);
   });
   it('says it is on trial, and keeps what the figures stand on behind the «i»', () => {
     setup();

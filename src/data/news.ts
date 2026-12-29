@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.61.2',
+    date: '2026-12-29',
+    items: [
+      ['better', {
+        it: 'Simula ondate: parti da «Cerca flotte migliori», e la migliore si apre da sola. Per una flotta tua c’è «Simula questa flotta», sotto le navi.',
+        en: 'Simulate waves: start from “Look for better fleets”, and the best one opens by itself. For a fleet of your own, use “Simulate this fleet” under the ships.',
+        fr: 'Simuler les vagues : commence par « Chercher de meilleures flottes », la meilleure s’ouvre toute seule. Pour ta propre flotte, « Simuler cette flotte » est sous les vaisseaux.',
+        de: 'Wellen simulieren: Beginne mit „Bessere Flotten suchen“, die beste öffnet sich von selbst. Für eine eigene Flotte gibt es „Diese Flotte simulieren“ unter den Schiffen.',
+      }],
+    ],
+  },
+  {
     version: '1.61.1',
     date: '2026-12-29',
     items: [
