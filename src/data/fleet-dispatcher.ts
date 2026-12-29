@@ -37,6 +37,10 @@ export interface FleetDispatcher {
   expeditionTime: number;
   /** Hours held by Stazionamento; the game takes it again from its `#holdingtime` select on page 2. */
   holdingTime?: number;
+  /** When the anomaly it is aimed at ends (epoch seconds), and the hold the game picks for it among those it offers. */
+  anomalyDespawnTime?: number;
+  getAnomalyHoldingTimeDefault?(offered: number[]): number | undefined;
+  refreshHoldingTimeOptions?(): void;
   cargoMetal: number;
   cargoCrystal: number;
   cargoDeuterium: number;
@@ -100,6 +104,22 @@ export function travelOffered(store: Store, fd: FleetDispatcher | null = getDisp
     return has;
   }
   return store.get<boolean>(TRAVEL_KEY, false);
+}
+
+/** In the link of «Simulate waves» (modules/orion/waves). */
+export const ENCOUNTER_PARAM = 'futwaves';
+/**
+ * The shortest hold that lasts until the anomaly ends, as the game means to pick: it reads its own clock in the
+ * browser's time zone, so away from the server's zone it proposes hours too many or too few (seen on s808-en,
+ * 2026-12-29). Only the proposal changes: the list, and the choice, stay the player's.
+ */
+export function fixAnomalyHold(fd: FleetDispatcher, now: () => number = Date.now): void {
+  if (!fd.getAnomalyHoldingTimeDefault) return;
+  fd.getAnomalyHoldingTimeDefault = (offered) => {
+    const left = (fd.anomalyDespawnTime ?? 0) - now() / 1000 - (fd.getDuration?.() || 0);
+    return fd.anomalyDespawnTime ? (offered.find((h) => h * 3600 >= left) ?? offered.at(-1)) : offered[0];
+  };
+  fd.refreshHoldingTimeOptions?.();
 }
 
 /**

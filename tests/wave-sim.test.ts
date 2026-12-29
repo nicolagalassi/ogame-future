@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mySide, waveSide, type WaveFleet } from '../src/engines/sim-links';
 import { waveLab, workerSource, type Fleet, type FleetResult, type SearchState, type WaveInput } from '../src/engines/wave-sim';
-import { closeWaves, openWaves, type WavesFacts } from '../src/modules/orion/waves';
+import { fixAnomalyHold, type FleetDispatcher } from '../src/data/fleet-dispatcher';
+import { readBattles } from '../src/data/orion';
+import { BATTLE_SHIPS, closeWaves, openWaves, simShips, type WavesFacts } from '../src/modules/orion/waves';
 
 type Tech = [number, number, number];
 const units = (f: Fleet) => Object.fromEntries(Object.entries(f).map(([id, n]) => [id, { n }]));
 const VALUE = { 202: 8, 203: 24, 204: 4.5, 205: 16, 206: 36.5, 207: 67.5, 213: 170, 218: 257 };
 const lab = waveLab();
-const input = (waves: { tech: Tech; units: Record<string, { n: number }> }[], tech: Tech = [16, 16, 16]): WaveInput => ({ me: { tech, units: units(Object.fromEntries(Object.keys(VALUE).map((k) => [k, 0]))) }, waves, value: VALUE, flight: null });
+const input = (waves: WaveInput['waves'], tech: Tech = [16, 16, 16]): WaveInput => ({ me: { tech, units: units(Object.fromEntries(Object.keys(VALUE).map((k) => [k, 0]))) }, waves, value: VALUE, flight: null });
 
 /** Fleet, the wave's levels and ships, and what is left on average in 60 battles of the exact engine (Singularity's waves, 2026-12-29). */
 const EXACT = [
@@ -53,9 +55,31 @@ describe('a fleet against all the waves', () => {
 
 describe('the deuterium', () => {
   // Read from the game's own fleet page on Singularity, 2026-12-29: distance 60000, war speed 2.
-  const flight = (hold: number) => ({ distance: 60000, fleetSpeed: 2, hold, ships: { 203: { fuel: 25, speed: 34935 }, 204: { fuel: 10, speed: 40620 }, 207: { fuel: 250, speed: 57496 }, 213: { fuel: 500, speed: 30311 }, 218: { fuel: 550, speed: 40247 } } });
-  it.each([[{ 203: 500 }, 0, 85719], [{ 203: 500 }, 4, 90719], [{ 204: 1000, 207: 300, 213: 80, 218: 50 }, 0, 881365], [{ 204: 1000, 207: 300, 213: 80, 218: 50 }, 5, 957615]])('is the game\'s own figure (%o, %i h)', (fleet, hold, deut) => {
-    expect(lab.simulate({ ...input([]), flight: flight(hold) }, fleet as Fleet, 1).deut).toBe(deut);
+  const flight = (end: number) => ({ distance: 60000, fleetSpeed: 2, end, ships: { 203: { fuel: 25, speed: 34935 }, 204: { fuel: 10, speed: 40620 }, 207: { fuel: 250, speed: 57496 }, 213: { fuel: 500, speed: 30311 }, 218: { fuel: 550, speed: 40247 } } });
+  it.each([
+    [{ 203: 100 }, 7257 + 7000, 2, 17644],
+    [{ 203: 500 }, 7257 + 14400, 4, 90719],
+    [{ 204: 1000, 207: 300, 213: 80, 218: 50 }, 7791 + 14000, 4, 942365],
+  ])('is the game\'s own figure, with the hold the game picks (%o)', (fleet, end, hold, deut) => {
+    expect(lab.simulate({ ...input([]), flight: flight(end) }, fleet as Fleet, 1)).toMatchObject({ hold, deut });
+  });
+  it('leaves out the waves that strike before the fleet is there', () => {
+    const [fleet, tech, wave] = EXACT[0]!;
+    const w = (at: number) => ({ tech, units: units(wave), at });
+    const i = { ...input([w(600), w(9000)]), flight: flight(9000) };
+    const r = lab.simulate(i, fleet, 5);
+    expect(r).toMatchObject({ missed: 1, won: 1 });
+    expect(r.waves.map((x) => x.missed)).toEqual([true, false]);
+    expect(r.waves[0]).toMatchObject({ msu: 0, lost: {} });
+    // Too late for all of them: nothing beaten.
+    expect(lab.simulate({ ...i, waves: [w(600)] }, fleet, 5)).toMatchObject({ missed: 1, won: 0, lost: 0 });
+  });
+  it('prefers a fleet that is there in time to a cheaper one that misses a wave', () => {
+    const [, tech, wave] = EXACT[0]!;
+    const i = { ...input([{ tech, units: units(wave), at: 7000 }, { tech, units: units(wave), at: 9000 }]), flight: flight(9000) };
+    let last: SearchState | null = null;
+    lab.search(i, { 204: 15000, 207: 1200, 213: 300 }, (s) => { last = s; }, 5000, 60);
+    expect((last! as SearchState).best[0]).toMatchObject({ missed: 0, won: 1 });
   });
 });
 
@@ -115,8 +139,9 @@ describe('the window', () => {
       if (!data.find) scope.onmessage!({ data });
     }
   }
+  const at = (...waves: WaveFleet[]) => waves.map((fleet, i) => ({ n: 3 + i, at: Date.now() + 2e7 + i * 1e6, fleet }));
   const facts = (over: Partial<WavesFacts> = {}): WavesFacts => ({
-    doc: document, t: (k, v) => (v ? `${k} ${Object.values(v).join(' ')}` : k), locale: 'en', name: 'Wreck', coords: '1:2:3', waves: [WAVE, WAVE], first: 3, next: 60, end: 9000, player: null,
+    doc: document, t: (k, v) => (v ? `${k} ${Object.values(v).join(' ')}` : k), locale: 'en', name: 'Wreck', coords: '1:2:3', waves: at(WAVE, WAVE), end: Date.now() + 3e7, use: [...BATTLE_SHIPS], go: () => {}, player: null,
     bodies: [{ id: 1, type: 'planet', name: 'Home', coords: '1:9:3', levels: { 207: 900 } }, { id: 2, type: 'moon', name: 'Moon', coords: '1:9:3', levels: { 207: 40 } }] as unknown as WavesFacts['bodies'], here: 1, home: null, setHome: () => {},
     ships: { 207: { name: 'Battleship', capacity: 1, speed: 10000, fuel: 250 }, 206: { name: 'Cruiser', capacity: 1, speed: 15000, fuel: 150 } },
     universe: { galaxies: 9, systems: 499, donutGalaxy: true, donutSystem: true, fleetSpeed: 1 }, ...over,
@@ -135,7 +160,7 @@ describe('the window', () => {
   };
   afterEach(() => { closeWaves(); vi.unstubAllGlobals(); });
 
-  it('starts from the planet\'s ships and shows each wave, the deuterium and the late arrival', () => {
+  it('starts from the planet\'s ships and shows each wave, the deuterium and the flight', () => {
     setup();
     openWaves(facts());
     expect(root().querySelector<HTMLInputElement>('input[aria-label="Battleship"]')!.value).toBe('900');
@@ -143,11 +168,11 @@ describe('the window', () => {
     buttons()[1]!.click();
     expect(Array.from(root().querySelectorAll('.wave > :first-child')).map((x) => x.textContent)).toEqual(['orion.waveN 3', 'orion.waveN 4']);
     expect(root().querySelectorAll('.kpi .value')[2]!.textContent).not.toBe('—');
-    expect(root().querySelector('.late')!.textContent).toContain('orion.ws.late');
+    expect(root().querySelector('.go p')!.textContent).toMatch(/^orion\.ws\.trip \d+h \d+m Battleship$/);
   });
   it('draws what is left of the fleet in every language, also where a space comes before the %', () => {
     setup();
-    openWaves(facts({ locale: 'de', waves: [WAVE, WAVE, WAVE] }));
+    openWaves(facts({ locale: 'de', waves: at(WAVE, WAVE, WAVE) }));
     enter('Battleship', '120');
     buttons()[1]!.click();
     const widths = Array.from(root().querySelectorAll<HTMLElement>('.rest i')).map((x) => x.style.width);
@@ -157,7 +182,7 @@ describe('the window', () => {
   });
   it('says so when no fleet tried wins, and shows no losses-free waves for a fleet already gone', () => {
     setup();
-    openWaves(facts({ waves: [WAVE, WAVE, WAVE] }));
+    openWaves(facts({ waves: at(WAVE, WAVE, WAVE) }));
     enter('Battleship', '20');
     buttons()[1]!.click();
     const last = root().querySelectorAll('.wave')[2]!;
@@ -165,7 +190,7 @@ describe('the window', () => {
     expect(last.querySelector('.fleet')!.textContent).toBe('—');
     buttons()[0]!.click();
     FakeWorker.last.onmessage!({ data: { tried: 40, best: [], done: true } satisfies SearchState });
-    expect(root().querySelector('.hint')!.textContent).toBe('orion.ws.noWin 40');
+    expect(root().querySelector('h3 + .hint')!.textContent).toBe('orion.ws.noWin 40');
   });
   it('keeps the size of its fleet bars off the planet list', () => {
     setup();
@@ -198,6 +223,37 @@ describe('the window', () => {
     open();
     expect(ships()).toBe('900');
   });
+  it('offers only the ships that fight, less those left out in Settings', () => {
+    setup();
+    const names = () => Array.from(root().querySelectorAll('.ship input')).map((x) => x.getAttribute('aria-label'));
+    openWaves(facts());
+    expect(names()).toHaveLength(9);
+    for (const id of ['202', '203', '208', '209', '210', '214']) expect(BATTLE_SHIPS).not.toContain(id);
+    openWaves(facts({ use: simShips(BATTLE_SHIPS.filter((id) => id !== '207')) }));
+    expect(names()).toEqual(['Battleship']);
+    // Nothing left, or something unreadable saved: all of them.
+    expect(simShips([...BATTLE_SHIPS])).toEqual(BATTLE_SHIPS);
+    expect(simShips('x')).toEqual(BATTLE_SHIPS);
+  });
+  it('drops the waves gone by since the page was made and marks those the fleet cannot reach', () => {
+    setup();
+    const [a, b, c] = at(WAVE, WAVE, WAVE);
+    openWaves(facts({ waves: [{ ...a!, at: Date.now() - 1000 }, { ...b!, at: Date.now() + 60_000 }, c!] }));
+    buttons()[1]!.click();
+    expect(Array.from(root().querySelectorAll('.wave')).map((x) => [x.firstElementChild!.textContent, x.classList.contains('missed')])).toEqual([['orion.waveN 4', true], ['orion.waveN 5', false]]);
+    expect(root().querySelector('.kpi .note')!.textContent).toBe('orion.ws.missed 1');
+  });
+  it('prepares the fleet on the game\'s page: planet, target, mission and ships, on the click only', () => {
+    setup();
+    const go = vi.fn();
+    openWaves(facts({ go }));
+    enter('Cruiser', '20');
+    buttons()[1]!.click();
+    expect(go).not.toHaveBeenCalled();
+    expect(root().querySelector('.go p')!.textContent).toContain('orion.ws.short');
+    root().querySelector<HTMLButtonElement>('.go .act')!.click();
+    expect(go.mock.calls).toEqual([['/game/index.php?page=ingame&component=fleetdispatch&cp=1&galaxy=1&system=2&position=3&type=4&mission=14&am206=20&am207=900&futwaves=1']]);
+  });
   it('compares the fleets tried, and a click puts one back', () => {
     setup();
     openWaves(facts());
@@ -216,9 +272,9 @@ describe('the window', () => {
     const [find] = buttons();
     find!.click();
     expect(find!.textContent).toBe('orion.ws.stop');
-    const one: FleetResult = { fleet: { 207: 500 }, waves: [], won: 1, lost: 5, worst: 6, deut: 7, total: 26 };
+    const one: FleetResult = { fleet: { 207: 500 }, waves: [], won: 1, lost: 5, worst: 6, missed: 0, seconds: 1, hold: 1, deut: 7, total: 26 };
     FakeWorker.last.onmessage!({ data: { tried: 90, best: [one], done: false } satisfies SearchState });
-    expect(root().querySelector('.hint')!.textContent).toContain('90');
+    expect(root().querySelector('h3 + .hint')!.textContent).toContain('90');
     find!.click();
     expect(FakeWorker.last.dead).toBe(true);
     expect(root().querySelectorAll('button.try')).toHaveLength(1);
@@ -232,5 +288,31 @@ describe('the window', () => {
     enter('#207', '10');
     buttons()[1]!.click();
     expect(root().querySelector('.late')!.textContent).toBe('orion.ws.fail');
+  });
+});
+
+describe('the waves on a mission card', () => {
+  const row = (n: number, kind: string, json = JSON.stringify(WAVE)) => `<div class="missionDetailsRow"><span class="cell missionCountdown" id="upcoming_7_w${n}" data-seconds="${n * 100}"></span>
+    <span class="waveMissionIcon ${kind}"></span><button class="waveApiButton" title="<input value='${json.replace(/"/g, '&amp;quot;')}'>"></button></div>`;
+  it('are the battles only, each with its number and time', () => {
+    document.body.innerHTML = `<div id="card">${row(4, 'combat')}${row(5, 'transport')}${row(6, 'combat', '{')}${row(7, 'combat')}</div>`;
+    expect(readBattles(document.getElementById('card')!).map((w) => [w.n, w.seconds, w.fleet.coords])).toEqual([[4, 400, '1:2:3'], [7, 700, '1:2:3']]);
+  });
+});
+
+describe('the hold on the fleet page', () => {
+  it('is the shortest that lasts until the anomaly ends, whatever the browser\'s time zone', () => {
+    const refresh = vi.fn();
+    const fd = { anomalyDespawnTime: 10_000 + 8757, getDuration: () => 7257, getAnomalyHoldingTimeDefault: () => 2, refreshHoldingTimeOptions: refresh } as unknown as FleetDispatcher;
+    fixAnomalyHold(fd, () => 10_000_000);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(fd.getAnomalyHoldingTimeDefault!([1, 2, 4])).toBe(1);
+    fd.anomalyDespawnTime = 10_000 + 7257 + 3601;
+    expect(fd.getAnomalyHoldingTimeDefault!([1, 2, 4])).toBe(2);
+    fd.anomalyDespawnTime = 10_000 + 99_999;
+    expect(fd.getAnomalyHoldingTimeDefault!([1, 2, 4])).toBe(4);
+    // Not known yet: the first the game offers, as it does.
+    fd.anomalyDespawnTime = 0;
+    expect(fd.getAnomalyHoldingTimeDefault!([1, 2, 4])).toBe(1);
   });
 });

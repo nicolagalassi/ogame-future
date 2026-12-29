@@ -13,20 +13,26 @@ export interface Side { tech: [number, number, number]; units: Record<string, Un
 export type Fleet = Record<string, number>;
 export interface WaveInput {
   me: Side;
-  waves: Side[];
+  /** `at`: seconds until it strikes; a fleet still flying then misses it. */
+  waves: (Side & { at?: number })[];
   /** What one ship is worth, in MSU. */
   value: Record<string, number>;
-  /** Null when the fleet page has not been read yet: then no deuterium. */
-  flight: { ships: Record<string, { fuel: number; speed: number }>; distance: number; fleetSpeed: number; hold: number } | null;
+  /** `end`: seconds the anomaly has left, the fleet holds until then. Null when the ships' speeds are not known yet. */
+  flight: { ships: Record<string, { fuel: number; speed: number }>; distance: number; fleetSpeed: number; end: number } | null;
 }
-export interface WaveResult { won: number; lost: Fleet; msu: number }
+export interface WaveResult { won: number; lost: Fleet; msu: number; missed: boolean }
 export interface FleetResult {
   fleet: Fleet;
   waves: WaveResult[];
-  /** How often every wave was beaten (0..1). */
+  /** How often every wave it is there for was beaten (0..1). */
   won: number;
   lost: number;
   worst: number;
+  /** Waves that strike before the fleet is there. */
+  missed: number;
+  /** One-way flight, and the hours of hold. */
+  seconds: number;
+  hold: number;
   deut: number;
   /** Losses and deuterium together, MSU. */
   total: number;
@@ -209,26 +215,31 @@ export function waveLab() {
     return { left, won: Object.keys(left).length > 0 && !theirs.some(size) };
   };
 
-  /** The game's own formula (fleet page): the trip there and back at full speed, plus the hours of hold. */
-  const fuel = (fleet: Fleet, f: WaveInput['flight']): number => {
-    if (!f) return 0;
-    const ships = Object.entries(fleet).filter(([id, n]) => n > 0 && f.ships[id]).map(([id, n]) => ({ n, ...f.ships[id]! }));
-    if (!ships.length) return 0;
+  /**
+   * The game's own formulas (fleet page): the flight at full speed, the shortest hold it offers that lasts until
+   * the anomaly ends (its own default), and the fuel for the trip there and back plus the hold.
+   */
+  const journey = (fleet: Fleet, f: WaveInput['flight']): { seconds: number; hold: number; deut: number } => {
+    const ships = f ? Object.entries(fleet).filter(([id, n]) => n > 0 && f.ships[id]).map(([id, n]) => ({ n, ...f.ships[id]! })) : [];
+    if (!f || !ships.length) return { seconds: 0, hold: 0, deut: 0 };
     const slowest = Math.min(...ships.map((s) => s.speed));
-    const time = Math.max(1, Math.round((3500 * Math.sqrt((f.distance * 10) / slowest) + 10) / f.fleetSpeed));
-    const pace = Math.max(0.5, time * f.fleetSpeed - 10);
+    const seconds = Math.max(1, Math.round((3500 * Math.sqrt((f.distance * 10) / slowest) + 10) / f.fleetSpeed));
+    const hours = [1, 2, 4, 8, 16, 32].find((h) => h * 3600 >= f.end - seconds) ?? 32;
+    const pace = Math.max(0.5, seconds * f.fleetSpeed - 10);
     let trip = 0;
     let hold = 0;
     for (const s of ships) {
-      trip += Math.max(1, ((s.fuel * s.n * f.distance) / 35000) * ((3500 / pace) * Math.sqrt((f.distance * 10) / s.speed) + 1) ** 2);
-      hold += s.fuel * s.n * f.hold;
+      trip += ((s.fuel * s.n * f.distance) / 35000) * ((3500 / pace) * Math.sqrt((f.distance * 10) / s.speed) + 1) ** 2;
+      hold += s.fuel * s.n * hours;
     }
-    return Math.round(trip) + (f.hold > 0 ? Math.max(1, Math.floor(hold / 10)) : 0);
+    return { seconds, hold: hours, deut: Math.round(trip) + Math.floor(hold / 10) };
   };
 
   /** `times` runs through all the waves: ships lost in one are missing in the next. */
   const simulate = (input: WaveInput, fleet: Fleet, times: number): FleetResult => {
-    const waves = input.waves.map((): WaveResult => ({ won: 0, lost: {}, msu: 0 }));
+    const trip = journey(fleet, input.flight);
+    const waves = input.waves.map((w): WaveResult => ({ won: 0, lost: {}, msu: 0, missed: (w.at ?? Infinity) < trip.seconds }));
+    const missed = waves.filter((w) => w.missed).length;
     let lost = 0;
     let worst = 0;
     let won = 0;
@@ -236,10 +247,11 @@ export function waveLab() {
       state = (0x9e3779b9 * (i + 1)) >>> 0 || 1;
       let now = fleet;
       let run = 0;
-      let all = true;
+      let all = missed < waves.length;
       input.waves.forEach((wave, k) => {
-        const r = battle(input.me, now, wave);
         const w = waves[k]!;
+        if (w.missed) return;
+        const r = battle(input.me, now, wave);
         if (r.won) w.won += 1 / times;
         else all = false;
         for (const [id, n] of Object.entries(now)) {
@@ -255,8 +267,7 @@ export function waveLab() {
       worst = Math.max(worst, run);
       if (all) won += 1 / times;
     }
-    const deut = fuel(fleet, input.flight);
-    return { fleet, waves, won, lost, worst, deut, total: lost + deut * 3 };
+    return { fleet, waves, won, lost, worst, missed, ...trip, total: lost + trip.deut * 3 };
   };
 
   /**
@@ -266,9 +277,8 @@ export function waveLab() {
    */
   const search = (input: WaveInput, most: Fleet, tell: (s: SearchState) => void, ms = 7000, limit = 400): void => {
     const ids = Object.keys(most).filter((id) => most[id]! > 0 && STATS[id]);
-    const worth = ids.reduce((sum, id) => sum + most[id]! * (input.value[id] ?? 0), 0);
-    // A fleet that lets a wave through comes after every fleet that beats them all.
-    const score = (r: FleetResult) => r.total + (r.won > 0.99 ? 0 : (1 + r.waves.reduce((n, w) => n + 1 - w.won, 0)) * 10 * worth);
+    // A fleet that lets a wave through, or gets there after it, comes after every fleet that beats them all.
+    const score = (r: FleetResult) => r.total + (r.won > 0.99 ? 0 : (1 + r.waves.reduce((n, w) => n + 1 - w.won, 0)) * 1e15) + r.missed * 1e15;
     const seen = new Set<string>();
     let found: FleetResult[] = [];
     /** The best of each mix of ship types: five near copies of one fleet would tell nothing. Only fleets that can beat every wave. */

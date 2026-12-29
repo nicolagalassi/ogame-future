@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.61.0',
+    date: '2026-12-29',
+    items: [
+      ['new', {
+        it: 'Simula ondate: «Prepara la flotta» apre la pagina Flotta con navi, coordinate e missione già scelte. L’invio resta a te.',
+        en: 'Simulate waves: “Prepare the fleet” opens the Fleet page with ships, coordinates and mission already chosen. Sending is up to you.',
+        fr: 'Simuler les vagues : « Préparer la flotte » ouvre la page Flotte avec vaisseaux, coordonnées et mission déjà choisis. L’envoi reste à toi.',
+        de: 'Wellen simulieren: „Flotte vorbereiten“ öffnet die Flottenseite mit Schiffen, Koordinaten und Mission. Absenden bleibt bei dir.',
+      }],
+      ['better', {
+        it: 'Simula ondate: solo navi da battaglia, e nelle Impostazioni scegli quali. Conta solo le ondate che la flotta raggiunge in tempo.',
+        en: 'Simulate waves: battle ships only, and Settings lets you choose which. It counts only the waves the fleet reaches in time.',
+        fr: 'Simuler les vagues : seulement des vaisseaux de combat, à choisir dans les Réglages. Seules les vagues atteintes à temps comptent.',
+        de: 'Wellen simulieren: nur Kampfschiffe, welche, wählst du in den Einstellungen. Es zählen nur Wellen, die die Flotte rechtzeitig erreicht.',
+      }],
+    ],
+  },
+  {
     version: '1.60.0',
     date: '2026-12-29',
     items: [
