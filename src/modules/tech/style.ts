@@ -205,6 +205,8 @@ button.gbody { align-items: center; padding: 2px 6px 2px 2px; border: 1px solid 
 /* Levels queued in the game, resources held back. */
 .pchip.qchip { border-style: dashed; background: none; color: var(--muted); cursor: default; }
 @media (hover: hover) and (pointer: fine) { .pchip.qchip:hover { border-color: var(--line); color: var(--muted); } }
+/* Under way: paid for, it leaves the plan when it is built. */
+.pchip.qchip.run, .pchip.qchip.run:hover, .run .qtag { border-style: solid; border-color: var(--ok); color: var(--ok); }
 .grow.queued .gbody { align-items: center; padding-left: 2px; color: var(--muted); white-space: nowrap; }
 .grow.queued .gbody > span { white-space: nowrap; }
 .qtag { padding: 0 5px; border: 1px dashed var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); color: var(--muted); font-size: 11px; white-space: nowrap; }

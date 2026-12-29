@@ -8,6 +8,7 @@
  */
 import type { NetworkGuard, CallReason } from '../core/guard';
 import type { Store } from '../core/storage';
+import type { PageBoxes } from '../engines/planner';
 
 export type QueueKind = 'building' | 'research' | 'ship' | 'lfbuilding' | 'lfresearch';
 
@@ -68,6 +69,26 @@ export function parseProductionQueue(html: string, ids: number[], now: number): 
     bodies[String(id)] = items;
   }
   return { at: now, bodies };
+}
+
+/**
+ * The queues without what the player's page, loaded after they were read, no longer shows under way: a build just
+ * cancelled is not running, though the last reading says so. The same snapshot when nothing changes.
+ */
+export function withoutCancelled(snap: QueueSnapshot, page: PageBoxes): QueueSnapshot {
+  if (snap.at >= page.at) return snap;
+  let changed = false;
+  const bodies: Record<string, QueueItem[]> = {};
+  for (const [body, items] of Object.entries(snap.bodies)) {
+    bodies[body] = items.filter((i) => {
+      const box = i.kind !== 'ship' && (i.kind === 'research' || body === String(page.bodyId)) ? page.boxes[i.kind] : undefined;
+      // One level less is the same build: the game lists some kinds by the level they start from.
+      const on = !box || (box.running !== null && [i.level, i.level + 1].includes(box.running.level));
+      if (!on) changed = true;
+      return on;
+    });
+  }
+  return changed ? { ...snap, bodies } : snap;
 }
 
 /** i18n key naming the queue: "Cantiere" or, for the second shipyard, "Mecha". */

@@ -18,6 +18,8 @@ export interface TechListEntry {
   level: number;
   /** Level built so far, without the one in construction. */
   built: number;
+  /** When the level under way ends, if the game says it. */
+  end?: number;
 }
 
 export function readTechList(doc: Document): TechListEntry[] {
@@ -26,7 +28,8 @@ export function readTechList(doc: Document): TechListEntry[] {
     const built = num(el.querySelector('.level')?.getAttribute('data-value'));
     if (!id || built === null) return [];
     const target = num(el.querySelector('.targetlevel')?.getAttribute('data-value'));
-    return [{ id, name: el.getAttribute('aria-label') ?? el.getAttribute('title') ?? String(id), built, level: Math.max(built, target ?? 0) }];
+    const end = Number(el.getAttribute('data-end')) * 1000;
+    return [{ id, name: el.getAttribute('aria-label') ?? el.getAttribute('title') ?? String(id), built, level: Math.max(built, target ?? 0), ...(end > 0 ? { end } : {}) }];
   });
 }
 
