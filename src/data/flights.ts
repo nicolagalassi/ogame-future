@@ -5,7 +5,7 @@
  * no timer). Each row's fleet tooltip holds the ships and, after them, the cargo (metal, crystal,
  * deuterium, food), the same table OGLight reads; labels are not needed, only the order.
  */
-import { onPageChange } from '../core/page-watch';
+import { onNewReading } from '../core/page-watch';
 import type { Resources } from './account-info';
 
 export const FLIGHTS_KEY = 'fleet.inFlight';
@@ -102,15 +102,5 @@ export function flyingTotal(flights: Flights | null, now: number): Resources {
  * changed. Reacts to the page only: the observer reads the DOM, it never calls the server.
  */
 export function watchFlights(doc: Document, offset: number, onRead: (list: Flight[]) => void): void {
-  let last = '';
-  const read = () => {
-    const list = readEventFlights(doc, offset);
-    if (!list) return;
-    const sig = JSON.stringify(list);
-    if (sig === last) return;
-    last = sig;
-    onRead(list);
-  };
-  read();
-  onPageChange(doc, 100, read);
+  onNewReading(doc, () => readEventFlights(doc, offset), onRead);
 }

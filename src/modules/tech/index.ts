@@ -38,7 +38,7 @@ import {
   type Cost,
 } from '../../engines/tech';
 import { extraConsumption, perSatellite, satellitesFor, type SatelliteBook } from '../../engines/energy';
-import { addToPlan, holdQueued, inPlan, isResearch, PLAN_KEY, prune, QUEUED_KEY, queuedLevel, queueKindOf, releaseQueued, removeFromPlan, startBuild, type Plan, type PlanItem, type Queued, type QueueKind } from '../../engines/planner';
+import { addToPlan, holdQueued, inPlan, isResearch, PLAN_KEY, prune, QUEUED_KEY, queuedLevel, queueKindOf, removeFromPlan, settlePlan, startBuild, type Plan, type PlanItem, type Queued, type QueueKind } from '../../engines/planner';
 import { QUEUES_KEY, type QueueSnapshot } from '../../data/queues';
 import { TECH_CSS } from './style';
 import type { T } from '../../core/i18n';
@@ -717,25 +717,25 @@ function queueBusy(doc: Document, store: TechOptions['store'], bodyId: number, k
 
 /**
  * The technology list on the page (again whenever a tab brings a new one, as on Project Orion's
- * control centre): planned levels already reached leave the plan, built queued levels are released,
+ * control centre): planned levels built leave the plan, those under way are followed, built queued levels are released,
  * and the game's pictures are kept for the plan window.
  */
 export function syncTechList(o: TechOptions): void {
   const { doc } = o;
   const list = readTechList(doc);
   if (!list.length) return;
-  const levels = levelsOf(list);
-  const pruned = prune(loadPlan(o.store), o.bodyId, levels);
-  if (pruned.changed) {
-    o.store.set(PLAN_KEY, pruned.plan);
-    o.onPlanChange?.();
-  }
-  // Queued levels already built (the level the page shows as done, not the target) stop being held.
-  const released = releaseQueued(o.store.get<Queued>(QUEUED_KEY, {}), { built: { bodyId: o.bodyId, levels: Object.fromEntries(list.map((e) => [e.id, e.built])) } });
-  if (released.changed) {
-    o.store.set(QUEUED_KEY, released.queued);
-    o.onPlanChange?.();
-  }
+  const [plan, queued] = [loadPlan(o.store), o.store.get<Queued>(QUEUED_KEY, {})];
+  // The levels the page shows as done, and apart those under way: these are followed until they are built.
+  const after = settlePlan(plan, queued, { built: {
+    bodyId: o.bodyId,
+    levels: Object.fromEntries(list.map((e) => [e.id, e.built])),
+    running: Object.fromEntries(list.filter((e) => e.level > e.built).map((e) => [e.id, { level: e.level, end: e.end }])),
+  } });
+  // What has no queue Future knows (Project Orion's buildings) leaves the plan once started, as before.
+  const left = prune(after.plan, o.bodyId, levelsOf(list)).plan;
+  if (left !== plan) o.store.set(PLAN_KEY, left);
+  if (after.queued !== queued) o.store.set(QUEUED_KEY, after.queued);
+  if (left !== plan || after.queued !== queued) o.onPlanChange?.();
   // The game's pictures of these technologies, for the plan window.
   whenQuiet(doc, () => rememberTechIcons(doc, o.store));
 }
@@ -775,16 +775,19 @@ export function watchTechPages(o: TechOptions): void {
       // resources only when it starts. Until then they are held back here (plan and transports).
       // With nothing running the first level starts now, and is paid for.
       const first = kind && queueBusy(doc, o.store, o.bodyId, kind, Date.now()) ? 0 : 1;
-      if (kind && first < levels) {
-        const own = isResearch(id) ? Object.values(plan).flat() : (plan[String(o.bodyId)] ?? []);
+      // A planned level is kept aside from its start too: cancelled, it goes back to the plan.
+      if (kind) {
+        const own = Object.entries(plan).flatMap(([body, list]) => (isResearch(id) || body === String(o.bodyId) ? list.map((x) => ({ ...x, body: Number(body) })) : []));
         const details = readTechDetails(doc);
         const discount = details && details.id === id ? startLevel(details, entry?.level, entry?.built).discount : 0;
         let held = queued;
-        for (let l = level + first; l < level + levels; l++) {
+        for (let l = level; l < level + levels; l++) {
           const planned = own.find((x) => x.id === id && x.level === l);
-          held = holdQueued(held, o.bodyId, { id, level: l, kind, name: planned?.name ?? entry?.name ?? String(id), cost: planned?.cost ?? levelCost(id, l, discount), added: planned?.added ?? Date.now(), queuedAt: Date.now() });
+          const running = l < level + first;
+          if (running && !planned) continue;
+          held = holdQueued(held, o.bodyId, { id, level: l, kind, name: planned?.name ?? entry?.name ?? String(id), cost: planned?.cost ?? levelCost(id, l, discount), added: planned?.added ?? Date.now(), queuedAt: Date.now(), ...(planned ? { planned: planned.body } : {}), ...(running ? { running, ...(details?.id === id && details.durationMs ? { end: Date.now() + details.durationMs } : {}) } : {}) });
         }
-        o.store.set(QUEUED_KEY, held);
+        if (held !== queued) o.store.set(QUEUED_KEY, held);
       }
       if (change.changed || kind) o.onPlanChange?.();
     },

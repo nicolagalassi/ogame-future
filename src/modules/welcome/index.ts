@@ -6,13 +6,14 @@
  * it (the game's banners and ads stay as they are); the donation is an optional link that opens a tab on the
  * player's click (§1.8 allows a donation button). No game action, no network call.
  */
+import { el as make } from '../../core/dom';
 import type { Store } from '../../core/storage';
 import type { T } from '../../core/i18n';
 import { icon, type IconName } from '../../core/icons';
 import { CARD_CSS } from '../../core/tour';
 import { followViewport, ZOOMED_OUT } from '../../core/viewport';
 import logo from '../../assets/logo-mark.webp';
-import { tint } from '../../core/sheet';
+import { tint, round } from '../../core/sheet';
 
 /** In the store shared by every universe: 'pending' from the first run until the player answers, then the time. */
 export const WELCOME_KEY = 'welcome';
@@ -58,7 +59,7 @@ const CSS = `${CARD_CSS}
 /* The answers stay in reach while the card scrolls. */
 .acts { position: sticky; bottom: 0; background: var(--raised); padding-top: 8px; }
 .head { display: flex; align-items: center; gap: 14px; }
-.logo { width: 56px; height: 56px; border-radius: calc(6px * var(--fut-t-round, 1)); flex: none; }
+.logo { width: 56px; height: 56px; border-radius: ${round(6)}; flex: none; }
 .head h3 { font-size: 19px; }
 .sub { margin: 2px 0 0; font: var(--fut-t-display-weight, 600) 12px var(--display); color: var(--label); letter-spacing: 0.02em; }
 .intro { margin: 14px 0 0; }
@@ -80,12 +81,7 @@ export function closeWelcome(doc: Document): void {
 export function showWelcome(d: WelcomeDeps): void {
   const { doc, t } = d;
   if (doc.getElementById(HOST_ID) || !doc.body) return;
-  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  };
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(doc, tag, cls, text);
   const host = el('div');
   host.id = HOST_ID;
   const root = host.attachShadow({ mode: 'open' });

@@ -7,6 +7,7 @@
  * a corner until the player answers. Guides only explain: no game action, no network call. The watcher
  * below reads the page (a guide's surface drawn later, as the galaxy's) and never calls the server.
  */
+import { el as make } from '../../core/dom';
 import { onPageChange } from '../../core/page-watch';
 import type { Store } from '../../core/storage';
 import type { T } from '../../core/i18n';
@@ -108,7 +109,6 @@ const ROOTS: Record<GuideId, string | Find> = {
 
 /** The fleet bar's zones and the step that speaks of each (their «?»). */
 export const FLEET_ZONES = { mission: 6, dest: 7, reserves: 4, round: 5 } as const;
-export type FleetZone = keyof typeof FLEET_ZONES;
 
 export function guideSteps(id: GuideId, t: T): TourStep[] {
   return POINTS[id].map((at, n) => {
@@ -328,12 +328,7 @@ export interface GuidePanelOptions {
 /** The settings' Guide tab: first steps, every guide, the invites switch, the donation link (the settings' own classes). */
 export function guidePanel(o: GuidePanelOptions): HTMLElement[] {
   const { doc, t } = o;
-  const el = (tag: string, cls = '', text = '') => {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  };
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(doc, tag, cls, text);
   const row = (name: string, desc: string, control: HTMLElement) => {
     const r = el('div', 'row');
     r.append(el('span', 'name', name), el('span', 'desc', desc), control);

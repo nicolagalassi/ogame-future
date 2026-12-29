@@ -2,6 +2,7 @@
  * "Just read", on the inbox's Expeditions tab: what the reports read a moment ago brought (as
  * OGLight's popup), above the reports, gone after a few seconds. Reads local data only.
  */
+import { el as make } from '../../core/dom';
 import { resIconSvg } from '../../core/res-icons';
 import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
@@ -54,12 +55,7 @@ export function showFreshExpeditions(o: FreshOptions, entries: JournalEntry[]): 
   const fmt = (n: number) => formatUnits(n, locale);
   const exact = (n: number) => Math.round(n).toLocaleString(locale);
   const ships = o.store.get<ShipsInfo>(SHIPS_INFO_KEY, {});
-  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(doc, tag, cls, text);
 
   const panel = el('section', 'fut-fresh');
   panel.id = FRESH_ID;

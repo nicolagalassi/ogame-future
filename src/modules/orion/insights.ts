@@ -6,8 +6,8 @@
  */
 import { el } from '../../core/dom';
 import { icon } from '../../core/icons';
-import { WINDOW_SHEET } from '../../core/sheet';
-import { followViewport } from '../../core/viewport';
+import { display, round, MOUSE } from '../../core/sheet';
+import { closeWindow, makeWindow } from '../../core/window';
 import { GRADES, gradeSpot, STAR, gradeTier, pipsOf, type GradeModel, type RarityModel } from '../../data/orion-rarity';
 import { MAX_WAVES, waveBonus } from '../../engines/orion';
 import { BASE_YIELD, type Units, type YieldParts , type YieldChange } from '../../engines/orion-yield';
@@ -54,13 +54,13 @@ svg.trend { display: block; width: 100%; height: 72px; overflow: visible; }
 .dot.on::before { transform: scale(1.35); }
 .k-class { --k: var(--accent); } .k-item { --k: var(--ok); } .k-lab, .k-boost, .k-growth { --k: var(--link); } .k-scan, .k-none { --k: var(--muted); }
 .why { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; margin: 8px 0 0; padding: 0; list-style: none; }
-.why li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 3px 6px 3px 2px; border-top: 1px solid var(--line); border-radius: calc(4px * var(--fut-t-round, 1)); }
+.why li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 3px 6px 3px 2px; border-top: 1px solid var(--line); border-radius: ${round(4)}; }
 .why li.on { background: var(--raised); }
 .why .ic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--k); background: color-mix(in srgb, var(--k) 16%, transparent); }
 .why .tx { display: grid; min-width: 0; color: var(--text); } .why small { color: var(--muted); font-size: 12px; }
-.why .up { text-align: right; } .why .up b { display: block; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/18px var(--display); color: var(--text); }
+.why .up { text-align: right; } .why .up b { display: block; font: ${display('16px/18px')}; color: var(--text); }
 .why .up.plus b { color: var(--ok); } .why .up.minus b { color: var(--bad); }
-.more { justify-self: start; min-height: 32px; padding: 0 10px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: inherit; cursor: pointer; }
+.more { justify-self: start; min-height: 32px; padding: 0 10px; border: 0; border-radius: ${round(4)}; background: var(--raised); color: var(--text-2); font: inherit; cursor: pointer; }
 :is(.dot, .more):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .dot::before { transition: none; } }
 .trend path { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
@@ -68,23 +68,23 @@ svg.trend { display: block; width: 100%; height: 72px; overflow: visible; }
 .what { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .what > span { margin-right: 4px; }
 .what button, .cols button { font: inherit; cursor: pointer; border: 0; color: var(--text-2); background: none; }
-.what button { height: 30px; padding: 0 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--raised); }
+.what button { height: 30px; padding: 0 8px; border-radius: ${round(4)}; background: var(--raised); }
 .what button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .row { display: grid; grid-template-columns: minmax(0, 1.5fr) 44px 112px minmax(0, 1fr) minmax(0, 1fr) 96px; align-items: center; gap: 4px 12px; min-height: 40px; padding: 4px 2px; border-top: 1px solid var(--line); }
-.row b { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 16px/18px var(--display); color: var(--t, var(--text)); }
+.row b { font: ${display('16px/18px')}; color: var(--t, var(--text)); }
 .row small { font-size: 12px; color: var(--muted); }
 .row .n { color: var(--text); overflow-wrap: anywhere; }
 .cols { border: 0; min-height: 30px; color: var(--muted); font-size: 12px; }
 .cols button { padding: 4px 0; text-align: left; color: var(--muted); }
 .cols button[aria-pressed="true"] { color: var(--accent); }
 .v { display: grid; gap: 3px; min-width: 0; }
-.v .g { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 6px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--t); color: var(--bg); font: var(--fut-t-display-weight, 600) 13px/17px var(--display); }
-.v .bar { position: relative; height: 4px; border-radius: calc(2px * var(--fut-t-round, 1)); background: var(--line); overflow: hidden; }
+.v .g { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 6px; border-radius: ${round(4)}; background: var(--t); color: var(--bg); font: var(--fut-t-display-weight, 600) 13px/17px var(--display); }
+.v .bar { position: relative; height: 4px; border-radius: ${round(2)}; background: var(--line); overflow: hidden; }
 .v .bar i { position: absolute; inset: 0 auto 0 0; background: var(--t, var(--muted)); } .v .bar i + i { opacity: 0.45; }
 .pips { display: inline-flex; gap: 3px; margin-right: 8px; color: var(--muted); } .pips i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid currentColor; opacity: 0.5; } .pips i.on { background: currentColor; opacity: 1; }
 .pips.uncommon { color: var(--link); } .pips.rare, .pips.veryRare { color: var(--accent); }
 .lb { display: none; }
-@media (hover: hover) and (pointer: fine) { .what button:hover, .cols button:hover { color: var(--text); } .what button[aria-pressed="true"]:hover { color: var(--on-accent); } }
+@media ${MOUSE} { .what button:hover, .cols button:hover { color: var(--text); } .what button[aria-pressed="true"]:hover { color: var(--on-accent); } }
 :is(.what, .cols) button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @container (max-width: 640px) {
   .how { grid-template-columns: 1fr 1fr; } .why { grid-template-columns: minmax(0, 1fr); }
@@ -97,48 +97,14 @@ svg.trend { display: block; width: 100%; height: 72px; overflow: visible; }
 }
 `;
 
-let onKey: ((e: KeyboardEvent) => void) | null = null;
 /** Closed with the page's graphics too, when the player switches them off. */
-export function closeInsights(doc: Document): void {
-  doc.getElementById(ID)?.remove();
-  if (onKey) doc.removeEventListener('keydown', onKey);
-  onKey = null;
-}
+export const closeInsights = (): void => closeWindow(ID);
 
 export function openInsights(f: InsightFacts, back?: () => void): void {
   const { doc, t, locale, ratio } = f;
-  closeInsights(doc);
   const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => el(doc, tag, cls, text);
   const pct = (x: number, digits = 0) => `+${x.toLocaleString(locale, { style: 'percent', maximumFractionDigits: digits })}`;
-  const host = h('div');
-  host.id = ID;
-  host.lang = locale;
-  const root = host.attachShadow({ mode: 'open' });
-  const style = h('style');
-  style.textContent = WINDOW_SHEET + CSS;
-  const backdrop = h('div', 'backdrop');
-  const panel = h('section', 'panel');
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'true');
-  panel.setAttribute('aria-label', t('orion.in.title'));
-  backdrop.append(panel);
-  root.append(style, backdrop);
-  const close = () => {
-    closeInsights(doc);
-    back?.();
-  };
-  onKey = (e) => { if (e.key === 'Escape') close(); };
-  doc.addEventListener('keydown', onKey);
-  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
-  const head = h('header', 'head');
-  const titles = h('div', 'titles');
-  titles.append(h('h2', '', t('orion.in.title')), h('span', 'sub', t('orion.in.sub', { n: f.rows.length })));
-  const x = h('button', 'close');
-  x.type = 'button';
-  x.setAttribute('aria-label', t('dash.close'));
-  x.append(icon(doc, 'close', 16));
-  x.addEventListener('click', close);
-  head.append(titles, x);
+  const { panel, show } = makeWindow(doc, { id: ID, css: CSS, title: t('orion.in.title'), sub: t('orion.in.sub', { n: f.rows.length }), closeWord: t('dash.close'), locale, onClose: back });
 
   // ---------- how a × is made, with today's figures ----------
   const how = h('div', 'how');
@@ -369,8 +335,6 @@ export function openInsights(f: InsightFacts, back?: () => void): void {
     table.append(h('p', 'hint', t('orion.in.note')));
   };
   draw();
-  panel.append(head, how, two, table);
-  doc.body.append(host);
-  followViewport(doc, backdrop, 'cover');
-  x.focus();
+  panel.append(how, two, table);
+  show();
 }

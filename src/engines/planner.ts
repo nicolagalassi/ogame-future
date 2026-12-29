@@ -84,9 +84,9 @@ export function clearBody(plan: Plan, bodyId: number): Plan {
 /**
  * Drops the levels already reached. `levels` = levels seen on the current page (a level in
  * construction counts as reached: its resources are already spent). Research is pruned on
- * every body, buildings only on the body the page belongs to.
+ * every body, buildings only on the body the page belongs to. `leaving` gets what goes, with the body it was planned on.
  */
-export function prune(plan: Plan, bodyId: number, levels: Record<number, number>): { plan: Plan; changed: boolean } {
+export function prune(plan: Plan, bodyId: number, levels: Record<number, number>, leaving?: (item: PlanItem, body: number) => unknown): { plan: Plan; changed: boolean } {
   let changed = false;
   const next: Plan = {};
   for (const [key, list] of Object.entries(plan)) {
@@ -96,6 +96,7 @@ export function prune(plan: Plan, bodyId: number, levels: Record<number, number>
       const reached = levels[item.id];
       if (here && reached !== undefined && reached >= item.level) {
         changed = true;
+        leaving?.(item, Number(key));
         return false;
       }
       return true;
@@ -219,18 +220,22 @@ const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 /**
  * Drops planned levels already started, from the game's construction queues (any page).
- * Queue entries carry the name and level, not the id: names are compared loosely.
+ * Queue entries carry the name and level, not the id: names are compared loosely. `leaving` gets what goes: the
+ * item, the body it was planned on, and the queue entry with its body.
  */
-export function pruneByQueues(plan: Plan, queues: Record<string, { name: string; level: number }[]>): { plan: Plan; changed: boolean } {
+export function pruneByQueues<Q extends { name: string; level: number }>(plan: Plan, queues: Record<string, Q[]>, leaving?: (item: PlanItem, body: number, entry: Q, on: number) => unknown): { plan: Plan; changed: boolean } {
   let changed = false;
-  const started: { body: string; name: string; level: number }[] = [];
-  for (const [body, items] of Object.entries(queues)) for (const q of items) if (q.level > 0 && q.name) started.push({ body, name: norm(q.name), level: q.level });
+  const started: { body: string; name: string; level: number; entry: Q }[] = [];
+  for (const [body, items] of Object.entries(queues)) for (const q of items) if (q.level > 0 && q.name) started.push({ body, name: norm(q.name), level: q.level, entry: q });
   const next: Plan = {};
   for (const [key, list] of Object.entries(plan)) {
     const kept = list.filter((item) => {
       if (item.level === undefined) return true;
-      const hit = started.some((s) => (s.body === key || isResearch(item.id)) && s.name === norm(item.name) && s.level >= item.level!);
-      if (hit) changed = true;
+      const hit = started.find((s) => (s.body === key || isResearch(item.id)) && s.name === norm(item.name) && s.level >= item.level!);
+      if (hit) {
+        changed = true;
+        leaving?.(item, Number(key), hit.entry, Number(hit.body));
+      }
       return !hit;
     });
     if (kept.length) next[key] = kept;
@@ -360,6 +365,12 @@ export interface QueuedItem extends PlanItem {
   kind: QueueKind;
   /** When the player queued it. */
   queuedAt: number;
+  /** The body whose plan it came from: there it goes back if it is cancelled. None = it was never planned. */
+  planned?: number;
+  /** Under way (only planned levels are followed that far): paid for, so nothing is held back. */
+  running?: boolean;
+  /** When it ends, once known: gone before then, it was cancelled. */
+  end?: number;
 }
 
 /** Queued levels per body id. */
@@ -378,6 +389,7 @@ export function queueKindOf(id: number): QueueKind | null {
 export function reservedFor(queued: Queued, bodyId: number): Res {
   const out = { metal: 0, crystal: 0, deuterium: 0 };
   for (const q of queued[String(bodyId)] ?? []) {
+    if (q.running) continue;
     out.metal += q.cost.metal;
     out.crystal += q.cost.crystal;
     out.deuterium += q.cost.deuterium;
@@ -433,30 +445,105 @@ export interface PageQueue {
  * - the queue on the body's own page (`page`, loaded after it was queued) does not list it: started, cancelled
  *   or refused, even while something else of its kind runs.
  * Research runs once for the whole account: its queue is looked up on every body.
+ *
+ * A level that came from the plan is followed until it is built: once started it stays, marked as running; gone
+ * before its end, it was cancelled (or the game refused it) and is in `back`, to be planned again.
  */
-export function releaseQueued(queued: Queued, o: { queues?: RunningQueues | null; built?: { bodyId: number; levels: Record<number, number> }; page?: { bodyId: number; at: number; boxes: Partial<Record<QueueKind, PageQueue>> } }): { queued: Queued; changed: boolean } {
+export function releaseQueued(queued: Queued, o: Seen): { queued: Queued; changed: boolean; back: QueuedItem[] } {
   let changed = false;
   const next: Queued = {};
+  const back: QueuedItem[] = [];
   const running = (key: string, kind: QueueKind, at: number) => {
     const lists = kind === 'research' ? Object.values(o.queues?.bodies ?? {}) : [o.queues?.bodies[key] ?? []];
     return lists.flat().filter((r) => r.kind === kind && r.end > at);
   };
-  for (const [key, list] of Object.entries(queued)) {
-    const kept = list.filter((q) => {
-      const box = o.page && o.page.at > q.queuedAt && (o.page.bodyId === Number(key) || isResearch(q.id)) ? o.page.boxes[q.kind] : undefined;
+  const follow = (key: string, q: QueuedItem): QueuedItem | null => {
+    const about = (body: number | undefined) => body === Number(key) || isResearch(q.id);
+    const started = (end = q.end): QueuedItem | null => (!q.planned ? null : q.running && end === q.end ? q : { ...q, running: true, end });
+    const gone = (at: number): null => {
+      if (q.planned && !(q.end && q.end <= at + END_SLACK_MS)) back.push(q);
+      return null;
+    };
+    if (o.built && about(o.built.bodyId)) {
+      const built = o.built.levels[q.id];
+      if (built !== undefined && built >= q.level) return null;
+      const tile = o.built.running?.[q.id];
+      if (tile?.level === q.level) return started(tile.end);
+    }
+    const snap = o.queues && o.queues.at > q.queuedAt ? o.queues : null;
+    const now = snap ? running(key, q.kind, snap.at) : [];
+    // A level under way is found by its name or its level: the game lists some kinds one level lower.
+    const hit = now.find((r) => (norm(r.name) === norm(q.name) ? q.running || r.level >= q.level : q.running && r.level === q.level));
+    const box = o.page && o.page.at > q.queuedAt && about(o.page.bodyId) ? o.page.boxes[q.kind] : undefined;
+    if (box) {
+      const own = box.running?.id === q.id ? box.running : null;
+      if (own && own.level > q.level) return null;
+      if (own && (q.running || own.level === q.level)) return started(hit?.end);
       // One entry of the game may stand for several levels ("+5"): a technology still listed keeps them all.
-      if (box && ((box.running?.id === q.id && box.running.level >= q.level) || (box.waiting && !box.waiting.includes(q.id)))) return (changed = true), false;
-      const built = o.built && (o.built.bodyId === Number(key) || isResearch(q.id)) ? o.built.levels[q.id] : undefined;
-      if (built !== undefined && built >= q.level) return (changed = true), false;
-      const snap = o.queues;
-      if (!snap || snap.at <= q.queuedAt) return true;
-      const now = running(key, q.kind, snap.at);
-      if (!now.length || now.some((r) => norm(r.name) === norm(q.name) && r.level >= q.level)) return (changed = true), false;
-      return true;
+      if (q.running || (box.waiting && !box.waiting.includes(q.id))) return gone(o.page!.at);
+    }
+    if (hit) return hit.level > q.level && norm(hit.name) === norm(q.name) ? null : started(hit.end);
+    return snap && (!now.length || q.running) ? gone(snap.at) : q;
+  };
+  for (const [key, list] of Object.entries(queued)) {
+    const kept = list.flatMap((q) => {
+      const after = follow(key, q);
+      if (after !== q) changed = true;
+      return after ?? [];
     });
     if (kept.length) next[key] = kept;
   }
-  return { queued: changed ? next : queued, changed };
+  return { queued: changed ? next : queued, changed, back };
+}
+
+/** What the pages and the game's queues say about the levels being built. */
+export interface Seen {
+  queues?: RunningQueues | null;
+  /** The technology page of a body: the levels built, and those its tiles show under way. */
+  built?: { bodyId: number; levels: Record<number, number>; running?: Record<number, { level: number; end?: number }> };
+  page?: PageBoxes;
+}
+/** The game's queue boxes on a body's page, and when it was loaded. */
+export interface PageBoxes {
+  bodyId: number;
+  at: number;
+  boxes: Partial<Record<QueueKind, PageQueue>>;
+}
+/** The player's clock and the game's may differ by this much: a build gone just before its end was finished. */
+const END_SLACK_MS = 60_000;
+
+/**
+ * The plan after what was just seen (Nicola, 2026-12-29: a build started and then cancelled must not be lost).
+ * Planned levels under way move beside the plan, followed until they are built; the cancelled ones come back.
+ */
+export function settlePlan(plan: Plan, queued: Queued, seen: Seen & { now?: number }): { plan: Plan; queued: Queued; changed: boolean } {
+  let held = queued;
+  const hold = (item: PlanItem, planned: number, kind: string | null, body: number, queuedAt: number, end?: number) => {
+    const twin = isResearch(item.id) && Object.values(held).flat().some((q) => q.id === item.id && q.level === item.level);
+    if (kind && !twin) held = holdQueued(held, body, { ...item, level: item.level!, kind: kind as QueueKind, queuedAt, planned, running: true, end });
+  };
+  let next = plan;
+  const { queues, built } = seen;
+  if (queues) next = pruneByQueues(next, queues.bodies, (item, home, r, body) => r.level === item.level && r.end > queues.at && hold(item, home, queueKindOf(item.id), body, queues.at, r.end)).plan;
+  if (built?.running) {
+    const tiles = built.running;
+    const reached = { ...built.levels };
+    for (const [id, r] of Object.entries(tiles)) reached[Number(id)] = r.level;
+    next = prune(next, built.bodyId, reached, (item, home) => tiles[item.id]?.level === item.level && hold(item, home, queueKindOf(item.id), built.bodyId, seen.now ?? Date.now(), tiles[item.id]!.end)).plan;
+  }
+  const released = releaseQueued(held, seen);
+  for (const { id, level, name, cost, added, planned } of released.back) next = addToPlan(next, planned!, [{ id, level, name, cost, added }]);
+  return { plan: next, queued: released.queued, changed: next !== plan || released.queued !== queued };
+}
+
+/** The player took a body's plan away (no body: all of it): what was started from it is not to come back. */
+export function forgetStarted(queued: Queued, bodyId?: number): Queued {
+  const next: Queued = {};
+  for (const [key, list] of Object.entries(queued)) {
+    const kept = list.flatMap((q) => (!q.planned || (bodyId !== undefined && q.planned !== bodyId) ? [q] : q.running ? [] : [{ ...q, planned: undefined }]));
+    if (kept.length) next[key] = kept;
+  }
+  return next;
 }
 
 const queuedId = (body: string, q: QueuedItem) => `${body}|${q.id}|${q.level}|${q.queuedAt}`;
@@ -469,7 +556,11 @@ export function joinQueued(mine: Queued, theirs: Queued, was: string[]): Queued 
   const gone = new Set(was.filter((id) => !m.has(id) || !t.has(id)));
   let out: Queued = {};
   for (const side of [mine, theirs]) {
-    for (const [body, list] of Object.entries(side)) for (const q of list) if (!gone.has(queuedId(body, q))) out = holdQueued(out, Number(body), q);
+    for (const [body, list] of Object.entries(side)) for (const q of list) {
+      // The device that saw it start knows more than the one that still has it waiting.
+      const known = out[body]?.find((x) => x.id === q.id && x.level === q.level);
+      if (!gone.has(queuedId(body, q)) && !(known?.running && !q.running)) out = holdQueued(out, Number(body), q);
+    }
   }
   return out;
 }
@@ -477,6 +568,9 @@ export function joinQueued(mine: Queued, theirs: Queued, was: string[]): Queued 
 /** Plan and queue together, for totals over the account (queued resources are still on the bodies). */
 export function withQueued(plan: Plan, queued: Queued): Plan {
   const out: Plan = { ...plan };
-  for (const [key, list] of Object.entries(queued)) if (list.length) out[key] = [...(out[key] ?? []), ...list];
+  for (const [key, list] of Object.entries(queued)) {
+    const held = list.filter((q) => !q.running);
+    if (held.length) out[key] = [...(out[key] ?? []), ...held];
+  }
   return out;
 }

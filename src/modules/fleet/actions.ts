@@ -31,7 +31,6 @@ import {
   HOLD_MISSION,
   cargoUntouched,
   type LoadOrder,
-  type Reserve,
 } from '../../engines/fleet';
 import type { Resources } from '../../data/account-info';
 import { halfSpeedSteps, pageWindow, shipCapacity, shipsOnPlanet, type FleetDispatcher } from '../../data/fleet-dispatcher';

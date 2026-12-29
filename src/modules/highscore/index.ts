@@ -1,5 +1,5 @@
 import { onceLaidOut } from '../../core/when';
-import { themed, tint, WINDOW_TOKENS } from '../../core/sheet';
+import { themed, tint, WINDOW_TOKENS, round, MOUSE } from '../../core/sheet';
 /**
  * Highscore page (players): on the total points, under each score the difference from PTRE's last
  * snapshot (green up, red down) with its age in the column header, as OGLight shows it; a cleaner
@@ -50,7 +50,7 @@ const CSS = `
 #ranks tbody tr > td { border: 0 !important; border-bottom: 1px solid ${tint('glare', 6)} !important; box-shadow: inset 0 0 0 9999px rgba(6, 10, 16, 0.45); padding-top: 2px !important; padding-bottom: 2px !important; line-height: 1.25; vertical-align: middle; }
 #ranks tbody tr.myrank > td { box-shadow: inset 0 0 0 9999px rgba(6, 10, 16, 0.55); }
 #ranks tbody tr.myrank > td:first-child { box-shadow: inset 3px 0 0 var(--link), inset 0 0 0 9999px rgba(6, 10, 16, 0.55); }
-@media (hover: hover) and (pointer: fine) { #ranks tbody tr:hover > td { box-shadow: inset 0 0 0 9999px rgba(6, 10, 16, 0.25); } }
+@media ${MOUSE} { #ranks tbody tr:hover > td { box-shadow: inset 0 0 0 9999px rgba(6, 10, 16, 0.25); } }
 #ranks .highscoreNameFieldWrapper { height: 34px !important; align-items: center; }
 #ranks .highscoreNameFieldWrapper profile-picture { zoom: .6; }
 #ranks .highscoreNameAndTitleHolder { width: calc(100% - 30px) !important; justify-content: center; }
@@ -67,7 +67,7 @@ const CSS = `
    galaxy that would otherwise take the click. */
 #ranks td.fut-hs-fl > .fut-mk-flag { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); margin: 0; z-index: 3; }
 #ranks td.fut-hs-fl .highscoreNameAndTitleHolder { width: calc(100% - 54px) !important; }
-#fut-hs-top { position: fixed; right: 18px; bottom: 44px; z-index: 1000; display: none; width: 34px; height: 34px; padding: 0; align-items: center; justify-content: center; cursor: pointer; border: 1px solid var(--fut-line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--fut-btn); color: var(--fut-txt); }
+#fut-hs-top { position: fixed; right: 18px; bottom: 44px; z-index: 1000; display: none; width: 34px; height: 34px; padding: 0; align-items: center; justify-content: center; cursor: pointer; border: 1px solid var(--fut-line); border-radius: ${round(6)}; background: var(--fut-btn); color: var(--fut-txt); }
 #fut-hs-top.on { display: flex; } #fut-hs-top:hover, #fut-hs-top:focus-visible { border-color: var(--fut-link); color: var(--fut-hi); }
 #fut-hs-top svg { transform: rotate(180deg); }`;
 

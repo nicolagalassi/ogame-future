@@ -22,6 +22,7 @@
  * GRAY AREA: requires ToolDev approval before publishing — see AGENTS.md §3 (a second outside service and the
  * upload of a chosen spy report; no OGLight precedent recorded in docs/OGLIGHT-RULES.md). Nicola chose to publish.
  */
+import { dayKey } from '../engines/history';
 import { OSTATS_SYNC_BASE, type NetworkGuard } from '../core/guard';
 import type { Store } from '../core/storage';
 import type { OsyncTarget } from '../engines/marks';
@@ -349,12 +350,6 @@ export function parseOsyncTeams(data: unknown): string[] {
   return [...new Set(ids)].slice(0, TEAMS_MAX);
 }
 
-/** "2026-12-05" for `now` in the browser's own time zone (the zone sent with it). */
-const localDay = (now: number) => {
-  const d = new Date(now);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-
 /**
  * A player's hours of activity as the player's teams saw them, for one view (`scope`), on the player's click in the
  * sheet ('user-sync', reading only). The teams' ids come first from OStats (kept an hour); then one call per team,
@@ -385,7 +380,7 @@ export async function osyncHours(deps: OsyncDeps & { timeZone?: string }, player
     if (!teams.length) return { hours: null, message: 'no-team' };
     const timeZone = deps.timeZone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
     const params = new URLSearchParams({
-      day: localDay(now),
+      day: dayKey(now),
       scope: scope === 'all' ? 'all' : 'weekday',
       weekday: String(scope === 'all' ? (new Date(now).getDay() + 6) % 7 : scope),
       timezone: timeZone,

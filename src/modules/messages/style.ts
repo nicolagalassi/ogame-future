@@ -1,13 +1,10 @@
 /** Inbox summaries (global classes, all prefixed) and expedition journal (Shadow DOM). */
-import { CHART_COLORS, GAME_MISSION_TONES, HIGHLIGHT_COLORS, OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
+import { GAME_MISSION_TONES, HIGHLIGHT_COLORS, OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES, figure, round, MOUSE } from '../../core/sheet';
 
 /**
  * Pills: tinted outline by default; a bigger find fills the pill (size 1 tinted, size 0 solid),
  * so the brighter the pill, the bigger the find.
  */
-
-/** Figures in the board's display face (DESIGN.md, Printed Once Rule). */
-const figure = (size: number, line: number) => `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) ${size}px/${line}px ${themed('display')}`;
 
 const outcomeCss = [
   ...Object.entries(OUTCOME_COLORS).map(([k, c]) => `.fut-out-${k} { --tone: ${c}; }`),
@@ -64,12 +61,12 @@ export const MESSAGES_CSS = `
 .fut-fresh-out .fut-out-ico { color: var(--tone); }
 .fut-fresh-ships { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .fut-fresh-ship { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--ship); font: ${figure(15, 20)}; }
-.fut-fresh-ship .fut-msg-icon { width: 22px; height: 22px; border-radius: calc(3px * var(--fut-t-round, 1)); }
+.fut-fresh-ship .fut-msg-icon { width: 22px; height: 22px; border-radius: ${round(3)}; }
 .fut-fresh-ship.fut-neg { color: var(--neg); }
 /* The report as one of Future's cards: the game's box in Future's colours, its sender line (always the
    fleet command) hidden, its text folded; under its title the outcome, the tiles, the value on the right,
    and a row of actions. CSS on the game's nodes only: nothing of the report is removed. */
-.msg.fut-carded { margin: 0 0 8px !important; border: 1px solid ${tint('tile', 16)} !important; border-radius: calc(6px * var(--fut-t-round, 1)) !important; background: #0E141C !important; box-shadow: none !important; }
+.msg.fut-carded { margin: 0 0 8px !important; border: 1px solid ${tint('tile', 16)} !important; border-radius: ${round(6)} !important; background: #0E141C !important; box-shadow: none !important; }
 .msg.fut-carded .msgHead, .msg.fut-carded .msgFilteredHeaderRow, .msg.fut-carded message-footer, .msg.fut-carded .msg_actions { background: none !important; border: 0 !important; box-shadow: none !important; }
 .msg.fut-carded .underTitle, .msg.fut-carded .msgHead > br { display: none !important; }
 .msg.fut-carded .msgHead { min-height: 0 !important; align-items: center; }
@@ -104,10 +101,9 @@ export const MESSAGES_CSS = `
 .fut-msg-b .fut-r { color: var(--dot); }
 .fut-msg-b .fut-u { color: var(--ship); }
 .fut-msg-b .fut-r.fut-neg, .fut-msg-b .fut-u.fut-neg, .fut-msg-b .fut-note.fut-neg { color: var(--neg); }
-.fut-msg-b .fut-note.fut-foe { color: var(--loot); }
 .fut-msg-b .fut-note.fut-muted { color: var(--mute); font: 400 12px/20px ${themed('body')}; }
 .fut-msg-b .fut-r .fut-res-ico { width: 16px; height: 16px; }
-.fut-msg-b .fut-msg-icon { width: 22px; height: 22px; border-radius: calc(3px * var(--fut-t-round, 1)); }
+.fut-msg-b .fut-msg-icon { width: 22px; height: 22px; border-radius: ${round(3)}; }
 .fut-msg-b .fut-route { flex-basis: 100%; }
 /* One line (counter-espionage): no value, the line takes the whole card. */
 .fut-msg-b.fut-msg-one { grid-template-columns: minmax(0, 1fr) auto; }
@@ -121,7 +117,7 @@ export const MESSAGES_CSS = `
 /* The player's share of a raid or harvest done with others (ACS): only that part counts in the journal. */
 .fut-share { display: inline-flex; align-items: center; gap: 6px; flex-basis: 100%; color: var(--mute); font: 11px Verdana, Arial, sans-serif; cursor: default; }
 .fut-share input.fut-share-in { width: 48px !important; min-width: 48px; height: 24px !important; box-sizing: border-box !important; margin: 0 !important; padding: 0 8px !important;
-  border: 1px solid var(--line, ${themed('line-strong')}); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('shade', 35)}; color: var(--txt, ${themed('on-band')});
+  border: 1px solid var(--line, ${themed('line-strong')}); border-radius: ${round(4)}; background: ${tint('shade', 35)}; color: var(--txt, ${themed('on-band')});
   font: 700 12px/22px Verdana, Arial, sans-serif !important; font-variant-numeric: tabular-nums; text-align: right; text-indent: 0; letter-spacing: 0; }
 .fut-share input:focus-visible { outline: 2px solid ${themed('accent')}; outline-offset: 1px; }
 .fut-share.on { color: var(--txt, ${themed('on-band')}); }
@@ -151,7 +147,6 @@ ${outcomeCss}
 .fut-r-m { --dot: ${RES_COLORS.metal}; } .fut-r-c { --dot: ${RES_COLORS.crystal}; } .fut-r-d { --dot: ${RES_COLORS.deuterium}; } .fut-r-f { --dot: ${RES_COLORS.food}; } .fut-r-dm { --dot: ${RES_COLORS.darkMatter}; }
 .fut-u { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .fut-msg-icon { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; flex: none; }
-.fut-msg-icon-none { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--chip); font-size: 10px; color: var(--mute); }
 .fut-note { white-space: nowrap; color: var(--txt); }
 .fut-msg .fut-muted { color: var(--mute); } .fut-msg .fut-warn { color: var(--warn); } .fut-msg .fut-neg { color: var(--neg); }
 .fut-msg .fut-item { color: ${OUTCOME_COLORS.item}; } .fut-msg .fut-lf { color: ${OUTCOME_COLORS.lifeform}; } .fut-msg .fut-art { color: ${OUTCOME_COLORS.artefact}; }
@@ -162,7 +157,7 @@ ${outcomeCss}
 .fut-arrow { flex: none; color: var(--mute); }
 .fut-msg-moon { color: var(--mute); }
 .fut-depl { display: inline-flex; gap: 2px; margin-left: auto; padding: 2px 0; }
-.fut-depl i { width: 4px; height: 10px; border-radius: calc(1px * var(--fut-t-round, 1)); background: #26323F; }
+.fut-depl i { width: 4px; height: 10px; border-radius: ${round(1)}; background: #26323F; }
 .fut-depl i.on { background: var(--mute); }
 .fut-msg-val { justify-self: end; display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
 .fut-msg-val b { font-size: 13px; color: var(--hi); }
@@ -176,7 +171,7 @@ ${outcomeCss}
 .fut-msg-acts .fut-msg-more { margin-left: auto; }
 .detail_msg message-footer:has(.fut-detail-acts) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 /* Future's secondary button: an outline (core/sheet .act.ghost); the fold is the quietest of them. */
-.fut-msg-link { display: inline-flex; align-items: center; gap: 5px; height: 30px; box-sizing: border-box; padding: 0 10px; border-radius: calc(4px * var(--fut-t-round, 1)); border: 1px solid var(--line, ${themed('line-strong')});
+.fut-msg-link { display: inline-flex; align-items: center; gap: 5px; height: 30px; box-sizing: border-box; padding: 0 10px; border-radius: ${round(4)}; border: 1px solid var(--line, ${themed('line-strong')});
   background: none; color: var(--txt, #D2DAE4) !important; font: 700 11px Verdana, Arial, sans-serif; text-decoration: none !important; white-space: nowrap; cursor: pointer;
   transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
 .fut-msg-link:active { transform: scale(0.97); }
@@ -188,7 +183,7 @@ ${outcomeCss}
 .fut-msg-link.fut-api-ok { border-color: #4FD1A0; color: #4FD1A0 !important; }
 .fut-msg-link.fut-api-ok svg { color: currentColor; }
 .fut-msg-more[aria-expanded="true"] svg { transform: rotate(180deg); }
-@media (hover: hover) and (pointer: fine) { .fut-msg-link:hover { border-color: ${themed('line-hover')}; color: var(--hi, ${themed('glare')}) !important; } }
+@media ${MOUSE} { .fut-msg-link:hover { border-color: ${themed('line-hover')}; color: var(--hi, ${themed('glare')}) !important; } }
 /* A narrow report (phone, zoomed page): a narrower value column, each combat row's name on its own line. */
 .msg.fut-carded, .msg.fut-cr { container-type: inline-size; }
 @container (max-width: 460px) {
@@ -203,28 +198,28 @@ ${outcomeCss}
 .msg.fut-msg-folded .msgContent, .msg.fut-msg-folded .msg_content, .msg.fut-msg-folded > .content-box { display: none !important; }
 
 /* Spy table, above the Espionage reports: one compact line per target, as OGLight lays it out. */
-#fut-spypanel { margin: 0 0 8px; padding: 6px 8px 8px; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed('page-fill')};
+#fut-spypanel { margin: 0 0 8px; padding: 6px 8px 8px; border-radius: ${round(4)}; background: ${themed('page-fill')};
   outline: ${themed('zone-outline')}; outline-offset: -1px; box-shadow: ${themed('zone-shadow')}; font: 11px/1.35 Verdana, Arial, sans-serif; color: var(--txt);
   font-variant-numeric: tabular-nums; }
 #fut-spypanel button { font: inherit; cursor: pointer; }
 #fut-spypanel button:focus-visible, #fut-spypanel a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fut-sp-head { display: flex; align-items: center; gap: 6px; }
 #fut-spypanel .fut-sp-title { display: flex; align-items: baseline; gap: 8px; flex: 1 1 auto; min-width: 0; box-sizing: border-box; min-height: 26px; padding: 3px 6px;
-  border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none; color: var(--hi); text-align: left; }
+  border: 0; border-radius: ${round(4)}; background: none; color: var(--hi); text-align: left; }
 #fut-spypanel .fut-sp-title:hover { background: ${tint('tile', 8)}; }
 .fut-sp-title b { font-size: 13px; white-space: nowrap; font-family: ${themed('page-heading')}; text-transform: ${themed('display-case')}; letter-spacing: ${themed('display-tracking')}; text-shadow: ${themed('heading-glow')}; }
 .fut-sp-title span { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fut-sp-chev { align-self: center; flex: none; color: var(--mute); transition: transform 120ms ease-out; }
 .fut-sp-title[aria-expanded="false"] .fut-sp-chev { transform: rotate(-90deg); }
 @media (prefers-reduced-motion: reduce) { .fut-sp-chev { transition: none; } }
-#fut-spypanel .fut-sp-chip { flex: none; height: 22px; padding: 0 9px; border: 1px solid var(--line); border-radius: calc(11px * var(--fut-t-round, 1)); background: none; color: var(--mute); white-space: nowrap; }
+#fut-spypanel .fut-sp-chip { flex: none; height: 22px; padding: 0 9px; border: 1px solid var(--line); border-radius: ${round(11)}; background: none; color: var(--mute); white-space: nowrap; }
 #fut-spypanel .fut-sp-help { flex: none; display: inline-flex; padding: 4px; color: var(--mute); cursor: help; }
 #fut-spypanel .fut-sp-help:hover, #fut-spypanel .fut-sp-help:focus-visible { color: var(--hi); }
-#fut-spypanel .fut-sp-help:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: calc(4px * var(--fut-t-round, 1)); }
-@media (hover: hover) and (pointer: fine) { #fut-spypanel .fut-sp-chip:hover { color: var(--hi); border-color: var(--link); } }
+#fut-spypanel .fut-sp-help:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: ${round(4)}; }
+@media ${MOUSE} { #fut-spypanel .fut-sp-chip:hover { color: var(--hi); border-color: var(--link); } }
 #fut-spypanel .fut-sp-chip[aria-pressed="true"] { background: ${tint('signal', 14)}; border-color: var(--accent); color: var(--on-accent); }
 .fut-sp-table { margin-top: 6px; }
-.fut-sp-row { display: grid; column-gap: 6px; align-items: center; min-height: 22px; padding: 0 6px; border-radius: calc(3px * var(--fut-t-round, 1)); }
+.fut-sp-row { display: grid; column-gap: 6px; align-items: center; min-height: 22px; padding: 0 6px; border-radius: ${round(3)}; }
 .fut-sp-c { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fut-sp-c.fut-sp-r { text-align: right; justify-self: stretch; }
 .fut-sp-c.fut-sp-n { color: var(--dim); text-align: right; }
@@ -240,7 +235,7 @@ ${outcomeCss}
 #fut-spypanel .fut-sp-h { display: inline-flex; align-items: center; gap: 3px; min-height: 22px; padding: 0 2px; border: 0; background: none; color: var(--mute);
   font-size: 11px; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
 #fut-spypanel button.fut-sp-h { cursor: inherit; }
-@media (hover: hover) and (pointer: fine) { #fut-spypanel button.fut-sp-h:hover { color: var(--hi); } }
+@media ${MOUSE} { #fut-spypanel button.fut-sp-h:hover { color: var(--hi); } }
 #fut-spypanel .fut-sp-h.sortBy { color: var(--on-accent); }
 [aria-sort="ascending"] > .fut-sp-h .fut-sp-sort { transform: rotate(180deg); }
 .fut-sp-who { display: flex; align-items: center; gap: 4px; }
@@ -250,35 +245,35 @@ ${outcomeCss}
 #fut-spypanel a.fut-sp-name { flex: 0 1 auto; min-width: 0; max-width: 100%; line-height: 18px; color: var(--name); font-weight: 700; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
 #fut-spypanel a.fut-sp-name:hover, #fut-spypanel a.fut-sp-name:focus-visible { color: var(--hi); text-decoration: underline; }
 #fut-spypanel .fut-sp-who .fut-mk-flag { flex: none; min-width: 18px; min-height: 18px; margin-left: auto; }
-.fut-sp-st { flex: none; padding: 0 5px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--chip); font-size: 11px; line-height: 15px; color: var(--txt); }
+.fut-sp-st { flex: none; padding: 0 5px; border-radius: ${round(8)}; background: var(--chip); font-size: 11px; line-height: 15px; color: var(--txt); }
 .fut-sp-st.st-inactive, .fut-sp-st.st-longinactive { color: var(--ok); }
 .fut-sp-st.st-vacation { color: #7FB8FF; }
 .fut-sp-st.st-shared { color: #D2B8FF; background: color-mix(in srgb, ${RARITY_COLORS[0]} 16%, transparent); }
 .fut-sp-st.st-noob, .fut-sp-st.st-strong, .fut-sp-st.st-honorableTarget { color: var(--warn); }
 #fut-spypanel a.fut-sp-coords { display: inline-flex; align-items: center; gap: 5px; color: var(--link); text-decoration: none; }
-@media (hover: hover) and (pointer: fine) { #fut-spypanel a.fut-sp-coords:hover { color: var(--hi); } }
+@media ${MOUSE} { #fut-spypanel a.fut-sp-coords:hover { color: var(--hi); } }
 .fut-sp-kind { flex: none; color: var(--mute); }
 .fut-sp-c.fut-sp-loot { color: var(--loot); font-weight: 700; }
 /* A value past a threshold of the settings: the cell tinted in the chosen colour, a bar under it, bright text. */
-.fut-sp-c.fut-sp-hl { padding: 0 4px; border-radius: calc(3px * var(--fut-t-round, 1)); line-height: 18px; font-weight: 700; color: var(--hi);
+.fut-sp-c.fut-sp-hl { padding: 0 4px; border-radius: ${round(3)}; line-height: 18px; font-weight: 700; color: var(--hi);
   background: color-mix(in srgb, var(--hl) 26%, transparent); box-shadow: inset 0 -2px 0 var(--hl); }
 ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: ${c}; }`).join(' ')}
 #fut-spypanel .fresh { color: var(--ok); } #fut-spypanel .warm { color: var(--warn); } #fut-spypanel .old, #fut-spypanel .bad { color: var(--neg); }
 #fut-spypanel .zero { color: var(--dim); }
 .fut-sp-acts { display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow: visible; }
 #fut-spypanel .fut-sp-ib { flex: none; width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid transparent; border-radius: calc(4px * var(--fut-t-round, 1)); background: ${tint('tile', 10)}; color: var(--mute); }
+  border: 1px solid transparent; border-radius: ${round(4)}; background: ${tint('tile', 10)}; color: var(--mute); }
 #fut-spypanel .fut-sp-ib:hover { color: var(--hi); border-color: var(--line); background: ${tint('tile', 20)}; }
 #fut-spypanel .fut-sp-more[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
 #fut-spypanel .fut-sp-attack { color: var(--attack); }
-@media (hover: hover) and (pointer: fine) { #fut-spypanel .fut-sp-attack:hover { color: var(--hi); border-color: var(--attack-line); background: rgba(192, 83, 63, 0.3); } }
+@media ${MOUSE} { #fut-spypanel .fut-sp-attack:hover { color: var(--hi); border-color: var(--attack-line); background: rgba(192, 83, 63, 0.3); } }
 /* An own attack in flight there (event list): the sword filled while it goes, outlined while it flies home;
    the row carries a red edge so the targets being hit stand out in a long table. */
 #fut-spypanel .fut-sp-attack { position: relative; }
 #fut-spypanel .fut-sp-attack.going { background: var(--attack-line); border-color: var(--attack); color: #FFF4F1; }
-@media (hover: hover) and (pointer: fine) { #fut-spypanel .fut-sp-attack.going:hover { background: #D8644E; } }
+@media ${MOUSE} { #fut-spypanel .fut-sp-attack.going:hover { background: #D8644E; } }
 #fut-spypanel .fut-sp-attack.back { border-color: var(--attack-line); }
-#fut-spypanel .fut-sp-raidn { position: absolute; right: -4px; top: -4px; min-width: 13px; padding: 0 2px; border-radius: calc(7px * var(--fut-t-round, 1)); box-sizing: border-box;
+#fut-spypanel .fut-sp-raidn { position: absolute; right: -4px; top: -4px; min-width: 13px; padding: 0 2px; border-radius: ${round(7)}; box-sizing: border-box;
   background: #FFF4F1; color: #5A1408; font: 700 10px/13px Verdana, Arial, sans-serif; text-align: center; }
 .fut-sp-list .fut-sp-row.raid-going { box-shadow: inset 3px 0 0 var(--attack-line); }
 .fut-sp-list .fut-sp-row.raid-back { box-shadow: inset 3px 0 0 rgba(192, 83, 63, 0.45); }
@@ -291,8 +286,8 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 #fut-spypanel .fut-sp-ptre.ok { color: var(--ok); }
 #fut-spypanel .fut-sp-ptre.bad { color: var(--neg); border-color: rgba(240, 122, 110, 0.5); }
 #fut-spypanel .fut-sp-ptre[aria-busy="true"] { opacity: 0.5; cursor: progress; }
-@media (hover: hover) and (pointer: fine) { #fut-spypanel .fut-sp-del:hover { color: var(--neg); border-color: rgba(240, 122, 110, 0.5); background: rgba(240, 122, 110, 0.14); } }
-.fut-sp-waves { padding: 6px 8px 8px 34px; background: ${tint('signal', 5)}; border-radius: 0 0 calc(3px * var(--fut-t-round, 1)) calc(3px * var(--fut-t-round, 1)); }
+@media ${MOUSE} { #fut-spypanel .fut-sp-del:hover { color: var(--neg); border-color: rgba(240, 122, 110, 0.5); background: rgba(240, 122, 110, 0.14); } }
+.fut-sp-waves { padding: 6px 8px 8px 34px; background: ${tint('signal', 5)}; border-radius: 0 0 ${round(3)} ${round(3)}; }
 .fut-sp-wgrid { display: grid; grid-template-columns: 120px repeat(6, minmax(0, 1fr)); align-items: center; column-gap: 6px; row-gap: 0; max-width: 560px; }
 .fut-sp-wgrid > * { min-height: 24px; line-height: 24px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fut-sp-wgrid .k { display: flex; align-items: center; gap: 5px; color: var(--mute); text-align: left; }
@@ -300,7 +295,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
 .fut-sp-wgrid .h { color: var(--dim); font-size: 11px; }
 .fut-sp-wgrid b { color: var(--loot); }
 .fut-sp-wgrid .cnt { color: var(--txt); }
-#fut-spypanel .fut-sp-wgrid a.cnt { justify-self: stretch; box-sizing: border-box; min-width: 28px; padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); color: var(--link); text-decoration: none; }
+#fut-spypanel .fut-sp-wgrid a.cnt { justify-self: stretch; box-sizing: border-box; min-width: 28px; padding: 0 5px; border-radius: ${round(3)}; color: var(--link); text-decoration: none; }
 #fut-spypanel .fut-sp-wgrid a.cnt:hover, #fut-spypanel .fut-sp-wgrid a.cnt:focus-visible { color: var(--hi); background: rgba(111, 159, 200, 0.18); }
 .fut-sp-wres { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; padding-top: 5px; border-top: 1px solid ${tint('tile', 12)}; color: var(--txt); }
 .fut-sp-wres .k { width: 120px; color: var(--mute); }
@@ -315,7 +310,7 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   .fut-sp-wgrid > * { min-height: 32px; line-height: 32px; }
   #fut-spypanel .fut-sp-who .fut-mk-flag { min-width: 24px; min-height: 24px; }
   #fut-spypanel .fut-sp-h { min-height: 32px; }
-  #fut-spypanel .fut-sp-chip { height: 32px; padding: 0 12px; border-radius: calc(16px * var(--fut-t-round, 1)); }
+  #fut-spypanel .fut-sp-chip { height: 32px; padding: 0 12px; border-radius: ${round(16)}; }
 }
 @media (max-width: 640px) {
   .fut-sp-head { flex-wrap: wrap; }
@@ -323,5 +318,5 @@ ${Object.entries(HIGHLIGHT_COLORS).map(([k, c]) => `.fut-sp-hl.hl-${k} { --hl: $
   .fut-sp-row { min-width: 560px; }
 }
 /* The «API» button right after a click copied the key: a green ring for a moment. */
-.fut-api-copied { box-shadow: 0 0 0 2px #38C56E !important; border-radius: calc(4px * var(--fut-t-round, 1)); }
+.fut-api-copied { box-shadow: 0 0 0 2px #38C56E !important; border-radius: ${round(4)}; }
 `;

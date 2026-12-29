@@ -40,6 +40,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
+Osims battle calculation (rewritten in src/engines/wave-sim.ts)
+Copyright (c) 2026 Bozzy
+Copyright (c) 2023 Klaas Van Parys (portions derived from TrashSim)
+MIT License: the same terms as above.
+
+--------------------------------------------------------------------------------
 Barlow Semi Condensed (src/assets/fonts, embedded as base64 in the built script)
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 SIL Open Font License, Version 1.1: src/assets/fonts/OFL.txt (OFL-barlow.txt in the extension)

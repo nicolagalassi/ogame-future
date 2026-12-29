@@ -4,14 +4,15 @@
  * received and lost, and the anomalies that appeared in the period with the period's own figures.
  * Stored data only: no network, no game action.
  */
+import { dayKey } from '../../engines/history';
 import { icon } from '../../core/icons';
 import type { Store } from '../../core/storage';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { SHIPS, TECH_NAMES_KEY, techName, type TechNames } from '../../data/tech-names';
-import { dayStart, msu, periodRange, type OrionValue, type Period } from '../../engines/expeditions';
+import { dayStart, periodRange, type OrionValue, type Period } from '../../engines/expeditions';
 import { noteErased } from '../../engines/erased';
 import { ARCHIVE_KEY, balance, balanceRes, emptyArchive, inferredEntries, shareTier, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
-import { themed } from '../../core/sheet';
+import { themed, round } from '../../core/sheet';
 import { resIconSvg } from '../../core/res-icons';
 import { h, KIND_COLORS, RES3, svg, type Line, type Parts, type View } from './journal-parts';
 
@@ -25,13 +26,13 @@ export const ORION_CSS = `
 .otypes .on { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .otypes .oc { color: var(--muted); white-space: nowrap; }
 .otypes .obar { display: flex; align-items: center; gap: 8px; }
-.otypes .obar span { flex: 1; height: 6px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--line); overflow: hidden; }
+.otypes .obar span { flex: 1; height: 6px; border-radius: ${round(3)}; background: var(--line); overflow: hidden; }
 .otypes .obar i { display: block; height: 100%; background: color-mix(in srgb, var(--t) 55%, var(--bg)); }
 .otypes .obar b { min-width: 44px; }
 /* The verdict's colour, as on the Orion page: share of the best type of the period. */
 .ot-top { --t: var(--accent); } .ot-good { --t: var(--ok); } .ot-fair { --t: color-mix(in srgb, var(--ok) 35%, var(--muted)); } .ot-poor { --t: var(--muted); }
 /* Tinted as on the Orion page: dark ground veiled in the verdict's colour, a fine ring, the figure in the colour. */
-.otx { display: inline-block; padding: 1px 7px; border-radius: calc(4px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(8px * var(--fut-t-round, 1)) calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--t, var(--line)) 20%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t, var(--line)) 60%, transparent); color: var(--t, var(--text)); font: 700 13px/18px var(--mono); text-align: center; white-space: nowrap; }
+.otx { display: inline-block; padding: 1px 7px; border-radius: ${round(4)} ${round(8)} ${round(8)} ${round(4)}; background: color-mix(in srgb, var(--t, var(--line)) 20%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t, var(--line)) 60%, transparent); color: var(--t, var(--text)); font: 700 13px/18px var(--mono); text-align: center; white-space: nowrap; }
 .ot-poor.otx { color: var(--text); }
 /* The anomalies as cards on a narrow window: the table needs a wide one. */
 .olist { display: none; flex-direction: column; }
@@ -64,7 +65,7 @@ export const ORION_CSS = `
   .otypes .on { grid-column: 1 / -1; margin-top: 6px; }
 }
 .ofilters { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
-.ofilters input, .ofilters select { height: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px ${themed('body')}; }
+.ofilters input, .ofilters select { height: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: ${round(5)}; background: var(--bg); color: var(--text); font: 12px ${themed('body')}; }
 .ofilters input { width: 200px; }
 /* Headers wrap at their spaces («Litio / pagato»): the figures under them are short. */
 .otable th { cursor: pointer; white-space: normal; vertical-align: bottom; line-height: 1.25; }
@@ -74,13 +75,13 @@ export const ORION_CSS = `
 .ostars { display: inline-flex; align-items: center; gap: 2px; }
 .otype { display: inline-flex; gap: 3px; }
 .otable td.num, .otable th.num { text-align: right; font-family: var(--mono); }
-.otag { padding: 0 5px; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--line); color: ${themed('glare')}; }
+.otag { padding: 0 5px; border-radius: ${round(3)}; background: var(--line); color: ${themed('glare')}; }
 .otag.pvp { background: #7A2A22; } .otag.pve { background: #24563A; }
 .ost { display: inline-flex; vertical-align: -2px; } .ost-running { color: #E0B25A; } .ost-collected { color: var(--ok); } .ost-expired { color: var(--muted); }
 .otable tr[title] { cursor: default; }
 .odel { padding: 0 6px; border: 0; background: none; color: var(--quiet); font-weight: 700; cursor: pointer; }
 .odel:hover, .odel:focus-visible { color: var(--bad); }
-.odel.armed { color: ${themed('glare')}; background: var(--bad); border-radius: calc(3px * var(--fut-t-round, 1)); }
+.odel.armed { color: ${themed('glare')}; background: var(--bad); border-radius: ${round(3)}; }
 .oother { margin: 6px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.6; }
 `;
 
@@ -482,10 +483,9 @@ export function orionView(c: OrionViewContext): View | null {
 export function orionCsv(events: OrionEvent[], shipOf: (text: string) => { id: number; n: number } | null): string {
   const days = [...new Set(events.map((e) => dayStart(e.at)))].sort((a, b) => a - b);
   const head = ['day', 'collections', 'waves', 'lithium_paid', 'lithium_back', 'metal', 'crystal', 'deuterium', 'rewards_msu', 'ships_reward', 'ships_reward_msu', 'fuel_deut', 'battles', 'ships_lost', 'ships_lost_msu', 'net_msu'];
-  const iso = (d: number) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
   const lines = days.map((d) => {
     const x = orionTotals(events.filter((e) => dayStart(e.at) === d), shipOf);
-    return [iso(d), x.collections, x.waves, x.paid, x.back, x.res.metal, x.res.crystal, x.res.deuterium, Math.round(x.gain), x.gotN, Math.round(x.gotMsu), x.fuel, x.battles, x.lostN, Math.round(x.lostMsu), Math.round(balance(x))].join(';');
+    return [dayKey(d), x.collections, x.waves, x.paid, x.back, x.res.metal, x.res.crystal, x.res.deuterium, Math.round(x.gain), x.gotN, Math.round(x.gotMsu), x.fuel, x.battles, x.lostN, Math.round(x.lostMsu), Math.round(balance(x))].join(';');
   });
   return `﻿${[head.join(';'), ...lines].join('\n')}`;
 }

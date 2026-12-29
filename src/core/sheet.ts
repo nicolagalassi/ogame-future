@@ -4,6 +4,9 @@
  * empty states and the browser surfaces (focus, scrollbars, selection, numerals).
  * Each window adds only its own rules and sets its width with `--panel-w`.
  */
+/** Hover styles only where there is a mouse: on touch they stay on after the tap. */
+export const MOUSE = '(hover: hover) and (pointer: fine)';
+
 /**
  * Every colour a theme may change (DESIGN.md «Theme hooks»), with today's value. The board's tokens come
  * first; then roles shared by several surfaces that are no token of the board: shade (shadows and text
@@ -60,6 +63,10 @@ export const THEME_DEFAULTS: Readonly<Record<ThemeKey, string>> = { ...THEME_COL
  * Resource, queue and age colours are never themed (DESIGN.md, Product Truth Rule).
  */
 export const themed = (name: ThemeKey): string => `var(--fut-t-${name}, ${THEME_DEFAULTS[name]})`;
+/** A corner of `px`, as round as the theme wants it. */
+export function round(px: number): string { return `calc(${px}px * var(--fut-t-round, 1))`; }
+/** The `font` of the display face at a size («14px», «14px/18px»), with the theme's weight and width. */
+export function display(size: string): string { return `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) ${size} var(--display)`; }
 /** A theme colour at `pct`% opacity (rgba of the same colour, computed identically). */
 export const tint = (name: ThemeColor, pct: number): string => `color-mix(in srgb, ${themed(name)} ${pct}%, transparent)`;
 /** `--name: <themed value>;` for each name. */
@@ -198,7 +205,7 @@ export const WINDOW_SHEET = `
 .panel {
   width: min(var(--panel-w), 100%); display: flex; flex-direction: column; gap: 10px; padding: 0 0 14px;
   outline: ${themed('panel-outline')}; outline-offset: -1px;
-  border-radius: calc(6px * var(--fut-t-round, 1)); background: ${themed('panel-fill')}; backdrop-filter: ${themed('panel-blur')}; box-shadow: ${themed('shadow-panel')}; overflow: hidden;
+  border-radius: ${round(6)}; background: ${themed('panel-fill')}; backdrop-filter: ${themed('panel-blur')}; box-shadow: ${themed('shadow-panel')}; overflow: hidden;
   animation: fut-panel-in 200ms var(--ease-out);
   /* Narrow layouts follow the window's own width (@container), not the page's: on a phone the page is
      980px wide while the window fitted to the screen is about 400. */
@@ -225,9 +232,9 @@ h3::before { content: ${themed('heading-mark')}; color: var(--accent); }
 .sub { color: var(--on-band); font-size: 12px; }
 .close {
   flex: none; width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
-  border-radius: calc(4px * var(--fut-t-round, 1)); border: 0; background: none; color: var(--on-band); line-height: 1; cursor: pointer;
+  border-radius: ${round(4)}; border: 0; background: none; color: var(--on-band); line-height: 1; cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) { .close:hover { background: var(--band-2); color: var(--text); } }
+@media ${MOUSE} { .close:hover { background: var(--band-2); color: var(--text); } }
 /* The «?» beside the close button: this window's guide (core/tour). */
 .head .help + .close { margin-left: -8px; }
 .mono { font-family: var(--mono); }
@@ -244,7 +251,7 @@ h3::before { content: ${themed('heading-mark')}; color: var(--accent); }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px; }
 .kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 9px; min-width: 0; background: ${themed('zone-fill')}; }
 .kpi .label { color: var(--label); font-size: 12px; }
-.kpi .value { font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 19px/22px var(--display); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .value { font: ${display('19px/22px')}; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi .note { color: var(--muted); font-size: 12px; }
 .kpi.accent .value { color: var(--text); }
 .kpi.warn .value { color: var(--warn); }
@@ -252,7 +259,7 @@ h3::before { content: ${themed('heading-mark')}; color: var(--accent); }
 /* Zones: fields of colour on the board, never bordered boxes. */
 .card { padding: 12px 14px; background: ${themed('zone-fill')}; min-width: 0; }
 /* On/off switch: a track with a knob, lit and to the right when on (a checked input before it, or aria-checked on its button). */
-.sw-track { position: relative; flex: none; width: 30px; height: 16px; border-radius: calc(8px * var(--fut-t-round, 1)); background: var(--faint); transition: background-color 120ms ease-out; }
+.sw-track { position: relative; flex: none; width: 30px; height: 16px; border-radius: ${round(8)}; background: var(--faint); transition: background-color 120ms ease-out; }
 .sw-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text-2); transition: transform 120ms ease-out; }
 [aria-checked="true"] > .sw-track { background: var(--accent); }
 [aria-checked="true"] > .sw-track::after { transform: translateX(14px); background: var(--on-accent); }
@@ -263,11 +270,11 @@ h3::before { content: ${themed('heading-mark')}; color: var(--accent); }
 .card, .kpi, .empty { border-radius: ${themed('zone-radius')}; outline: ${themed('zone-outline')}; outline-offset: -1px; box-shadow: ${themed('zone-shadow')}; }
 
 /* Buttons as printed marks: the one action filled in pawn yellow, the rest a 1px outline; pressed fills, disabled is struck. */
-.act { height: 26px; padding: 0 12px; border: 1px solid var(--accent); border-radius: calc(4px * var(--fut-t-round, 1)); background: ${themed('act-fill')}; color: ${themed('act-text')}; box-shadow: ${themed('act-shadow')}; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--heading); cursor: pointer; }
+.act { height: 26px; padding: 0 12px; border: 1px solid var(--accent); border-radius: ${round(4)}; background: ${themed('act-fill')}; color: ${themed('act-text')}; box-shadow: ${themed('act-shadow')}; font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 12px var(--heading); cursor: pointer; }
 .act:hover { background: ${themed('act-fill-hover')}; border-color: var(--accent-hi); }
 .act.ghost { border-color: var(--line-strong); background: none; color: var(--text-2); font-weight: 500; }
-@media (hover: hover) and (pointer: fine) { .act.ghost:hover { border-color: var(--line-hover); color: var(--text); } }
-@media (hover: hover) and (pointer: fine) { .act.danger, .act.ghost.danger:hover { border-color: var(--bad); background: none; color: var(--bad); } }
+@media ${MOUSE} { .act.ghost:hover { border-color: var(--line-hover); color: var(--text); } }
+@media ${MOUSE} { .act.danger, .act.ghost.danger:hover { border-color: var(--bad); background: none; color: var(--bad); } }
 .act:disabled { border-color: var(--line); background: none; color: var(--quiet); text-decoration: line-through; cursor: default; }
 /* Press feedback: anything pressable gives a little under the pointer. */
 .act, .tab, .close, .seg button { transition: transform 140ms var(--ease-out); }
@@ -277,19 +284,19 @@ h3::before { content: ${themed('heading-mark')}; color: var(--accent); }
 
 /* Planet / moon picker (core/body-picker.ts): the chosen body on a button, a list with each planet and its moon beside it. */
 .bpick { position: relative; display: inline-block; }
-.bpick-btn { display: inline-flex; align-items: center; gap: 8px; height: 30px; min-width: 220px; padding: 0 8px 0 10px; border: 1px solid var(--line-strong); border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text); font: 13px var(--body); cursor: pointer; }
+.bpick-btn { display: inline-flex; align-items: center; gap: 8px; height: 30px; min-width: 220px; padding: 0 8px 0 10px; border: 1px solid var(--line-strong); border-radius: ${round(4)}; background: var(--surface); color: var(--text); font: 13px var(--body); cursor: pointer; }
 .bpick-btn b { font-weight: 600; }
 .bpick-btn b.none { font-weight: 400; color: var(--muted); }
 .bpick-btn small { margin-left: auto; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
-@media (hover: hover) and (pointer: fine) { .bpick-btn:hover, .bpick-btn[aria-expanded="true"] { border-color: var(--line-hover); } }
-.bmenu { position: absolute; z-index: 5; top: 34px; right: 0; min-width: 260px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 2px; padding: 4px; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+@media ${MOUSE} { .bpick-btn:hover, .bpick-btn[aria-expanded="true"] { border-color: var(--line-hover); } }
+.bmenu { position: absolute; z-index: 5; top: 34px; right: 0; min-width: 260px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 2px; padding: 4px; border-radius: ${round(4)}; background: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
 .bmenu[hidden] { display: none; }
 .bmenu.left { left: 0; right: auto; }
-.bmenu button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border: 0; border-radius: calc(3px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2); font: 13px var(--body); text-align: left; white-space: nowrap; cursor: pointer; }
+.bmenu button { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border: 0; border-radius: ${round(3)}; background: var(--surface); color: var(--text-2); font: 13px var(--body); text-align: left; white-space: nowrap; cursor: pointer; }
 .bmenu button.clear { grid-column: 1 / -1; color: var(--muted); }
 .bmenu button small { margin-left: auto; color: var(--muted); font: var(--fut-t-display-stretch, condensed) 12px var(--display); }
 .bmenu button.moon { justify-content: center; padding: 0; color: var(--muted); }
-@media (hover: hover) and (pointer: fine) { .bmenu button:hover { background: var(--hover); color: var(--text); } }
+@media ${MOUSE} { .bmenu button:hover { background: var(--hover); color: var(--text); } }
 .bmenu button.on { box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); }
 .bmenu button.moon.on { color: var(--accent); }
 .bmenu button:disabled { background: none; color: var(--faint); cursor: default; }
@@ -305,3 +312,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 ::selection { background: ${themed('selection')}; color: var(--text); }
 .num, td, .value, .kpi-line, .roi, .prod-val, .cost, .scale, .hours, .facts { font-variant-numeric: tabular-nums; }
 `;
+
+/** Figures in the board's display face (DESIGN.md, Printed Once Rule). */
+export const figure = (size: number, line: number) => `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) ${size}px/${line}px ${themed('display')}`;

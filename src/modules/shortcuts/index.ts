@@ -1,5 +1,5 @@
 import { onceLaidOut } from '../../core/when';
-import { tint, toneRules, WINDOW_TOKENS } from '../../core/sheet';
+import { tint, toneRules, WINDOW_TOKENS, round } from '../../core/sheet';
 import { followViewport } from '../../core/viewport';
 /**
  * Shortcuts, as in OGLight: one key or one tap = one action of the player (switch planet, prepare a
@@ -244,7 +244,7 @@ const TOUCH_CSS = `
 #${TOUCH_ID}[data-view="galaxy"] .sep.targets { display: none; }
 #${TOUCH_ID}[data-view="galaxy"] button.galaxy { width: 40px; }
 #${TOUCH_ID} button { flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center;
-  width: 46px; height: 46px; padding: 0; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--surface); color: var(--text-2);
+  width: 46px; height: 46px; padding: 0; border: 0; border-radius: ${round(4)}; background: var(--surface); color: var(--text-2);
   font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #${TOUCH_ID} button:active { background: var(--hover); color: var(--text); }
 #${TOUCH_ID} button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -278,7 +278,7 @@ ${toneRules((k) => `#${TOUCH_ID} button[data-tone="${k}"]`)}
 .fut-touch-pad { height: 72px; }
 /* A message carried by the bar, standing on top of its keys (it scales and moves with the bar). */
 #${TOUCH_ID} .${TOUCH_NOTE} { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  padding: 8px 10px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px ${tint('shade', 60)}; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
+  padding: 8px 10px; border-radius: ${round(6)}; background: var(--raised); box-shadow: inset 0 0 0 1px var(--accent-line), 0 8px 24px ${tint('shade', 60)}; color: var(--text); font: var(--fut-t-display-weight, 600) 14px/1.3 var(--display); }
 #${TOUCH_ID} .${TOUCH_NOTE} .q { flex: 1 1 200px; }
 #${TOUCH_ID} .${TOUCH_NOTE} .q b, #${TOUCH_ID} .${TOUCH_NOTE} .q .l { display: block; }
 #${TOUCH_ID} .${TOUCH_NOTE} .q .l { font-weight: 400; color: var(--text-2); }

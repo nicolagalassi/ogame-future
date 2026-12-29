@@ -8,6 +8,7 @@
  * research levels so the attacker side is filled in. Opening it is the player's choice.
  */
 import type { ShipBonus } from '../data/bonuses';
+import type { Side } from './wave-sim';
 
 export const OSIMS = 'https://www.ogameutilities.it/Osims/';
 export const OGAME_TOOLS_SIM = 'https://simulator.ogame-tools.com/';
@@ -140,6 +141,18 @@ export function waveSimPrefill(server: string, wave: WaveFleet, player: Attacker
     1: [{ planet: planetOf(wave.coords), research, class: wave.characterClassId ?? 0, allianceClass: wave.allianceClassId ?? 0, ships, defence, resources: {}, lifeformBonuses: { BaseStatsBooster: base, CharacterClassBooster: wave.bonuses?.characterClassBooster ?? {} } }],
   };
   return btoa(JSON.stringify(data));
+}
+
+const techOf = (level: (id: string) => number): Side['tech'] => [level('109'), level('110'), level('111')];
+/** The player's side for Future's own simulation: the same levels and bonuses as the links; no ships yet. */
+export function mySide(player: Attacker | null, ids: readonly (string | number)[]): Side {
+  const { research } = playerSide(player);
+  return { tech: techOf((id) => research[id]?.level ?? 0), units: Object.fromEntries(ids.map((id) => [id, { n: 0, ...player?.lf?.ships?.[String(id)] }])) };
+}
+/** A wave's side, ships and defences together. */
+export function waveSide(wave: WaveFleet): Side {
+  const units = { ...wave.ships, ...waveDefences(wave) };
+  return { tech: techOf((id) => wave.researches?.[id] ?? 0), units: Object.fromEntries(Object.entries(units).flatMap(([id, x]) => (x?.amount ? [[id, { ...x, n: x.amount }]] : []))) };
 }
 
 /** A fleet seen in the event list or the phalanx: where it flies, its ships and defences by id, its cargo. */

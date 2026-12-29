@@ -5,6 +5,7 @@
  * where that planet lacks it. The game's picture next to each name.
  * Shadow DOM, like the dashboard. Data already stored only: no network, no game action.
  */
+import { el as make } from '../../core/dom';
 import { icon } from '../../core/icons';
 import { helpButton } from '../../core/tour';
 import { WINDOW_SHEET } from '../../core/sheet';
@@ -15,11 +16,11 @@ import { formatUnits } from '../../core/format';
 import { estimateResources } from '../../engines/resources';
 import { accountGap, clearBody, copyPlan, groupByTech, PLAN_KEY, planMissing, removeFromPlan, type Plan, type TechGroup, type TechRow } from '../../engines/planner';
 import { techIconEl, techIcons } from '../../data/tech-icons';
-import type { Cost } from '../../engines/tech';
+import { ZERO_COST, type Cost } from '../../engines/tech';
 import { PLANNER_CSS } from './style';
 import { DELIVERY_KEY, nextBody, type Delivery } from '../../engines/fleet';
 import { repeatUrl } from '../fleet/repeat';
-import { dropQueued, lessReserved, pendingFor, planStatus, prunePending, QUEUED_KEY, reservedFor, SENT_KEY, withQueued, type PlanItem, type PlanState, type Queued, type Shipment } from '../../engines/planner';
+import { dropQueued, forgetStarted, lessReserved, pendingFor, planStatus, prunePending, QUEUED_KEY, reservedFor, SENT_KEY, withQueued, type PlanItem, type PlanState, type Queued, type QueuedItem, type Shipment } from '../../engines/planner';
 
 type Res = { metal: number; crystal: number; deuterium: number };
 const RES = [['metal', 'm'], ['crystal', 'c'], ['deuterium', 'd']] as const;
@@ -62,12 +63,7 @@ export interface PlannerOptions {
 
 let keyHandler: ((e: KeyboardEvent) => void) | null = null;
 
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(document, tag, cls, text);
 
 export function closePlanner(doc: Document): void {
   doc.getElementById(PLANNER_ID)?.remove();
@@ -193,6 +189,13 @@ export function openPlanner(o: PlannerOptions): void {
     const titles = h('div', 'titles');
     titles.append(h('h2', '', t('plan.title')), h('span', 'sub', t('plan.sub')));
     head.append(titles);
+    // Levels under way or queued: the planet stays in the window until they are done.
+    const held = Object.keys(queued).length > 0;
+    /** Takes a body's plan away (none: all of it), what was started from it too. */
+    const forget = (next: Plan, bodyId?: number) => {
+      o.store.set(QUEUED_KEY, forgetStarted(o.store.get<Queued>(QUEUED_KEY, {}), bodyId));
+      save(next);
+    };
     if (groups.length) {
       const clear = h('button', `act ghost${confirmClear ? ' danger' : ''}`, confirmClear ? t('plan.clearConfirm') : t('plan.clearAll'));
       clear.type = 'button';
@@ -202,7 +205,7 @@ export function openPlanner(o: PlannerOptions): void {
           return draw();
         }
         confirmClear = false;
-        save({});
+        forget({});
       });
       head.append(clear);
     }
@@ -214,7 +217,7 @@ export function openPlanner(o: PlannerOptions): void {
     if (o.onHelp) head.append(helpButton(doc, t('tour.help'), o.onHelp));
     head.append(close);
 
-    if (!groups.length) {
+    if (!groups.length && !held) {
       panel.replaceChildren(head, h('p', 'empty', t('plan.empty')));
       return;
     }
@@ -257,17 +260,18 @@ export function openPlanner(o: PlannerOptions): void {
       seg.append(b);
     }
     const list = h('div', 'groups');
-    if (view === 'tech') for (const g of groups) list.append(groupTile(g, plan, haveOf, pendingOf, save));
+    if (view === 'tech' && groups.length) for (const g of groups) list.append(groupTile(g, plan, haveOf, pendingOf, save));
     else {
       // Grouped by where each body stands, so what still needs a transport comes first; the body
       // whose badge opened the window leads its group, and its group leads the list.
-      const ids = Object.keys(plan).map(Number).sort((a, b) => (a === o.focus ? -1 : b === o.focus ? 1 : 0) || (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
-      const stateOf = (id: number): PlanState => planStatus(plan[String(id)] ?? [], freeOf(id), pendingOf(id), o.now).state;
-      const sections: { key: string; states: PlanState[]; numbers: 'gap' | 'cost' }[] = [
+      const ids = [...new Set([...Object.keys(plan), ...Object.keys(queued)])].map(Number).sort((a, b) => (a === o.focus ? -1 : b === o.focus ? 1 : 0) || (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
+      const stateOf = (id: number): PlanState | 'running' => !plan[String(id)]?.length ? 'running' : planStatus(plan[String(id)] ?? [], freeOf(id), pendingOf(id), o.now).state;
+      const sections: { key: string; states: (PlanState | 'running')[]; numbers: 'gap' | 'cost' }[] = [
         { key: 'missing', states: ['missing'], numbers: 'gap' },
         { key: 'arriving', states: ['arriving', 'arrived'], numbers: 'cost' },
         { key: 'unknown', states: ['unknown'], numbers: 'cost' },
         { key: 'ready', states: ['ready'], numbers: 'cost' },
+        { key: 'running', states: ['running'], numbers: 'cost' },
       ];
       const states = new Map(ids.map((id) => [id, stateOf(id)]));
       const focusState = o.focus !== undefined ? states.get(o.focus) : undefined;
@@ -278,10 +282,10 @@ export function openPlanner(o: PlannerOptions): void {
         const bar = h('div', `sec sec-${sec.key}`);
         bar.append(h('span', 'sec-name', `${t(`plan.sec.${sec.key}`)} · ${here.length}`), h('span', 'sec-col', t(sec.numbers === 'gap' ? 'plan.colMissing' : 'plan.colCost')));
         list.append(bar);
-        for (const id of here) list.append(bodyTile(id, plan, haveOf, pendingOf, save, sec.numbers, queued));
+        for (const id of here) list.append(bodyTile(id, plan, haveOf, pendingOf, save, sec.numbers, queued, forget));
       }
     }
-    panel.replaceChildren(head, kpis, seg, list);
+    panel.replaceChildren(head, ...(groups.length ? [kpis, seg] : []), list);
     if (focusPending) {
       focusPending = false;
       const tile = list.querySelector<HTMLElement>(`.group.body[data-body="${o.focus}"]`);
@@ -365,10 +369,11 @@ export function openPlanner(o: PlannerOptions): void {
    * One planet or moon: what its plan costs and one button that carries there everything it lacks.
    * A click on its rows picks them: the button then carries only what those rows need.
    */
-  const bodyTile = (bodyId: number, plan: Plan, haveOf: (id: number) => Res | null, pendingOf: (id: number) => Res & { arriveAt: number }, save: (p: Plan) => void, numbers: 'gap' | 'cost', queued: Queued) => {
+  const bodyTile = (bodyId: number, plan: Plan, haveOf: (id: number) => Res | null, pendingOf: (id: number) => Res & { arriveAt: number }, save: (p: Plan) => void, numbers: 'gap' | 'cost', queued: Queued, forget: (p: Plan, bodyId: number) => void) => {
     const items = plan[String(bodyId)] ?? [];
     const waiting = queued[String(bodyId)] ?? [];
-    const have = haveOf(bodyId);
+    // Nothing left to supply where all is started or queued.
+    const have = items.length ? haveOf(bodyId) : null;
     const chosen = picked.get(bodyId) ?? new Set<number>();
     // Consecutive levels of one technology read as one row ("liv. 46–48").
     const rows: { id: number; name: string; from?: number; to?: number; amount?: number; cost: Cost; indexes: number[] }[] = [];
@@ -420,8 +425,9 @@ export function openPlanner(o: PlannerOptions): void {
       chip.addEventListener('click', () => toggle(r, on));
       chips.append(chip);
     }
-    // Levels queued in the game: not in the plan any more, but their resources are held back here.
-    for (const q of waiting) chips.append(queuedChip(q));
+    // Levels queued in the game, their resources held back here, and those under way, already paid for.
+    // What runs comes first, before the levels that follow it.
+    for (const q of waiting) chips[q.running ? 'prepend' : 'append'](queuedChip(q));
     const many = rows.length + waiting.length > 1;
     const open = many && opened.has(bodyId);
     if (many) {
@@ -456,7 +462,7 @@ export function openPlanner(o: PlannerOptions): void {
       bring.title = `${onWay && !chosen.size ? t('plan.complete') : label}: ${fmt(gap.metal)} · ${fmt(gap.crystal)} · ${fmt(gap.deuterium)} — ${t('plan.bringHint')}`;
       bring.addEventListener('click', () => bringTo(bodyId, gap));
       acts.append(bring);
-    } else if (gap) {
+    } else if (gap && items.length) {
       const ok = h('span', 'okmark');
       ok.append(icon(doc, 'check', 12));
       ok.title = t('plan.readyHere');
@@ -482,7 +488,11 @@ export function openPlanner(o: PlannerOptions): void {
     remove.append(icon(doc, 'close', 13));
     remove.title = t('plan.removeBody');
     remove.setAttribute('aria-label', `${remove.title}: ${labelOf(bodyId)}`);
-    remove.addEventListener('click', () => save(clearBody(plan, bodyId)));
+    remove.addEventListener('click', () => {
+      // Only levels waiting here: they stop being held back, as with their own button.
+      if (!items.length) o.store.set(QUEUED_KEY, clearBody(queued, bodyId) as Queued);
+      forget(clearBody(plan, bodyId), bodyId);
+    });
     acts.append(remove);
     top.append(acts);
     tile.append(top);
@@ -517,17 +527,17 @@ export function openPlanner(o: PlannerOptions): void {
         list.append(row);
       }
       waiting.forEach((q, index) => {
-        const row = h('div', 'grow queued');
+        const row = h('div', `grow queued${q.running ? ' run' : ''}`);
         const label = h('span', 'gbody');
-        label.append(techIconEl(doc, icons[String(q.id)], 20), h('span', '', q.name), h('span', 'lv', what({ from: q.level, to: q.level })), h('span', 'qtag', t('plan.queued')));
-        label.title = t('plan.queuedHint');
-        row.append(label, h('span'), ...triple(q.cost));
+        label.append(techIconEl(doc, icons[String(q.id)], 20), h('span', '', q.name), h('span', 'lv', what({ from: q.level, to: q.level })), h('span', 'qtag', t(q.running ? 'plan.running' : 'plan.queued')));
+        label.title = t(q.running ? 'plan.runningHint' : 'plan.queuedHint');
+        row.append(label, h('span'), ...triple(q.running ? ZERO_COST : q.cost));
         const a = h('div', 'acts');
         const x = h('button', 'x');
         x.type = 'button';
         x.append(icon(doc, 'close', 13));
-        x.title = t('plan.unhold');
-        x.setAttribute('aria-label', `${t('plan.unhold')}: ${q.name}`);
+        x.title = t(q.running ? 'plan.remove' : 'plan.unhold');
+        x.setAttribute('aria-label', `${x.title}: ${q.name}`);
         x.addEventListener('click', () => {
           o.store.set(QUEUED_KEY, dropQueued(o.store.get<Queued>(QUEUED_KEY, {}), bodyId, index));
           o.onChange?.();
@@ -535,17 +545,18 @@ export function openPlanner(o: PlannerOptions): void {
         });
         a.append(x);
         row.append(a);
-        list.append(row);
+        list[q.running ? 'prepend' : 'append'](row);
       });
       tile.append(list);
     }
     return tile;
   };
 
-  /** A level waiting in the game's queue: dashed, not pickable, its cost in the tooltip. */
-  const queuedChip = (q: PlanItem & { level: number }) => {
-    const chip = h('span', 'pchip qchip');
-    chip.title = `${q.name} · ${t('plan.level', { level: q.level })} · ${t('plan.queued')} — ${t('plan.queuedHint')} (${fmt(q.cost.metal)} / ${fmt(q.cost.crystal)} / ${fmt(q.cost.deuterium)})`;
+  /** A level waiting in the game's queue (dashed) or under way: not pickable, its cost in the tooltip. */
+  const queuedChip = (q: QueuedItem) => {
+    const chip = h('span', `pchip qchip${q.running ? ' run' : ''}`);
+    const [state, hint] = q.running ? ['plan.running', 'plan.runningHint'] : ['plan.queued', 'plan.queuedHint'];
+    chip.title = `${q.name} · ${t('plan.level', { level: q.level })} · ${t(state)} — ${t(hint)} (${fmt(q.cost.metal)} / ${fmt(q.cost.crystal)} / ${fmt(q.cost.deuterium)})`;
     chip.append(techIconEl(doc, icons[String(q.id)], 20), h('span', '', String(q.level)));
     return chip;
   };

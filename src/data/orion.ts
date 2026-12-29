@@ -302,6 +302,17 @@ export function readWaveFleet(apiButton: Element): import('../engines/sim-links'
   }
 }
 
+/** The waves to fight on a mission card: number, seconds to it when the page was made, NPC fleet. Waves of another kind and unreadable ones are left out. */
+export function readBattles(card: Element): { n: number; seconds: number; fleet: import('../engines/sim-links').WaveFleet }[] {
+  return Array.from(card.querySelectorAll(WAVE_API)).flatMap((b) => {
+    const row = b.closest('.missionDetailsRow');
+    const time = row?.querySelector('[data-seconds][id*="_w"]');
+    const kind = row?.querySelector('.waveMissionIcon');
+    const fleet = readWaveFleet(b);
+    return fleet && time && (!kind || kind.classList.contains('combat')) ? [{ n: Number(/_w(\d+)$/.exec(time.id)?.[1]), seconds: Number(time.getAttribute('data-seconds')), fleet }] : [];
+  });
+}
+
 /** The waves still to come on a mission card (incoming first), each its NPC fleet; unreadable ones are null. */
 export function readMissionWaves(card: Element): (import('../engines/sim-links').WaveFleet | null)[] {
   return Array.from(card.querySelectorAll(WAVE_API)).map((b) => readWaveFleet(b));

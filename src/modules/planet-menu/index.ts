@@ -7,6 +7,7 @@
  * Pure DOM work on data already loaded: the only network call is the Sync button,
  * which runs from a real click (see core/guard.ts).
  */
+import { el } from '../../core/dom';
 import { icon } from '../../core/icons';
 import type { AccountSnapshot, OwnBody } from '../../data/account-info';
 import type { PlanetListEntry } from '../../data/planet-list';
@@ -116,12 +117,6 @@ const ICONS = {
     '<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke-width="2.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" fill="none" stroke-width="2.2"/>',
 };
 
-function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, className: string, text?: string) {
-  const node = doc.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function iconButton(doc: Document, icon: keyof typeof ICONS, title: string, onClick: () => void): HTMLButtonElement {
   const button = el(doc, 'button', `fut-tool fut-tool-${icon}`);

@@ -37,6 +37,10 @@ export interface FleetDispatcher {
   expeditionTime: number;
   /** Hours held by Stazionamento; the game takes it again from its `#holdingtime` select on page 2. */
   holdingTime?: number;
+  /** When the anomaly it is aimed at ends (epoch seconds), and the hold the game picks for it among those it offers. */
+  anomalyDespawnTime?: number;
+  getAnomalyHoldingTimeDefault?(offered: number[]): number | undefined;
+  refreshHoldingTimeOptions?(): void;
   cargoMetal: number;
   cargoCrystal: number;
   cargoDeuterium: number;
@@ -47,7 +51,7 @@ export interface FleetDispatcher {
   maxFleetCount: number;
   expeditionCount: number;
   maxExpeditionCount: number;
-  fleetHelper: { shipsData?: Record<string, { cargoCapacity?: number; baseCargoCapacity?: number; name?: string; speed?: number }> };
+  fleetHelper: { shipsData?: Record<string, { cargoCapacity?: number; baseCargoCapacity?: number; name?: string; speed?: number; fuelConsumption?: number }> };
   apiDataJson?: { characterClassId?: number; bonuses?: { characterClassBooster?: Record<string, number> } };
   /** The ACS picked on page 2 (0: none), and the player's ACS with their landing time (epoch seconds). */
   union?: number;
@@ -102,6 +106,22 @@ export function travelOffered(store: Store, fd: FleetDispatcher | null = getDisp
   return store.get<boolean>(TRAVEL_KEY, false);
 }
 
+/** In the link of «Simulate waves» (modules/orion/waves). */
+export const ENCOUNTER_PARAM = 'futwaves';
+/**
+ * The shortest hold that lasts until the anomaly ends, as the game means to pick: it reads its own clock in the
+ * browser's time zone, so away from the server's zone it proposes hours too many or too few (seen on s808-en,
+ * 2026-12-29). Only the proposal changes: the list, and the choice, stay the player's.
+ */
+export function fixAnomalyHold(fd: FleetDispatcher, now: () => number = Date.now): void {
+  if (!fd.getAnomalyHoldingTimeDefault) return;
+  fd.getAnomalyHoldingTimeDefault = (offered) => {
+    const left = (fd.anomalyDespawnTime ?? 0) - now() / 1000 - (fd.getDuration?.() || 0);
+    return fd.anomalyDespawnTime ? (offered.find((h) => h * 3600 >= left) ?? offered.at(-1)) : offered[0];
+  };
+  fd.refreshHoldingTimeOptions?.();
+}
+
 /**
  * Resolves once the game has created its fleetDispatcher (it does so on jQuery ready).
  * Purely local: no request, only waiting for the game's own script.
@@ -139,14 +159,14 @@ export function shipsOnPlanet(fd: FleetDispatcher): Record<string, number> {
 }
 
 export const SHIPS_INFO_KEY = 'ships.info';
-/** speed: with the player's drive research, as the fleet page computes it (missing in data saved before 2026-11-06). */
-export type ShipsInfo = Record<string, { name: string; capacity: number; speed?: number }>;
+/** speed: with the player's drive research, as the fleet page computes it (missing in data saved before 2026-11-06). fuel: one ship's consumption, bonuses included (from 2026-12-29). */
+export type ShipsInfo = Record<string, { name: string; capacity: number; speed?: number; fuel?: number }>;
 
 /** Ship names (in the game's language) and cargo capacities, as the fleet page knows them. */
 export function readShipsInfo(fd: FleetDispatcher): ShipsInfo | null {
   const data = fd.fleetHelper?.shipsData;
   if (!data) return null;
   const out: ShipsInfo = {};
-  for (const [id, s] of Object.entries(data)) out[id] = { name: s.name ?? '', capacity: s.cargoCapacity || s.baseCargoCapacity || 0, speed: s.speed || 0 };
+  for (const [id, s] of Object.entries(data)) out[id] = { name: s.name ?? '', capacity: s.cargoCapacity || s.baseCargoCapacity || 0, speed: s.speed || 0, fuel: s.fuelConsumption || 0 };
   return Object.keys(out).length ? out : null;
 }

@@ -16,6 +16,90 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.61.1',
+    date: '2026-12-29',
+    items: [
+      ['better', {
+        it: 'Simula ondate: finestra ridisegnata, con le ondate in fila lungo la rotta. È in prova (Alpha): la «i» spiega da dove vengono i numeri.',
+        en: 'Simulate waves: redrawn window, with the waves lined up along the route. It is on trial (Alpha): the “i” explains where the figures come from.',
+        fr: 'Simuler les vagues : fenêtre redessinée, avec les vagues le long de la route. À l’essai (Alpha) : le « i » explique d’où viennent les chiffres.',
+        de: 'Wellen simulieren: neu gezeichnetes Fenster, die Wellen liegen auf der Route. In Erprobung (Alpha): Das „i“ erklärt, woher die Zahlen kommen.',
+      }],
+      ['fix', {
+        it: 'Simula ondate: niente più salti quando cambi nave, pianeta o flotta, e un doppio clic non richiude la finestra.',
+        en: 'Simulate waves: no more jumps when you change ship, planet or fleet, and a double click no longer closes the window.',
+        fr: 'Simuler les vagues : plus de sauts en changeant de vaisseau, planète ou flotte, et un double clic ne ferme plus la fenêtre.',
+        de: 'Wellen simulieren: keine Sprünge mehr beim Wechsel von Schiff, Planet oder Flotte, und ein Doppelklick schließt das Fenster nicht mehr.',
+      }],
+    ],
+  },
+  {
+    version: '1.61.0',
+    date: '2026-12-29',
+    items: [
+      ['new', {
+        it: 'Simula ondate: «Prepara la flotta» apre la pagina Flotta con navi, coordinate e missione già scelte. L’invio resta a te.',
+        en: 'Simulate waves: “Prepare the fleet” opens the Fleet page with ships, coordinates and mission already chosen. Sending is up to you.',
+        fr: 'Simuler les vagues : « Préparer la flotte » ouvre la page Flotte avec vaisseaux, coordonnées et mission déjà choisis. L’envoi reste à toi.',
+        de: 'Wellen simulieren: „Flotte vorbereiten“ öffnet die Flottenseite mit Schiffen, Koordinaten und Mission. Absenden bleibt bei dir.',
+      }],
+      ['better', {
+        it: 'Simula ondate: solo navi da battaglia, e nelle Impostazioni scegli quali. Conta solo le ondate che la flotta raggiunge in tempo.',
+        en: 'Simulate waves: battle ships only, and Settings lets you choose which. It counts only the waves the fleet reaches in time.',
+        fr: 'Simuler les vagues : seulement des vaisseaux de combat, à choisir dans les Réglages. Seules les vagues atteintes à temps comptent.',
+        de: 'Wellen simulieren: nur Kampfschiffe, welche, wählst du in den Einstellungen. Es zählen nur Wellen, die die Flotte rechtzeitig erreicht.',
+      }],
+    ],
+  },
+  {
+    version: '1.60.0',
+    date: '2026-12-29',
+    items: [
+      ['new', {
+        it: 'Simula ondate: con la stella scegli il pianeta o la luna da cui partire sempre.',
+        en: 'Simulate waves: the star sets the planet or moon you always start from.',
+        fr: 'Simuler les vagues : l’étoile fixe la planète ou la lune d’où tu pars toujours.',
+        de: 'Wellen simulieren: Der Stern legt den Planeten oder Mond fest, von dem du immer startest.',
+      }],
+      ['fix', {
+        it: 'Simula ondate: la lista dei pianeti si apre per intero.',
+        en: 'Simulate waves: the planet list opens in full.',
+        fr: 'Simuler les vagues : la liste des planètes s’ouvre en entier.',
+        de: 'Wellen simulieren: Die Planetenliste öffnet sich vollständig.',
+      }],
+    ],
+  },
+  {
+    version: '1.59.0',
+    date: '2026-12-29',
+    items: [
+      ['new', {
+        it: 'Orion: «Simula ondate» prova la tua flotta contro tutte le ondate di un’anomalia e cerca quelle che costano meno, tra perdite e deuterio.',
+        en: 'Orion: “Simulate waves” tries your fleet against every wave of an anomaly and looks for the ones that cost least, in losses and deuterium.',
+        fr: 'Orion : « Simuler les vagues » teste ta flotte contre toutes les vagues d’une anomalie et cherche celles qui coûtent le moins, en pertes et en deutérium.',
+        de: 'Orion: „Wellen simulieren“ testet deine Flotte gegen alle Wellen einer Anomalie und sucht die günstigsten, nach Verlusten und Deuterium.',
+      }],
+    ],
+  },
+  {
+    version: '1.58.0',
+    date: '2026-12-29',
+    items: [
+      ['new', {
+        it: 'Piano: quello che avvii resta nel piano come «in corso» fino alla fine. Se lo annulli, torna tra le cose da fare.',
+        en: 'Plan: what you start stays in the plan as “under way” until it is done. If you cancel it, it comes back to the list.',
+        fr: 'Plan : ce que tu lances reste dans le plan « en cours » jusqu’à la fin. Si tu l’annules, il revient dans la liste.',
+        de: 'Plan: Was du startest, bleibt als „läuft“ im Plan, bis es fertig ist. Brichst du ab, kommt es zurück auf die Liste.',
+      }],
+      ['fix', {
+        it: 'Orion: i comandi sopra le anomalie restano dentro il riquadro, in ogni lingua.',
+        en: 'Orion: the controls above the anomalies stay inside their box, in every language.',
+        fr: 'Orion : les commandes au-dessus des anomalies restent dans leur cadre, dans toutes les langues.',
+        de: 'Orion: Die Bedienelemente über den Anomalien bleiben in jeder Sprache in ihrem Kasten.',
+      }],
+    ],
+  },
+  {
     version: '1.57.0',
     date: '2026-12-28',
     items: [

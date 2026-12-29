@@ -7,9 +7,10 @@
  * - table: a line per resource.
  * Pure drawing on data already read: no network call, no game action.
  */
+import { el as make } from '../../core/dom';
 import type { AccountSnapshot, Resources } from '../../data/account-info';
 import { formatSigned, formatUnits } from '../../core/format';
-import { RES_COLORS, themed } from '../../core/sheet';
+import { RES_COLORS, themed, round, MOUSE } from '../../core/sheet';
 import { effectiveStorage, estimateResources, totals } from '../../engines/resources';
 import { iconSvg, type IconName } from '../fleet/icons';
 import type { SummaryView } from './prefs';
@@ -55,12 +56,7 @@ export function accountFill(snapshot: AccountSnapshot, now: number): Record<(typ
 
 export function buildSummary(o: SummaryOptions): HTMLElement {
   const { doc, t, locale } = o;
-  const node = (tag: 'div' | 'span' | 'b' | 'button', cls: string, text?: string) => {
-    const e = doc.createElement(tag);
-    e.className = cls;
-    if (text !== undefined) e.textContent = text;
-    return e;
-  };
+  const node = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(doc, tag, cls, text);
   const glyph = (name: IconName, cls = 'fut-tico') => {
     const e = node('span', cls);
     e.innerHTML = iconSvg(name, 13);
@@ -233,9 +229,9 @@ export const SUMMARY_CSS = `
 /* The deeds: a card per resource, as on the board; the strip on top is full when the storages are. */
 .fut-totals.fut-sum-deeds { display: flex; flex-direction: column; gap: 3px; background: none; border-radius: 0; }
 .fut-sum-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
-.fut-sum-deed { position: relative; display: flex; flex-direction: column; align-items: center; padding: 9px 2px 4px; border-radius: calc(5px * var(--fut-t-round, 1)); background: ${themed('panel-fill')}; overflow: hidden; }
+.fut-sum-deed { position: relative; display: flex; flex-direction: column; align-items: center; padding: 9px 2px 4px; border-radius: ${round(5)}; background: ${themed('panel-fill')}; overflow: hidden; }
 .fut-sum-deed::before { content: ''; position: absolute; inset: 0 0 auto; height: 5px; background: linear-gradient(90deg, var(--res) var(--fut-fill), color-mix(in srgb, var(--res) 25%, transparent) var(--fut-fill)); }
-.fut-sum-deeds > .fut-sum-head, .fut-sum-deeds > .fut-sum-foot { border-radius: calc(5px * var(--fut-t-round, 1)); }
+.fut-sum-deeds > .fut-sum-head, .fut-sum-deeds > .fut-sum-foot { border-radius: ${round(5)}; }
 .fut-sum-deeds > .fut-sum-foot { padding-top: 5px; background: ${themed('panel-fill')}; }
 /* The ribbon: the second line is a key, it turns from stock to daily production. */
 .fut-sum-ribbon .fut-sum-head { align-items: center; }
@@ -244,6 +240,6 @@ export const SUMMARY_CSS = `
 .fut-sum-turn .fut-sum-res { display: inline-flex; align-items: center; gap: 5px; }
 .fut-sum-turn .fut-tico { color: var(--res); } .fut-sum-turn b { font-size: 15px; line-height: 17px; }
 .fut-sum-turn[aria-pressed="true"] b { color: var(--res); }
-@media (hover: hover) and (pointer: fine) { .fut-totals .fut-sum-turn:hover { background: var(--hover); } }
+@media ${MOUSE} { .fut-totals .fut-sum-turn:hover { background: var(--hover); } }
 .fut-totals .fut-sum-turn:active { background: var(--hover); } .fut-totals .fut-sum-turn:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
 `;

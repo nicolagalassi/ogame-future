@@ -3,16 +3,19 @@
  * spy table, fleet, keys and touch bar, data). The gear in the toolbar opens it. Each choice applies at once and is saved
  * locally; nothing here reaches the server.
  */
+import { el as make } from '../../core/dom';
 import { REMIND_DESKTOP_KEY } from '../../engines/reminders';
 import { bodyPicker, type PickBody } from '../../core/body-picker';
 import { icon } from '../../core/icons';
 import { detectLocale } from '../../core/i18n';
 import type { Store } from '../../core/storage';
 import { clearErrors, errorsReport, loggedErrors, loggedVersion } from '../../core/errors';
-import { HIGHLIGHT_COLORS, WINDOW_SHEET } from '../../core/sheet';
+import { HIGHLIGHT_COLORS, WINDOW_SHEET, round, MOUSE } from '../../core/sheet';
 import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
 import { ORION_LOOK_KEY, type OrionLook } from '../orion';
+import { BATTLE_SHIPS, simShips, WAVES_SKIP_KEY } from '../orion/waves';
+import { shipIcon, shipName as nameOfShip } from '../../data/ship-icons';
 import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
 import { SPY_SEND_KEY, SPY_SHARED_KEY, type SendTo } from '../messages/spy-table';
 import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_GALAXY_LAST, OSYNC_GALAXY_OK, type OsyncGalaxyLast, OSYNC_LAST_KEY, OSYNC_ORIGIN, OSYNC_TARGETS_LAST_KEY, type OsyncLast, type OsyncTargetsLast } from '../../data/ostats-sync';
@@ -152,7 +155,7 @@ const CSS = `
 .panel { height: min(760px, calc(100vh - 80px)); gap: 0; padding: 0; }
 @media (pointer: coarse) { .backdrop[style*="scale"] .panel { height: 100%; min-height: 0; } }
 .panel > .shell:not(.head):not(.tabs) { flex: 1; min-height: 0; margin: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); }
-.search { flex: 0 1 220px; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 13px var(--body); }
+.search { flex: 0 1 220px; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: ${round(6)}; background: var(--bg); color: var(--text); font: 13px var(--body); }
 .search::placeholder { color: var(--muted); }
 .search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Sidebar: the areas as quiet labels, their sections below; the one open printed on the accent's soft tint. */
@@ -162,12 +165,12 @@ const CSS = `
 .area { margin: 14px 10px 4px; color: var(--label); font: var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) 11px var(--heading);
   letter-spacing: 0.08em; text-transform: uppercase; }
 .area ~ .area { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
-.item, .subitem { display: flex; align-items: center; flex: none; width: 100%; min-height: 32px; padding: 0 10px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1)); background: none;
+.item, .subitem { display: flex; align-items: center; flex: none; width: 100%; min-height: 32px; padding: 0 10px; border: 0; border-radius: ${round(5)}; background: none;
   color: var(--text-2); font: 13px var(--body); text-align: left; cursor: pointer; transition: transform 140ms var(--ease-out); }
 .subitem { min-height: 26px; padding-left: 11px; color: var(--muted); font-size: 12px; }
 .item[aria-current="page"] { background: var(--accent-soft); color: var(--text); font-weight: 700; }
 .subs { display: flex; flex-direction: column; margin: 2px 0 6px 18px; padding-left: 1px; border-left: 1px solid var(--line-strong); }
-@media (hover: hover) and (pointer: fine) {
+@media ${MOUSE} {
   .item:hover, .subitem:hover { background: var(--hover); color: var(--text); }
   .item[aria-current="page"]:hover { background: var(--accent-soft); }
 }
@@ -177,10 +180,10 @@ const CSS = `
 .page { position: relative; display: flex; flex-direction: column; overflow-y: auto; padding: 0 16px 18px; container-type: inline-size; scrollbar-width: thin; }
 .pagehead { display: flex; align-items: center; gap: 4px; padding: 14px 0 6px; }
 .pagehead h3 { margin: 0; }
-.back { display: none; align-items: center; gap: 2px; height: 36px; margin-left: -6px; padding: 0 10px 0 2px; border: 0; border-radius: calc(5px * var(--fut-t-round, 1)); background: none;
+.back { display: none; align-items: center; gap: 2px; height: 36px; margin-left: -6px; padding: 0 10px 0 2px; border: 0; border-radius: ${round(5)}; background: none;
   color: var(--accent); font: 13px var(--body); cursor: pointer; transition: transform 140ms var(--ease-out); }
 /* Search results: each section's name opens it, its rows that match below, working as in the section. */
-.hit { display: flex; align-items: center; gap: 4px; width: fit-content; margin: 14px 0 6px; padding: 2px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: none;
+.hit { display: flex; align-items: center; gap: 4px; width: fit-content; margin: 14px 0 6px; padding: 2px; border: 0; border-radius: ${round(4)}; background: none;
   color: var(--text); font: 700 12px var(--body); text-align: left; cursor: pointer; transition: transform 140ms var(--ease-out); }
 .pagehead + .hit { margin-top: 4px; }
 .hit .fut-ico { color: var(--accent); }
@@ -200,7 +203,7 @@ const CSS = `
 /* Themes: one card each, its sample drawn with that theme's own values (--p-*), the one in use outlined in the page's accent. */
 .look .hint { margin: 0 0 10px; }
 .themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
-.theme { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); color: var(--text-2); font: 12px/1.35 var(--body); text-align: left; cursor: pointer; }
+.theme { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: ${round(7)}; background: var(--raised); color: var(--text-2); font: 12px/1.35 var(--body); text-align: left; cursor: pointer; }
 .theme { transition: transform 140ms var(--ease-out); }
 .theme:active { transform: scale(0.98); }
 @media (prefers-reduced-motion: reduce) { .theme:active { transform: none; } }
@@ -222,9 +225,9 @@ const CSS = `
 /* Rows that follow each other read as one card, split by hairlines. */
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; padding: 9px 12px;
   border: 1px solid var(--line); border-top-color: var(--line-soft); margin-top: -1px; background: var(--raised); }
-.row:first-child, :not(.row) + .row { margin-top: 0; border-top-color: var(--line); border-radius: calc(7px * var(--fut-t-round, 1)) calc(7px * var(--fut-t-round, 1)) 0 0; }
-.row:last-child, .row:has(+ :not(.row)) { border-radius: 0 0 calc(7px * var(--fut-t-round, 1)) calc(7px * var(--fut-t-round, 1)); }
-.row:first-child:last-child, .row:first-child:has(+ :not(.row)), :not(.row) + .row:last-child, :not(.row) + .row:has(+ :not(.row)) { border-radius: calc(7px * var(--fut-t-round, 1)); }
+.row:first-child, :not(.row) + .row { margin-top: 0; border-top-color: var(--line); border-radius: ${round(7)} ${round(7)} 0 0; }
+.row:last-child, .row:has(+ :not(.row)) { border-radius: 0 0 ${round(7)} ${round(7)}; }
+.row:first-child:last-child, .row:first-child:has(+ :not(.row)), :not(.row) + .row:last-child, :not(.row) + .row:has(+ :not(.row)) { border-radius: ${round(7)}; }
 .row + :not(.row) { margin-top: 6px; }
 .row .name { color: var(--text); font-size: 12px; font-weight: 700; }
 .row .desc { grid-column: 1; color: var(--muted); font-size: 11px; line-height: 1.4; }
@@ -238,14 +241,14 @@ const CSS = `
 .calc { color: var(--muted); font-size: 12px; }
 .row .calc.wide { grid-column: 1 / -1; margin-top: 4px; line-height: 1.5; }
 .seg { height: 26px; padding: 0 12px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); font: 12px var(--body); cursor: pointer; white-space: nowrap; }
-.seg:first-child { border-radius: calc(13px * var(--fut-t-round, 1)) 0 0 calc(13px * var(--fut-t-round, 1)); }
-.seg:last-child { border-radius: 0 calc(13px * var(--fut-t-round, 1)) calc(13px * var(--fut-t-round, 1)) 0; }
+.seg:first-child { border-radius: ${round(13)} 0 0 ${round(13)}; }
+.seg:last-child { border-radius: 0 ${round(13)} ${round(13)} 0; }
 .seg + .seg { border-left: 0; }
-.seg:only-child { border-radius: calc(13px * var(--fut-t-round, 1)); }
+.seg:only-child { border-radius: ${round(13)}; }
 /* A button that does something (Salva, Esporta, Importa) stands on its own: joined segments mean «one of these». */
-.seg:not([aria-pressed]) { border-radius: calc(13px * var(--fut-t-round, 1)); }
+.seg:not([aria-pressed]) { border-radius: ${round(13)}; }
 .control > * + .seg:not([aria-pressed]) { margin-left: 6px; border-left: 1px solid var(--line); }
-@media (hover: hover) and (pointer: fine) { .seg:hover { color: var(--text); } }
+@media ${MOUSE} { .seg:hover { color: var(--text); } }
 /* A link drawn as a button (Ko-fi, Guide tab): it opens a tab, nothing in the game. */
 a.seg { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 a.seg .fut-ico { color: var(--bad); }
@@ -261,8 +264,10 @@ a.seg .fut-ico { color: var(--bad); }
 /* Several on at once (the card's parts): separate pills that wrap, not one segmented bar. */
 .row .control.chips { flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 330px; }
 /* Several at once: each chip on its own, a check on the ones taken (a segmented bar means one of them). */
-.chips .seg { display: inline-flex; align-items: center; gap: 4px; border-radius: calc(13px * var(--fut-t-round, 1)); }
+.chips .seg { display: inline-flex; align-items: center; gap: 4px; border-radius: ${round(13)}; }
 .chips .seg + .seg { border-left: 1px solid var(--line); }
+.simship { width: 20px; height: 20px; margin-left: -4px; border-radius: ${round(3)}; }
+.chips .seg[aria-pressed="false"] .simship { opacity: 0.4; }
 .chips .seg[aria-pressed="true"] { border-color: var(--accent); }
 /* The second press of a reset: the one that deletes, in the warning colour. */
 .seg.confirm { border-color: var(--warn); color: var(--warn); font-weight: 700; }
@@ -290,7 +295,7 @@ a.seg .fut-ico { color: var(--bad); }
 /* What is folded to keep the tab short: the consent once given, the logs. One click opens it. */
 .fut-fold { padding: 2px 4px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .fut-fold > summary { width: fit-content; padding: 2px 0; color: var(--text-2, var(--text)); font-size: 12px; cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .fut-fold > summary:hover { color: var(--text); } }
+@media ${MOUSE} { .fut-fold > summary:hover { color: var(--text); } }
 .fut-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fut-fold[open] > summary { margin-bottom: 4px; }
 .fut-fold p { margin: 0 0 6px; }
@@ -303,25 +308,25 @@ input.field.fut-sync-code { width: 250px; font-family: ui-monospace, Menlo, Cons
 .fut-sync-shown { margin-right: 0; white-space: nowrap; user-select: all; -webkit-user-select: all; }
 /* The code and its actions: separate buttons, not a segmented choice; they wrap on a narrow screen. */
 .row .control:has(> .fut-sync-shown), .row .control:has(> .fut-sync-code) { flex-wrap: wrap; align-items: center; gap: 6px; }
-.row .control:has(> .fut-sync-shown) > .seg, .row .control:has(> .fut-sync-code) > .seg { margin-left: 0; border-left: 1px solid var(--line); border-radius: calc(13px * var(--fut-t-round, 1)); }
-.field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--text); font: 12px var(--body); }
+.row .control:has(> .fut-sync-shown) > .seg, .row .control:has(> .fut-sync-code) > .seg { margin-left: 0; border-left: 1px solid var(--line); border-radius: ${round(13)}; }
+.field { height: 26px; width: 190px; padding: 0 8px; border: 1px solid var(--line); border-radius: ${round(6)}; background: var(--bg); color: var(--text); font: 12px var(--body); }
 input.field { width: 190px; }
 /* The planets' list among these controls: their height, width and corners. */
-.row .control .bpick-btn { height: 26px; min-width: 0; width: 190px; box-sizing: border-box; border-color: var(--line); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); font-size: 12px; }
+.row .control .bpick-btn { height: 26px; min-width: 0; width: 190px; box-sizing: border-box; border-color: var(--line); border-radius: ${round(6)}; background: var(--bg); font-size: 12px; }
 .row .control .bpick-btn b.none { margin-right: auto; }
 .secret { -webkit-text-security: disc; }
-@media (hover: hover) and (pointer: fine) { .field:hover { border-color: var(--line-hover); } }
+@media ${MOUSE} { .field:hover { border-color: var(--line-hover); } }
 .group { display: flex; align-items: center; gap: 7px; margin: 12px 0 6px; padding: 0 2px; color: var(--text); font-size: 12px; font-weight: 700; }
 .group:first-child { margin-top: 8px; }
 .group .gi { display: inline-flex; color: var(--accent); }
 .switch { display: inline-flex; align-items: center; height: 28px; padding: 0 2px; border: 0; background: none; cursor: pointer; }
 .switch:disabled { opacity: 0.45; cursor: not-allowed; }
-.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: calc(9px * var(--fut-t-round, 1)); }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: ${round(9)}; }
 .keygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
 .keygrid + .row { margin-top: 12px; }
 /* A choice made by looking: each option is a small picture of what it gives. */
 .row .control.gallery { grid-column: 1 / -1; grid-row: auto; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.shot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--bg); color: var(--muted); font: 12px/1.3 var(--body); cursor: pointer; transition: transform 140ms var(--ease-out); }
+.shot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: ${round(7)}; background: var(--bg); color: var(--muted); font: 12px/1.3 var(--body); cursor: pointer; transition: transform 140ms var(--ease-out); }
 .shot .fut-dock-still { min-height: 77px; pointer-events: none; }
 .shot[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); font-weight: 700; }
 .shot:disabled { cursor: not-allowed; } .shot:disabled > .fut-dock-still, .shot:disabled > .shot-name { opacity: 0.45; }
@@ -329,7 +334,7 @@ input.field { width: 190px; }
 .shot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .shot:not(:disabled):active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .shot:not(:disabled):active { transform: none; } }
-@media (hover: hover) and (pointer: fine) { .shot:not(:disabled):hover { color: var(--text); border-color: var(--line-hover); } .shot[aria-pressed="true"]:hover { border-color: var(--accent); } }
+@media ${MOUSE} { .shot:not(:disabled):hover { color: var(--text); border-color: var(--line-hover); } .shot[aria-pressed="true"]:hover { border-color: var(--accent); } }
 /* A choice beside what it gives, drawn with the player's own data: the choice on the left, the picture on the right. */
 .row.with-pic { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto 1fr; }
 .row.with-pic > .control { grid-column: 1; grid-row: 3; justify-self: start; justify-content: flex-start; margin-top: 8px; }
@@ -339,18 +344,18 @@ input.field { width: 190px; }
 .pic .fut-pcard { max-width: 100%; }
 .pic .fut-pcard { position: static; zoom: 1; max-height: none; animation: none; box-shadow: none; outline: 1px solid var(--line); outline-offset: -1px; }
 .keyrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px 6px 10px;
-  border: 1px solid var(--line); border-radius: calc(7px * var(--fut-t-round, 1)); background: var(--raised); }
+  border: 1px solid var(--line); border-radius: ${round(7)}; background: var(--raised); }
 .keyrow .g, .keyrow .g span { display: inline-flex; color: var(--accent); }
 .keyrow .name { color: var(--text); font-size: 12px; }
 .keyrow .fixed { display: block; color: var(--muted); font-size: 11px; }
-.keycap { min-width: 44px; height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--bg); color: var(--accent);
+.keycap { min-width: 44px; height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: ${round(6)}; background: var(--bg); color: var(--accent);
   font: 700 12px var(--mono); cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .keycap:hover { border-color: var(--accent); } }
+@media ${MOUSE} { .keycap:hover { border-color: var(--accent); } }
 .keycap.none { border-style: dashed; border-color: var(--line); color: var(--muted); font: 11px var(--body); }
 .keycap.listening { border-color: var(--warn); color: var(--warn); font: 11px var(--body); }
 .keycap:disabled { cursor: default; border-color: var(--line); color: var(--muted); }
-.mini { height: 28px; padding: 0 8px; border: 0; border-radius: calc(6px * var(--fut-t-round, 1)); background: none; color: var(--muted); font: 11px var(--body); cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .mini:hover { background: var(--line); color: var(--text); } }
+.mini { height: 28px; padding: 0 8px; border: 0; border-radius: ${round(6)}; background: none; color: var(--muted); font: 11px var(--body); cursor: pointer; }
+@media ${MOUSE} { .mini:hover { background: var(--line); color: var(--text); } }
 .mini[hidden] { display: inline-block; visibility: hidden; }
 /* Guide tab: a first step already done reads as done, quietly. */
 .fut-done { align-items: center; gap: 6px; color: var(--ok); font: var(--fut-t-display-weight, 600) 12px var(--display); }
@@ -375,12 +380,7 @@ export function openSettings(o: SettingsOptions): void {
   const host = doc.createElement('div');
   host.id = SETTINGS_ID;
   const root = host.attachShadow({ mode: 'open' });
-  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(doc, tag, cls, text);
   /**
    * A key typed by the player (PTRE team key, OStats code): a text field masked by CSS, never type="password",
    * which password managers take for a login and answer by filling the search with an email (issue 361).
@@ -1224,6 +1224,28 @@ export function openSettings(o: SettingsOptions): void {
     root.querySelector<HTMLButtonElement>(`.keycap[data-id="${id}"]`)?.focus();
   };
 
+  /** The ships «Simulate waves» uses: at least one stays on. */
+  const simChips = (): HTMLElement => {
+    const box = el('span', 'control chips');
+    box.setAttribute('role', 'group');
+    const use = simShips(store.get<unknown>(WAVES_SKIP_KEY, []));
+    for (const id of BATTLE_SHIPS) {
+      const on = use.includes(id);
+      const name = nameOfShip(Number(id), store.get<ShipsInfo>(SHIPS_INFO_KEY, {}), t);
+      const b = el('button', 'seg', name);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(on));
+      b.prepend(shipIcon(doc, Number(id), '', 'simship'));
+      b.disabled = on && use.length === 1;
+      b.addEventListener('click', () => {
+        store.set(WAVES_SKIP_KEY, BATTLE_SHIPS.filter((x) => (x === id ? on : !use.includes(x))));
+        draw();
+      });
+      box.append(b);
+    }
+    return box;
+  };
+
   /** Fills `body` with section `s`: the page on show, or one block of the search results. */
   const fill = (s: Section, body: HTMLElement): void => {
     if (s === 'menu') {
@@ -1452,6 +1474,7 @@ export function openSettings(o: SettingsOptions): void {
         row(t('settings.fold'), t('settings.foldHint'), yesNo(store.get<boolean>(FOLD_KEY, true), (v) => set(FOLD_KEY, v))),
         group(t('spy.title'), icon(doc, 'eye', 16)),
         row(t('settings.sim'), t('settings.simHint'), choice(tools, simTool(store.get<string>(SIM_KEY, 'osims')), (v) => set(SIM_KEY, v))),
+        row(t('settings.simShips'), t('settings.simShipsHint'), simChips()),
         row(t('settings.shared'), t('settings.sharedHint'), yesNo(store.get<boolean>(SPY_SHARED_KEY, true), (v) => set(SPY_SHARED_KEY, v))),
         group(t('settings.hlGroup'), icon(doc, 'sliders', 16)),
         ...HL_METRICS.map(hlRow),
