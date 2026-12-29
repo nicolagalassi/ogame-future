@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.57.0
+// @version      1.57.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -18476,16 +18476,16 @@ html:not([data-fut-or-hidden]) .fut-or-clamp { display: -webkit-box !important; 
 html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 
 .fut-or-box { margin: 6px 0 10px; padding: 10px 14px; border-radius: calc(6px * var(--fut-t-round, 1)); background: var(--raised); }
-.fut-or-head { display: flex; align-items: center; gap: 10px; }
+.fut-or-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .fut-or-free { display: inline-flex; align-items: baseline; gap: 6px; flex: none; color: var(--mute); }
 .fut-or-free b { font-size: 28px; line-height: 1; color: var(--ok); }
 .fut-or-free.neg b { color: var(--neg); }
-.fut-or-tank, .fut-or-grow { flex: 1 1 auto; min-width: 48px; }
+.fut-or-tank, .fut-or-grow { flex: 1 1 auto; min-width: 28px; }
 .fut-or-tank { display: flex; height: 10px; border-radius: calc(5px * var(--fut-t-round, 1)); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
 .fut-or-tank i { display: block; height: 100%; }
 .fut-or-tank .held { background: var(--dim); } .fut-or-tank .free { background: var(--ok); } .fut-or-tank .neg { background: var(--neg); }
-.fut-or-tools { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-.fut-or-tool, .fut-or-fold { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 9px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; cursor: pointer;
+.fut-or-tools { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; }
+.fut-or-tool, .fut-or-fold { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 7px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: 11px/1 Verdana, Arial, sans-serif; cursor: pointer;
   transition: transform 160ms var(--ease-out), box-shadow 140ms ease; }
 .fut-or-fold { width: 26px; padding: 0; }
 .fut-or-tool[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
@@ -18496,7 +18496,7 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 @media (pointer: coarse) { .fut-or-tool, .fut-or-fold, .fut-or-sort select { height: 40px; } .fut-or-fold { width: 40px; } }
 .fut-or-tool, .fut-or-fold, .fut-or-brow, .fut-or-sort select, .fut-or-sw { -webkit-tap-highlight-color: transparent; }
 .fut-or-sort { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font: 11px/16px Verdana, Arial, sans-serif; }
-.fut-or-sort select { height: 26px; padding: 0 6px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: inherit; cursor: pointer; }
+.fut-or-sort select { field-sizing: content; height: 26px; padding: 0 6px; border: 0; border-radius: calc(4px * var(--fut-t-round, 1)); background: var(--band-2); color: var(--hi); font: inherit; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .fut-or-sort select:hover { box-shadow: inset 0 0 0 1px ${tint("tile", 55)}; } }
 .fut-or-sort select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fut-or-kline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 8px; }
@@ -18594,7 +18594,6 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-warn { margin: 6px 0; padding: 8px 12px; border-radius: calc(4px * var(--fut-t-round, 1)); background: color-mix(in srgb, var(--neg, var(--bad)) 16%, var(--raised)); box-shadow: inset 0 0 0 1px var(--bad); color: #FFD7D2; font: 12px/16px Verdana, Arial, sans-serif; }
 .fut-or-warn b { color: ${themed("glare")}; }
 @media (max-width: 640px) {
-  .fut-or-head { flex-wrap: wrap; } .fut-or-tools { margin-left: auto; }
   .fut-or-brow, .fut-or-brow.hour { grid-template-columns: 14px minmax(0, 1fr) 72px max-content 16px; column-gap: 7px; } .fut-or-brow .pay, .fut-or-brow .bar.hour small { display: none; }
   .fut-or-brow .rw { gap: 5px; justify-content: flex-end; } .fut-or-brow .rw > :not(:first-child) { display: none; } .fut-or-brow .rw > .slim { display: block; }
   .fut-or-rows { grid-template-columns: minmax(0, 1fr); }

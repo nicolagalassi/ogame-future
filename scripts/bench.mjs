@@ -392,6 +392,12 @@ async function measure(o, pages, n, idle, top) {
 
 /** In the page: these cards in place of the tab's own, as the game puts them in (Future sees them come). */
 function fill(html, page) {
+  // An account that never scanned has no list on the page: the game's own containers, empty (its styles set the widths).
+  if (!document.querySelector('#scannerResultHolder, .orionTabContentWrapper')) {
+    const root = document.querySelector('#orioncomponent') ?? document.querySelector('#middle').appendChild(Object.assign(document.createElement('div'), { id: 'orioncomponent' }));
+    root.insertAdjacentHTML('beforeend', page === 'scanner' ? '<div id="scanner"><div id="scannerResult"><div id="scannerResultHolder"></div></div></div>' : '<div class="orionTabContentWrapper"></div>');
+  }
+  if (!document.querySelector('#lithiumAmount, .orionLithiumAmount')) document.querySelector('#orioncomponent').insertAdjacentHTML('beforeend', '<span id="lithiumAmount" hidden>121.000.000</span>');
   let box = document.querySelector(page === 'scanner' ? '#scannerResultHolder' : '.orionTabContentWrapper');
   if (page !== 'scanner') box.className = 'orionTabContentWrapper anomalyMissions';
   box.innerHTML = html;
@@ -404,6 +410,18 @@ function inspect() {
   const places = new Set();
   const shapes = new Set();
   const cards = [...document.querySelectorAll('.fut-or-card')];
+  // The lithium box: its first line inside it, with the free lithium at its shortest and at its widest.
+  const box = document.querySelector('.fut-or-box');
+  const free = box?.querySelector('.fut-or-free b');
+  const figure = free?.textContent;
+  for (const v of free ? [figure, '0', '-888,8M'] : []) {
+    free.textContent = v;
+    const edge = box.getBoundingClientRect();
+    const row = [...box.querySelectorAll('.fut-or-head > *, .fut-or-tools > *, .fut-or-sort select')].map((e) => [e, e.getBoundingClientRect()]);
+    for (const [e, r] of row) if (r.left < edge.left - 0.5 || r.right > edge.right + 0.5) faults.push(`box (${v}): out of it by ${Math.round(r.right - edge.right)}px: ${e.className || e.localName}`);
+    heights.push([`box ${v}`, Math.round(box.querySelector('.fut-or-head').offsetHeight)]);
+  }
+  if (free) free.textContent = figure;
   for (const card of cards) {
     const name = `card ${card.querySelector('.scannerResultRow:not(.header) a, .nodeCoords')?.textContent} (${card.querySelectorAll('.scannerResultRewardsList .rewardLine, .possibleRewardsList .rewardLine').length} rewards)`;
     const zone = card.querySelector('.scannerResultContentData, .anomalyMissionDetails').getBoundingClientRect();
@@ -848,7 +866,7 @@ if (cmd === 'run') {
         await b.eval(`document.querySelector('.fut-or-board-btn[aria-pressed=false]')?.click()`);
         await show(small);
         await sleep(500);
-        await b.eval(`(document.querySelector('.fut-or-board') ?? document.querySelector('.fut-or-card')).scrollIntoView()`);
+        await b.eval(`document.querySelector('.fut-or-box').scrollIntoView()`);
         const { data } = await b.send('Page.captureScreenshot', { format: 'png' });
         await writeFile(join(dir, `${page}-${d}-${lg}-${theme}.png`), Buffer.from(data, 'base64'));
         if (shotsOnly) continue;
