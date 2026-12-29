@@ -1903,7 +1903,7 @@ function watchHoverCards(doc) {
 			n.removeAttribute("title");
 		}
 	};
-	const open2 = (at, animate) => {
+	const open3 = (at, animate) => {
 		if (!at.isConnected) return;
 		const card = buildCard(at);
 		if (!card) return close();
@@ -1921,8 +1921,8 @@ function watchHoverCards(doc) {
 		if (!at) return;
 		owner = at;
 		quiet2(from);
-		if (swap) open2(at, false);
-		else timer2 = view2.setTimeout(() => open2(at, true), REST);
+		if (swap) open3(at, false);
+		else timer2 = view2.setTimeout(() => open3(at, true), REST);
 	};
 	const onOut = (e) => {
 		if (!e.relatedTarget) close();
@@ -1935,9 +1935,9 @@ function watchHoverCards(doc) {
 		if (!at) return;
 		owner = at;
 		quiet2(from);
-		open2(at, false);
+		open3(at, false);
 	};
-	const onKey2 = (e) => {
+	const onKey = (e) => {
 		if (e.key === "Escape") close();
 	};
 	const on2 = [
@@ -1946,7 +1946,7 @@ function watchHoverCards(doc) {
 		[doc, "focusin", onFocus],
 		[doc, "focusout", close],
 		[doc, "mousedown", close],
-		[doc, "keydown", onKey2],
+		[doc, "keydown", onKey],
 		[view2, "scroll", close]
 	];
 	for (const [n, type, fn] of on2) n.addEventListener(type, fn, { capture: true, passive: true });
@@ -4842,7 +4842,7 @@ function rememberAccountName(kv, account, name) {
 	const names = kv.get(ACCOUNT_NAMES_KEY, null) ?? {};
 	if (name && names[account] !== name) kv.set(ACCOUNT_NAMES_KEY, { ...names, [account]: name });
 }
-function describeAccounts(kv, open2) {
+function describeAccounts(kv, open3) {
 	const names = kv.get(ACCOUNT_NAMES_KEY, null) ?? {};
 	const at = (v) => v && typeof v === "object" && typeof v.at === "number" ? v.at : 0;
 	return accountsHere(kv).map((id) => {
@@ -4851,7 +4851,7 @@ function describeAccounts(kv, open2) {
 		let last2 = Array.isArray(history2) ? Math.max(0, ...history2.map(at)) : 0;
 		for (const r of Object.values(journal)) last2 = Math.max(last2, at(r));
 		return { id, name: names[id] ?? `${id.split(".")[0]} · ${id.split(":")[1]}`, records: Object.keys(journal).length, last: last2 };
-	}).sort((a, b) => Number(b.id === open2) - Number(a.id === open2) || b.last - a.last);
+	}).sort((a, b) => Number(b.id === open3) - Number(a.id === open3) || b.last - a.last);
 }
 function forgetAccount(kv, account) {
 	chooseAccount(kv, account, false);
@@ -5216,7 +5216,7 @@ function startTour(doc, steps, labels2, onEnd) {
 	const finish2 = (done) => {
 		ending = null;
 		host.remove();
-		win2?.removeEventListener("keydown", onKey2, true);
+		win2?.removeEventListener("keydown", onKey, true);
 		win2?.removeEventListener("scroll", replace, true);
 		win2?.removeEventListener("resize", replace);
 		win2?.visualViewport?.removeEventListener("resize", replace);
@@ -5267,7 +5267,7 @@ function startTour(doc, steps, labels2, onEnd) {
 		replace();
 		next.focus({ preventScroll: true });
 	};
-	const onKey2 = (e) => {
+	const onKey = (e) => {
 		if (e.key === "Escape") finish2(false);
 		else if (e.key === "ArrowRight") {
 			if (i < live.length - 1) show3(i + 1);
@@ -5277,7 +5277,7 @@ function startTour(doc, steps, labels2, onEnd) {
 		e.preventDefault();
 		e.stopImmediatePropagation();
 	};
-	win2?.addEventListener("keydown", onKey2, true);
+	win2?.addEventListener("keydown", onKey, true);
 	win2?.addEventListener("scroll", replace, true);
 	win2?.addEventListener("resize", replace);
 	win2?.visualViewport?.addEventListener("resize", replace);
@@ -5354,12 +5354,12 @@ function showWelcome(d) {
 	card.tabIndex = -1;
 	let unfit = () => {
 	};
-	const onKey2 = (e) => {
+	const onKey = (e) => {
 		if (e.key === "Escape") answer(d.onClose);
 	};
 	const answer = (then) => {
 		d.store.set(WELCOME_KEY, Date.now());
-		doc.removeEventListener("keydown", onKey2, true);
+		doc.removeEventListener("keydown", onKey, true);
 		unfit();
 		closeWelcome(doc);
 		then();
@@ -5399,7 +5399,7 @@ function showWelcome(d) {
 	center.append(card);
 	root.append(style, center);
 	doc.body.append(host);
-	doc.addEventListener("keydown", onKey2, true);
+	doc.addEventListener("keydown", onKey, true);
 	const vv = doc.defaultView?.visualViewport;
 	if (vv && vv.scale < ZOOMED_OUT) {
 		card.classList.add("docked");
@@ -5530,7 +5530,7 @@ function mountNewsTab(d) {
 		tab2.classList.remove("marker");
 		content()?.classList.remove(`${PANEL}-on`);
 	};
-	const open2 = () => {
+	const open3 = () => {
 		if (doc.getElementById(PANEL)) return;
 		for (const other of tabs.querySelectorAll(".singleTab.marker")) other.classList.remove("marker");
 		tab2.classList.add("marker");
@@ -5545,7 +5545,7 @@ function mountNewsTab(d) {
 	const pick = (e) => {
 		e.preventDefault();
 		e.stopPropagation();
-		open2();
+		open3();
 	};
 	tab2.addEventListener("click", pick);
 	tab2.addEventListener("keydown", (e) => {
@@ -9265,6 +9265,53 @@ var texts_default = {
 	"orion.hc.howItem": ["Active amplifier", "Potenziatore attivo", "Amplificateur actif", "Aktiver Verstärker"],
 	"orion.hc.howRest": ["Research and other bonuses", "Ricerche e altri bonus", "Recherches et autres bonus", "Forschung und andere Boni"],
 	"orion.hc.howAll": ["Research, items and other bonuses", "Ricerche, oggetti e altri bonus", "Recherches, objets et autres bonus", "Forschung, Items und andere Boni"],
+	"orion.ws.open": ["Simulate waves", "Simula ondate", "Simuler les vagues", "Wellen simulieren"],
+	"orion.ws.sub": ["{name} [{c}], {n} waves", "{name} [{c}], {n} ondate", "{name} [{c}], {n} vagues", "{name} [{c}], {n} Wellen"],
+	"orion.ws.from": ["Start from", "Parti da", "Départ de", "Start von"],
+	"orion.ws.run": "fleetSim.simulate",
+	"orion.ws.find": ["Look for better fleets", "Cerca flotte migliori", "Chercher de meilleures flottes", "Bessere Flotten suchen"],
+	"orion.ws.stop": ["Stop", "Ferma", "Arrêter", "Anhalten"],
+	"orion.ws.won": ["Every wave beaten", "Tutte le ondate vinte", "Toutes les vagues vaincues", "Alle Wellen besiegt"],
+	"orion.ws.lost": ["Average losses", "Perdite medie", "Pertes moyennes", "Mittlere Verluste"],
+	"orion.ws.worst": ["worst case {v}", "caso peggiore {v}", "pire cas {v}", "schlimmster Fall {v}"],
+	"orion.ws.deut": "res.deuterium",
+	"orion.ws.hold": ["trip and {h} h of hold", "viaggio e {h} h di sosta", "trajet et {h} h sur place", "Flug und {h} Std. Haltezeit"],
+	"orion.ws.fuelNone": ["open the Fleet page once", "apri una volta la pagina Flotta", "ouvrez une fois la page Flotte", "einmal die Flottenseite öffnen"],
+	"orion.ws.total": ["Losses + deuterium", "Perdite + deuterio", "Pertes + deutérium", "Verluste + Deuterium"],
+	"orion.ws.none": ["no losses", "nessuna perdita", "aucune perte", "keine Verluste"],
+	"orion.ws.tried": ["Fleets compared", "Flotte a confronto", "Flottes comparées", "Flotten im Vergleich"],
+	"orion.ws.triedN": [
+		"{n} tried by Future: these are the best of those tried",
+		"{n} provate da Future: queste sono le migliori fra quelle provate",
+		"{n} essayées par Future : voici les meilleures parmi celles essayées",
+		"{n} von Future probiert: das sind die besten der probierten"
+	],
+	"orion.ws.noWin": [
+		"{n} tried by Future: none beats every wave. Try adding ships",
+		"{n} provate da Future: nessuna batte tutte le ondate. Prova ad aggiungere navi",
+		"{n} essayées par Future : aucune ne bat toutes les vagues. Essayez d’ajouter des vaisseaux",
+		"{n} von Future probiert: keine besiegt alle Wellen. Füge mehr Schiffe hinzu"
+	],
+	"orion.ws.left": ["{v} of the fleet left", "{v} della flotta rimasto", "{v} de la flotte restante", "{v} der Flotte übrig"],
+	"orion.ws.late": [
+		"The fleet arrives in {t}: from here you miss the next wave, yet all of them are counted below.",
+		"La flotta arriva tra {t}: da qui salti la prossima ondata, ma qui sotto sono contate tutte.",
+		"La flotte arrive dans {t} : d’ici, vous manquez la prochaine vague, mais toutes sont comptées ci-dessous.",
+		"Die Flotte kommt in {t} an: Von hier verpasst du die nächste Welle, unten sind trotzdem alle gezählt."
+	],
+	"orion.ws.note": [
+		"Assumed: ships lost are missing in later waves, and hulls are repaired between waves. The ships entered above are the most the search may use. Values in MSU.",
+		"Ipotesi: le navi perse mancano nelle ondate dopo e gli scafi si riparano tra un’ondata e l’altra. Le navi scritte sopra sono il massimo che la ricerca può usare. Valori in MSU.",
+		"Hypothèses : les vaisseaux perdus manquent aux vagues suivantes et les coques sont réparées entre les vagues. Les vaisseaux saisis plus haut sont le maximum que la recherche peut utiliser. Valeurs en MSU.",
+		"Annahmen: Verlorene Schiffe fehlen in späteren Wellen, Hüllen werden zwischen den Wellen repariert. Die oben eingetragenen Schiffe sind das Maximum für die Suche. Werte in MSU."
+	],
+	"orion.ws.fail": [
+		"The browser does not allow the calculation on this page.",
+		"Il browser non permette il calcolo in questa pagina.",
+		"Le navigateur n’autorise pas le calcul sur cette page.",
+		"Der Browser erlaubt die Berechnung auf dieser Seite nicht."
+	],
+	"orion.ws.empty": ["Enter at least one combat ship.", "Scrivi almeno una nave da combattimento.", "Saisissez au moins un vaisseau de combat.", "Trage mindestens ein Kampfschiff ein."],
 	"orion.in.title": ["Insights", "Approfondimenti", "Analyses", "Einblicke"],
 	"orion.in.sub": ["{n} anomaly types, with your bonuses of today", "{n} tipi di anomalia, con i tuoi bonus di oggi", "{n} types d’anomalie, avec tes bonus du jour", "{n} Anomalietypen, mit deinen heutigen Boni"],
 	"orion.in.base": ["Base", 0, 0, "Basis"],
@@ -9585,6 +9632,20 @@ function readPlanetList(doc) {
 			}
 		};
 	});
+}
+function orderedBodies(snapshot, entries) {
+	if (!snapshot) return [];
+	const byId = new Map(snapshot.bodies.map((b) => [b.id, b]));
+	const list = [];
+	for (const e of entries) {
+		for (const id of [e.planetId, e.moonId]) {
+			const b = id ? byId.get(id) : void 0;
+			if (b) list.push(b.name ? b : { ...b, name: e.name });
+		}
+	}
+	const listed = new Set(list.map((b) => b.id));
+	for (const b of snapshot.bodies) if (!listed.has(b.id)) list.push(b);
+	return list;
 }
 function readCurrentResources(doc) {
 	const raw = (id) => {
@@ -11701,8 +11762,8 @@ function setTouchNote(doc, node) {
 	return true;
 }
 var openSettingsFromBar = null;
-function setTouchSettings(doc, open2) {
-	openSettingsFromBar = open2;
+function setTouchSettings(doc, open3) {
+	openSettingsFromBar = open3;
 	if (current?.doc === doc) scheduleTouchBar();
 }
 var held = false;
@@ -11808,7 +11869,7 @@ function mountTouchBar(doc, store, t) {
 		new MutationObserver(sync).observe(fleet, { attributes: true, subtree: true, attributeFilter: ["style", "class", "disabled"] });
 		bar.append(send2);
 	} else if (openSettingsFromBar) {
-		const open2 = openSettingsFromBar;
+		const open3 = openSettingsFromBar;
 		const gear = doc.createElement("button");
 		gear.type = "button";
 		gear.className = "gear";
@@ -11818,7 +11879,7 @@ function mountTouchBar(doc, store, t) {
 		gear.append(glyph(doc, { glyph: { fleet: "settings" } }, 22));
 		gear.addEventListener("click", (e) => {
 			e.preventDefault();
-			open2();
+			open3();
 		});
 		bar.append(gear);
 	}
@@ -11914,7 +11975,7 @@ function readShipsInfo(fd) {
 	const data = fd.fleetHelper?.shipsData;
 	if (!data) return null;
 	const out = {};
-	for (const [id, s] of Object.entries(data)) out[id] = { name: s.name ?? "", capacity: s.cargoCapacity || s.baseCargoCapacity || 0, speed: s.speed || 0 };
+	for (const [id, s] of Object.entries(data)) out[id] = { name: s.name ?? "", capacity: s.cargoCapacity || s.baseCargoCapacity || 0, speed: s.speed || 0, fuel: s.fuelConsumption || 0 };
 	return Object.keys(out).length ? out : null;
 }
 
@@ -13811,7 +13872,7 @@ var SOURCE_LABEL = { expedition: "exp.kind.expedition", raid: "exp.kind.raid", o
 var RES = ["metal", "crystal", "deuterium"];
 var WORTH = { metal: 1, crystal: 1.5, deuterium: 3 };
 var seen = (d, k) => k === "expedition" ? d.count > 0 || d.expedition.msu !== 0 : d[k].msu !== 0;
-function journalCard(o, open2) {
+function journalCard(o, open3) {
 	const { doc, t } = o;
 	const { today, yesterday, prefs } = o.journal;
 	const amount = (n) => `${n < 0 ? "−" : ""}${formatUnits(Math.abs(n), o.locale)}`;
@@ -13826,7 +13887,7 @@ function journalCard(o, open2) {
 		...used.length ? RES.map((k) => `${t(`res.${k}`)}: ${signed(sum.res[k])}`) : [],
 		`${t("exp.period.yesterday")}: ${hadBefore ? signed(before.msu) : "—"}`
 	].join("\n");
-	const area = (cls) => open2 ? button(doc, cls, said, open2) : el(doc, "div", cls);
+	const area = (cls) => open3 ? button(doc, cls, said, open3) : el(doc, "div", cls);
 	const card = el(doc, "section", "card");
 	card.dataset.futDock = "journal";
 	const top = area("head");
@@ -13925,11 +13986,11 @@ function targetsLine(o) {
 	line.dataset.futDock = "targets";
 	const keys = flagKeys(o);
 	const n = Object.keys(o.marks.players).length;
-	const open2 = button(doc, "head fut-tgopen", `${t("bar.targets")}${n ? `: ${n}` : ""} · ${t(n ? "bar.targetsHint" : "dock.targetsEmpty")}`, () => o.onOpenTargets());
-	open2.setAttribute("aria-label", `${t("bar.targets")}${n ? `: ${n}` : ""}`);
-	open2.append(icon(doc, "target", 14));
-	if (keys.length < 4) open2.append(el(doc, "span", "", t("bar.targets")));
-	line.append(open2, ...keys);
+	const open3 = button(doc, "head fut-tgopen", `${t("bar.targets")}${n ? `: ${n}` : ""} · ${t(n ? "bar.targetsHint" : "dock.targetsEmpty")}`, () => o.onOpenTargets());
+	open3.setAttribute("aria-label", `${t("bar.targets")}${n ? `: ${n}` : ""}`);
+	open3.append(icon(doc, "target", 14));
+	if (keys.length < 4) open3.append(el(doc, "span", "", t("bar.targets")));
+	line.append(open3, ...keys);
 	return line;
 }
 
@@ -15328,10 +15389,10 @@ function bodyPicker(doc, o) {
 		else button4.append(h4("b", "none", o.none ?? o.label));
 		button4.append(icon(doc, "chevron", 14));
 	};
-	const set2 = (open2) => {
-		menu.hidden = !open2;
-		button4.setAttribute("aria-expanded", String(open2));
-		if (open2) menu.scrollIntoView?.({ block: "nearest" });
+	const set2 = (open3) => {
+		menu.hidden = !open3;
+		button4.setAttribute("aria-expanded", String(open3));
+		if (open3) menu.scrollIntoView?.({ block: "nearest" });
 	};
 	const choose = (id) => {
 		current3 = id;
@@ -15692,6 +15753,15 @@ function waveSimPrefill(server, wave, player) {
 		1: [{ planet: planetOf(wave.coords), research, class: wave.characterClassId ?? 0, allianceClass: wave.allianceClassId ?? 0, ships, defence, resources: {}, lifeformBonuses: { BaseStatsBooster: base3, CharacterClassBooster: wave.bonuses?.characterClassBooster ?? {} } }]
 	};
 	return btoa(JSON.stringify(data));
+}
+var techOf = (level2) => [level2("109"), level2("110"), level2("111")];
+function mySide(player, ids) {
+	const { research } = playerSide(player);
+	return { tech: techOf((id) => research[id]?.level ?? 0), units: Object.fromEntries(ids.map((id) => [id, { n: 0, ...player?.lf?.ships?.[String(id)] }])) };
+}
+function waveSide(wave) {
+	const units3 = { ...wave.ships, ...waveDefences(wave) };
+	return { tech: techOf((id) => wave.researches?.[id] ?? 0), units: Object.fromEntries(Object.entries(units3).flatMap(([id, x]) => x?.amount ? [[id, { ...x, n: x.amount }]] : [])) };
 }
 var counts = (m) => Object.fromEntries(Object.entries(m).filter(([, n]) => n > 0).map(([id, n]) => [id, { count: n }]));
 function fleetSimPrefill(server, fleet, player, role, home = null) {
@@ -16749,7 +16819,7 @@ function renderPanel(o, board, view2) {
 		const raidText = !raid ? "" : raid.going ? t(raid.going === 1 ? "spy.raidGoingOne" : "spy.raidGoing", { n: raid.going, time: clock2(raid.first) }) : raid.back ? t(raid.back === 1 ? "spy.raidBackOne" : "spy.raidBack", { n: raid.back }) : "";
 		const row3 = line([defended(r) ? "defended" : "", raidState ? `raid-${raidState}` : "", r.latest ? "" : "old"].filter(Boolean).join(" "));
 		if (!r.latest) row3.title = t("spy.older");
-		const open2 = expanded.has(e.id);
+		const open3 = expanded.has(e.id);
 		const from = here ?? r.base;
 		const attackUrl = (n2, id) => `/game/index.php?page=ingame&component=fleetdispatch&galaxy=${g}&system=${s}&position=${p}&type=${e.moon ? 3 : 1}&mission=1${n2 > 0 ? `&am${id}=${n2}` : ""}`;
 		const cellOf = {
@@ -16815,12 +16885,12 @@ function renderPanel(o, board, view2) {
 		};
 		const acts = el2("div", "fut-sp-c fut-sp-acts");
 		const more = iconButton3("fut-sp-more", "more", t("spy.waves"), () => {
-			if (open2) expanded.delete(e.id);
+			if (open3) expanded.delete(e.id);
 			else expanded.add(e.id);
 			mountSpyPanel(o);
 		});
 		more.dataset.focus = `more-${e.id}`;
-		more.setAttribute("aria-expanded", String(open2));
+		more.setAttribute("aria-expanded", String(open3));
 		more.setAttribute("aria-controls", `fut-sp-w-${index}`);
 		acts.append(more);
 		if (from) {
@@ -16905,7 +16975,7 @@ function renderPanel(o, board, view2) {
 		for (const c of cells) c.setAttribute("role", "cell");
 		row3.append(...cells);
 		list.append(row3);
-		if (open2) {
+		if (open3) {
 			const det = el2("div", "fut-sp-waves");
 			det.id = `fut-sp-w-${index}`;
 			det.setAttribute("role", "row");
@@ -17849,6 +17919,53 @@ function readMissionWaves(card) {
 	return Array.from(card.querySelectorAll(WAVE_API)).map((b) => readWaveFleet(b));
 }
 
+// src/core/window.ts
+var open = new Map();
+var closeWindow = (id) => open.get(id)?.();
+function makeWindow(doc, o) {
+	closeWindow(o.id);
+	const host = el(doc, "div");
+	host.id = o.id;
+	host.lang = o.locale;
+	const root = host.attachShadow({ mode: "open" });
+	const backdrop = el(doc, "div", "backdrop");
+	const panel2 = el(doc, "section", "panel");
+	panel2.setAttribute("role", "dialog");
+	panel2.setAttribute("aria-modal", "true");
+	panel2.setAttribute("aria-label", o.title);
+	backdrop.append(panel2);
+	root.append(el(doc, "style", "", WINDOW_SHEET + o.css), backdrop);
+	const onKey = (e) => {
+		if (e.key === "Escape") close();
+	};
+	const close = () => {
+		open.delete(o.id);
+		host.remove();
+		doc.removeEventListener("keydown", onKey);
+		o.onClose?.();
+	};
+	open.set(o.id, close);
+	doc.addEventListener("keydown", onKey);
+	backdrop.addEventListener("click", (e) => {
+		if (e.target === backdrop) close();
+	});
+	const head2 = el(doc, "header", "head");
+	const titles = el(doc, "div", "titles");
+	titles.append(el(doc, "h2", "", o.title), el(doc, "span", "sub", o.sub));
+	const x = el(doc, "button", "close");
+	x.type = "button";
+	x.setAttribute("aria-label", o.closeWord);
+	x.append(icon(doc, "close", 16));
+	x.addEventListener("click", close);
+	head2.append(titles, x);
+	panel2.append(head2);
+	return { panel: panel2, root, show: () => {
+		doc.body.append(host);
+		followViewport(doc, backdrop, "cover");
+		x.focus();
+	} };
+}
+
 // src/modules/orion/insights.ts
 var ID2 = "fut-orion-insights";
 var CSS6 = `
@@ -17914,50 +18031,12 @@ svg.trend { display: block; width: 100%; height: 72px; overflow: visible; }
   .lb { display: inline; margin-right: 5px; }
 }
 `;
-var onKey = null;
-function closeInsights(doc) {
-	doc.getElementById(ID2)?.remove();
-	if (onKey) doc.removeEventListener("keydown", onKey);
-	onKey = null;
-}
+var closeInsights = () => closeWindow(ID2);
 function openInsights(f, back) {
 	const { doc, t, locale, ratio } = f;
-	closeInsights(doc);
 	const h4 = (tag, cls = "", text) => el(doc, tag, cls, text);
-	const pct = (x2, digits = 0) => `+${x2.toLocaleString(locale, { style: "percent", maximumFractionDigits: digits })}`;
-	const host = h4("div");
-	host.id = ID2;
-	host.lang = locale;
-	const root = host.attachShadow({ mode: "open" });
-	const style = h4("style");
-	style.textContent = WINDOW_SHEET + CSS6;
-	const backdrop = h4("div", "backdrop");
-	const panel2 = h4("section", "panel");
-	panel2.setAttribute("role", "dialog");
-	panel2.setAttribute("aria-modal", "true");
-	panel2.setAttribute("aria-label", t("orion.in.title"));
-	backdrop.append(panel2);
-	root.append(style, backdrop);
-	const close = () => {
-		closeInsights(doc);
-		back?.();
-	};
-	onKey = (e) => {
-		if (e.key === "Escape") close();
-	};
-	doc.addEventListener("keydown", onKey);
-	backdrop.addEventListener("click", (e) => {
-		if (e.target === backdrop) close();
-	});
-	const head2 = h4("header", "head");
-	const titles = h4("div", "titles");
-	titles.append(h4("h2", "", t("orion.in.title")), h4("span", "sub", t("orion.in.sub", { n: f.rows.length })));
-	const x = h4("button", "close");
-	x.type = "button";
-	x.setAttribute("aria-label", t("dash.close"));
-	x.append(icon(doc, "close", 16));
-	x.addEventListener("click", close);
-	head2.append(titles, x);
+	const pct = (x, digits = 0) => `+${x.toLocaleString(locale, { style: "percent", maximumFractionDigits: digits })}`;
+	const { panel: panel2, show: show3 } = makeWindow(doc, { id: ID2, css: CSS6, title: t("orion.in.title"), sub: t("orion.in.sub", { n: f.rows.length }), closeWord: t("dash.close"), locale, onClose: back });
 	const how = h4("div", "how");
 	const tile2 = (label, value, note) => {
 		const k = h4("div", "kpi");
@@ -17972,7 +18051,7 @@ function openInsights(f, back) {
 	tile2(f.general ? t("orion.hc.howGeneral", { mode: pvp ? "PvP" : "PvE" }) : pvp ? "PvP" : "PvE", p ? `×${ratio(p.modeX)}` : "—", pvp && pve ? `PvE ×${ratio(pve.modeX)}` : "");
 	tile2(t("orion.in.bonus"), p ? pct(p.bonus) : "—", p && (p.item || p.lab) ? [[p.item, "orion.in.bonusItem"], [p.lab, "orion.hc.howLab"], [p.bonus - p.item - p.lab, "orion.in.bonusRest"]].flatMap(([v, k]) => Number(v) > 0.01 ? [`${pct(Number(v))} ${t(String(k))}`] : []).join(", ") : t("orion.hc.howAll"));
 	tile2(t("orion.in.waves"), pct(waveBonus(MAX_WAVES) - 1, 1), t("orion.wavesK", { n: MAX_WAVES }));
-	const share = (x2) => x2.toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
+	const share = (x) => x.toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
 	const causeText = ({ cause, from, to }) => {
 		if (cause === "class") return t(to === 2 ? "orion.ch.classOn" : from === 2 ? "orion.ch.classOff" : "orion.ch.class");
 		if (cause === "item") return t(!from ? "orion.ch.itemOn" : !to ? "orion.ch.itemOff" : "orion.ch.item", { v: pct(to || from), from: pct(from), to: pct(to) });
@@ -18052,10 +18131,10 @@ function openInsights(f, back) {
 		const dots = [];
 		all2.forEach((c, i) => {
 			if (c.to === null) return;
-			const [x2, y] = [Number(px(c.at)), Number(py(c.to))];
-			const near2 = dots.find((q2) => Math.abs(q2.x - x2) < 3);
+			const [x, y] = [Number(px(c.at)), Number(py(c.to))];
+			const near2 = dots.find((q2) => Math.abs(q2.x - x) < 3);
 			if (near2) near2.of.push(i);
-			else dots.push({ x: x2, y, of: [i] });
+			else dots.push({ x, y, of: [i] });
 		});
 		for (const q2 of dots) {
 			const kinds = new Set(q2.of.map((i) => kindOf2(all2[i])));
@@ -18173,10 +18252,598 @@ function openInsights(f, back) {
 		table.append(h4("p", "hint", t("orion.in.note")));
 	};
 	draw();
-	panel2.append(head2, how, two, table);
-	doc.body.append(host);
-	followViewport(doc, backdrop, "cover");
-	x.focus();
+	panel2.append(how, two, table);
+	show3();
+}
+
+// src/data/fleet-page.ts
+function isFleetDispatch(doc) {
+	return doc.getElementById("fleetdispatchcomponent") !== null && doc.getElementById("fleet1") !== null;
+}
+var FLEET_PAGE_SHIPS = ["204", "205", "206", "207", "215", "211", "213", "214", "218", "219", "202", "203", "208", "209", "210"];
+function readShipSlots(doc) {
+	return Array.from(doc.querySelectorAll("#fleet1 #technologies li[data-technology]")).flatMap((li) => {
+		const input = li.querySelector("input");
+		if (!input) return [];
+		const amount = li.querySelector(".amount");
+		const available = Number(amount?.dataset.value ?? 0) || 0;
+		return [{ id: li.dataset.technology ?? "", name: li.getAttribute("aria-label") ?? "", available, input }];
+	});
+}
+function originCoords(doc) {
+	const raw = doc.querySelector('meta[name="ogame-planet-coordinates"]')?.getAttribute("content");
+	const parts = raw?.split(":").map(Number);
+	if (!parts || parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+	return { galaxy: parts[0], system: parts[1], position: parts[2] };
+}
+
+// src/engines/wave-sim.ts
+function waveLab() {
+	const STATS = {
+		202: [5, 10, 4e3],
+		203: [5, 25, 12e3],
+		204: [50, 10, 4e3],
+		205: [150, 25, 1e4],
+		206: [400, 50, 27e3],
+		207: [1e3, 200, 6e4],
+		208: [50, 100, 3e4],
+		209: [1, 10, 16e3],
+		210: [0.01, 0.01, 1e3],
+		211: [1e3, 500, 75e3],
+		213: [2e3, 500, 11e4],
+		214: [2e5, 5e4, 9e6],
+		215: [700, 400, 7e4],
+		218: [2800, 700, 14e4],
+		219: [200, 100, 23e3],
+		401: [80, 20, 2e3],
+		402: [100, 25, 2e3],
+		403: [250, 100, 8e3],
+		404: [1100, 200, 35e3],
+		405: [150, 500, 8e3],
+		406: [3e3, 300, 1e5],
+		407: [1, 2e3, 2e4],
+		408: [1, 1e4, 1e5]
+	};
+	const RAPID = {
+		205: { 202: 3 },
+		206: { 204: 6, 401: 10 },
+		207: { 219: 5 },
+		211: { 401: 20, 402: 20, 403: 10, 404: 5, 405: 10, 406: 5 },
+		213: { 402: 10, 215: 2 },
+		214: { 210: 250, 202: 250, 203: 250, 208: 250, 209: 250, 204: 200, 205: 100, 206: 33, 207: 30, 211: 25, 213: 5, 215: 15, 218: 10, 219: 30, 401: 200, 402: 200, 403: 100, 404: 50, 405: 100 },
+		215: { 202: 3, 203: 3, 205: 4, 206: 4, 207: 7 },
+		218: { 207: 7, 211: 4, 213: 3 },
+		219: { 206: 3, 204: 3, 205: 2 },
+		405: { 218: 2 }
+	};
+	const rapid = (from, to) => RAPID[from]?.[to] ?? (to === "210" && from !== "210" && Number(from) < 400 ? 5 : 1);
+	const ROUNDS2 = 6;
+	const FRAGILE = 0.7;
+	const HULL_BINS = 48;
+	const SHIELD_BINS = 32;
+	let state = 1;
+	const random = () => {
+		state = Math.imul(state, 747796405) + 2891336453 >>> 0;
+		const x = Math.imul(state >>> (state >>> 28) + 4 ^ state, 277803737) >>> 0;
+		return (x >>> 22 ^ x) >>> 0;
+	};
+	const uniform = () => random() / 2 ** 32;
+	const binomial = (n, p) => {
+		if (n <= 0 || p <= 0) return 0;
+		if (p >= 1) return n;
+		if (n <= 128) {
+			let hits = 0;
+			for (let i = 0; i < n; i++) if (uniform() < p) hits++;
+			return hits;
+		}
+		const gauss = Math.sqrt(-2 * Math.log(Math.max(1e-12, uniform()))) * Math.cos(2 * Math.PI * uniform());
+		return Math.max(0, Math.min(n, Math.round(n * p + Math.sqrt(n * p * (1 - p)) * gauss)));
+	};
+	const arm = (side, fleet) => {
+		const out = [];
+		for (const [id, u] of Object.entries(side.units)) {
+			const s = STATS[id];
+			const count3 = fleet ? fleet[id] ?? 0 : u.n;
+			if (!s || count3 <= 0) continue;
+			const grown = (base3, level2, bonus = 0) => Math.floor(base3 * (1 + level2 * 0.1 + bonus));
+			const shield = grown(s[1], side.tech[1], u.shield);
+			const hull = grown(s[2] * 0.1, side.tech[2], u.armor);
+			out.push({ id, attack: grown(s[0], side.tech[0], u.weapon), shield, hull, cells: [{ hull, shield, count: count3 }] });
+		}
+		return out;
+	};
+	const size = (g) => g.cells.reduce((n, c) => n + c.count, 0);
+	const hitChances = (mean) => {
+		const out = [];
+		if (mean > 120) {
+			const weights = [0.06136, 0.24477, 0.38774, 0.24477, 0.06136];
+			weights.forEach((w, i) => out.push([Math.round(mean + (i - 2) * Math.sqrt(mean)), w]));
+			return out;
+		}
+		let p = Math.exp(-mean);
+		let left = 1;
+		const last2 = Math.ceil(mean + 7 * Math.sqrt(mean) + 6);
+		for (let k = 0; k <= last2; k++) {
+			if (k) p *= mean / k;
+			left -= p;
+			out.push([k, k === last2 ? p + Math.max(0, left) : p]);
+		}
+		return out;
+	};
+	const merge = (into, key2, c) => {
+		const b = into.get(key2);
+		if (!b) return void into.set(key2, c);
+		const n = b.count + c.count;
+		b.hull = (b.hull * b.count + c.hull * c.count) / n;
+		b.shield = (b.shield * b.count + c.shield * c.count) / n;
+		b.count = n;
+	};
+	const strike = (target, damage, mean) => {
+		const chances = hitChances(mean);
+		const grid2 = new Map();
+		const keep = (hull, shield, count3) => {
+			const s = shield <= 0 ? 0 : shield >= target.shield * (1 - 1e-5) ? SHIELD_BINS - 1 : 1 + Math.min(SHIELD_BINS - 3, Math.floor(shield / target.shield * (SHIELD_BINS - 2)));
+			merge(grid2, hullBin(hull, target.hull) * SHIELD_BINS + s, { hull, shield, count: count3 });
+		};
+		const percent = Math.floor(damage / target.shield * 100);
+		for (const cell of target.cells) {
+			const ends = [];
+			let { hull, shield } = cell;
+			let alive = 1;
+			let hits = 0;
+			let survive = 0;
+			for (const [k, p] of chances) {
+				for (; hits < k && alive > 0; hits++) {
+					if (shield <= 0 || damage >= target.shield) {
+						hull -= Math.max(0, damage - Math.max(0, shield));
+						shield = 0;
+					} else if (percent >= 1) {
+						const worn = percent * 0.01 * target.shield;
+						if (worn > shield) hull -= Math.max(0, damage - shield);
+						shield = Math.max(0, shield - worn);
+					}
+					if (hull <= 0) alive = 0;
+					else if (hull <= target.hull * FRAGILE) alive *= hull / target.hull;
+					if (alive < 1e-15) alive = 0;
+				}
+				if (alive <= 0) break;
+				ends.push({ hull, shield, p: p * alive });
+				survive += p * alive;
+			}
+			let count3 = cell.count - binomial(cell.count, 1 - survive);
+			let rest = survive;
+			ends.forEach((e, i) => {
+				if (count3 <= 0) return;
+				const n = i === ends.length - 1 || rest <= e.p ? count3 : binomial(count3, e.p / rest);
+				rest -= e.p;
+				count3 -= n;
+				if (n) keep(e.hull, e.shield, n);
+			});
+		}
+		target.cells = [...grid2.values()];
+	};
+	const hullBin = (hull, max) => {
+		const r = Math.min(1, hull / max);
+		return r <= FRAGILE ? Math.min(39, Math.floor(r / FRAGILE * 40)) : 40 + Math.min(HULL_BINS - 41, Math.floor((r - FRAGILE) / (1 - FRAGILE) * (HULL_BINS - 40)));
+	};
+	const volley = (shooters, counts2, targets) => {
+		const sizes = targets.map(size);
+		const all2 = sizes.reduce((a, b) => a + b, 0);
+		if (!all2) return;
+		const shots = shooters.map((g, i) => {
+			let again = 0;
+			targets.forEach((t, k) => {
+				again += sizes[k] / all2 * (rapid(g.id, t.id) - 1) / rapid(g.id, t.id);
+			});
+			return counts2[i] / (1 - again);
+		});
+		targets.forEach((t, k) => {
+			if (!sizes[k]) return;
+			shooters.forEach((g, i) => {
+				if (shots[i] && t.cells.length) strike(t, g.attack, shots[i] / all2);
+			});
+			const byHull = new Map();
+			for (const c of t.cells) merge(byHull, hullBin(c.hull, t.hull), { ...c, shield: t.shield });
+			t.cells = [...byHull.values()];
+		});
+	};
+	const battle = (me, fleet, wave) => {
+		const mine = arm(me, fleet);
+		const theirs = arm(wave);
+		for (let r = 0; r < ROUNDS2; r++) {
+			const a = mine.map(size);
+			const b = theirs.map(size);
+			if (!a.some(Boolean) || !b.some(Boolean)) break;
+			volley(mine, a, theirs);
+			volley(theirs, b, mine);
+		}
+		const left = {};
+		for (const g of mine) if (size(g)) left[g.id] = size(g);
+		return { left, won: Object.keys(left).length > 0 && !theirs.some(size) };
+	};
+	const fuel = (fleet, f) => {
+		if (!f) return 0;
+		const ships = Object.entries(fleet).filter(([id, n]) => n > 0 && f.ships[id]).map(([id, n]) => ({ n, ...f.ships[id] }));
+		if (!ships.length) return 0;
+		const slowest = Math.min(...ships.map((s) => s.speed));
+		const time = Math.max(1, Math.round((3500 * Math.sqrt(f.distance * 10 / slowest) + 10) / f.fleetSpeed));
+		const pace = Math.max(0.5, time * f.fleetSpeed - 10);
+		let trip = 0;
+		let hold = 0;
+		for (const s of ships) {
+			trip += Math.max(1, s.fuel * s.n * f.distance / 35e3 * (3500 / pace * Math.sqrt(f.distance * 10 / s.speed) + 1) ** 2);
+			hold += s.fuel * s.n * f.hold;
+		}
+		return Math.round(trip) + (f.hold > 0 ? Math.max(1, Math.floor(hold / 10)) : 0);
+	};
+	const simulate = (input, fleet, times2) => {
+		const waves = input.waves.map(() => ({ won: 0, lost: {}, msu: 0 }));
+		let lost = 0;
+		let worst = 0;
+		let won = 0;
+		for (let i = 0; i < times2; i++) {
+			state = 2654435769 * (i + 1) >>> 0 || 1;
+			let now = fleet;
+			let run = 0;
+			let all2 = true;
+			input.waves.forEach((wave, k) => {
+				const r = battle(input.me, now, wave);
+				const w = waves[k];
+				if (r.won) w.won += 1 / times2;
+				else all2 = false;
+				for (const [id, n] of Object.entries(now)) {
+					const gone = n - (r.left[id] ?? 0);
+					if (!gone) continue;
+					w.lost[id] = (w.lost[id] ?? 0) + gone / times2;
+					w.msu += gone * (input.value[id] ?? 0) / times2;
+					run += gone * (input.value[id] ?? 0);
+				}
+				now = r.left;
+			});
+			lost += run / times2;
+			worst = Math.max(worst, run);
+			if (all2) won += 1 / times2;
+		}
+		const deut = fuel(fleet, input.flight);
+		return { fleet, waves, won, lost, worst, deut, total: lost + deut * 3 };
+	};
+	const search = (input, most, tell, ms = 7e3, limit = 400) => {
+		const ids = Object.keys(most).filter((id) => most[id] > 0 && STATS[id]);
+		const worth = ids.reduce((sum, id) => sum + most[id] * (input.value[id] ?? 0), 0);
+		const score = (r) => r.total + (r.won > 0.99 ? 0 : (1 + r.waves.reduce((n, w) => n + 1 - w.won, 0)) * 10 * worth);
+		const seen3 = new Set();
+		let found = [];
+		const mixes = new Map();
+		const top = (n) => [...mixes.values()].sort((a, b) => score(a) - score(b)).slice(0, n);
+		const attempt = (part) => {
+			const fleet = {};
+			ids.forEach((id, i) => {
+				const n = Math.round(most[id] * Math.max(0, Math.min(1, part[i])));
+				if (n) fleet[id] = n;
+			});
+			const key2 = JSON.stringify(fleet);
+			if (key2 === "{}" || seen3.has(key2)) return;
+			seen3.add(key2);
+			const r = simulate(input, fleet, 2);
+			found = [...found, r].sort((a, b) => score(a) - score(b)).slice(0, 12);
+			const mix = Object.keys(fleet).join();
+			const best2 = mixes.get(mix);
+			if (r.won && (!best2 || score(r) < score(best2))) mixes.set(mix, r);
+		};
+		const end = Date.now() + ms;
+		const plain2 = [ids.map(() => 1)];
+		ids.forEach((_, i) => plain2.push(ids.map((_id, k) => k === i ? 0 : 1), ids.map((_id, k) => k === i ? 1 : 0)));
+		for (const p of [0.75, 0.5, 0.35, 0.2]) plain2.push(ids.map(() => p));
+		state = 7;
+		let last2 = Date.now();
+		for (let i = 0; i < limit * 3 && seen3.size < limit && Date.now() < end; i++) {
+			const start2 = plain2[i];
+			state = Math.imul(i + 1, 2654435761) >>> 0 || 1;
+			if (start2) attempt(start2);
+			else {
+				const from = found[Math.floor(uniform() ** 2 * found.length)].fleet;
+				attempt(ids.map((id) => {
+					const now = (from[id] ?? 0) / most[id];
+					const dice = uniform();
+					return dice < 0.5 ? now : dice < 0.62 ? 0 : dice < 0.7 ? 1 : now + (uniform() - 0.5) * 0.5;
+				}));
+			}
+			if (Date.now() - last2 > 250) {
+				last2 = Date.now();
+				tell({ tried: seen3.size, best: top(5), done: false });
+			}
+		}
+		const best = top(10).map((r) => simulate(input, r.fleet, 12)).filter((r) => r.won).sort((a, b) => score(a) - score(b)).slice(0, 5);
+		tell({ tried: seen3.size, best, done: true });
+	};
+	return { simulate, search };
+}
+var workerSource = () => `const lab = (${waveLab.toString()})();
+onmessage = ({ data }) => {
+  if (data.find) lab.search(data.input, data.fleet, (state) => postMessage(state));
+  else postMessage(lab.simulate(data.input, data.fleet, data.times));
+};`;
+
+// src/modules/orion/waves.ts
+var ID3 = "fut-orion-waves";
+var HOLDS = [1, 2, 4, 8, 16, 32];
+var RUNS = 40;
+var CSS7 = `
+:host { --panel-w: 760px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bar > :first-child { display: flex; align-items: center; gap: 8px; margin-right: auto; }
+.bar .act { height: 32px; padding: 0 16px; }
+.ships { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin: 12px 0 0; }
+.ship { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px; background: var(--raised); cursor: text; }
+.ship:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ship .pic { width: 32px; height: 32px; }
+.pic { flex: none; width: 20px; height: 20px; border-radius: ${round(3)}; }
+.ship input { flex: 1; min-width: 0; height: 32px; padding: 0 6px 0 0; border: 0; outline: 0; background: none; color: var(--text); font: ${display("17px")}; text-align: right; }
+.ship.zero input { color: var(--muted); }
+.ship.zero .pic { opacity: 0.4; }
+.late { margin: 10px 0 0; color: var(--warn); }
+.kpis { margin-bottom: 12px; } .card .kpi { padding: 0 12px 0 0; background: none; }
+.wave { display: grid; grid-template-columns: 76px 48px 96px minmax(0, 1fr) 72px; align-items: center; gap: 4px 12px; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--line); }
+b { font: ${display("16px/20px")}; color: var(--text); } b.pos { color: var(--ok); } b.neg { color: var(--bad); }
+.wave > :last-child { text-align: right; }
+.left { height: 6px; background: var(--line); } .left i { display: block; height: 100%; background: var(--ok); }
+.fleet { display: flex; flex-wrap: wrap; gap: 4px 12px; font-variant-numeric: tabular-nums; }
+.fleet span { display: inline-flex; align-items: center; gap: 4px; }
+.try { display: grid; grid-template-columns: minmax(0, 1fr) 92px 72px 116px; align-items: center; gap: 4px 12px; width: 100%; min-height: 48px; margin-top: 2px; padding: 6px 10px; border: 0; background: var(--raised); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.try[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
+.cols { min-height: 0; padding-bottom: 0; background: none; color: var(--label); font-size: 12px; cursor: default; }
+.try > :not(:first-child) { text-align: right; }
+button.try:active { background: var(--hover); }
+@media ${MOUSE} { button.try:hover { background: var(--hover); } }
+@container (max-width: 640px) {
+  .ships { grid-template-columns: repeat(3, minmax(0, 1fr)); } .bar .act { flex: 1; height: 44px; } .bar > :first-child { width: 100%; }
+  .wave { grid-template-columns: 76px 48px minmax(0, 1fr) 72px; } .wave .fleet { grid-area: 2 / 1 / 3 / -1; } .kpis { row-gap: 10px; }
+  .try { grid-template-columns: repeat(3, 1fr); } .try > :first-child { grid-column: 1 / -1; }
+}
+`;
+var closeWaves = () => closeWindow(ID3);
+function openWaves(f, back) {
+	const { doc, t, locale } = f;
+	const h4 = (tag, cls = "", text) => el(doc, tag, cls, text);
+	const fmt = (n) => formatUnits(n, locale);
+	const share = (n) => n.toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
+	let worker = null;
+	const stop = () => {
+		worker?.terminate();
+		worker = null;
+	};
+	const { panel: panel2, show: show3 } = makeWindow(doc, {
+		id: ID3,
+		css: CSS7,
+		title: t("orion.ws.open"),
+		sub: t("orion.ws.sub", { name: f.name, c: f.coords, n: f.waves.length }),
+		closeWord: t("dash.close"),
+		locale,
+		onClose: () => {
+			stop();
+			back?.();
+		}
+	});
+	let from = f.bodies.find((b) => b.id === f.here) ?? f.bodies[0];
+	let fleet = {};
+	let most = {};
+	let result = null;
+	let tries = [];
+	let tried = 0;
+	let soFar = [];
+	let failed = "";
+	const inputs = new Map();
+	const setFleet = (next) => {
+		fleet = { ...next };
+		for (const [id, input2] of inputs) {
+			input2.value = (fleet[id] ?? 0).toLocaleString(locale);
+			input2.parentElement?.classList.toggle("zero", !fleet[id]);
+		}
+	};
+	const setup = h4("div", "card");
+	const grid2 = h4("div", "ships");
+	for (const id of FLEET_PAGE_SHIPS) {
+		const label = h4("label", "ship");
+		const input2 = h4("input");
+		const name = shipName(Number(id), f.ships, t);
+		input2.inputMode = "numeric";
+		input2.setAttribute("aria-label", name);
+		input2.addEventListener("focus", () => input2.select());
+		input2.addEventListener("change", () => {
+			setFleet({ ...fleet, [id]: Math.floor(parseAmount(input2.value)) });
+			most = { ...fleet };
+			changed();
+		});
+		inputs.set(id, input2);
+		label.append(shipIcon(doc, Number(id), name, "pic"), input2);
+		grid2.append(label);
+	}
+	const late = h4("p", "late");
+	const run = h4("button", "act", t("orion.ws.run"));
+	const find = h4("button", "act ghost", t("orion.ws.find"));
+	run.type = find.type = "button";
+	const row3 = h4("div", "bar");
+	const pick = h4("div", "", t("orion.ws.from"));
+	pick.append(bodyPicker(doc, {
+		bodies: f.bodies.map((b) => ({ id: b.id, name: b.name, coords: b.coords, moon: b.type === "moon" })),
+		current: from?.id ?? null,
+		moonWord: t("dash.moon"),
+		label: t("orion.ws.from"),
+		align: "left",
+		onPick: (id) => {
+			from = f.bodies.find((b) => b.id === id);
+			load();
+		}
+	}));
+	row3.append(pick, find, run);
+	setup.append(row3, grid2, late);
+	const out = h4("div", "card");
+	const board = h4("div", "card");
+	const flight = (of) => {
+		const speeds = Object.keys(of).filter((id) => of[id]).map((id) => f.ships[id]?.speed ?? 0);
+		if (!from || !speeds.length || !speeds.every(Boolean)) return null;
+		const far = distance(from.coords, f.coords, f.universe);
+		const seconds = flightSeconds(far, Math.min(...speeds), f.universe);
+		return { seconds, distance: far, hold: HOLDS.find((x) => x * 3600 >= f.end - seconds) ?? HOLDS.at(-1) };
+	};
+	const input = () => {
+		const trip = flight(fleet);
+		const known = Object.keys(most).filter((id) => most[id]).every((id) => f.ships[id]?.fuel);
+		return {
+			me: mySide(f.player, FLEET_PAGE_SHIPS),
+			waves: f.waves.map(waveSide),
+			value: Object.fromEntries(FLEET_PAGE_SHIPS.map((id) => [id, msu(unitsValue({ [Number(id)]: 1 }))])),
+			flight: trip && known ? { ships: Object.fromEntries(Object.entries(f.ships).map(([id, s]) => [id, { fuel: s.fuel ?? 0, speed: s.speed ?? 1 }])), distance: trip.distance, fleetSpeed: f.universe.fleetSpeed, hold: trip.hold } : null
+		};
+	};
+	const sameFleet = (a, b) => FLEET_PAGE_SHIPS.every((id) => (a[id] ?? 0) === (b[id] ?? 0));
+	const note = (rs) => {
+		tries = [...rs, ...tries.filter((o) => !rs.some((r) => sameFleet(r.fleet, o.fleet)))].sort((a, b) => Number(b.won > 0.99) - Number(a.won > 0.99) || (a.won > 0.99 ? 0 : b.won - a.won) || a.total - b.total).slice(0, 8);
+	};
+	const ask = (order, on2) => {
+		stop();
+		failed = "";
+		try {
+			const url = URL.createObjectURL(new Blob([workerSource()], { type: "text/javascript" }));
+			worker = new Worker(url);
+			URL.revokeObjectURL(url);
+			worker.onmessage = (e) => on2(e.data);
+			worker.onerror = () => {
+				failed = t("orion.ws.fail");
+				stop();
+				draw();
+			};
+			worker.postMessage({ input: input(), fleet, ...order });
+		} catch {
+			failed = t("orion.ws.fail");
+			stop();
+		}
+		draw();
+	};
+	const simulate = () => {
+		if (!Object.values(fleet).some(Boolean)) {
+			failed = t("orion.ws.empty");
+			draw();
+			return;
+		}
+		ask({ times: RUNS }, (r) => {
+			stop();
+			result = r;
+			note([r]);
+			draw();
+		});
+	};
+	const search = () => {
+		if (worker) {
+			stop();
+			note(soFar);
+			draw();
+			return;
+		}
+		soFar = [];
+		if (!Object.values(most).some(Boolean)) {
+			failed = t("orion.ws.empty");
+			draw();
+			return;
+		}
+		ask({ find: true, fleet: most }, (s) => {
+			tried = s.tried;
+			soFar = s.best;
+			if (s.done) {
+				stop();
+				note(s.best);
+			}
+			draw();
+		});
+	};
+	run.addEventListener("click", simulate);
+	find.addEventListener("click", search);
+	const fleetOf2 = (of, minus = false) => {
+		const box = h4("div", "fleet");
+		for (const id of FLEET_PAGE_SHIPS) {
+			const n = of[id] ?? 0;
+			if (n < 0.05) continue;
+			const s = h4("span");
+			s.append(shipIcon(doc, Number(id), shipName(Number(id), f.ships, t), "pic"), `${minus ? "−" : ""}${n < 10 ? n.toLocaleString(locale, { maximumFractionDigits: 1 }) : fmt(Math.round(n))}`);
+			box.append(s);
+		}
+		return box;
+	};
+	const tone = (won) => won > 0.99 ? "pos" : won < 0.5 ? "neg" : "";
+	const draw = () => {
+		find.textContent = t(worker ? "orion.ws.stop" : "orion.ws.find");
+		const trip = flight(fleet);
+		late.textContent = failed || (trip && f.next && trip.seconds > f.next ? t("orion.ws.late", { t: `${Math.floor(trip.seconds / 3600)}h ${Math.floor(trip.seconds % 3600 / 60)}m` }) : "");
+		late.hidden = !late.textContent;
+		out.hidden = !result;
+		out.replaceChildren();
+		if (result) {
+			const r = result;
+			const kpis = h4("div", "kpis");
+			const tile2 = (label, value, sub) => {
+				const k = h4("div", "kpi");
+				k.append(h4("span", "label", label), h4("span", "value", value), h4("span", "note", sub));
+				kpis.append(k);
+			};
+			tile2(t("orion.ws.won"), share(r.won), "");
+			tile2(t("orion.ws.lost"), fmt(r.lost), t("orion.ws.worst", { v: fmt(r.worst) }));
+			tile2(t("orion.ws.deut"), r.deut ? fmt(r.deut) : "—", r.deut && trip ? t("orion.ws.hold", { h: trip.hold }) : t("orion.ws.fuelNone"));
+			tile2(t("orion.ws.total"), fmt(r.total), "MSU");
+			out.append(kpis);
+			const worth = msu(unitsValue(r.fleet));
+			let left = worth;
+			r.waves.forEach((w, i) => {
+				const gone = left < worth * 1e-6;
+				left -= w.msu;
+				const line = h4("div", "wave");
+				const bar = h4("span", "left");
+				const fill = h4("i");
+				fill.style.width = `${worth && Math.max(0, left / worth * 100)}%`;
+				bar.append(fill);
+				bar.title = t("orion.ws.left", { v: share(worth && left / worth) });
+				const lost = fleetOf2(w.lost, true);
+				if (!lost.childElementCount) lost.textContent = gone ? "—" : t("orion.ws.none");
+				line.append(h4("span", "", t("orion.waveN", { n: f.first + i })), h4("b", tone(w.won), share(w.won)), bar, lost, h4("b", "", gone ? "—" : fmt(w.msu)));
+				out.append(line);
+			});
+		}
+		board.hidden = !tries.length && !worker && !tried;
+		board.replaceChildren(h4("h3", "", t("orion.ws.tried")));
+		if (tried) board.append(h4("p", "hint", t(soFar.length ? "orion.ws.triedN" : "orion.ws.noWin", { n: tried })));
+		const rows = worker && soFar.length ? soFar : tries;
+		const cols = h4("div", "try cols");
+		cols.append(h4("span"), ...["lost", "deut", "total"].map((k) => h4("span", "", t(`orion.ws.${k}`))));
+		if (rows.length) board.append(cols);
+		for (const r of rows) {
+			const b = h4("button", "try");
+			b.type = "button";
+			b.setAttribute("aria-pressed", String(sameFleet(r.fleet, fleet)));
+			const ships = fleetOf2(r.fleet);
+			if (r.won < 0.99) ships.append(h4("b", "neg", `${t("orion.ws.won")}: ${share(r.won)}`));
+			b.append(ships, h4("b", "", fmt(r.lost)), h4("b", "", r.deut ? fmt(r.deut) : "—"), h4("b", "", fmt(r.total)));
+			b.addEventListener("click", () => {
+				setFleet(r.fleet);
+				simulate();
+			});
+			board.append(b);
+		}
+		board.append(h4("p", "hint", t("orion.ws.note")));
+	};
+	const changed = () => {
+		stop();
+		result = null;
+		draw();
+	};
+	const load = () => {
+		setFleet(Object.fromEntries(FLEET_PAGE_SHIPS.map((id) => [id, from?.levels[id] ?? 0])));
+		most = { ...fleet };
+		tries = [];
+		tried = 0;
+		changed();
+	};
+	panel2.append(setup, out, board);
+	load();
+	show3();
 }
 
 // src/modules/orion/hover.ts
@@ -18430,7 +19097,7 @@ function hoverCards(o) {
 var ORION_LOOK_KEY = "orion.look";
 var OURS = ".fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-sim";
 var STYLE_ID4 = "fut-orion-style";
-var CSS7 = `${HOVER_CSS}
+var CSS8 = `${HOVER_CSS}
 .fut-or-x, .fut-or-box, .fut-or-sum, .fut-or-warn, .fut-or-card, .fut-or-sim, .fut-or-sort { ${WINDOW_TOKENS_NO_LINES} ${PAGE_TOKENS} --tile: ${tint("tile", 10)}; --line: ${tint("tile", 14)}; }
 .fut-or-x, .fut-or-box, .fut-or-sum { box-sizing: border-box; font: 11px/16px Verdana, Arial, Helvetica, sans-serif; color: var(--txt); font-variant-numeric: tabular-nums; text-align: left; }
 .fut-or-x *, .fut-or-box *, .fut-or-sum * { box-sizing: border-box; }
@@ -18650,6 +19317,8 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-sum > .fut-or-chips { padding-top: 6px; border-top: 1px solid var(--line); }
 .fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
 @media ${MOUSE} { .fut-or-sim:hover { color: var(--text); } }
+.fut-or-wsim { gap: 6px; height: 32px; margin-right: 10px; padding: 0 10px; border: 0; border-radius: ${round(4)}; background: var(--tile); font: ${display("14px")}; white-space: nowrap; cursor: pointer; }
+.fut-or-wsim:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .scannerResultCard.fut-or-card .scannerResultTable { display: grid !important; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr) max-content !important; column-gap: 6px !important; row-gap: 0 !important; }
 .scannerResultCard.fut-or-card .scannerResultRow { display: contents !important; }
 .scannerResultCard.fut-or-card .scannerResultRow > .cell { display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 4px !important; min-width: 0 !important; margin: 0 !important; background: var(--tile) !important; text-align: left !important; white-space: nowrap !important; }
@@ -18720,7 +19389,8 @@ function watchOrion(o) {
 	};
 	const strip = () => {
 		doc.getElementById(STYLE_ID4)?.remove();
-		closeInsights(doc);
+		closeInsights();
+		closeWaves();
 		doc.documentElement.removeAttribute("data-fut-or-hidden");
 		doc.querySelectorAll(OURS).forEach((n) => n.remove());
 		doc.querySelectorAll('[class*="fut-or-"]').forEach((n) => n.classList.remove(...Array.from(n.classList).filter((c) => c.startsWith("fut-or-"))));
@@ -18734,7 +19404,7 @@ function watchOrion(o) {
 		if (doc.getElementById(STYLE_ID4)) return;
 		const style = el(doc, "style");
 		style.id = STYLE_ID4;
-		style.textContent = CSS7;
+		style.textContent = CSS8;
 		doc.head.append(style);
 	};
 	const loadLedger = () => store.get(LEDGER_KEY, {});
@@ -19714,6 +20384,36 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
 			game.style.display = "none";
 			game.after(b);
 		}
+		for (const card of Array.from(doc.querySelectorAll(MISSION_CARD))) {
+			const send2 = card.querySelector(".missionActionBar .actionRight");
+			if (!send2 || card.querySelector(".fut-or-wsim")) continue;
+			const waves = readMissionWaves(card).flatMap((w) => w ? [w] : []);
+			const m = readMissionCard(card);
+			if (!waves.length || !isCombat(m.kind, win2)) continue;
+			const b = el(doc, "button", "fut-or-sim fut-or-wsim");
+			b.type = "button";
+			b.append(icon(doc, "sword", 16), t("orion.ws.open"));
+			b.addEventListener("click", (e) => {
+				e.preventDefault();
+				openWaves({
+					doc,
+					t,
+					locale,
+					waves,
+					name: m.name,
+					coords: m.coords,
+					first: m.incoming || 1,
+					end: m.seconds,
+					next: Number(card.querySelector('[id^="nextWave_"]')?.getAttribute("data-seconds")) || 0,
+					player: o.sim.player(),
+					bodies: orderedBodies(store.get(SNAPSHOT_KEY, null), readPlanetList(doc)),
+					here: currentBodyId(doc),
+					ships: store.get(SHIPS_INFO_KEY, {}),
+					universe: universeOf(doc, store.get(SERVER_DATA_KEY, null))
+				}, () => b.focus());
+			});
+			send2.prepend(b);
+		}
 	};
 	const render = () => {
 		quiet2 = silent();
@@ -20509,27 +21209,6 @@ function accountAlerts(rows, snapshot, entries, ctx = {}) {
 	push("info", "alert.idle", idle, ctx.todo ? { details: idle.map((r) => ctx.todo.get(r.id)) } : {});
 	push("quiet", "alert.stale", stale);
 	return out;
-}
-
-// src/data/fleet-page.ts
-function isFleetDispatch(doc) {
-	return doc.getElementById("fleetdispatchcomponent") !== null && doc.getElementById("fleet1") !== null;
-}
-var FLEET_PAGE_SHIPS = ["204", "205", "206", "207", "215", "211", "213", "214", "218", "219", "202", "203", "208", "209", "210"];
-function readShipSlots(doc) {
-	return Array.from(doc.querySelectorAll("#fleet1 #technologies li[data-technology]")).flatMap((li) => {
-		const input = li.querySelector("input");
-		if (!input) return [];
-		const amount = li.querySelector(".amount");
-		const available = Number(amount?.dataset.value ?? 0) || 0;
-		return [{ id: li.dataset.technology ?? "", name: li.getAttribute("aria-label") ?? "", available, input }];
-	});
-}
-function originCoords(doc) {
-	const raw = doc.querySelector('meta[name="ogame-planet-coordinates"]')?.getAttribute("content");
-	const parts = raw?.split(":").map(Number);
-	if (!parts || parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
-	return { galaxy: parts[0], system: parts[1], position: parts[2] };
 }
 
 // src/modules/fleet/actions.ts
@@ -23609,7 +24288,7 @@ function matches(text, query) {
 	return fold(query).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 var OLD_TABS = { ptre: "team", ostats: "team" };
-var CSS8 = `
+var CSS9 = `
 :host { --panel-w: 880px; }
 .panel { height: min(760px, calc(100vh - 80px)); gap: 0; padding: 0; }
 @media (pointer: coarse) { .backdrop[style*="scale"] .panel { height: 100%; min-height: 0; } }
@@ -23820,7 +24499,7 @@ function openSettings(o) {
 		return input;
 	};
 	const style = el2("style");
-	style.textContent = WINDOW_SHEET + CSS8 + (o.rules ? RULES_CSS : "");
+	style.textContent = WINDOW_SHEET + CSS9 + (o.rules ? RULES_CSS : "");
 	const backdrop = el2("div", "backdrop");
 	const panel2 = el2("div", "panel");
 	panel2.setAttribute("role", "dialog");
@@ -23847,9 +24526,9 @@ function openSettings(o) {
 	};
 	let diagOpen = false;
 	let osyncStatus = "";
-	const fold2 = (summary, open2 = false, cls = "") => {
+	const fold2 = (summary, open3 = false, cls = "") => {
 		const d = el2("details", `fut-fold${cls ? ` ${cls}` : ""}`);
-		d.open = open2;
+		d.open = open3;
 		d.append(el2("summary", "", summary));
 		return d;
 	};
@@ -24347,10 +25026,10 @@ function openSettings(o) {
 				o.onMailChange?.();
 			})));
 		} else {
-			const open2 = el2("button", "seg", t("osync.open"));
-			open2.type = "button";
-			open2.disabled = osyncBusy2;
-			open2.addEventListener("click", () => {
+			const open3 = el2("button", "seg", t("osync.open"));
+			open3.type = "button";
+			open3.disabled = osyncBusy2;
+			open3.addEventListener("click", () => {
 				const popup2 = doc.defaultView?.open(os.connectUrl, "_blank");
 				const receive = (ev) => {
 					const data = ev.data;
@@ -24362,7 +25041,7 @@ function openSettings(o) {
 				osyncStatus = t("osync.opened");
 				draw();
 			});
-			box.append(open2);
+			box.append(open3);
 			rows.push(row3(t("osync.account"), t("osync.offHint"), box));
 			const pasteBox = el2("span", "control");
 			const input = secretField(t("osync.code"));
@@ -25033,11 +25712,11 @@ function openSettings(o) {
 				else if (inGroup || matches(Array.from(n.querySelectorAll(".name, .desc"), (x) => x.textContent ?? "").join(" "), query)) hits.push(n);
 			}
 			if (!hits.length && !found) continue;
-			const open2 = el2("button", "hit", name);
-			open2.type = "button";
-			open2.append(icon(doc, "next", 14));
-			open2.addEventListener("click", () => go(s));
-			out.push(open2, ...hits);
+			const open3 = el2("button", "hit", name);
+			open3.type = "button";
+			open3.append(icon(doc, "next", 14));
+			open3.addEventListener("click", () => go(s));
+			out.push(open3, ...hits);
 		}
 		return out.length ? out : [el2("p", "empty", t("settings.searchNone"))];
 	};
@@ -26587,7 +27266,7 @@ function equipment(levels2, moon) {
 	return { ...total2, energy: 0 };
 }
 var INVEST_KINDS = ["metal", "crystal", "deuterium", "lfBuilding", "lfResearch", "plasma", "astro"];
-function open(locked, planetId, id, level2) {
+function open2(locked, planetId, id, level2) {
 	if (level2 > 0) return true;
 	const seen3 = locked[String(planetId)]?.[techKind(id) === "lfBuilding" ? "b" : "r"];
 	return seen3 !== void 0 && !seen3.includes(id);
@@ -26669,7 +27348,7 @@ function amortizationPlan({ snapshot, planets, speed, rates = DEFAULT_RATES, ste
 			for (const id of LF_PRODUCTION_BUILDINGS) {
 				if (speciesOf(id) !== p2.species) continue;
 				const L2 = lvl2(p2, id);
-				if (!open(lfLocked, p2.input.id, id, L2)) continue;
+				if (!open2(lfLocked, p2.input.id, id, L2)) continue;
 				const gain = zero();
 				KEYS5.forEach((k, c) => gain[k] = (building(p2, id, c, L2 + 1) - building(p2, id, c, L2)) * base2(p2, k, speed));
 				consider({ kind: "lfBuilding", id, ...where(p2), from: L2, to: L2 + 1, cost: levelCost(id, L2 + 1, discount(p2, id)), gain });
@@ -26678,7 +27357,7 @@ function amortizationPlan({ snapshot, planets, speed, rates = DEFAULT_RATES, ste
 			for (const [id, column] of LF_RESEARCH_BOOSTERS) {
 				if (speciesOf(id) !== p2.species) continue;
 				const L2 = lvl2(p2, id);
-				if (!open(lfLocked, p2.input.id, id, L2)) continue;
+				if (!open2(lfLocked, p2.input.id, id, L2)) continue;
 				const boostersNext = boostersNow - building(p2, id, column) + building(p2, id, column, L2 + 1);
 				const gain = zero();
 				for (const r of p2.research) {
@@ -26693,7 +27372,7 @@ function amortizationPlan({ snapshot, planets, speed, rates = DEFAULT_RATES, ste
 				const row3 = LF_RESEARCH_BONUS[r.id];
 				if (!row3 || !LF_PRODUCTION_RESEARCH.includes(r.id)) continue;
 				const L2 = lvl2(p2, r.id);
-				if (!open(lfLocked, p2.input.id, r.id, L2)) continue;
+				if (!open2(lfLocked, p2.input.id, r.id, L2)) continue;
 				const f = researchFactor(p2, r.id, lfLevels);
 				const gain = zero();
 				KEYS5.forEach((k, c) => gain[k] = (row3[c] ?? 0) * f * all2[k] * scale());
@@ -27271,20 +27950,6 @@ function closeDashboard(doc) {
 	doc.getElementById(HOST_ID2)?.remove();
 	if (keyHandler2) doc.removeEventListener("keydown", keyHandler2);
 	keyHandler2 = null;
-}
-function orderedBodies(snapshot, entries) {
-	if (!snapshot) return [];
-	const byId = new Map(snapshot.bodies.map((b) => [b.id, b]));
-	const list = [];
-	for (const e of entries) {
-		for (const id of [e.planetId, e.moonId]) {
-			const b = id ? byId.get(id) : void 0;
-			if (b) list.push(b.name ? b : { ...b, name: e.name });
-		}
-	}
-	const listed = new Set(list.map((b) => b.id));
-	for (const b of snapshot.bodies) if (!listed.has(b.id)) list.push(b);
-	return list;
 }
 var level = (b, id) => b.levels[String(id)] ?? 0;
 var numLocale = "it";
@@ -28010,7 +28675,7 @@ function investRow(ctx, g, i) {
 	const where = h2("div", "inv-where");
 	if (m.planetId) {
 		const key2 = `${m.id}:${m.from}:${m.planetId}`;
-		const open2 = investOpen.has(key2);
+		const open3 = investOpen.has(key2);
 		const more = h2("button", "pl more");
 		more.type = "button";
 		more.title = t("dash.showAll");
@@ -28018,7 +28683,7 @@ function investRow(ctx, g, i) {
 			investOpen.add(key2);
 			ctx.redraw();
 		});
-		const { box, done, count: n } = planetChips(ctx, g, open2 ? Infinity : CHIPS_SHOWN, more);
+		const { box, done, count: n } = planetChips(ctx, g, open3 ? Infinity : CHIPS_SHOWN, more);
 		if (done === n) row3.classList.add("done");
 		where.append(box);
 		if (done) where.append(h2("span", "inv-done", t("dash.doneCount", { done, count: n })));
@@ -28658,7 +29323,7 @@ function phalanxClock(o) {
 		if (age.textContent !== text) age.textContent = text;
 	};
 }
-var CSS9 = `
+var CSS10 = `
 .fut-fsim { ${WINDOW_TOKENS} }
 .fut-fsim { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 6px; padding: 4px 8px;
   border: 1px solid var(--line); border-radius: ${round(4)}; background: var(--bg); color: var(--text);
@@ -28671,7 +29336,7 @@ function watchFleetSim(o) {
 	if (!doc.getElementById("fut-fsim-style")) {
 		const style = doc.createElement("style");
 		style.id = "fut-fsim-style";
-		style.textContent = CSS9;
+		style.textContent = CSS10;
 		doc.head.append(style);
 	}
 	const clock2 = phalanxClock(o);
@@ -28679,16 +29344,16 @@ function watchFleetSim(o) {
 	let queued2 = false;
 	new MutationObserver((records2) => {
 		let other = false;
-		let open2 = false;
-		for (let n = doc.body.lastElementChild; n && !open2; n = n.previousElementSibling) open2 = n.hasAttribute("data-tippy-root");
-		if (!open2 && queued2) return;
+		let open3 = false;
+		for (let n = doc.body.lastElementChild; n && !open3; n = n.previousElementSibling) open3 = n.hasAttribute("data-tippy-root");
+		if (!open3 && queued2) return;
 		for (const r of records2) {
-			if (!open2 && other) break;
+			if (!open3 && other) break;
 			const target = r.target instanceof Element ? r.target : r.target.parentElement;
 			if (r.target === doc.body) {
 				for (const n of r.addedNodes) if (n instanceof Element && n.hasAttribute("data-tippy-root")) decorateTooltip(o, n);
 			}
-			const tip = open2 ? target?.closest("[data-tippy-root]") : null;
+			const tip = open3 ? target?.closest("[data-tippy-root]") : null;
 			if (tip) {
 				decorateTooltip(o, tip);
 				continue;
@@ -30060,18 +30725,18 @@ function openPlanner(o) {
 		}
 		for (const q2 of waiting2) chips[q2.running ? "prepend" : "append"](queuedChip(q2));
 		const many = rows.length + waiting2.length > 1;
-		const open2 = many && opened.has(bodyId);
+		const open3 = many && opened.has(bodyId);
 		if (many) {
 			const caret = h3("button", "ib");
 			caret.type = "button";
-			caret.setAttribute("aria-expanded", String(open2));
-			caret.title = t(open2 ? "plan.collapse" : "plan.expand");
+			caret.setAttribute("aria-expanded", String(open3));
+			caret.title = t(open3 ? "plan.collapse" : "plan.expand");
 			caret.setAttribute("aria-label", caret.title);
 			const mark2 = icon(doc, "chevron", 13);
-			if (open2) mark2.style.transform = "rotate(180deg)";
+			if (open3) mark2.style.transform = "rotate(180deg)";
 			caret.append(mark2);
 			caret.addEventListener("click", () => {
-				if (open2) opened.delete(bodyId);
+				if (open3) opened.delete(bodyId);
 				else opened.add(bodyId);
 				draw();
 			});
@@ -30124,7 +30789,7 @@ function openPlanner(o) {
 		top.append(acts);
 		tile2.append(top);
 		if (copyFrom === bodyId && targets.length) tile2.append(copyRow(bodyId, plan2, chosen2, targets, save));
-		if (open2) {
+		if (open3) {
 			const list = h3("div", "grows");
 			for (const r of rows) {
 				const on2 = isOn2(r);
@@ -30186,7 +30851,7 @@ function openPlanner(o) {
 	const groupTile = (g, plan2, haveOf, pendingOf, save) => {
 		const tile2 = h3("div", "group");
 		const one = g.rows.length === 1 ? g.rows[0] : null;
-		const open2 = one ? false : toggled.has(g.id) ? g.rows.length > 3 : g.rows.length <= 3;
+		const open3 = one ? false : toggled.has(g.id) ? g.rows.length > 3 : g.rows.length <= 3;
 		const top = h3("div", "ghead");
 		const name = h3("div", "gname");
 		const titleLine = h3("span", "gtitle", g.name);
@@ -30198,9 +30863,9 @@ function openPlanner(o) {
 		else {
 			const caret = h3("button", "ib");
 			caret.type = "button";
-			caret.setAttribute("aria-expanded", String(open2));
-			caret.title = t(open2 ? "plan.collapse" : "plan.expand");
-			caret.textContent = open2 ? "▴" : "▾";
+			caret.setAttribute("aria-expanded", String(open3));
+			caret.title = t(open3 ? "plan.collapse" : "plan.expand");
+			caret.textContent = open3 ? "▴" : "▾";
 			const flip = () => {
 				if (toggled.has(g.id)) toggled.delete(g.id);
 				else toggled.add(g.id);
@@ -30222,7 +30887,7 @@ function openPlanner(o) {
 		}
 		top.append(acts);
 		tile2.append(top);
-		if (open2) {
+		if (open3) {
 			const rows = h3("div", "grows");
 			for (const r of [...g.rows].sort(byList)) {
 				const row3 = h3("div", "grow");
@@ -31007,7 +31672,7 @@ function readHighscore(doc) {
 // src/modules/highscore/index.ts
 var ptreSeen = new WeakMap();
 var isHighscorePage = (doc) => new URL(doc.location?.href ?? "http://x/").searchParams.get("component") === "highscore";
-var CSS10 = `
+var CSS11 = `
 #ranks, #fut-hs-top { ${WINDOW_TOKENS} }
 #ranks { --fut-up: var(--ok); --fut-down: #E57B70; --fut-mute: var(--muted); --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
 #fut-hs-top { --fut-line: var(--faint); --fut-btn: var(--surface); --fut-txt: var(--text-2); --fut-hi: ${themed("glare")}; --fut-link: var(--link); }
@@ -31090,7 +31755,7 @@ function watchHighscore(o) {
 	if (!o.doc.getElementById("fut-hs-style")) {
 		const style = o.doc.createElement("style");
 		style.id = "fut-hs-style";
-		style.textContent = CSS10;
+		style.textContent = CSS11;
 		o.doc.head.append(style);
 	}
 	decorateHighscore(o);
@@ -31307,7 +31972,7 @@ function moveBell(doc, store, t, r, cls) {
 	b.addEventListener("click", say);
 	return b;
 }
-var CSS11 = `
+var CSS12 = `
 .fut-move-end { float: left; margin-left: 4px; line-height: 17px; color: #9FB4C8; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: help; }
 .fut-move-obell { float: left; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin: 0 4px; padding: 0; box-sizing: border-box;
   border: 1px solid #263142; border-radius: ${round(4)}; background: #0F141B; color: #9AA3AE; cursor: pointer; }
@@ -31321,7 +31986,7 @@ function decorateOverviewMove(o) {
 	if (!doc.getElementById("fut-move-style")) {
 		const style = doc.createElement("style");
 		style.id = "fut-move-style";
-		style.textContent = CSS11;
+		style.textContent = CSS12;
 		doc.head.append(style);
 	}
 	const end = move.end - o.offset;

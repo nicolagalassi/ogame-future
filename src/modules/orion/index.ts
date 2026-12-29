@@ -27,6 +27,10 @@ import { LOG_KEY, yieldChanges, type AccountLog, expectedUnits, followBonuses, L
 import { SNAPSHOT_KEY, type AccountSnapshot } from '../../data/account-info';
 import { ITEMS_KEY, LF_BONUS_KEY, orionItemBoost, type ActiveItems, type LfBonuses } from '../../data/bonuses';
 import { closeInsights, openInsights, type InsightRow } from './insights';
+import { closeWaves, openWaves } from './waves';
+import { currentBodyId, orderedBodies, readPlanetList } from '../../data/planet-list';
+import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
+import { universeOf } from '../messages/spy-table';
 import {
   ARCHIVE_KEY, BASE_CARGO, BOARD_KEY, budgetOf, shareTier, type ShareTier, maxRatio, MAX_WAVES, paidRates, prizesOf, trustedMults, TRUST_CLAIMS, waveBonus, byRank, fleetCapacity, shipsFor, cardValue, claimedValues, counted, freeLithium, FOLD_KEY, fromWaves, IGNORED_KEY, launchPlan, LEDGER_KEY, loadArchive, missionsTotal, MULT_KEY, multKey, noRewards, PENDING_KEY, profit, pruneLedger, rankMetric, realValue, restValue, REWARD_KINDS, scansPossible, settle, SHIP_RATE, SORT_KEY, sortOf, SORTS, syncArchive, syncLedger,
   type Archive, type CardState, type Ignored, type Ledger, type LedgerRecord, type Lithium, type Mults, type PendingMap, type Prize, type RewardKind, type Rewards, type SortBy, type Span,
@@ -316,6 +320,8 @@ html[data-fut-or-hidden] .fut-or-x { display: none !important; }
 .fut-or-sum > .fut-or-chips { padding-top: 6px; border-top: 1px solid var(--line); }
 .fut-or-sim { display: inline-flex; align-items: center; justify-content: center; color: var(--accent); }
 @media ${MOUSE} { .fut-or-sim:hover { color: var(--text); } }
+.fut-or-wsim { gap: 6px; height: 32px; margin-right: 10px; padding: 0 10px; border: 0; border-radius: ${round(4)}; background: var(--tile); font: ${display('14px')}; white-space: nowrap; cursor: pointer; }
+.fut-or-wsim:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The game's figures of a card (level, target, duration, waves, distance, type, cost) as Future's tiles:
    label on top, value under it, one tile per column. CSS only: the game's nodes, links and handlers stay. */
 .scannerResultCard.fut-or-card .scannerResultTable { display: grid !important; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr) max-content !important; column-gap: 6px !important; row-gap: 0 !important; }
@@ -434,7 +440,8 @@ export function watchOrion(o: OrionOptions): () => void {
   /** Orion's pages as the game drew them. */
   const strip = () => {
     doc.getElementById(STYLE_ID)?.remove();
-    closeInsights(doc);
+    closeInsights();
+    closeWaves();
     doc.documentElement.removeAttribute('data-fut-or-hidden');
     doc.querySelectorAll(OURS).forEach((n) => n.remove());
     doc.querySelectorAll('[class*="fut-or-"]').forEach((n) => n.classList.remove(...Array.from(n.classList).filter((c) => c.startsWith('fut-or-'))));
@@ -1555,6 +1562,27 @@ export function watchOrion(o: OrionOptions): () => void {
       });
       game.style.display = 'none';
       game.after(b);
+    }
+    // One fleet against all of a mission's waves, in Future's own window (./waves).
+    for (const card of Array.from(doc.querySelectorAll(MISSION_CARD))) {
+      const send = card.querySelector('.missionActionBar .actionRight');
+      if (!send || card.querySelector('.fut-or-wsim')) continue;
+      const waves = readMissionWaves(card).flatMap((w) => (w ? [w] : []));
+      const m = readMissionCard(card);
+      if (!waves.length || !isCombat(m.kind, win)) continue;
+      const b = h(doc, 'button', 'fut-or-sim fut-or-wsim');
+      b.type = 'button';
+      b.append(icon(doc, 'sword', 16), t('orion.ws.open'));
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        openWaves({
+          doc, t, locale, waves, name: m.name, coords: m.coords, first: m.incoming || 1, end: m.seconds,
+          next: Number(card.querySelector('[id^="nextWave_"]')?.getAttribute('data-seconds')) || 0,
+          player: o.sim.player(), bodies: orderedBodies(store.get<AccountSnapshot | null>(SNAPSHOT_KEY, null), readPlanetList(doc)), here: currentBodyId(doc),
+          ships: store.get<ShipsInfo>(SHIPS_INFO_KEY, {}), universe: universeOf(doc, store.get<ServerData | null>(SERVER_DATA_KEY, null)),
+        }, () => b.focus());
+      });
+      send.prepend(b);
     }
   };
 
