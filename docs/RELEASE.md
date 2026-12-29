@@ -89,6 +89,32 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
+## Note di rilascio: dalla 1.57.0 alla 1.61.1
+
+### Italiano
+
+**Orion, «Simula ondate» (in prova, Alpha)**
+- Su ogni anomalia di combattimento provi una flotta contro tutte le ondate: vittorie, navi perse e deuterio, calcolati sul tuo dispositivo. Le navi perse mancano nelle ondate dopo.
+- «Cerca flotte migliori» prova fino a 400 combinazioni delle navi inserite e mostra le meno costose fra quelle provate.
+- Conta solo le ondate che la flotta raggiunge in tempo. Con la stella scegli il pianeta o la luna di partenza, e nelle Impostazioni le navi da usare.
+- «Prepara la flotta» apre la pagina Flotta con navi, coordinate, missione e sosta già scelte. L'invio resta a te.
+
+**Piano**
+- Quello che avvii resta nel piano come «in corso» fino alla fine. Se lo annulli, torna tra le cose da fare.
+
+**Correzioni**
+- I comandi sopra le anomalie di Orion restano dentro il riquadro, in ogni lingua.
+- Nelle finestre di Future un doppio clic sul pulsante che le apre non le richiude più.
+- Lo script è più leggero, con le stesse funzioni.
+
+### English (stores)
+
+```text
+Orion, "Simulate waves" (on trial, Alpha): on each combat anomaly, try a fleet against every wave and see wins, ships lost and deuterium, computed on your device. Ships lost in a wave are missing in the next ones. "Look for better fleets" tries up to 400 mixes of the ships you enter and shows the cheapest of those tried. Only the waves the fleet reaches in time count. "Prepare the fleet" opens the Fleet page with ships, coordinates, mission and hold time already chosen; sending is up to you.
+Plan: what you start stays in the plan as "under way" until it is done. If you cancel it, it comes back to the list.
+Fixes: the controls above the Orion anomalies stay inside their box in every language; a double click on the button that opens a Future window no longer closes it; the script is lighter, with the same features.
+```
+
 ## Note di rilascio: dalla 1.53.1 alla 1.57.0
 
 ### Italiano
