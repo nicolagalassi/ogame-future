@@ -14,6 +14,8 @@ import { HIGHLIGHT_COLORS, WINDOW_SHEET, round, MOUSE } from '../../core/sheet';
 import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
 import { ORION_LOOK_KEY, type OrionLook } from '../orion';
+import { BATTLE_SHIPS, simShips, WAVES_SKIP_KEY } from '../orion/waves';
+import { shipIcon, shipName as nameOfShip } from '../../data/ship-icons';
 import { EXP_STYLE_KEY, FOLD_KEY, type ExpStyle } from '../messages';
 import { SPY_SEND_KEY, SPY_SHARED_KEY, type SendTo } from '../messages/spy-table';
 import { normalCode, OSYNC_CODE_MESSAGE, OSYNC_GALAXY_LAST, OSYNC_GALAXY_OK, type OsyncGalaxyLast, OSYNC_LAST_KEY, OSYNC_ORIGIN, OSYNC_TARGETS_LAST_KEY, type OsyncLast, type OsyncTargetsLast } from '../../data/ostats-sync';
@@ -264,6 +266,8 @@ a.seg .fut-ico { color: var(--bad); }
 /* Several at once: each chip on its own, a check on the ones taken (a segmented bar means one of them). */
 .chips .seg { display: inline-flex; align-items: center; gap: 4px; border-radius: ${round(13)}; }
 .chips .seg + .seg { border-left: 1px solid var(--line); }
+.simship { width: 20px; height: 20px; margin-left: -4px; border-radius: ${round(3)}; }
+.chips .seg[aria-pressed="false"] .simship { opacity: 0.4; }
 .chips .seg[aria-pressed="true"] { border-color: var(--accent); }
 /* The second press of a reset: the one that deletes, in the warning colour. */
 .seg.confirm { border-color: var(--warn); color: var(--warn); font-weight: 700; }
@@ -1220,6 +1224,28 @@ export function openSettings(o: SettingsOptions): void {
     root.querySelector<HTMLButtonElement>(`.keycap[data-id="${id}"]`)?.focus();
   };
 
+  /** The ships «Simulate waves» uses: at least one stays on. */
+  const simChips = (): HTMLElement => {
+    const box = el('span', 'control chips');
+    box.setAttribute('role', 'group');
+    const use = simShips(store.get<unknown>(WAVES_SKIP_KEY, []));
+    for (const id of BATTLE_SHIPS) {
+      const on = use.includes(id);
+      const name = nameOfShip(Number(id), store.get<ShipsInfo>(SHIPS_INFO_KEY, {}), t);
+      const b = el('button', 'seg', name);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(on));
+      b.prepend(shipIcon(doc, Number(id), '', 'simship'));
+      b.disabled = on && use.length === 1;
+      b.addEventListener('click', () => {
+        store.set(WAVES_SKIP_KEY, BATTLE_SHIPS.filter((x) => (x === id ? on : !use.includes(x))));
+        draw();
+      });
+      box.append(b);
+    }
+    return box;
+  };
+
   /** Fills `body` with section `s`: the page on show, or one block of the search results. */
   const fill = (s: Section, body: HTMLElement): void => {
     if (s === 'menu') {
@@ -1448,6 +1474,7 @@ export function openSettings(o: SettingsOptions): void {
         row(t('settings.fold'), t('settings.foldHint'), yesNo(store.get<boolean>(FOLD_KEY, true), (v) => set(FOLD_KEY, v))),
         group(t('spy.title'), icon(doc, 'eye', 16)),
         row(t('settings.sim'), t('settings.simHint'), choice(tools, simTool(store.get<string>(SIM_KEY, 'osims')), (v) => set(SIM_KEY, v))),
+        row(t('settings.simShips'), t('settings.simShipsHint'), simChips()),
         row(t('settings.shared'), t('settings.sharedHint'), yesNo(store.get<boolean>(SPY_SHARED_KEY, true), (v) => set(SPY_SHARED_KEY, v))),
         group(t('settings.hlGroup'), icon(doc, 'sliders', 16)),
         ...HL_METRICS.map(hlRow),

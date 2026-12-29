@@ -32,7 +32,7 @@ import { applyPageResources, leftAfterSend } from '../../engines/resources';
 import { applyPageShips, shipsAfterSend } from '../../engines/account';
 import { originCoords, readShipSlots } from '../../data/fleet-page';
 import { idFromLink } from '../../data/planet-list';
-import { getDispatcher, readShipsInfo, shipCapacity as shipCapacityOf, shipsOnPlanet, SHIPS_INFO_KEY, travelOffered, whenDispatcherReady, type FleetDispatcher, type ShipsInfo } from '../../data/fleet-dispatcher';
+import { ENCOUNTER_PARAM, fixAnomalyHold, getDispatcher, readShipsInfo, shipCapacity as shipCapacityOf, shipsOnPlanet, SHIPS_INFO_KEY, travelOffered, whenDispatcherReady, type FleetDispatcher, type ShipsInfo } from '../../data/fleet-dispatcher';
 import {
   prepareLast,
   snapshotFleet,
@@ -1939,6 +1939,7 @@ export function renderFleetTools(o: FleetOptions): void {
     if (!fd) return;
     followFuel(doc, fd);
     keepAim(fd);
+    if (new URL(href).searchParams.has(ENCOUNTER_PARAM)) fixAnomalyHold(fd);
     showPickArmed(o);
     applyFood(o.store, fd);
     // Names and capacities for the inbox summaries (spy loot, ships found): kept locally.

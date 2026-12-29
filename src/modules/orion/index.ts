@@ -22,12 +22,12 @@ import { icon } from '../../core/icons';
 import { OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES, display, round, MOUSE } from '../../core/sheet';
 import { pageWindow, SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { prefillLink, SIM_TOOLS, waveSimPrefill, type Attacker, type SimTool } from '../../engines/sim-links';
-import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readCollectRow, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
+import { COLLECT_DIALOG, depletionHours, isCombat, isDisabled, readBattles, readMissionWaves, readWaveFleet, WAVE_API, WAVE_SIM, lithiumNow, lithiumPerHour, MISSION_CARD, readCollectDialog, readCollectRow, readMissionCard, readScanCard, rewardWords, SCAN_CARD, scanCost, storageCap, type MissionCard } from '../../data/orion';
 import { LOG_KEY, yieldChanges, type AccountLog, expectedUnits, followBonuses, LAB_RES, LAB_SHIPS, knownSince, labBonus, learnYields, toToday, unitStory, UNITS_KEY, yieldParts, type Units } from '../../engines/orion-yield';
 import { SNAPSHOT_KEY, type AccountSnapshot } from '../../data/account-info';
 import { ITEMS_KEY, LF_BONUS_KEY, orionItemBoost, type ActiveItems, type LfBonuses } from '../../data/bonuses';
 import { closeInsights, openInsights, type InsightRow } from './insights';
-import { closeWaves, openWaves, WAVES_HOME_KEY } from './waves';
+import { closeWaves, openWaves, simShips, WAVES_HOME_KEY, WAVES_SKIP_KEY } from './waves';
 import { currentBodyId, orderedBodies, readPlanetList } from '../../data/planet-list';
 import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import { universeOf } from '../messages/spy-table';
@@ -1567,8 +1567,10 @@ export function watchOrion(o: OrionOptions): () => void {
     for (const card of Array.from(doc.querySelectorAll(MISSION_CARD))) {
       const send = card.querySelector('.missionActionBar .actionRight');
       if (!send || card.querySelector('.fut-or-wsim')) continue;
-      const waves = readMissionWaves(card).flatMap((w) => (w ? [w] : []));
+      // The countdowns say how long it was when the page was made: kept as a time, for a window opened later.
+      const waves = readBattles(card).map((w) => ({ n: w.n, at: Date.now() + w.seconds * 1000, fleet: w.fleet }));
       const m = readMissionCard(card);
+      const end = Date.now() + m.seconds * 1000;
       if (!waves.length || !isCombat(m.kind, win)) continue;
       const b = h(doc, 'button', 'fut-or-sim fut-or-wsim');
       b.type = 'button';
@@ -1576,8 +1578,7 @@ export function watchOrion(o: OrionOptions): () => void {
       b.addEventListener('click', (e) => {
         e.preventDefault();
         openWaves({
-          doc, t, locale, waves, name: m.name, coords: m.coords, first: m.incoming || 1, end: m.seconds,
-          next: Number(card.querySelector('[id^="nextWave_"]')?.getAttribute('data-seconds')) || 0,
+          doc, t, locale, waves, name: m.name, coords: m.coords, end, use: simShips(store.get<unknown>(WAVES_SKIP_KEY, [])), go: (url) => location.assign(url),
           player: o.sim.player(), bodies: orderedBodies(store.get<AccountSnapshot | null>(SNAPSHOT_KEY, null), readPlanetList(doc)), here: currentBodyId(doc),
           home: store.get<number | null>(WAVES_HOME_KEY, null), setHome: (id) => store.set(WAVES_HOME_KEY, id),
           ships: store.get<ShipsInfo>(SHIPS_INFO_KEY, {}), universe: universeOf(doc, store.get<ServerData | null>(SERVER_DATA_KEY, null)),
