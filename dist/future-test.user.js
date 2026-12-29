@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.61.1
+// @version      1.61.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -4889,6 +4889,18 @@ var logo_mark_default = "UklGRmguAABXRUJQVlA4TFsuAAAvf8AfEAGIbRtJkmC7uqrcfZt/wP3
 // src/data/news.ts
 var NEWS2 = [
 	{
+		version: "1.61.2",
+		date: "2026-12-29",
+		items: [
+			["better", {
+				it: "Simula ondate: parti da «Cerca flotte migliori», e la migliore si apre da sola. Per una flotta tua c’è «Simula questa flotta», sotto le navi.",
+				en: "Simulate waves: start from “Look for better fleets”, and the best one opens by itself. For a fleet of your own, use “Simulate this fleet” under the ships.",
+				fr: "Simuler les vagues : commence par « Chercher de meilleures flottes », la meilleure s’ouvre toute seule. Pour ta propre flotte, « Simuler cette flotte » est sous les vaisseaux.",
+				de: "Wellen simulieren: Beginne mit „Bessere Flotten suchen“, die beste öffnet sich von selbst. Für eine eigene Flotte gibt es „Diese Flotte simulieren“ unter den Schiffen."
+			}]
+		]
+	},
+	{
 		version: "1.61.1",
 		date: "2026-12-29",
 		items: [
@@ -9350,7 +9362,7 @@ var texts_default = {
 		"Du startest immer von hier: Klick entfernt den Standard"
 	],
 	"orion.ws.homeOff": ["Always start from this planet or moon", "Parti sempre da questo pianeta o luna", "Toujours partir de cette planète ou lune", "Immer von diesem Planeten oder Mond starten"],
-	"orion.ws.run": "fleetSim.simulate",
+	"orion.ws.run": ["Simulate this fleet", "Simula questa flotta", "Simuler cette flotte", "Diese Flotte simulieren"],
 	"orion.ws.find": ["Look for better fleets", "Cerca flotte migliori", "Chercher de meilleures flottes", "Bessere Flotten suchen"],
 	"orion.ws.stop": ["Stop", "Ferma", "Arrêter", "Anhalten"],
 	"orion.ws.won": ["Every wave beaten", "Tutte le ondate vinte", "Toutes les vagues vaincues", "Alle Wellen besiegt"],
@@ -9363,16 +9375,22 @@ var texts_default = {
 	"orion.ws.none": ["no losses", "nessuna perdita", "aucune perte", "keine Verluste"],
 	"orion.ws.tried": ["Fleets compared", "Flotte a confronto", "Flottes comparées", "Flotten im Vergleich"],
 	"orion.ws.triedN": [
-		"{n} tried by Future: these are the best of those tried",
-		"{n} provate da Future: queste sono le migliori fra quelle provate",
-		"{n} essayées par Future : voici les meilleures parmi celles essayées",
-		"{n} von Future probiert: das sind die besten der probierten"
+		"The best of {n} tried by Future. Click one to see it wave by wave.",
+		"Le migliori fra {n} provate da Future. Cliccane una per vederla ondata per ondata.",
+		"Les meilleures parmi {n} essayées par Future. Clique sur l’une d’elles pour la voir vague par vague.",
+		"Die besten von {n}, die Future probiert hat. Klick auf eine zeigt sie Welle für Welle."
 	],
 	"orion.ws.noWin": [
 		"{n} tried by Future: none beats every wave. Try adding ships",
 		"{n} provate da Future: nessuna batte tutte le ondate. Prova ad aggiungere navi",
 		"{n} essayées par Future : aucune ne bat toutes les vagues. Essayez d’ajouter des vaisseaux",
 		"{n} von Future probiert: keine besiegt alle Wellen. Füge mehr Schiffe hinzu"
+	],
+	"orion.ws.tooLate": [
+		"No fleet gets there in time. Try from a closer planet or moon.",
+		"Nessuna flotta fa in tempo ad arrivare. Prova da un pianeta o una luna più vicini.",
+		"Aucune flotte n’arrive à temps. Essaie depuis une planète ou une lune plus proche.",
+		"Keine Flotte kommt rechtzeitig an. Versuche es von einem näheren Planeten oder Mond."
 	],
 	"orion.ws.left": ["{v} of the fleet left", "{v} della flotta rimasto", "{v} de la flotte restante", "{v} der Flotte übrig"],
 	"orion.ws.trip": ["Flight of {t} (slowest: {ship}).", "Volo di {t} (la più lenta: {ship}).", "Vol de {t} (le plus lent : {ship}).", "Flug {t} (am langsamsten: {ship})."],
@@ -9428,14 +9446,24 @@ var texts_default = {
 	"orion.ws.start": ["The fleet starts from here", "La flotta parte da qui", "La flotte part d’ici", "Die Flotte startet hier"],
 	"orion.ws.in": ["in {t}", "fra {t}", "dans {t}", 0],
 	"orion.ws.stale": [
-		"The fleet has changed: press Simulate for new figures.",
-		"La flotta è cambiata: premi Simula per i numeri nuovi.",
-		"La flotte a changé : appuie sur Simuler pour les nouveaux chiffres.",
-		"Die Flotte ist anders: Drücke Simulieren für neue Zahlen."
+		"The fleet has changed: press “Simulate this fleet” for new figures.",
+		"La flotta è cambiata: premi «Simula questa flotta» per i numeri nuovi.",
+		"La flotte a changé : appuie sur « Simuler cette flotte » pour les nouveaux chiffres.",
+		"Die Flotte ist anders: Drücke „Diese Flotte simulieren“ für neue Zahlen."
 	],
-	"orion.ws.hint": ["Choose the ships, then Simulate.", "Scegli le navi, poi Simula.", "Choisis les vaisseaux, puis Simuler.", "Wähle die Schiffe, dann Simulieren."],
+	"orion.ws.hint": [
+		"Future searches among the ships above. To try a fleet of your own, change the numbers.",
+		"Future cerca fra le navi qui sopra. Per provare una flotta tua, cambia i numeri.",
+		"Future cherche parmi les vaisseaux ci-dessus. Pour tester ta propre flotte, change les nombres.",
+		"Future sucht unter den Schiffen oben. Für eine eigene Flotte ändere die Zahlen."
+	],
 	"orion.ws.going": ["{n} fleets tried", "{n} flotte provate", "{n} flottes essayées", "{n} Flotten probiert"],
-	"orion.ws.boardHint": ["Every fleet you simulate stays here, to compare.", "Ogni flotta che simuli resta qui, da confrontare.", "Chaque flotte simulée reste ici, à comparer.", "Jede simulierte Flotte bleibt hier zum Vergleichen."],
+	"orion.ws.boardHint": [
+		"The fleets found, and those you simulate, appear here.",
+		"Qui compaiono le flotte trovate e quelle che simuli tu.",
+		"Les flottes trouvées, et celles que tu simules, apparaissent ici.",
+		"Hier erscheinen die gefundenen Flotten und die, die du simulierst."
+	],
 	"orion.ws.empty": ["Enter at least one combat ship.", "Scrivi almeno una nave da combattimento.", "Saisissez au moins un vaisseau de combat.", "Trage mindestens ein Kampfschiff ein."],
 	"orion.in.title": ["Insights", "Approfondimenti", "Analyses", "Einblicke"],
 	"orion.in.sub": ["{n} anomaly types, with your bonuses of today", "{n} tipi di anomalia, con i tuoi bonus di oggi", "{n} types d’anomalie, avec tes bonus du jour", "{n} Anomalietypen, mit deinen heutigen Boni"],
@@ -18643,6 +18671,7 @@ function waveLab() {
 		const seen3 = new Set();
 		let found = [];
 		const mixes = new Map();
+		let late = true;
 		const top = (n) => [...mixes.values()].sort((a, b) => score(a) - score(b)).slice(0, n);
 		const attempt = (part) => {
 			const fleet = {};
@@ -18656,6 +18685,7 @@ function waveLab() {
 			const r = simulate(input, fleet, 2);
 			found = [...found, r].sort((a, b) => score(a) - score(b)).slice(0, 12);
 			const mix = Object.keys(fleet).join();
+			if (r.missed < input.waves.length) late = false;
 			const best2 = mixes.get(mix);
 			if (r.won && (!best2 || score(r) < score(best2))) mixes.set(mix, r);
 		};
@@ -18683,7 +18713,7 @@ function waveLab() {
 			}
 		}
 		const best = top(10).map((r) => simulate(input, r.fleet, 12)).filter((r) => r.won).sort((a, b) => score(a) - score(b)).slice(0, 5);
-		tell({ tried: seen3.size, best, done: true });
+		tell({ tried: seen3.size, best, done: true, late });
 	};
 	return { simulate, search };
 }
@@ -18718,7 +18748,7 @@ var CSS7 = `
 .about p { margin: 0; } .about p + p { margin-top: 8px; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .bar > :first-child { display: flex; align-items: center; gap: 8px; margin-right: auto; }
-.bar .act { height: 32px; padding: 0 16px; }
+.bar .act, .now .act { flex: none; height: 32px; padding: 0 16px; }
 .bar .home { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
 .home[aria-pressed="true"] { color: var(--accent); } .home[aria-pressed="true"] svg { fill: currentColor; }
 .two { display: inline-grid; } .two > * { grid-area: 1 / 1; } .two > .off { visibility: hidden; }
@@ -18733,7 +18763,7 @@ var CSS7 = `
 .ship.zero input { color: var(--muted); }
 .ship.zero .pic { opacity: 0.4; }
 .lack { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--warn); } .lack svg { flex: none; }
-.now { overflow: clip; display: flex; align-items: center; gap: 12px; min-height: 36px; margin: 10px 0 -4px; color: var(--muted); }
+.now { overflow: clip; overflow-clip-margin: 4px; display: flex; align-items: center; gap: 12px; min-height: 36px; margin: 10px 0 -4px; color: var(--muted); }
 .now.bad { color: var(--warn); }
 .track { position: relative; flex: 1; height: 20px; margin-right: 20px; visibility: hidden; }
 .track::before { content: ''; position: absolute; inset: 9px -20px 0 0; border-top: 2px dotted var(--line-strong); }
@@ -18760,7 +18790,7 @@ b { font: ${display("16px/20px")}; color: var(--text); } b.pos { color: var(--ok
 .try[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .try > svg { color: var(--accent); fill: currentColor; visibility: hidden; } .try.best > svg { visibility: visible; }
 .try:disabled { opacity: 0.45; cursor: default; }
-.cols { min-height: 0; margin-top: 0; padding-bottom: 0; background: none; color: var(--label); font-size: 12px; cursor: default; }
+.cols[hidden] { display: none; } .cols { min-height: 0; margin-top: 0; padding-bottom: 0; background: none; color: var(--label); font-size: 12px; cursor: default; }
 .try > :nth-child(n+3) { text-align: right; }
 button.try:active { background: var(--hover); }
 @media ${MOUSE} { button.try:not(:disabled):hover { background: var(--hover); } }
@@ -18768,7 +18798,7 @@ button.try:active { background: var(--hover); }
 @container (max-width: 640px) {
   .ships { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ship span { display: none; } .ship input { flex-basis: 0; } .bar .act { flex: 1; height: 44px; } .bar > :first-child { width: 100%; white-space: nowrap; } .bar .bpick { flex: 1; } .bar .bpick-btn { width: 100%; min-width: 0; } .bar .home { flex: none; width: 44px; justify-content: center; } .home span { display: none; }
   .stop { grid-template-columns: 24px 68px 48px minmax(0, 1fr) 64px; min-height: 56px; align-content: center; } .stop .fleet { grid-area: 2 / 2 / 3 / -1; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
-  .foot p { order: 2; flex-basis: 100%; min-height: 34px; } .board > .hint { min-height: 34px; } .foot .act { flex: 1; height: 44px; } .now { min-height: 40px; }
+  .foot p { order: 2; flex-basis: 100%; min-height: 34px; } .board > .hint { min-height: 34px; } .foot .act { flex: 1; height: 44px; } .now { display: grid; grid-template-columns: minmax(0, auto) 1fr; } .late[role] { min-height: 36px; align-content: center; } .now .act { grid-column: 1 / -1; height: 44px; margin-bottom: 4px; }
   .try { grid-template-columns: repeat(3, 1fr); position: relative; } .try > :nth-child(2) { grid-column: 1 / -1; padding-right: 28px; } .try > svg { position: absolute; top: 8px; right: 10px; } .cols > :nth-child(-n+2) { display: none; }
 }
 `;
@@ -18856,6 +18886,7 @@ function openWaves(f, back) {
 	let tries = [];
 	let triesFrom = from;
 	let tried = 0;
+	let late = false;
 	let soFar = [];
 	let searching = false;
 	let failed = "";
@@ -18878,7 +18909,7 @@ function openWaves(f, back) {
 		input2.addEventListener("focus", () => input2.select());
 		input2.addEventListener("change", () => {
 			setFleet({ ...fleet, [id]: Math.floor(parseAmount(input2.value)) });
-			most = { ...fleet };
+			most = { ...most, [id]: fleet[id] };
 			changed();
 		});
 		inputs.set(id, input2);
@@ -18886,8 +18917,8 @@ function openWaves(f, back) {
 		label.title = name;
 		grid2.append(label);
 	}
-	const run = button4("act", t("orion.ws.run"));
-	const find = button4("act ghost");
+	const run = button4("act ghost", t("orion.ws.run"));
+	const find = button4("act");
 	const words = [h4("span", "", t("orion.ws.find")), h4("span", "", t("orion.ws.stop"))];
 	const two = h4("span", "two");
 	two.append(...words);
@@ -18919,7 +18950,7 @@ function openWaves(f, back) {
 		drawStar();
 	});
 	pick.append(star);
-	row3.append(pick, find, run);
+	row3.append(pick, find);
 	const line = h4("div", "now");
 	const says = h4("span", "late");
 	says.setAttribute("role", "status");
@@ -18927,7 +18958,7 @@ function openWaves(f, back) {
 	const ship = h4("i");
 	ship.append(icon(doc, "fleet", 20));
 	track2.append(ship);
-	line.append(says, track2);
+	line.append(says, track2, run);
 	setup.append(row3, grid2);
 	if (lacking) {
 		const lack = h4("p", "lack");
@@ -18992,11 +19023,20 @@ function openWaves(f, back) {
 			draw();
 		});
 	};
+	const found = (best) => {
+		stop();
+		searching = false;
+		note(best);
+		const first2 = tries[0];
+		if (best.length && first2?.won) {
+			setFleet(first2.fleet);
+			result = first2;
+			resultFrom = from;
+		}
+	};
 	const search = () => {
 		if (searching) {
-			stop();
-			searching = false;
-			if (soFar.length) note(soFar);
+			found(soFar);
 			draw();
 			return;
 		}
@@ -19013,11 +19053,8 @@ function openWaves(f, back) {
 		ask({ find: true, fleet: most }, (s) => {
 			tried = s.tried;
 			soFar = s.best;
-			if (s.done) {
-				stop();
-				searching = false;
-				note(s.best);
-			}
+			late = !!s.late;
+			if (s.done) found(s.best);
 			draw();
 		});
 	};
@@ -19140,7 +19177,7 @@ function openWaves(f, back) {
 	const rows = new Map();
 	const drawBoard = () => {
 		const other = triesFrom !== from;
-		boardHint.textContent = other ? t("orion.ws.stale") : tried && !searching ? t(tries.some((r) => r.won) ? "orion.ws.triedN" : "orion.ws.noWin", { n: tried }) : t("orion.ws.boardHint");
+		boardHint.textContent = other ? t("orion.ws.stale") : tried && !searching ? t(tries.some((r) => r.won) ? "orion.ws.triedN" : late ? "orion.ws.tooLate" : "orion.ws.noWin", { n: tried }) : t("orion.ws.boardHint");
 		cols.hidden = !tries.length;
 		const keys = tries.map((r) => SHIPS2.map((id) => r.fleet[id] ?? 0).join());
 		for (const [k, b] of rows) if (!keys.includes(k)) {
@@ -20756,7 +20793,7 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
 			if (!waves.length || !isCombat(m.kind, win2)) continue;
 			const b = el(doc, "button", "fut-or-sim fut-or-wsim");
 			b.type = "button";
-			b.append(icon(doc, "sword", 16), t("orion.ws.open"));
+			b.append(icon(doc, "fleet", 16), t("orion.ws.open"));
 			b.addEventListener("click", (e) => {
 				e.preventDefault();
 				openWaves({

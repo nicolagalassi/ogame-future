@@ -1580,7 +1580,7 @@ export function watchOrion(o: OrionOptions): () => void {
       if (!waves.length || !isCombat(m.kind, win)) continue;
       const b = h(doc, 'button', 'fut-or-sim fut-or-wsim');
       b.type = 'button';
-      b.append(icon(doc, 'sword', 16), t('orion.ws.open'));
+      b.append(icon(doc, 'fleet', 16), t('orion.ws.open'));
       b.addEventListener('click', (e) => {
         e.preventDefault();
         openWaves({

@@ -80,7 +80,7 @@ const CSS = `
 .about p { margin: 0; } .about p + p { margin-top: 8px; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .bar > :first-child { display: flex; align-items: center; gap: 8px; margin-right: auto; }
-.bar .act { height: 32px; padding: 0 16px; }
+.bar .act, .now .act { flex: none; height: 32px; padding: 0 16px; }
 .bar .home { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
 .home[aria-pressed="true"] { color: var(--accent); } .home[aria-pressed="true"] svg { fill: currentColor; }
 /* Both words in one place: the button keeps its width when they change. */
@@ -98,7 +98,7 @@ const CSS = `
 .ship.zero .pic { opacity: 0.4; }
 .lack { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--warn); } .lack svg { flex: none; }
 /* One line for what to do, what is wrong and how far the search is: always there, so nothing moves. */
-.now { overflow: clip; display: flex; align-items: center; gap: 12px; min-height: 36px; margin: 10px 0 -4px; color: var(--muted); }
+.now { overflow: clip; overflow-clip-margin: 4px; display: flex; align-items: center; gap: 12px; min-height: 36px; margin: 10px 0 -4px; color: var(--muted); }
 .now.bad { color: var(--warn); }
 .track { position: relative; flex: 1; height: 20px; margin-right: 20px; visibility: hidden; }
 .track::before { content: ''; position: absolute; inset: 9px -20px 0 0; border-top: 2px dotted var(--line-strong); }
@@ -127,7 +127,7 @@ b { font: ${display('16px/20px')}; color: var(--text); } b.pos { color: var(--ok
 .try[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .try > svg { color: var(--accent); fill: currentColor; visibility: hidden; } .try.best > svg { visibility: visible; }
 .try:disabled { opacity: 0.45; cursor: default; }
-.cols { min-height: 0; margin-top: 0; padding-bottom: 0; background: none; color: var(--label); font-size: 12px; cursor: default; }
+.cols[hidden] { display: none; } .cols { min-height: 0; margin-top: 0; padding-bottom: 0; background: none; color: var(--label); font-size: 12px; cursor: default; }
 .try > :nth-child(n+3) { text-align: right; }
 button.try:active { background: var(--hover); }
 @media ${MOUSE} { button.try:not(:disabled):hover { background: var(--hover); } }
@@ -135,7 +135,7 @@ button.try:active { background: var(--hover); }
 @container (max-width: 640px) {
   .ships { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ship span { display: none; } .ship input { flex-basis: 0; } .bar .act { flex: 1; height: 44px; } .bar > :first-child { width: 100%; white-space: nowrap; } .bar .bpick { flex: 1; } .bar .bpick-btn { width: 100%; min-width: 0; } .bar .home { flex: none; width: 44px; justify-content: center; } .home span { display: none; }
   .stop { grid-template-columns: 24px 68px 48px minmax(0, 1fr) 64px; min-height: 56px; align-content: center; } .stop .fleet { grid-area: 2 / 2 / 3 / -1; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
-  .foot p { order: 2; flex-basis: 100%; min-height: 34px; } .board > .hint { min-height: 34px; } .foot .act { flex: 1; height: 44px; } .now { min-height: 40px; }
+  .foot p { order: 2; flex-basis: 100%; min-height: 34px; } .board > .hint { min-height: 34px; } .foot .act { flex: 1; height: 44px; } .now { display: grid; grid-template-columns: minmax(0, auto) 1fr; } .late[role] { min-height: 36px; align-content: center; } .now .act { grid-column: 1 / -1; height: 44px; margin-bottom: 4px; }
   .try { grid-template-columns: repeat(3, 1fr); position: relative; } .try > :nth-child(2) { grid-column: 1 / -1; padding-right: 28px; } .try > svg { position: absolute; top: 8px; right: 10px; } .cols > :nth-child(-n+2) { display: none; }
 }
 `;
@@ -213,6 +213,7 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
   let tries: FleetResult[] = [];
   let triesFrom = from;
   let tried = 0;
+  let late = false;
   /** The best of a search still going: kept when the player stops it. */
   let soFar: FleetResult[] = [];
   let searching = false;
@@ -236,7 +237,8 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
     input.addEventListener('focus', () => input.select());
     input.addEventListener('change', () => {
       setFleet({ ...fleet, [id]: Math.floor(parseAmount(input.value)) });
-      most = { ...fleet };
+      // Only the ship just written: a found fleet shown in the boxes does not narrow the next search.
+      most = { ...most, [id]: fleet[id]! };
       changed();
     });
     inputs.set(id, input);
@@ -244,8 +246,9 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
     label.title = name;
     grid.append(label);
   }
-  const run = button('act', t('orion.ws.run'));
-  const find = button('act ghost');
+  // The search is the way in; one fleet of the player's own is the exception, next to the ships it is made of.
+  const run = button('act ghost', t('orion.ws.run'));
+  const find = button('act');
   const words = [h('span', '', t('orion.ws.find')), h('span', '', t('orion.ws.stop'))] as const;
   const two = h('span', 'two');
   two.append(...words);
@@ -271,7 +274,7 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
     drawStar();
   });
   pick.append(star);
-  row.append(pick, find, run);
+  row.append(pick, find);
   const line = h('div', 'now');
   const says = h('span', 'late');
   says.setAttribute('role', 'status');
@@ -279,7 +282,7 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
   const ship = h('i');
   ship.append(icon(doc, 'fleet', 20));
   track.append(ship);
-  line.append(says, track);
+  line.append(says, track, run);
   setup.append(row, grid);
   if (lacking) {
     const lack = h('p', 'lack');
@@ -328,8 +331,16 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
     if (!Object.values(fleet).some(Boolean)) { stop(); failed = t('orion.ws.empty'); draw(); return; }
     ask<FleetResult>({ times: RUNS }, (r) => { stop(); result = r; resultFrom = from; note([r]); draw(); });
   };
+  /** The search is over: its best is shown wave by wave, the others are a click away. */
+  const found = (best: FleetResult[]) => {
+    stop();
+    searching = false;
+    note(best);
+    const first = tries[0];
+    if (best.length && first?.won) { setFleet(first.fleet); result = first; resultFrom = from; }
+  };
   const search = () => {
-    if (searching) { stop(); searching = false; if (soFar.length) note(soFar); draw(); return; }
+    if (searching) { found(soFar); draw(); return; }
     soFar = [];
     if (!Object.values(most).some(Boolean)) { stop(); failed = t('orion.ws.empty'); draw(); return; }
     note([]);
@@ -338,7 +349,8 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
     ask<SearchState>({ find: true, fleet: most }, (s) => {
       tried = s.tried;
       soFar = s.best;
-      if (s.done) { stop(); searching = false; note(s.best); }
+      late = !!s.late;
+      if (s.done) found(s.best);
       draw();
     });
   };
@@ -456,7 +468,7 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
   const rows = new Map<string, HTMLButtonElement>();
   const drawBoard = () => {
     const other = triesFrom !== from;
-    boardHint.textContent = other ? t('orion.ws.stale') : tried && !searching ? t(tries.some((r) => r.won) ? 'orion.ws.triedN' : 'orion.ws.noWin', { n: tried }) : t('orion.ws.boardHint');
+    boardHint.textContent = other ? t('orion.ws.stale') : tried && !searching ? t(tries.some((r) => r.won) ? 'orion.ws.triedN' : late ? 'orion.ws.tooLate' : 'orion.ws.noWin', { n: tried }) : t('orion.ws.boardHint');
     cols.hidden = !tries.length;
     const keys = tries.map((r) => SHIPS.map((id) => r.fleet[id] ?? 0).join());
     for (const [k, b] of rows) if (!keys.includes(k)) { b.remove(); rows.delete(k); }
