@@ -6,8 +6,8 @@
  */
 import { el } from '../../core/dom';
 import { icon } from '../../core/icons';
-import { WINDOW_SHEET, display, round, MOUSE } from '../../core/sheet';
-import { followViewport } from '../../core/viewport';
+import { display, round, MOUSE } from '../../core/sheet';
+import { closeWindow, makeWindow } from '../../core/window';
 import { GRADES, gradeSpot, STAR, gradeTier, pipsOf, type GradeModel, type RarityModel } from '../../data/orion-rarity';
 import { MAX_WAVES, waveBonus } from '../../engines/orion';
 import { BASE_YIELD, type Units, type YieldParts , type YieldChange } from '../../engines/orion-yield';
@@ -97,48 +97,14 @@ svg.trend { display: block; width: 100%; height: 72px; overflow: visible; }
 }
 `;
 
-let onKey: ((e: KeyboardEvent) => void) | null = null;
 /** Closed with the page's graphics too, when the player switches them off. */
-export function closeInsights(doc: Document): void {
-  doc.getElementById(ID)?.remove();
-  if (onKey) doc.removeEventListener('keydown', onKey);
-  onKey = null;
-}
+export const closeInsights = (): void => closeWindow(ID);
 
 export function openInsights(f: InsightFacts, back?: () => void): void {
   const { doc, t, locale, ratio } = f;
-  closeInsights(doc);
   const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => el(doc, tag, cls, text);
   const pct = (x: number, digits = 0) => `+${x.toLocaleString(locale, { style: 'percent', maximumFractionDigits: digits })}`;
-  const host = h('div');
-  host.id = ID;
-  host.lang = locale;
-  const root = host.attachShadow({ mode: 'open' });
-  const style = h('style');
-  style.textContent = WINDOW_SHEET + CSS;
-  const backdrop = h('div', 'backdrop');
-  const panel = h('section', 'panel');
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'true');
-  panel.setAttribute('aria-label', t('orion.in.title'));
-  backdrop.append(panel);
-  root.append(style, backdrop);
-  const close = () => {
-    closeInsights(doc);
-    back?.();
-  };
-  onKey = (e) => { if (e.key === 'Escape') close(); };
-  doc.addEventListener('keydown', onKey);
-  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
-  const head = h('header', 'head');
-  const titles = h('div', 'titles');
-  titles.append(h('h2', '', t('orion.in.title')), h('span', 'sub', t('orion.in.sub', { n: f.rows.length })));
-  const x = h('button', 'close');
-  x.type = 'button';
-  x.setAttribute('aria-label', t('dash.close'));
-  x.append(icon(doc, 'close', 16));
-  x.addEventListener('click', close);
-  head.append(titles, x);
+  const { panel, show } = makeWindow(doc, { id: ID, css: CSS, title: t('orion.in.title'), sub: t('orion.in.sub', { n: f.rows.length }), closeWord: t('dash.close'), locale, onClose: back });
 
   // ---------- how a × is made, with today's figures ----------
   const how = h('div', 'how');
@@ -369,8 +335,6 @@ export function openInsights(f: InsightFacts, back?: () => void): void {
     table.append(h('p', 'hint', t('orion.in.note')));
   };
   draw();
-  panel.append(head, how, two, table);
-  doc.body.append(host);
-  followViewport(doc, backdrop, 'cover');
-  x.focus();
+  panel.append(how, two, table);
+  show();
 }

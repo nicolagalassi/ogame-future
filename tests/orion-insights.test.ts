@@ -79,6 +79,6 @@ describe('the Insights window', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(document.getElementById('fut-orion-insights')).toBeNull();
     expect(back).toBe(1);
-    closeInsights(document);
+    closeInsights();
   });
 });

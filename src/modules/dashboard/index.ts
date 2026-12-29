@@ -13,7 +13,7 @@ import { icon } from '../../core/icons';
 import { helpButton } from '../../core/tour';
 import { WINDOW_SHEET } from '../../core/sheet';
 import type { AccountSnapshot, OwnBody } from '../../data/account-info';
-import { maxTemperatureOf, type PlanetListEntry } from '../../data/planet-list';
+import { maxTemperatureOf, type PlanetListEntry, orderedBodies } from '../../data/planet-list';
 import type { Store } from '../../core/storage';
 import type { Score } from '../../data/score';
 import { formatEnd, formatUnits, groupInt } from '../../core/format';
@@ -101,24 +101,6 @@ export function closeDashboard(doc: Document): void {
   doc.getElementById(HOST_ID)?.remove();
   if (keyHandler) doc.removeEventListener('keydown', keyHandler);
   keyHandler = null;
-}
-
-/** Bodies in the planet-list order, planet then its moon. */
-function orderedBodies(snapshot: AccountSnapshot | null, entries: PlanetListEntry[]): OwnBody[] {
-  if (!snapshot) return [];
-  const byId = new Map(snapshot.bodies.map((b) => [b.id, b]));
-  const list: OwnBody[] = [];
-  for (const e of entries) {
-    for (const id of [e.planetId, e.moonId]) {
-      const b = id ? byId.get(id) : undefined;
-      // accountInfo can leave names empty: the game's planet list always has the planet's name.
-      if (b) list.push(b.name ? b : { ...b, name: e.name });
-    }
-  }
-  // Bodies the planet list does not show (should not happen) go last.
-  const listed = new Set(list.map((b) => b.id));
-  for (const b of snapshot.bodies) if (!listed.has(b.id)) list.push(b);
-  return list;
 }
 
 const level = (b: OwnBody, id: number): number => b.levels[String(id)] ?? 0;
