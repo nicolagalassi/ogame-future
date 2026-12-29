@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.61.0
+// @version      1.61.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -4889,6 +4889,24 @@ var logo_mark_default = "UklGRmguAABXRUJQVlA4TFsuAAAvf8AfEAGIbRtJkmC7uqrcfZt/wP3
 // src/data/news.ts
 var NEWS2 = [
 	{
+		version: "1.61.1",
+		date: "2026-12-29",
+		items: [
+			["better", {
+				it: "Simula ondate: finestra ridisegnata, con le ondate in fila lungo la rotta. È in prova (Alpha): la «i» spiega da dove vengono i numeri.",
+				en: "Simulate waves: redrawn window, with the waves lined up along the route. It is on trial (Alpha): the “i” explains where the figures come from.",
+				fr: "Simuler les vagues : fenêtre redessinée, avec les vagues le long de la route. À l’essai (Alpha) : le « i » explique d’où viennent les chiffres.",
+				de: "Wellen simulieren: neu gezeichnetes Fenster, die Wellen liegen auf der Route. In Erprobung (Alpha): Das „i“ erklärt, woher die Zahlen kommen."
+			}],
+			["fix", {
+				it: "Simula ondate: niente più salti quando cambi nave, pianeta o flotta, e un doppio clic non richiude la finestra.",
+				en: "Simulate waves: no more jumps when you change ship, planet or fleet, and a double click no longer closes the window.",
+				fr: "Simuler les vagues : plus de sauts en changeant de vaisseau, planète ou flotte, et un double clic ne ferme plus la fenêtre.",
+				de: "Wellen simulieren: keine Sprünge mehr beim Wechsel von Schiff, Planet oder Flotte, und ein Doppelklick schließt das Fenster nicht mehr."
+			}]
+		]
+	},
+	{
 		version: "1.61.0",
 		date: "2026-12-29",
 		items: [
@@ -5040,7 +5058,8 @@ var PATHS = {
 	chart: '<path d="M4 20.5h16"/><path d="M7 17v-5M12 17V6.5M17 17v-8"/>',
 	clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
 	planet: '<circle cx="12" cy="12" r="6"/><path d="M3 15.5c2.5 1.6 15.5-3.5 18-7"/>',
-	fleet: '<path d="M3.5 12h11l5-4.5v9l-5-4.5"/><path d="M6.5 8.5L9 12l-2.5 3.5"/>',
+	fleet: '<path d="M12 2.8c3.3 2.5 4.8 5.6 4.8 9.2v5H7.2v-5c0-3.6 1.5-6.7 4.8-9.2z"/><path d="M7.2 12.5L3.8 16v3.5l3.4-2M16.8 12.5l3.4 3.5v3.5l-3.4-2M12 20v1.2"/><circle cx="12" cy="10.5" r="1.3" fill="currentColor"/>',
+	info: '<circle cx="12" cy="12" r="8.8"/><path d="M12 11.2v5M12 7.6v.2"/>',
 	home: '<path d="M3 11.5L12 4l9 7.5"/><path d="M6 9.5V20h12V9.5"/>',
 	copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>',
 	note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8.5 9h7M8.5 12.5h4"/>',
@@ -9373,10 +9392,10 @@ var texts_default = {
 		"Der Planet hat weniger Schiffe: Es fliegen die vorhandenen."
 	],
 	"orion.ws.note": [
-		"Assumed: ships lost are missing in later waves, and hulls are repaired between waves. The ships entered above are the most the search may use. Values in MSU.",
-		"Ipotesi: le navi perse mancano nelle ondate dopo e gli scafi si riparano tra un’ondata e l’altra. Le navi scritte sopra sono il massimo che la ricerca può usare. Valori in MSU.",
-		"Hypothèses : les vaisseaux perdus manquent aux vagues suivantes et les coques sont réparées entre les vagues. Les vaisseaux saisis plus haut sont le maximum que la recherche peut utiliser. Valeurs en MSU.",
-		"Annahmen: Verlorene Schiffe fehlen in späteren Wellen, Hüllen werden zwischen den Wellen repariert. Die oben eingetragenen Schiffe sind das Maximum für die Suche. Werte in MSU."
+		"Each wave is fought with the ships left from the one before. Still to be verified: the ships left start again undamaged. The search uses at most the ships you entered. Values in MSU.",
+		"Ogni ondata si combatte con le navi rimaste dalla precedente. Ipotesi da verificare: le navi rimaste ripartono senza danni. La ricerca usa al massimo le navi che hai scritto. Valori in MSU.",
+		"Chaque vague se joue avec les vaisseaux restants de la précédente. À vérifier : les vaisseaux restants repartent sans dégâts. La recherche utilise au plus les vaisseaux saisis. Valeurs en MSU.",
+		"Jede Welle wird mit den Schiffen gekämpft, die von der vorigen übrig sind. Noch zu prüfen: Die übrigen Schiffe starten wieder unbeschädigt. Die Suche nutzt höchstens die eingetragenen Schiffe. Werte in MSU."
 	],
 	"orion.ws.fail": [
 		"The browser does not allow the calculation on this page.",
@@ -9384,6 +9403,39 @@ var texts_default = {
 		"Le navigateur n’autorise pas le calcul sur cette page.",
 		"Der Browser erlaubt die Berechnung auf dieser Seite nicht."
 	],
+	"orion.ws.alpha": [
+		"Feature on trial (alpha): the results may contain errors.",
+		"Funzione in prova (alpha): i risultati possono contenere errori.",
+		"Fonction à l’essai (alpha) : les résultats peuvent contenir des erreurs.",
+		"Funktion in Erprobung (Alpha): Die Ergebnisse können Fehler enthalten."
+	],
+	"orion.ws.about": ["Where these figures come from", "Come nascono questi numeri", "D’où viennent ces chiffres", "Woher diese Zahlen kommen"],
+	"orion.ws.systems": [
+		"Same galaxy: in universes that skip empty or inactive systems the trip is shorter. The real time and deuterium may be lower than these.",
+		"Stessa galassia: negli universi che saltano i sistemi vuoti o inattivi il viaggio è più corto. Tempo e deuterio veri possono essere più bassi di questi.",
+		"Même galaxie : dans les univers qui sautent les systèmes vides ou inactifs, le trajet est plus court. Le temps et le deutérium réels peuvent être plus bas.",
+		"Gleiche Galaxie: In Universen, die leere oder inaktive Systeme überspringen, ist der Flug kürzer. Echte Zeit und echtes Deuterium können niedriger sein."
+	],
+	"orion.ws.levels": [
+		"Your levels in battle: weapons {w}, shields {s}, armour {a}. Read: {at}.",
+		"I tuoi livelli in battaglia: armi {w}, scudi {s}, corazze {a}. Letti: {at}.",
+		"Tes niveaux au combat : armes {w}, boucliers {s}, blindage {a}. Lus : {at}.",
+		"Deine Stufen im Kampf: Waffen {w}, Schilde {s}, Panzerung {a}. Gelesen: {at}."
+	],
+	"orion.ws.lf": ["Lifeform bonuses: {v}. Read: {at}.", "Bonus forme di vita: {v}. Letti: {at}.", "Bonus des formes de vie : {v}. Lus : {at}.", "Lebensform-Boni: {v}. Gelesen: {at}."],
+	"orion.ws.noTech": ["Your research is missing: it counts as zero.", "Mancano le tue ricerche: contano zero.", "Tes recherches manquent : elles comptent zéro.", "Deine Forschungen fehlen: Sie zählen als null."],
+	"orion.ws.noLf": ["The lifeform bonuses are missing: they count as zero.", "Mancano i bonus forme di vita: contano zero.", "Les bonus des formes de vie manquent : ils comptent zéro.", "Die Lebensform-Boni fehlen: Sie zählen als null."],
+	"orion.ws.start": ["The fleet starts from here", "La flotta parte da qui", "La flotte part d’ici", "Die Flotte startet hier"],
+	"orion.ws.in": ["in {t}", "fra {t}", "dans {t}", 0],
+	"orion.ws.stale": [
+		"The fleet has changed: press Simulate for new figures.",
+		"La flotta è cambiata: premi Simula per i numeri nuovi.",
+		"La flotte a changé : appuie sur Simuler pour les nouveaux chiffres.",
+		"Die Flotte ist anders: Drücke Simulieren für neue Zahlen."
+	],
+	"orion.ws.hint": ["Choose the ships, then Simulate.", "Scegli le navi, poi Simula.", "Choisis les vaisseaux, puis Simuler.", "Wähle die Schiffe, dann Simulieren."],
+	"orion.ws.going": ["{n} fleets tried", "{n} flotte provate", "{n} flottes essayées", "{n} Flotten probiert"],
+	"orion.ws.boardHint": ["Every fleet you simulate stays here, to compare.", "Ogni flotta che simuli resta qui, da confrontare.", "Chaque flotte simulée reste ici, à comparer.", "Jede simulierte Flotte bleibt hier zum Vergleichen."],
 	"orion.ws.empty": ["Enter at least one combat ship.", "Scrivi almeno una nave da combattimento.", "Saisissez au moins un vaisseau de combat.", "Trage mindestens ein Kampfschiff ein."],
 	"orion.in.title": ["Insights", "Approfondimenti", "Analyses", "Einblicke"],
 	"orion.in.sub": ["{n} anomaly types, with your bonuses of today", "{n} tipi di anomalia, con i tuoi bonus di oggi", "{n} types d’anomalie, avec tes bonus du jour", "{n} Anomalietypen, mit deinen heutigen Boni"],
@@ -18037,8 +18089,13 @@ function makeWindow(doc, o) {
 	};
 	open.set(o.id, close);
 	doc.addEventListener("keydown", onKey);
+	let shown3 = 0;
+	let pressed = backdrop;
+	backdrop.addEventListener("pointerdown", (e) => {
+		pressed = e.target;
+	});
 	backdrop.addEventListener("click", (e) => {
-		if (e.target === backdrop) close();
+		if (e.target === backdrop && pressed === backdrop && e.timeStamp - shown3 > 350) close();
 	});
 	const head2 = el(doc, "header", "head");
 	const titles = el(doc, "div", "titles");
@@ -18051,6 +18108,7 @@ function makeWindow(doc, o) {
 	head2.append(titles, x);
 	panel2.append(head2);
 	return { panel: panel2, root, show: () => {
+		shown3 = performance.now();
 		doc.body.append(host);
 		followViewport(doc, backdrop, "cover");
 		x.focus();
@@ -18650,41 +18708,68 @@ var RUNS = 40;
 var CSS7 = `
 :host { --panel-w: 760px; }
 .panel { min-height: min(440px, 100vh - 80px); }
+.head { position: relative; z-index: 6; }
+.alpha { display: inline-block; margin-left: 10px; vertical-align: 2px; text-shadow: none; padding: 1px 8px 2px; border-radius: ${round(9)}; background: var(--accent-soft); color: var(--accent); font: ${display("12px/16px")}; }
+.know[aria-expanded="true"] { background: var(--band-2); color: var(--text); }
+.know + .close { margin-left: -8px; }
+.about { position: absolute; top: calc(100% + 6px); right: 10px; width: min(400px, 100% - 20px); box-sizing: border-box; padding: 12px 14px; border-radius: ${round(6)}; background: var(--band-2); outline: 1px solid var(--line-strong); box-shadow: ${themed("shadow-panel")}; color: var(--text-2); transform-origin: top right; transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out); }
+.about[hidden] { display: none; }
+@starting-style { .about { opacity: 0; transform: scale(0.97); } }
+.about p { margin: 0; } .about p + p { margin-top: 8px; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .bar > :first-child { display: flex; align-items: center; gap: 8px; margin-right: auto; }
 .bar .act { height: 32px; padding: 0 16px; }
 .bar .home { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
 .home[aria-pressed="true"] { color: var(--accent); } .home[aria-pressed="true"] svg { fill: currentColor; }
-.ships { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin: 12px 0 0; }
-.ships.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ship { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px; background: var(--raised); cursor: text; }
+.two { display: inline-grid; } .two > * { grid-area: 1 / 1; } .two > .off { visibility: hidden; }
+.ships { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0; }
+.ships.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ship { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px; border-radius: ${round(6)}; background: var(--raised); cursor: text; }
 .ship:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ship .pic { width: 32px; height: 32px; }
+.ship .pic { width: 32px; height: 32px; border-radius: ${round(4)}; transition: opacity 140ms ease; }
 .ship span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pic { flex: none; width: 20px; height: 20px; border-radius: ${round(3)}; }
 .ship input { flex: 1 0 84px; min-width: 0; height: 32px; padding: 0 6px 0 0; border: 0; outline: 0; background: none; color: var(--text); font: ${display("17px")}; text-align: right; }
 .ship.zero input { color: var(--muted); }
 .ship.zero .pic { opacity: 0.4; }
-.late { margin: 10px 0 0; color: var(--warn); }
-.kpis { margin-bottom: 12px; } .card .kpi { padding: 0 12px 0 0; background: none; }
-.wave { display: grid; grid-template-columns: 76px 48px 96px minmax(0, 1fr) 72px; align-items: center; gap: 4px 12px; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--line); }
-b { font: ${display("16px/20px")}; color: var(--text); } b.pos { color: var(--ok); } b.neg { color: var(--bad); } b.late { margin: 0; font: inherit; color: var(--warn); }
-.wave > :last-child { text-align: right; }
-.wave.missed { color: var(--muted); } .wave.missed > :nth-child(2) { grid-column: 2 / -1; text-align: left; }
-.go { justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--line); } .go > p:first-child { flex: 1 1 240px; margin: 0; white-space: normal; }
-.rest { height: 6px; background: var(--line); } .rest i { display: block; height: 100%; background: var(--ok); }
-.fleet { display: flex; flex-wrap: wrap; gap: 4px 12px; font-variant-numeric: tabular-nums; }
+.lack { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--warn); } .lack svg { flex: none; }
+.now { overflow: clip; display: flex; align-items: center; gap: 12px; min-height: 36px; margin: 10px 0 -4px; color: var(--muted); }
+.now.bad { color: var(--warn); }
+.track { position: relative; flex: 1; height: 20px; margin-right: 20px; visibility: hidden; }
+.track::before { content: ''; position: absolute; inset: 9px -20px 0 0; border-top: 2px dotted var(--line-strong); }
+.track.on { visibility: visible; }
+.track i { position: absolute; inset: 0; color: var(--accent); transition: transform 260ms linear; } .track svg { display: block; transform: rotate(90deg); background: ${themed("zone-fill")}; }
+b { font: ${display("16px/20px")}; color: var(--text); } b.pos { color: var(--ok); } b.neg { color: var(--bad); } b.late { font: inherit; color: var(--warn); }
+.kpis { margin-bottom: 12px; } .card .kpi { padding: 0 12px 0 0; background: none; } .kpi .note { min-height: 17px; }
+.route, .foot, .kpis { transition: opacity 140ms ease; } .stale .route, .stale .kpis, .stale .foot p { opacity: 0.45; }
+.stop { position: relative; display: grid; grid-template-columns: 24px 76px 48px 80px minmax(0, 1fr) 64px; align-items: center; gap: 4px 12px; min-height: 40px; }
+.stop::before { content: ''; position: absolute; left: 11px; top: calc(50% + 14px); height: calc(100% - 28px); border-left: 2px dotted var(--line-strong); }
+.stop:last-child::before { display: none; }
+.dot { display: grid; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--line-strong); border-radius: 50%; color: var(--muted); transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease; }
+.dot.pos { border-color: var(--ok); background: var(--ok); color: var(--bg); } .dot.neg { border-color: var(--bad); background: var(--bad); color: var(--bg); } .dot.mid { border-color: var(--warn); color: var(--warn); } .dot.gone { border-style: dashed; }
+.arrive .dot { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.stop > :last-child { text-align: right; }
+.stop.missed, .stop.wait { color: var(--muted); }
+.stop > .say { grid-column: 3 / -1; text-align: left; } .arrive > .say { grid-column: 2 / -1; color: var(--text-2); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 32px; padding-top: 12px; } .foot p { flex: 1 1 240px; margin: 0; }
+.foot .act { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 16px; } .foot .act:disabled { text-decoration: none; }
+.rest { height: 8px; border-radius: ${round(4)}; background: var(--line); overflow: hidden; } .rest i { display: block; height: 100%; border-radius: inherit; background: var(--ok); }
+.fleet { display: flex; flex-wrap: wrap; gap: 4px 12px; font-variant-numeric: tabular-nums; } .stop .fleet { flex-wrap: nowrap; gap: 8px; }
 .fleet span { display: inline-flex; align-items: center; gap: 4px; }
-.try { display: grid; grid-template-columns: minmax(0, 1fr) 92px 72px 116px; align-items: center; gap: 4px 12px; width: 100%; min-height: 48px; margin-top: 2px; padding: 6px 10px; border: 0; background: var(--raised); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.try[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
-.cols { min-height: 0; padding-bottom: 0; background: none; color: var(--label); font-size: 12px; cursor: default; }
-.try > :not(:first-child) { text-align: right; }
+.try { display: grid; grid-template-columns: 20px minmax(0, 1fr) 92px 72px 116px; align-items: center; gap: 4px 12px; width: 100%; min-height: 48px; margin-top: 6px; padding: 6px 10px; border: 0; border-radius: ${round(6)}; background: var(--raised); color: var(--text-2); font: inherit; text-align: left; cursor: pointer; transition: background-color 120ms ease, opacity 140ms ease; }
+.try[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.try > svg { color: var(--accent); fill: currentColor; visibility: hidden; } .try.best > svg { visibility: visible; }
+.try:disabled { opacity: 0.45; cursor: default; }
+.cols { min-height: 0; margin-top: 0; padding-bottom: 0; background: none; color: var(--label); font-size: 12px; cursor: default; }
+.try > :nth-child(n+3) { text-align: right; }
 button.try:active { background: var(--hover); }
-@media ${MOUSE} { button.try:hover { background: var(--hover); } }
+@media ${MOUSE} { button.try:not(:disabled):hover { background: var(--hover); } }
+@media (prefers-reduced-motion: reduce) { .about, .track i { transition: none; } }
 @container (max-width: 640px) {
-  .ships { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ship span { display: none; } .ship input { flex-basis: 0; } .bar .act { flex: 1; height: 44px; } .bar > :first-child { width: 100%; white-space: nowrap; } .bpick { flex: 1; min-width: 0; } .bpick-btn { width: 100%; min-width: 0; } .bar .home { flex: none; } .home span { display: none; }
-  .wave { grid-template-columns: 76px 48px minmax(0, 1fr) 72px; } .wave .fleet { grid-area: 2 / 1 / 3 / -1; } .kpis { row-gap: 10px; }
-  .try { grid-template-columns: repeat(3, 1fr); } .try > :first-child { grid-column: 1 / -1; }
+  .ships { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ship span { display: none; } .ship input { flex-basis: 0; } .bar .act { flex: 1; height: 44px; } .bar > :first-child { width: 100%; white-space: nowrap; } .bar .bpick { flex: 1; } .bar .bpick-btn { width: 100%; min-width: 0; } .bar .home { flex: none; width: 44px; justify-content: center; } .home span { display: none; }
+  .stop { grid-template-columns: 24px 68px 48px minmax(0, 1fr) 64px; min-height: 56px; align-content: center; } .stop .fleet { grid-area: 2 / 2 / 3 / -1; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
+  .foot p { order: 2; flex-basis: 100%; min-height: 34px; } .board > .hint { min-height: 34px; } .foot .act { flex: 1; height: 44px; } .now { min-height: 40px; }
+  .try { grid-template-columns: repeat(3, 1fr); position: relative; } .try > :nth-child(2) { grid-column: 1 / -1; padding-right: 28px; } .try > svg { position: absolute; top: 8px; right: 10px; } .cols > :nth-child(-n+2) { display: none; }
 }
 `;
 var clock = (s) => `${s >= 3600 ? `${Math.floor(s / 3600)}h ` : ""}${Math.floor(s % 3600 / 60)}m`;
@@ -18698,14 +18783,20 @@ function openWaves(f, back) {
 	const SHIPS2 = f.use;
 	const waves = f.waves.filter((w) => w.at > Date.now());
 	const h4 = (tag, cls = "", text) => el(doc, tag, cls, text);
+	const button4 = (cls, text = "") => {
+		const b = h4("button", cls, text);
+		b.type = "button";
+		return b;
+	};
 	const fmt = (n) => formatUnits(n, locale);
 	const share = (n) => n.toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
+	const nameOf = (id) => shipName(Number(id), f.ships, t);
 	let worker = null;
 	const stop = () => {
 		worker?.terminate();
 		worker = null;
 	};
-	const { panel: panel2, show: show3 } = makeWindow(doc, {
+	const { panel: panel2, root, show: show3 } = makeWindow(doc, {
 		id: ID3,
 		css: CSS7,
 		title: t("orion.ws.open"),
@@ -18717,14 +18808,56 @@ function openWaves(f, back) {
 			back?.();
 		}
 	});
+	const me = mySide(f.player, SHIPS2);
+	const lacking = [f.read.research ? "" : t("orion.ws.noTech"), f.read.lf ? "" : t("orion.ws.noLf")].filter(Boolean).join(" ");
+	const head2 = panel2.querySelector(".head");
+	const alpha = h4("span", "alpha", "Alpha");
+	alpha.title = t("orion.ws.alpha");
+	head2.querySelector("h2").append(alpha);
+	const know = button4("close know");
+	know.append(icon(doc, "info", 18));
+	know.title = t("orion.ws.about");
+	know.setAttribute("aria-label", know.title);
+	const about = h4("div", "about");
+	about.id = "about";
+	know.setAttribute("aria-controls", about.id);
+	const plus = SHIPS2.flatMap((id) => me.units[id]?.weapon ? [`${nameOf(id)} +${share(me.units[id].weapon)}`] : []);
+	const when = (at) => at ? new Date(at).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+	about.append(...[
+		t("orion.ws.alpha"),
+		t("orion.ws.systems"),
+		t("orion.ws.note"),
+		t("orion.ws.levels", { w: me.tech[0], s: me.tech[1], a: me.tech[2], at: when(f.read.research) }),
+		t("orion.ws.lf", { v: plus.join(", ") || "0", at: when(f.read.lf) })
+	].map((x) => h4("p", "", x)));
+	const tell = (on2) => {
+		about.hidden = !on2;
+		know.setAttribute("aria-expanded", String(on2));
+	};
+	tell(false);
+	know.addEventListener("click", () => tell(about.hidden));
+	root.addEventListener("pointerdown", (e) => {
+		if (!about.contains(e.target) && !know.contains(e.target)) tell(false);
+	});
+	root.addEventListener("keydown", (e) => {
+		if (e.key !== "Escape" || about.hidden) return;
+		e.stopPropagation();
+		tell(false);
+		know.focus({ preventScroll: true });
+	});
+	head2.lastElementChild.before(know);
+	head2.append(about);
 	let home = f.home;
 	let from = f.bodies.find((b) => b.id === home) ?? f.bodies.find((b) => b.id === f.here) ?? f.bodies[0];
 	let fleet = {};
 	let most = {};
 	let result = null;
+	let resultFrom = from;
 	let tries = [];
+	let triesFrom = from;
 	let tried = 0;
 	let soFar = [];
+	let searching = false;
 	let failed = "";
 	const inputs = new Map();
 	const setFleet = (next) => {
@@ -18735,11 +18868,11 @@ function openWaves(f, back) {
 		}
 	};
 	const setup = h4("div", "card");
-	const grid2 = h4("div", SHIPS2.length === 2 || SHIPS2.length === 4 ? "ships two" : "ships");
+	const grid2 = h4("div", SHIPS2.length === 2 || SHIPS2.length === 4 ? "ships pair" : "ships");
 	for (const id of SHIPS2) {
 		const label = h4("label", "ship");
 		const input2 = h4("input");
-		const name = shipName(Number(id), f.ships, t);
+		const name = nameOf(id);
 		input2.inputMode = "numeric";
 		input2.setAttribute("aria-label", name);
 		input2.addEventListener("focus", () => input2.select());
@@ -18753,10 +18886,12 @@ function openWaves(f, back) {
 		label.title = name;
 		grid2.append(label);
 	}
-	const late = h4("p", "late");
-	const run = h4("button", "act", t("orion.ws.run"));
-	const find = h4("button", "act ghost", t("orion.ws.find"));
-	run.type = find.type = "button";
+	const run = button4("act", t("orion.ws.run"));
+	const find = button4("act ghost");
+	const words = [h4("span", "", t("orion.ws.find")), h4("span", "", t("orion.ws.stop"))];
+	const two = h4("span", "two");
+	two.append(...words);
+	find.append(two);
 	const row3 = h4("div", "bar");
 	const pick = h4("div", "", t("orion.ws.from"));
 	pick.append(bodyPicker(doc, {
@@ -18770,8 +18905,7 @@ function openWaves(f, back) {
 			load();
 		}
 	}));
-	const star = h4("button", "act ghost home");
-	star.type = "button";
+	const star = button4("act ghost home");
 	star.append(icon(doc, "star", 16), h4("span", "", t("orion.ws.home")));
 	star.setAttribute("aria-label", t("orion.ws.home"));
 	const drawStar = () => {
@@ -18786,21 +18920,38 @@ function openWaves(f, back) {
 	});
 	pick.append(star);
 	row3.append(pick, find, run);
-	setup.append(row3, grid2, late);
-	const out = h4("div", "card");
-	const board = h4("div", "card");
+	const line = h4("div", "now");
+	const says = h4("span", "late");
+	says.setAttribute("role", "status");
+	const track2 = h4("span", "track");
+	const ship = h4("i");
+	ship.append(icon(doc, "fleet", 20));
+	track2.append(ship);
+	line.append(says, track2);
+	setup.append(row3, grid2);
+	if (lacking) {
+		const lack = h4("p", "lack");
+		lack.append(icon(doc, "warn", 16), lacking);
+		setup.append(lack);
+	}
+	setup.append(line);
+	const fuelKnown = () => !!from && SHIPS2.every((id) => f.ships[id]?.speed || !most[id]);
 	const input = () => {
 		const now = Date.now();
-		const known = from && SHIPS2.every((id) => f.ships[id]?.speed || !most[id]);
 		return {
-			me: mySide(f.player, SHIPS2),
+			me,
 			waves: waves.map((w) => ({ ...waveSide(w.fleet), at: (w.at - now) / 1e3 })),
 			value: Object.fromEntries(SHIPS2.map((id) => [id, msu(unitsValue({ [Number(id)]: 1 }))])),
-			flight: known ? { ships: Object.fromEntries(Object.entries(f.ships).map(([id, s]) => [id, { fuel: s.fuel ?? 0, speed: s.speed ?? 1 }])), distance: distance(from.coords, f.coords, f.universe), fleetSpeed: f.universe.fleetSpeed, end: (f.end - now) / 1e3 } : null
+			flight: fuelKnown() ? { ships: Object.fromEntries(Object.entries(f.ships).map(([id, s]) => [id, { fuel: s.fuel ?? 0, speed: s.speed ?? 1 }])), distance: distance(from.coords, f.coords, f.universe), fleetSpeed: f.universe.fleetSpeed, end: (f.end - now) / 1e3 } : null
 		};
 	};
 	const sameFleet = (a, b) => SHIPS2.every((id) => (a[id] ?? 0) === (b[id] ?? 0));
 	const note = (rs) => {
+		if (triesFrom !== from) {
+			tries = [];
+			tried = 0;
+		}
+		triesFrom = from;
 		tries = [...rs, ...tries.filter((o) => !rs.some((r) => sameFleet(r.fleet, o.fleet)))].sort((a, b) => Number(b.won > 0.99) - Number(a.won > 0.99) || a.missed - b.missed || (a.won > 0.99 ? 0 : b.won - a.won) || a.total - b.total).slice(0, 8);
 	};
 	const ask = (order, on2) => {
@@ -18813,18 +18964,22 @@ function openWaves(f, back) {
 			worker.onmessage = (e) => on2(e.data);
 			worker.onerror = () => {
 				failed = t("orion.ws.fail");
+				searching = false;
 				stop();
 				draw();
 			};
 			worker.postMessage({ input: input(), fleet, ...order });
 		} catch {
 			failed = t("orion.ws.fail");
+			searching = false;
 			stop();
 		}
 		draw();
 	};
 	const simulate = () => {
+		searching = false;
 		if (!Object.values(fleet).some(Boolean)) {
+			stop();
 			failed = t("orion.ws.empty");
 			draw();
 			return;
@@ -18832,28 +18987,35 @@ function openWaves(f, back) {
 		ask({ times: RUNS }, (r) => {
 			stop();
 			result = r;
+			resultFrom = from;
 			note([r]);
 			draw();
 		});
 	};
 	const search = () => {
-		if (worker) {
+		if (searching) {
 			stop();
-			note(soFar);
+			searching = false;
+			if (soFar.length) note(soFar);
 			draw();
 			return;
 		}
 		soFar = [];
 		if (!Object.values(most).some(Boolean)) {
+			stop();
 			failed = t("orion.ws.empty");
 			draw();
 			return;
 		}
+		note([]);
+		tried = 0;
+		searching = true;
 		ask({ find: true, fleet: most }, (s) => {
 			tried = s.tried;
 			soFar = s.best;
 			if (s.done) {
 				stop();
+				searching = false;
 				note(s.best);
 			}
 			draw();
@@ -18861,107 +19023,180 @@ function openWaves(f, back) {
 	};
 	run.addEventListener("click", simulate);
 	find.addEventListener("click", search);
-	const fleetOf2 = (of, minus = false) => {
+	const fleetOf2 = (of, few = false) => {
 		const box = h4("div", "fleet");
-		for (const id of SHIPS2) {
-			const n = of[id] ?? 0;
-			if (n < 0.05) continue;
+		const ids = SHIPS2.filter((id) => (of[id] ?? 0) >= 0.05);
+		const worth = (id) => of[id] * msu(unitsValue({ [Number(id)]: 1 }));
+		const shown3 = few && ids.length > 4 ? [...ids].sort((a, b) => worth(b) - worth(a)).slice(0, 3) : ids;
+		const count3 = (id) => {
+			const n = of[id];
+			return `${few ? "−" : ""}${n < 10 ? n.toLocaleString(locale, { maximumFractionDigits: 1 }) : fmt(Math.round(n))}`;
+		};
+		for (const id of ids.filter((x) => shown3.includes(x))) {
 			const s = h4("span");
-			s.append(shipIcon(doc, Number(id), shipName(Number(id), f.ships, t), "pic"), `${minus ? "−" : ""}${n < 10 ? n.toLocaleString(locale, { maximumFractionDigits: 1 }) : fmt(Math.round(n))}`);
+			s.append(shipIcon(doc, Number(id), nameOf(id), "pic"), count3(id));
 			box.append(s);
 		}
+		if (shown3.length < ids.length) box.append(h4("span", "", `+${ids.length - shown3.length}`));
+		if (few) box.title = ids.map((id) => `${nameOf(id)} ${count3(id)}`).join("\n");
 		return box;
 	};
-	const tone = (won) => won > 0.99 ? "pos" : won < 0.5 ? "neg" : "";
-	const draw = () => {
-		find.textContent = t(worker ? "orion.ws.stop" : "orion.ws.find");
-		late.textContent = failed;
-		late.hidden = !late.textContent;
-		out.hidden = !result;
-		out.replaceChildren();
-		if (result) {
-			const r = result;
-			const kpis = h4("div", "kpis");
-			const tile2 = (label, value, sub) => {
-				const k = h4("div", "kpi");
-				k.append(h4("span", "label", label), h4("span", "value", value), h4("span", "note", sub));
-				kpis.append(k);
-			};
-			tile2(t("orion.ws.won"), r.missed < waves.length ? share(r.won) : "—", r.missed ? t("orion.ws.missed", { n: r.missed }) : "");
-			tile2(t("orion.ws.lost"), fmt(r.lost), t("orion.ws.worst", { v: fmt(r.worst) }));
-			tile2(t("orion.ws.deut"), r.deut ? fmt(r.deut) : "—", r.deut ? t("orion.ws.hold", { h: r.hold }) : t("orion.ws.fuelNone"));
-			tile2(t("orion.ws.total"), fmt(r.total), "MSU");
-			out.append(kpis);
-			const worth = msu(unitsValue(r.fleet));
-			let left = worth;
-			r.waves.forEach((w, i) => {
-				const name = h4("span", "", t("orion.waveN", { n: waves[i].n }));
-				if (w.missed) {
-					const line2 = h4("div", "wave missed");
-					line2.append(name, h4("span", "", t("orion.ws.before")));
-					out.append(line2);
-					return;
-				}
-				const gone = left < worth * 1e-6;
-				left -= w.msu;
-				const line = h4("div", "wave");
-				const bar = h4("span", "rest");
-				const fill = h4("i");
-				fill.style.width = `${worth && Math.max(0, left / worth * 100)}%`;
-				bar.append(fill);
-				bar.title = t("orion.ws.left", { v: share(worth && left / worth) });
-				const lost = fleetOf2(w.lost, true);
-				if (!lost.childElementCount) lost.textContent = gone ? "—" : t("orion.ws.none");
-				line.append(name, h4("b", tone(w.won), share(w.won)), bar, lost, h4("b", "", gone ? "—" : fmt(w.msu)));
-				out.append(line);
-			});
-			const slow = SHIPS2.filter((id) => r.fleet[id]).sort((a, b) => (f.ships[a]?.speed ?? 0) - (f.ships[b]?.speed ?? 0))[0];
-			const foot = h4("div", "bar go");
-			const go = h4("button", "act ghost", t("orion.ws.go"));
-			go.type = "button";
-			go.title = t("orion.ws.goHint");
-			go.addEventListener("click", () => f.go(encounterUrl(from.id, f.coords, r.fleet)));
-			const short = SHIPS2.some((id) => (r.fleet[id] ?? 0) > (from?.levels[id] ?? 0));
-			foot.append(h4("p", "hint", [
-				r.seconds ? t("orion.ws.trip", { t: clock(r.seconds), ship: shipName(Number(slow), f.ships, t) }) : "",
-				short ? t("orion.ws.short") : ""
-			].filter(Boolean).join(" ")), go);
-			out.append(foot);
+	const tone = (won2) => won2 > 0.99 ? "pos" : won2 < 0.5 ? "neg" : "mid";
+	const out = h4("div", "card");
+	const kpis = h4("div", "kpis");
+	const [won, lost, deut, total2] = ["won", "lost", "deut", "total"].map((k) => {
+		const box = h4("div", "kpi");
+		const value = h4("span", "value");
+		const sub = h4("span", "note");
+		box.append(h4("span", "label", t(`orion.ws.${k}`)), value, sub);
+		kpis.append(box);
+		return (v, n) => {
+			value.textContent = v;
+			sub.textContent = n;
+		};
+	});
+	const route = h4("div", "route");
+	const stops = waves.map((w) => {
+		const line2 = h4("div", "stop wave");
+		const dot = h4("span", "dot");
+		const name = h4("span", "", t("orion.waveN", { n: w.n }));
+		const fill = (dotTone, mark2, ...rest) => {
+			dot.className = `dot ${dotTone}`;
+			dot.replaceChildren(icon(doc, mark2, 14));
+			line2.replaceChildren(name, dot, ...rest);
+			line2.prepend(dot);
+		};
+		return { line: line2, fill, say: (cls, words2) => {
+			line2.className = `stop wave ${cls}`;
+			fill(cls === "missed" ? "gone" : "", cls === "missed" ? "clock" : "sword", h4("span", "say", words2));
+		} };
+	});
+	const arrive2 = h4("div", "stop arrive");
+	const arriveDot = h4("span", "dot");
+	arriveDot.append(icon(doc, "fleet", 14));
+	const arriveSay = h4("span", "say");
+	arrive2.append(arriveDot, arriveSay);
+	route.append(arrive2, ...stops.map((s) => s.line));
+	const foot = h4("div", "foot");
+	const hint = h4("p", "hint");
+	const go = button4("act ghost");
+	go.append(icon(doc, "fleet", 16), t("orion.ws.go"));
+	go.title = t("orion.ws.goHint");
+	go.addEventListener("click", () => {
+		if (result && resultFrom) f.go(encounterUrl(resultFrom.id, f.coords, result.fleet));
+	});
+	foot.append(hint, go);
+	out.append(kpis, route, foot);
+	const drawOut = () => {
+		const r = result;
+		const fresh = !!r && resultFrom === from && sameFleet(r.fleet, fleet);
+		out.classList.toggle("stale", !!r && !fresh);
+		go.disabled = !fresh;
+		if (!r) {
+			for (const put of [won, lost, total2]) put("—", "");
+			deut("—", fuelKnown() ? "" : t("orion.ws.fuelNone"));
+			arriveSay.textContent = t("orion.ws.start");
+			stops.forEach((s, i) => s.say("wait", t("orion.ws.in", { t: clock((waves[i].at - Date.now()) / 1e3) })));
+			hint.textContent = "";
+			return;
 		}
-		board.hidden = !tries.length && !worker && !tried;
-		board.replaceChildren(h4("h3", "", t("orion.ws.tried")));
-		if (tried) board.append(h4("p", "hint", t(soFar.length ? "orion.ws.triedN" : "orion.ws.noWin", { n: tried })));
-		const rows = worker && soFar.length ? soFar : tries;
-		const cols = h4("div", "try cols");
-		cols.append(h4("span"), ...["lost", "deut", "total"].map((k) => h4("span", "", t(`orion.ws.${k}`))));
-		if (rows.length) board.append(cols);
-		for (const r of rows) {
-			const b = h4("button", "try");
-			b.type = "button";
-			b.setAttribute("aria-pressed", String(sameFleet(r.fleet, fleet)));
+		won(r.missed < waves.length ? share(r.won) : "—", r.missed ? t("orion.ws.missed", { n: r.missed }) : "");
+		lost(fmt(r.lost), t("orion.ws.worst", { v: fmt(r.worst) }));
+		deut(r.deut ? fmt(r.deut) : "—", r.deut ? t("orion.ws.hold", { h: r.hold }) : t("orion.ws.fuelNone"));
+		total2(fmt(r.total), "MSU");
+		const slow = SHIPS2.filter((id) => r.fleet[id]).sort((a, b) => (f.ships[a]?.speed ?? 0) - (f.ships[b]?.speed ?? 0))[0];
+		arriveSay.textContent = r.seconds ? t("orion.ws.trip", { t: clock(r.seconds), ship: nameOf(slow) }) : t("orion.ws.start");
+		const next = stops[r.waves.findIndex((w) => !w.missed)]?.line ?? null;
+		if (arrive2.nextElementSibling !== next) route.insertBefore(arrive2, next);
+		const worth = msu(unitsValue(r.fleet));
+		let left = worth;
+		r.waves.forEach((w, i) => {
+			const s = stops[i];
+			if (!s) return;
+			if (w.missed) {
+				s.say("missed", t("orion.ws.before"));
+				return;
+			}
+			const gone = left < worth * 1e-6;
+			left -= w.msu;
+			const bar = h4("span", "rest");
+			const fill = h4("i");
+			fill.style.width = `${worth && Math.max(0, left / worth * 100)}%`;
+			bar.append(fill);
+			bar.title = t("orion.ws.left", { v: share(worth && left / worth) });
+			const gave = fleetOf2(w.lost, true);
+			if (!gave.childElementCount) gave.textContent = gone ? "—" : t("orion.ws.none");
+			s.line.className = "stop wave";
+			s.fill(tone(w.won), w.won > 0.99 ? "check" : w.won < 0.5 ? "close" : "warn", h4("b", tone(w.won), share(w.won)), bar, gave, h4("b", "", gone ? "—" : fmt(w.msu)));
+		});
+		hint.textContent = !fresh ? t("orion.ws.stale") : SHIPS2.some((id) => (r.fleet[id] ?? 0) > (from?.levels[id] ?? 0)) ? t("orion.ws.short") : "";
+	};
+	const board = h4("div", "card board");
+	const boardHint = h4("p", "hint");
+	const cols = h4("div", "try cols");
+	cols.append(h4("span"), h4("span"), ...["lost", "deut", "total"].map((k) => h4("span", "", t(`orion.ws.${k}`))));
+	const list = h4("div");
+	board.append(h4("h3", "", t("orion.ws.tried")), boardHint, cols, list);
+	const rows = new Map();
+	const drawBoard = () => {
+		const other = triesFrom !== from;
+		boardHint.textContent = other ? t("orion.ws.stale") : tried && !searching ? t(tries.some((r) => r.won) ? "orion.ws.triedN" : "orion.ws.noWin", { n: tried }) : t("orion.ws.boardHint");
+		cols.hidden = !tries.length;
+		const keys = tries.map((r) => SHIPS2.map((id) => r.fleet[id] ?? 0).join());
+		for (const [k, b] of rows) if (!keys.includes(k)) {
+			b.remove();
+			rows.delete(k);
+		}
+		tries.forEach((r, i) => {
+			let b = rows.get(keys[i]);
+			if (!b) rows.set(keys[i], b = button4("try"));
 			const ships = fleetOf2(r.fleet);
 			if (r.missed) ships.append(h4("b", "late", t("orion.ws.missed", { n: r.missed })));
 			if (r.won < 0.99) ships.append(h4("b", "neg", `${t("orion.ws.won")}: ${share(r.won)}`));
-			b.append(ships, h4("b", "", fmt(r.lost)), h4("b", "", r.deut ? fmt(r.deut) : "—"), h4("b", "", fmt(r.total)));
-			b.addEventListener("click", () => {
+			b.replaceChildren(icon(doc, "star", 16), ships, h4("b", "", fmt(r.lost)), h4("b", "", r.deut ? fmt(r.deut) : "—"), h4("b", "", fmt(r.total)));
+			b.classList.toggle("best", !i && tries.length > 1 && r.won > 0.99);
+			b.disabled = other;
+			b.onclick = () => {
+				stop();
+				searching = false;
+				failed = "";
 				setFleet(r.fleet);
-				simulate();
-			});
-			board.append(b);
+				result = r;
+				resultFrom = from;
+				draw();
+			};
+		});
+		const order = keys.map((k) => rows.get(k));
+		if (order.some((b, i) => list.children[i] !== b)) {
+			const at = root.activeElement;
+			list.append(...order);
+			if (at instanceof HTMLElement && list.contains(at)) at.focus({ preventScroll: true });
 		}
-		board.append(h4("p", "hint", t("orion.ws.note")));
+		for (const [i, r] of tries.entries()) order[i].setAttribute("aria-pressed", String(!other && sameFleet(r.fleet, fleet)));
+	};
+	const draw = () => {
+		words.forEach((w, i) => {
+			w.classList.toggle("off", searching !== !!i);
+			w.setAttribute("aria-hidden", String(searching !== !!i));
+		});
+		line.classList.toggle("bad", !!failed);
+		const text = failed || (searching ? t("orion.ws.going", { n: tried }) : t("orion.ws.hint"));
+		if (says.textContent !== text) says.textContent = text;
+		track2.classList.toggle("on", searching);
+		ship.style.transform = `translateX(${Math.min(100, tried / 4)}%)`;
+		drawOut();
+		drawBoard();
 	};
 	const changed = () => {
 		stop();
-		result = null;
+		searching = false;
+		failed = "";
 		draw();
 	};
 	const load = () => {
 		drawStar();
 		setFleet(Object.fromEntries(SHIPS2.map((id) => [id, from?.levels[id] ?? 0])));
 		most = { ...fleet };
-		tries = [];
-		tried = 0;
 		changed();
 	};
 	panel2.append(setup, out, board);
@@ -20486,6 +20721,11 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
 			if (sum) box.after(sum);
 		}
 	};
+	const readTimes = () => {
+		const snap = store.get(SNAPSHOT_KEY, null);
+		const lf = store.get(LF_BONUS_KEY, null);
+		return { research: Object.keys(snap?.researches ?? {}).length ? snap.fetchedAt : null, lf: lf?.ships ? lf.at : null };
+	};
 	const placeSimButtons = () => {
 		for (const game of Array.from(doc.querySelectorAll(`${WAVE_SIM}:not([data-fut-sim])`))) {
 			const api = game.parentElement?.querySelector(WAVE_API) ?? game.closest("tr, .row, div")?.querySelector(WAVE_API);
@@ -20535,8 +20775,9 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
 					home: store.get(WAVES_HOME_KEY, null),
 					setHome: (id) => store.set(WAVES_HOME_KEY, id),
 					ships: store.get(SHIPS_INFO_KEY, {}),
-					universe: universeOf(doc, store.get(SERVER_DATA_KEY, null))
-				}, () => b.focus());
+					universe: universeOf(doc, store.get(SERVER_DATA_KEY, null)),
+					read: readTimes()
+				}, () => b.focus({ preventScroll: true }));
 			});
 			send2.prepend(b);
 		}

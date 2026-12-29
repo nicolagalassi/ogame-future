@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.61.1',
+    date: '2026-12-29',
+    items: [
+      ['better', {
+        it: 'Simula ondate: finestra ridisegnata, con le ondate in fila lungo la rotta. È in prova (Alpha): la «i» spiega da dove vengono i numeri.',
+        en: 'Simulate waves: redrawn window, with the waves lined up along the route. It is on trial (Alpha): the “i” explains where the figures come from.',
+        fr: 'Simuler les vagues : fenêtre redessinée, avec les vagues le long de la route. À l’essai (Alpha) : le « i » explique d’où viennent les chiffres.',
+        de: 'Wellen simulieren: neu gezeichnetes Fenster, die Wellen liegen auf der Route. In Erprobung (Alpha): Das „i“ erklärt, woher die Zahlen kommen.',
+      }],
+      ['fix', {
+        it: 'Simula ondate: niente più salti quando cambi nave, pianeta o flotta, e un doppio clic non richiude la finestra.',
+        en: 'Simulate waves: no more jumps when you change ship, planet or fleet, and a double click no longer closes the window.',
+        fr: 'Simuler les vagues : plus de sauts en changeant de vaisseau, planète ou flotte, et un double clic ne ferme plus la fenêtre.',
+        de: 'Wellen simulieren: keine Sprünge mehr beim Wechsel von Schiff, Planet oder Flotte, und ein Doppelklick schließt das Fenster nicht mehr.',
+      }],
+    ],
+  },
+  {
     version: '1.61.0',
     date: '2026-12-29',
     items: [

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mySide, waveSide, type WaveFleet } from '../src/engines/sim-links';
 import { waveLab, workerSource, type Fleet, type FleetResult, type SearchState, type WaveInput } from '../src/engines/wave-sim';
+import { formatUnits } from '../src/core/format';
 import { fixAnomalyHold, type FleetDispatcher } from '../src/data/fleet-dispatcher';
 import { readBattles } from '../src/data/orion';
 import { BATTLE_SHIPS, closeWaves, openWaves, simShips, type WavesFacts } from '../src/modules/orion/waves';
@@ -62,6 +63,19 @@ describe('the deuterium', () => {
     [{ 204: 1000, 207: 300, 213: 80, 218: 50 }, 7791 + 14000, 4, 942365],
   ])('is the game\'s own figure, with the hold the game picks (%o)', (fleet, end, hold, deut) => {
     expect(lab.simulate({ ...input([]), flight: flight(end) }, fleet as Fleet, 1)).toMatchObject({ hold, deut });
+  });
+  it('fights each wave with the ships left from the one before, never with the whole fleet again', () => {
+    const [, tech, wave] = EXACT[0]!;
+    const w = { tech, units: units(wave) };
+    const fleet: Fleet = { 207: 880 };
+    const one = lab.simulate(input([w]), fleet, 40);
+    const three = lab.simulate(input([w, w, w]), fleet, 40);
+    const lost = three.waves.map((x) => x.lost['207'] ?? 0);
+    expect(three.waves[0]).toEqual(one.waves[0]);
+    // The same wave, met by fewer ships, is beaten less often; and all that is lost adds up to the ships there were.
+    expect(three.waves[2]!.won).toBeLessThan(three.waves[0]!.won);
+    expect(lost[0]! + lost[1]! + lost[2]!).toBeCloseTo(880, 3);
+    expect(lost[0]!).toBeGreaterThan(300);
   });
   it('leaves out the waves that strike before the fleet is there', () => {
     const [fleet, tech, wave] = EXACT[0]!;
@@ -144,7 +158,7 @@ describe('the window', () => {
     doc: document, t: (k, v) => (v ? `${k} ${Object.values(v).join(' ')}` : k), locale: 'en', name: 'Wreck', coords: '1:2:3', waves: at(WAVE, WAVE), end: Date.now() + 3e7, use: [...BATTLE_SHIPS], go: () => {}, player: null,
     bodies: [{ id: 1, type: 'planet', name: 'Home', coords: '1:9:3', levels: { 207: 900 } }, { id: 2, type: 'moon', name: 'Moon', coords: '1:9:3', levels: { 207: 40 } }] as unknown as WavesFacts['bodies'], here: 1, home: null, setHome: () => {},
     ships: { 207: { name: 'Battleship', capacity: 1, speed: 10000, fuel: 250 }, 206: { name: 'Cruiser', capacity: 1, speed: 15000, fuel: 150 } },
-    universe: { galaxies: 9, systems: 499, donutGalaxy: true, donutSystem: true, fleetSpeed: 1 }, ...over,
+    universe: { galaxies: 9, systems: 499, donutGalaxy: true, donutSystem: true, fleetSpeed: 1 }, read: { research: 1, lf: 1 }, ...over,
   });
   const root = () => document.querySelector('#fut-orion-waves')!.shadowRoot!;
   const buttons = () => Array.from(root().querySelectorAll<HTMLButtonElement>('.bar > .act'));
@@ -164,11 +178,12 @@ describe('the window', () => {
     setup();
     openWaves(facts());
     expect(root().querySelector<HTMLInputElement>('input[aria-label="Battleship"]')!.value).toBe('900');
-    expect(root().querySelectorAll('.wave')).toHaveLength(0);
+    expect(root().querySelectorAll('.wave.wait')).toHaveLength(2);
     buttons()[1]!.click();
-    expect(Array.from(root().querySelectorAll('.wave > :first-child')).map((x) => x.textContent)).toEqual(['orion.waveN 3', 'orion.waveN 4']);
+    expect(root().querySelectorAll('.wave.wait')).toHaveLength(0);
+    expect(Array.from(root().querySelectorAll('.wave > :nth-child(2)')).map((x) => x.textContent)).toEqual(['orion.waveN 3', 'orion.waveN 4']);
     expect(root().querySelectorAll('.kpi .value')[2]!.textContent).not.toBe('—');
-    expect(root().querySelector('.go p')!.textContent).toMatch(/^orion\.ws\.trip \d+h \d+m Battleship$/);
+    expect(root().querySelector('.arrive .say')!.textContent).toMatch(/^orion\.ws\.trip \d+h \d+m Battleship$/);
   });
   it('draws what is left of the fleet in every language, also where a space comes before the %', () => {
     setup();
@@ -240,7 +255,7 @@ describe('the window', () => {
     const [a, b, c] = at(WAVE, WAVE, WAVE);
     openWaves(facts({ waves: [{ ...a!, at: Date.now() - 1000 }, { ...b!, at: Date.now() + 60_000 }, c!] }));
     buttons()[1]!.click();
-    expect(Array.from(root().querySelectorAll('.wave')).map((x) => [x.firstElementChild!.textContent, x.classList.contains('missed')])).toEqual([['orion.waveN 4', true], ['orion.waveN 5', false]]);
+    expect(Array.from(root().querySelectorAll('.wave')).map((x) => [x.children[1]!.textContent, x.classList.contains('missed')])).toEqual([['orion.waveN 4', true], ['orion.waveN 5', false]]);
     expect(root().querySelector('.kpi .note')!.textContent).toBe('orion.ws.missed 1');
   });
   it('prepares the fleet on the game\'s page: planet, target, mission and ships, on the click only', () => {
@@ -250,8 +265,8 @@ describe('the window', () => {
     enter('Cruiser', '20');
     buttons()[1]!.click();
     expect(go).not.toHaveBeenCalled();
-    expect(root().querySelector('.go p')!.textContent).toContain('orion.ws.short');
-    root().querySelector<HTMLButtonElement>('.go .act')!.click();
+    expect(root().querySelector('.foot p')!.textContent).toBe('orion.ws.short');
+    root().querySelector<HTMLButtonElement>('.foot .act')!.click();
     expect(go.mock.calls).toEqual([['/game/index.php?page=ingame&component=fleetdispatch&cp=1&galaxy=1&system=2&position=3&type=4&mission=14&am206=20&am207=900&futwaves=1']]);
   });
   it('compares the fleets tried, and a click puts one back', () => {
@@ -259,7 +274,9 @@ describe('the window', () => {
     openWaves(facts());
     buttons()[1]!.click();
     enter('Cruiser', '2.000');
-    expect(root().querySelectorAll('.wave')).toHaveLength(0);
+    // The old figures stay, marked as such, and cannot prepare a fleet.
+    expect(root().querySelectorAll('.wave.wait')).toHaveLength(0);
+    expect([root().querySelector('.stale .foot p')!.textContent, root().querySelector<HTMLButtonElement>('.foot .act')!.disabled]).toEqual(['orion.ws.stale', true]);
     buttons()[1]!.click();
     const rows = Array.from(root().querySelectorAll<HTMLButtonElement>('button.try'));
     expect(rows).toHaveLength(2);
@@ -271,14 +288,116 @@ describe('the window', () => {
     openWaves(facts());
     const [find] = buttons();
     find!.click();
-    expect(find!.textContent).toBe('orion.ws.stop');
+    const word = () => find!.querySelector('.two > :not(.off)')!.textContent;
+    expect(word()).toBe('orion.ws.stop');
     const one: FleetResult = { fleet: { 207: 500 }, waves: [], won: 1, lost: 5, worst: 6, missed: 0, seconds: 1, hold: 1, deut: 7, total: 26 };
     FakeWorker.last.onmessage!({ data: { tried: 90, best: [one], done: false } satisfies SearchState });
-    expect(root().querySelector('h3 + .hint')!.textContent).toContain('90');
+    expect(root().querySelector('.now .late')!.textContent).toContain('90');
+    // Nothing moves under the finger while it goes: the rows come at the end.
+    expect(root().querySelectorAll('button.try')).toHaveLength(0);
     find!.click();
+    expect(word()).toBe('orion.ws.find');
     expect(FakeWorker.last.dead).toBe(true);
     expect(root().querySelectorAll('button.try')).toHaveLength(1);
   });
+  it('says it is on trial, and keeps what the figures stand on behind the «i»', () => {
+    setup();
+    openWaves(facts());
+    const about = root().querySelector<HTMLElement>('.about')!;
+    const know = root().querySelector<HTMLButtonElement>('.know')!;
+    expect([root().querySelector('.alpha')!.textContent, about.hidden]).toEqual(['Alpha', true]);
+    know.click();
+    expect([about.hidden, know.getAttribute('aria-expanded')]).toEqual([false, 'true']);
+    expect(about.textContent).toContain('orion.ws.systems');
+    // Escape closes the note first, then the window.
+    know.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    expect(about.hidden).toBe(true);
+    know.click();
+    root().querySelector('.ships')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(about.hidden).toBe(true);
+    know.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    expect(document.querySelector('#fut-orion-waves')).toBeNull();
+  });
+  it('warns in plain sight when the research or the lifeform bonuses are not known', () => {
+    setup();
+    openWaves(facts());
+    expect(root().querySelector('.lack')).toBeNull();
+    openWaves(facts({ read: { research: null, lf: 5 } }));
+    expect(root().querySelector('.lack')!.textContent).toBe('orion.ws.noTech');
+    openWaves(facts({ read: { research: null, lf: null } }));
+    expect(root().querySelector('.lack')!.textContent).toBe('orion.ws.noTech orion.ws.noLf');
+  });
+  it('shows another fleet at once from its row, without a new computation or a new row', () => {
+    setup();
+    openWaves(facts());
+    buttons()[1]!.click();
+    enter('Cruiser', '20');
+    buttons()[1]!.click();
+    const rows = Array.from(root().querySelectorAll<HTMLButtonElement>('button.try'));
+    const waves = Array.from(root().querySelectorAll('.wave'));
+    const last = FakeWorker.last;
+    rows[1]!.focus();
+    rows[1]!.click();
+    expect(FakeWorker.last).toBe(last);
+    expect(Array.from(root().querySelectorAll('button.try'))).toEqual(rows);
+    expect(Array.from(root().querySelectorAll('.wave'))).toEqual(waves);
+    expect(root().activeElement).toBe(rows[1]);
+    expect([rows[1]!.getAttribute('aria-pressed'), root().querySelector('.stale')]).toEqual(['true', null]);
+  });
+  it('keeps every promise in 2,000 random stories of clicks, keys, closings and reopenings', () => {
+    /** Answers late, when the story says so: with figures that name their fleet. */
+    class LateWorker {
+      static all: LateWorker[] = [];
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      onerror: (() => void) | null = null;
+      dead = false;
+      order!: { find?: boolean; fleet: Fleet };
+      constructor() { LateWorker.all.push(this); }
+      terminate() { this.dead = true; }
+      postMessage(o: LateWorker['order']) { this.order = o; }
+    }
+    setup();
+    vi.stubGlobal('Worker', LateWorker);
+    let seed = 1;
+    const dice = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return Math.floor((seed / 2 ** 32) * n); };
+    const mark = (x: Fleet) => (x['207'] ?? 0) * 7 + (x['206'] ?? 0) * 3 + 1;
+    const figures = (x: Fleet): FleetResult => ({ fleet: x, waves: [0, 1].map((i) => ({ won: 1, lost: {}, msu: 0, missed: !i && mark(x) % 2 === 0 })), won: 1, lost: mark(x), worst: 0, missed: 0, seconds: 60, hold: 1, deut: 1, total: mark(x) });
+    const go = vi.fn();
+    let checks = 0;
+    for (let story = 0; story < 2000; story++) {
+      seed = story + 1;
+      LateWorker.all = [];
+      openWaves(facts({ go }));
+      let frame = Array.from(root().querySelectorAll('.wave, .kpi, .card'));
+      for (let step = 0; step < 12; step++) {
+        const w = LateWorker.all.at(-1);
+        const click = (q: string) => { const all = root().querySelectorAll<HTMLButtonElement>(q); all[dice(all.length)]?.click(); };
+        [
+          () => buttons()[1]!.click(), () => buttons()[0]!.click(), () => enter('Battleship', String(dice(4) * 100)), () => enter('Cruiser', String(dice(3) * 10)),
+          () => click('.bmenu [role="option"], .bmenu button'), () => click('button.try'), () => click('.home'), () => click('.know'), () => click('.foot .act'),
+          () => { if (w && !w.dead) w.onmessage!({ data: w.order.find ? { tried: 9, best: dice(3) ? [figures(w.order.fleet), figures({ 207: dice(90) + 1 })] : [], done: !dice(2) } : figures(w.order.fleet) }); },
+          () => { if (w && !w.dead) w.onerror!(); },
+          () => { closeWaves(); if (dice(2)) openWaves(facts({ go })); openWaves(facts({ go })); frame = Array.from(root().querySelectorAll('.wave, .kpi, .card')); },
+        ][dice(12)]!();
+        // One window, one computation at most, the same pieces, no figures of one fleet passed for another's.
+        const typed: Fleet = {};
+        for (const [name, id] of [['Battleship', '207'], ['Cruiser', '206']] as const) { const n = Number(root().querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!.value); if (n) typed[id] = n; }
+        const shown = root().querySelectorAll('.kpi .value')[1]!.textContent;
+        const prep = root().querySelector<HTMLButtonElement>('.foot .act')!;
+        const rows = Array.from(root().querySelectorAll('button.try'));
+        expect(document.querySelectorAll('#fut-orion-waves')).toHaveLength(1);
+        expect(LateWorker.all.filter((x) => !x.dead).length).toBeLessThanOrEqual(1);
+        expect(Array.from(root().querySelectorAll('.card, .wave, .kpi')).every((x) => frame.includes(x))).toBe(true);
+        if (!prep.disabled) expect(shown).toBe(formatUnits(mark(typed), 'en'));
+        expect(rows.filter((x) => x.getAttribute('aria-pressed') === 'true').length).toBeLessThanOrEqual(1);
+        checks++;
+      }
+      closeWaves();
+      expect(LateWorker.all.every((x) => x.dead)).toBe(true);
+      expect(document.querySelector('#fut-orion-waves')).toBeNull();
+    }
+    expect(checks).toBe(24_000);
+  }, 60_000);
   it('says what is missing: no ship, no fuel figures, no worker', () => {
     vi.stubGlobal('Worker', undefined);
     openWaves(facts({ ships: {} }));

@@ -1541,6 +1541,12 @@ export function watchOrion(o: OrionOptions): () => void {
   // ---------- the waves: the simulator picked in Future in place of the game's ----------
   // COMPLIANCE: a link the player clicks, opening the simulator in a new tab with the wave the game
   // itself offers for simulators (§1.9: nothing is sent by Future). The game's button is only hidden.
+  /** When the player's levels and bonuses were read; null for those missing: the figures would count them as 0. */
+  const readTimes = () => {
+    const snap = store.get<AccountSnapshot | null>(SNAPSHOT_KEY, null);
+    const lf = store.get<LfBonuses | null>(LF_BONUS_KEY, null);
+    return { research: Object.keys(snap?.researches ?? {}).length ? snap!.fetchedAt : null, lf: lf?.ships ? lf.at : null };
+  };
   const placeSimButtons = () => {
     for (const game of Array.from(doc.querySelectorAll<HTMLElement>(`${WAVE_SIM}:not([data-fut-sim])`))) {
       const api = game.parentElement?.querySelector(WAVE_API) ?? game.closest('tr, .row, div')?.querySelector(WAVE_API);
@@ -1582,7 +1588,8 @@ export function watchOrion(o: OrionOptions): () => void {
           player: o.sim.player(), bodies: orderedBodies(store.get<AccountSnapshot | null>(SNAPSHOT_KEY, null), readPlanetList(doc)), here: currentBodyId(doc),
           home: store.get<number | null>(WAVES_HOME_KEY, null), setHome: (id) => store.set(WAVES_HOME_KEY, id),
           ships: store.get<ShipsInfo>(SHIPS_INFO_KEY, {}), universe: universeOf(doc, store.get<ServerData | null>(SERVER_DATA_KEY, null)),
-        }, () => b.focus());
+          read: readTimes(),
+        }, () => b.focus({ preventScroll: true }));
       });
       send.prepend(b);
     }
