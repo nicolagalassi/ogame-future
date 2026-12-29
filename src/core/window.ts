@@ -31,7 +31,12 @@ export function makeWindow(doc: Document, o: WindowOptions): { panel: HTMLElemen
   };
   open.set(o.id, close);
   doc.addEventListener('keydown', onKey);
-  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  // Only a press that starts outside closes it: not a selection dragged out of a field, nor the second click of a
+  // double click on the button that opened it.
+  let shown = 0;
+  let pressed: EventTarget | null = backdrop;
+  backdrop.addEventListener('pointerdown', (e) => { pressed = e.target; });
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop && pressed === backdrop && e.timeStamp - shown > 350) close(); });
   const head = el(doc, 'header', 'head');
   const titles = el(doc, 'div', 'titles');
   titles.append(el(doc, 'h2', '', o.title), el(doc, 'span', 'sub', o.sub));
@@ -42,5 +47,5 @@ export function makeWindow(doc: Document, o: WindowOptions): { panel: HTMLElemen
   x.addEventListener('click', close);
   head.append(titles, x);
   panel.append(head);
-  return { panel, root, show: () => { doc.body.append(host); followViewport(doc, backdrop, 'cover'); x.focus(); } };
+  return { panel, root, show: () => { shown = performance.now(); doc.body.append(host); followViewport(doc, backdrop, 'cover'); x.focus(); } };
 }
