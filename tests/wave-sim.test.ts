@@ -344,7 +344,8 @@ describe('the window', () => {
     expect(root().activeElement).toBe(rows[1]);
     expect([rows[1]!.getAttribute('aria-pressed'), root().querySelector('.stale')]).toEqual(['true', null]);
   });
-  it('keeps every promise in 2,000 random stories of clicks, keys, closings and reopenings', () => {
+  // 2,000 stories in four parts: a slow machine ran out of time on all of them in one test.
+  it.each([0, 500, 1000, 1500])('keeps every promise in 2,000 random stories of clicks, keys, closings and reopenings: 500 from %i', (from) => {
     /** Answers late, when the story says so: with figures that name their fleet. */
     class LateWorker {
       static all: LateWorker[] = [];
@@ -364,7 +365,7 @@ describe('the window', () => {
     const figures = (x: Fleet): FleetResult => ({ fleet: x, waves: [0, 1].map((i) => ({ won: 1, lost: {}, msu: 0, missed: !i && mark(x) % 2 === 0 })), won: 1, lost: mark(x), worst: 0, missed: 0, seconds: 60, hold: 1, deut: 1, total: mark(x) });
     const go = vi.fn();
     let checks = 0;
-    for (let story = 0; story < 2000; story++) {
+    for (let story = from; story < from + 500; story++) {
       seed = story + 1;
       LateWorker.all = [];
       openWaves(facts({ go }));
@@ -396,7 +397,7 @@ describe('the window', () => {
       expect(LateWorker.all.every((x) => x.dead)).toBe(true);
       expect(document.querySelector('#fut-orion-waves')).toBeNull();
     }
-    expect(checks).toBe(24_000);
+    expect(checks).toBe(6_000);
   }, 60_000);
   it('says what is missing: no ship, no fuel figures, no worker', () => {
     vi.stubGlobal('Worker', undefined);
