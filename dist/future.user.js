@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.59.0
+// @version      1.60.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -3821,7 +3821,7 @@ var SETTING_PARTS = ["menu", "fleet", "inbox", "galaxy", "keys"];
 var PARTS = [...DATA_PARTS, ...SETTING_PARTS];
 var PART_OF = [
 	[/^exp\.journal$/, "journal"],
-	[/^orion\.(sort|folded|board|look)$/, "inbox"],
+	[/^orion\.(sort|folded|board|look|from)$/, "inbox"],
 	[/^orion\./, "orion"],
 	[/^account\.history$/, "history"],
 	[/^(marks|galaxy\.targets|rivals\..+|spy\.dismissed)$/, "marks"],
@@ -4888,6 +4888,24 @@ var logo_mark_default = "UklGRmguAABXRUJQVlA4TFsuAAAvf8AfEAGIbRtJkmC7uqrcfZt/wP3
 
 // src/data/news.ts
 var NEWS2 = [
+	{
+		version: "1.60.0",
+		date: "2026-12-29",
+		items: [
+			["new", {
+				it: "Simula ondate: con la stella scegli il pianeta o la luna da cui partire sempre.",
+				en: "Simulate waves: the star sets the planet or moon you always start from.",
+				fr: "Simuler les vagues : l’étoile fixe la planète ou la lune d’où tu pars toujours.",
+				de: "Wellen simulieren: Der Stern legt den Planeten oder Mond fest, von dem du immer startest."
+			}],
+			["fix", {
+				it: "Simula ondate: la lista dei pianeti si apre per intero.",
+				en: "Simulate waves: the planet list opens in full.",
+				fr: "Simuler les vagues : la liste des planètes s’ouvre en entier.",
+				de: "Wellen simulieren: Die Planetenliste öffnet sich vollständig."
+			}]
+		]
+	},
 	{
 		version: "1.59.0",
 		date: "2026-12-29",
@@ -9280,6 +9298,14 @@ var texts_default = {
 	"orion.ws.open": ["Simulate waves", "Simula ondate", "Simuler les vagues", "Wellen simulieren"],
 	"orion.ws.sub": ["{name} [{c}], {n} waves", "{name} [{c}], {n} ondate", "{name} [{c}], {n} vagues", "{name} [{c}], {n} Wellen"],
 	"orion.ws.from": ["Start from", "Parti da", "Départ de", "Start von"],
+	"orion.ws.home": ["Default", "Predefinito", "Par défaut", "Standard"],
+	"orion.ws.homeOn": [
+		"You always start from here: click to remove the default",
+		"Parti sempre da qui: clicca per togliere il predefinito",
+		"Tu pars toujours d’ici : clique pour retirer le choix par défaut",
+		"Du startest immer von hier: Klick entfernt den Standard"
+	],
+	"orion.ws.homeOff": ["Always start from this planet or moon", "Parti sempre da questo pianeta o luna", "Toujours partir de cette planète ou lune", "Immer von diesem Planeten oder Mond starten"],
 	"orion.ws.run": "fleetSim.simulate",
 	"orion.ws.find": ["Look for better fleets", "Cerca flotte migliori", "Chercher de meilleures flottes", "Bessere Flotten suchen"],
 	"orion.ws.stop": ["Stop", "Ferma", "Arrêter", "Anhalten"],
@@ -18578,13 +18604,17 @@ onmessage = ({ data }) => {
 
 // src/modules/orion/waves.ts
 var ID3 = "fut-orion-waves";
+var WAVES_HOME_KEY = "orion.from";
 var HOLDS = [1, 2, 4, 8, 16, 32];
 var RUNS = 40;
 var CSS7 = `
 :host { --panel-w: 760px; }
+.panel { min-height: min(440px, 100vh - 80px); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .bar > :first-child { display: flex; align-items: center; gap: 8px; margin-right: auto; }
 .bar .act { height: 32px; padding: 0 16px; }
+.bar .home { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
+.home[aria-pressed="true"] { color: var(--accent); } .home[aria-pressed="true"] svg { fill: currentColor; }
 .ships { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin: 12px 0 0; }
 .ship { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px; background: var(--raised); cursor: text; }
 .ship:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -18598,7 +18628,7 @@ var CSS7 = `
 .wave { display: grid; grid-template-columns: 76px 48px 96px minmax(0, 1fr) 72px; align-items: center; gap: 4px 12px; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--line); }
 b { font: ${display("16px/20px")}; color: var(--text); } b.pos { color: var(--ok); } b.neg { color: var(--bad); }
 .wave > :last-child { text-align: right; }
-.left { height: 6px; background: var(--line); } .left i { display: block; height: 100%; background: var(--ok); }
+.rest { height: 6px; background: var(--line); } .rest i { display: block; height: 100%; background: var(--ok); }
 .fleet { display: flex; flex-wrap: wrap; gap: 4px 12px; font-variant-numeric: tabular-nums; }
 .fleet span { display: inline-flex; align-items: center; gap: 4px; }
 .try { display: grid; grid-template-columns: minmax(0, 1fr) 92px 72px 116px; align-items: center; gap: 4px 12px; width: 100%; min-height: 48px; margin-top: 2px; padding: 6px 10px; border: 0; background: var(--raised); color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -18608,7 +18638,7 @@ b { font: ${display("16px/20px")}; color: var(--text); } b.pos { color: var(--ok
 button.try:active { background: var(--hover); }
 @media ${MOUSE} { button.try:hover { background: var(--hover); } }
 @container (max-width: 640px) {
-  .ships { grid-template-columns: repeat(3, minmax(0, 1fr)); } .bar .act { flex: 1; height: 44px; } .bar > :first-child { width: 100%; }
+  .ships { grid-template-columns: repeat(3, minmax(0, 1fr)); } .bar .act { flex: 1; height: 44px; } .bar > :first-child { width: 100%; white-space: nowrap; } .bpick { flex: 1; min-width: 0; } .bpick-btn { width: 100%; min-width: 0; } .bar .home { flex: none; } .home span { display: none; }
   .wave { grid-template-columns: 76px 48px minmax(0, 1fr) 72px; } .wave .fleet { grid-area: 2 / 1 / 3 / -1; } .kpis { row-gap: 10px; }
   .try { grid-template-columns: repeat(3, 1fr); } .try > :first-child { grid-column: 1 / -1; }
 }
@@ -18636,7 +18666,8 @@ function openWaves(f, back) {
 			back?.();
 		}
 	});
-	let from = f.bodies.find((b) => b.id === f.here) ?? f.bodies[0];
+	let home = f.home;
+	let from = f.bodies.find((b) => b.id === home) ?? f.bodies.find((b) => b.id === f.here) ?? f.bodies[0];
 	let fleet = {};
 	let most = {};
 	let result = null;
@@ -18687,6 +18718,21 @@ function openWaves(f, back) {
 			load();
 		}
 	}));
+	const star = h4("button", "act ghost home");
+	star.type = "button";
+	star.append(icon(doc, "star", 16), h4("span", "", t("orion.ws.home")));
+	star.setAttribute("aria-label", t("orion.ws.home"));
+	const drawStar = () => {
+		const on2 = !!from && from.id === home;
+		star.setAttribute("aria-pressed", String(on2));
+		star.title = t(on2 ? "orion.ws.homeOn" : "orion.ws.homeOff");
+	};
+	star.addEventListener("click", () => {
+		home = from && from.id !== home ? from.id : null;
+		f.setHome(home);
+		drawStar();
+	});
+	pick.append(star);
 	row3.append(pick, find, run);
 	setup.append(row3, grid2, late);
 	const out = h4("div", "card");
@@ -18808,7 +18854,7 @@ function openWaves(f, back) {
 				const gone = left < worth * 1e-6;
 				left -= w.msu;
 				const line = h4("div", "wave");
-				const bar = h4("span", "left");
+				const bar = h4("span", "rest");
 				const fill = h4("i");
 				fill.style.width = `${worth && Math.max(0, left / worth * 100)}%`;
 				bar.append(fill);
@@ -18847,6 +18893,7 @@ function openWaves(f, back) {
 		draw();
 	};
 	const load = () => {
+		drawStar();
 		setFleet(Object.fromEntries(FLEET_PAGE_SHIPS.map((id) => [id, from?.levels[id] ?? 0])));
 		most = { ...fleet };
 		tries = [];
@@ -20420,6 +20467,8 @@ ${t("orion.redeemHours", { h: hoursText(p.hours) })}`;
 					player: o.sim.player(),
 					bodies: orderedBodies(store.get(SNAPSHOT_KEY, null), readPlanetList(doc)),
 					here: currentBodyId(doc),
+					home: store.get(WAVES_HOME_KEY, null),
+					setHome: (id) => store.set(WAVES_HOME_KEY, id),
 					ships: store.get(SHIPS_INFO_KEY, {}),
 					universe: universeOf(doc, store.get(SERVER_DATA_KEY, null))
 				}, () => b.focus());
