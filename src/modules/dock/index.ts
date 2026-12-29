@@ -140,7 +140,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
 const drawn = new WeakMap<Document, string>();
 
 export function renderDock(o: DockOptions): void {
-  const { doc, t } = o;
+  const { doc } = o;
   const journalOn = o.journalOn ?? true;
   const bar = doc.querySelector('.fut-toolbar');
   // Without the toolbar (the planet menu could not be drawn) the targets go back under the menu.

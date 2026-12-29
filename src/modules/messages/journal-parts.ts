@@ -3,6 +3,7 @@
  * over time, the ships, the tables. One layout for all (approved by Nicola, 2026-12-24): the result on the left, its
  * details on the right; a tab only says which figures go where.
  */
+import { el as make } from '../../core/dom';
 import { formatUnits } from '../../core/format';
 import type { T } from '../../core/i18n';
 import { resIconSvg } from '../../core/res-icons';
@@ -27,12 +28,7 @@ const PICS: Record<Kind, string> = {
 };
 export const KIND_COLORS: Record<Kind, string> = { ...SOURCE_COLORS, discovery: SPECIES_COLORS[0], total: STATE_COLORS.accent };
 
-export function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(document, tag, cls, text);
 
 export const svg = (html: string, cls = ''): HTMLElement => {
   const span = h('span', `gi${cls ? ` ${cls}` : ''}`);

@@ -7,6 +7,7 @@
  * - table: a line per resource.
  * Pure drawing on data already read: no network call, no game action.
  */
+import { el as make } from '../../core/dom';
 import type { AccountSnapshot, Resources } from '../../data/account-info';
 import { formatSigned, formatUnits } from '../../core/format';
 import { RES_COLORS, themed } from '../../core/sheet';
@@ -55,12 +56,7 @@ export function accountFill(snapshot: AccountSnapshot, now: number): Record<(typ
 
 export function buildSummary(o: SummaryOptions): HTMLElement {
   const { doc, t, locale } = o;
-  const node = (tag: 'div' | 'span' | 'b' | 'button', cls: string, text?: string) => {
-    const e = doc.createElement(tag);
-    e.className = cls;
-    if (text !== undefined) e.textContent = text;
-    return e;
-  };
+  const node = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(doc, tag, cls, text);
   const glyph = (name: IconName, cls = 'fut-tico') => {
     const e = node('span', cls);
     e.innerHTML = iconSvg(name, 13);

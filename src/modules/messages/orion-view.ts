@@ -4,11 +4,12 @@
  * received and lost, and the anomalies that appeared in the period with the period's own figures.
  * Stored data only: no network, no game action.
  */
+import { dayKey } from '../../engines/history';
 import { icon } from '../../core/icons';
 import type { Store } from '../../core/storage';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import { SHIPS, TECH_NAMES_KEY, techName, type TechNames } from '../../data/tech-names';
-import { dayStart, msu, periodRange, type OrionValue, type Period } from '../../engines/expeditions';
+import { dayStart, periodRange, type OrionValue, type Period } from '../../engines/expeditions';
 import { noteErased } from '../../engines/erased';
 import { ARCHIVE_KEY, balance, balanceRes, emptyArchive, inferredEntries, shareTier, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
 import { themed } from '../../core/sheet';
@@ -482,10 +483,9 @@ export function orionView(c: OrionViewContext): View | null {
 export function orionCsv(events: OrionEvent[], shipOf: (text: string) => { id: number; n: number } | null): string {
   const days = [...new Set(events.map((e) => dayStart(e.at)))].sort((a, b) => a - b);
   const head = ['day', 'collections', 'waves', 'lithium_paid', 'lithium_back', 'metal', 'crystal', 'deuterium', 'rewards_msu', 'ships_reward', 'ships_reward_msu', 'fuel_deut', 'battles', 'ships_lost', 'ships_lost_msu', 'net_msu'];
-  const iso = (d: number) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
   const lines = days.map((d) => {
     const x = orionTotals(events.filter((e) => dayStart(e.at) === d), shipOf);
-    return [iso(d), x.collections, x.waves, x.paid, x.back, x.res.metal, x.res.crystal, x.res.deuterium, Math.round(x.gain), x.gotN, Math.round(x.gotMsu), x.fuel, x.battles, x.lostN, Math.round(x.lostMsu), Math.round(balance(x))].join(';');
+    return [dayKey(d), x.collections, x.waves, x.paid, x.back, x.res.metal, x.res.crystal, x.res.deuterium, Math.round(x.gain), x.gotN, Math.round(x.gotMsu), x.fuel, x.battles, x.lostN, Math.round(x.lostMsu), Math.round(balance(x))].join(';');
   });
   return `﻿${[head.join(';'), ...lines].join('\n')}`;
 }

@@ -1,13 +1,10 @@
 /** Inbox summaries (global classes, all prefixed) and expedition journal (Shadow DOM). */
-import { CHART_COLORS, GAME_MISSION_TONES, HIGHLIGHT_COLORS, OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES } from '../../core/sheet';
+import { GAME_MISSION_TONES, HIGHLIGHT_COLORS, OUTCOME_COLORS, PAGE_TOKENS, RARITY_COLORS, RES_COLORS, themed, tint, WINDOW_TOKENS_NO_LINES, figure } from '../../core/sheet';
 
 /**
  * Pills: tinted outline by default; a bigger find fills the pill (size 1 tinted, size 0 solid),
  * so the brighter the pill, the bigger the find.
  */
-
-/** Figures in the board's display face (DESIGN.md, Printed Once Rule). */
-const figure = (size: number, line: number) => `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) ${size}px/${line}px ${themed('display')}`;
 
 const outcomeCss = [
   ...Object.entries(OUTCOME_COLORS).map(([k, c]) => `.fut-out-${k} { --tone: ${c}; }`),

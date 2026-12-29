@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.58.1
+// @version      1.58.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -30,14 +30,14 @@
 "use strict";
 (() => {
 // src/core/when.ts
-function onceLaidOut(el4, run) {
-	const Observer = el4.ownerDocument.defaultView?.ResizeObserver;
+function onceLaidOut(el2, run) {
+	const Observer = el2.ownerDocument.defaultView?.ResizeObserver;
 	if (!Observer) return run();
 	const once = new Observer(() => {
 		once.disconnect();
 		run();
 	});
-	once.observe(el4);
+	once.observe(el2);
 }
 function whenQuiet(doc, run) {
 	const view2 = doc.defaultView;
@@ -1006,6 +1006,35 @@ async function publishedVersion(guard) {
 	return version;
 }
 
+// src/engines/history.ts
+var HISTORY_KEY = "account.history";
+var HISTORY_MAX = 730;
+var dayKey = (at) => {
+	const d = new Date(at);
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+function recordDay(history2, entry) {
+	const day = dayKey(entry.at);
+	const prev = history2.find((d) => d.day === day);
+	const next = { ...entry, day, prodDay: entry.prodDay || prev?.prodDay || 0, fleet: entry.fleet || prev?.fleet || 0 };
+	const out = history2.filter((d) => d.day !== day).concat(next).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+	return out.slice(-HISTORY_MAX);
+}
+function changeOver(history2, days2) {
+	const last2 = history2.at(-1);
+	if (!last2 || history2.length < 2) return null;
+	const limit = last2.at - days2 * 864e5;
+	const base3 = [...history2].reverse().find((d) => d.at <= limit + 36e5) ?? history2[0];
+	if (base3 === last2) return null;
+	const span = Math.max(1, Math.round((last2.at - base3.at) / 864e5));
+	return {
+		days: span,
+		points: last2.points - base3.points,
+		rank: last2.rank !== null && base3.rank !== null ? base3.rank - last2.rank : null,
+		perDay: (last2.points - base3.points) / span
+	};
+}
+
 // src/data/galaxy.ts
 var KNOWN = ["vacation", "banned", "longinactive", "inactive", "noob", "strong", "honorableTarget", "outlaw", "admin", "active"];
 var int = (text) => {
@@ -1297,10 +1326,6 @@ function parseOsyncTeams(data) {
 	const ids = (Array.isArray(list) ? list : []).map((s) => String(s?.teamId ?? "").toLowerCase()).filter((id) => UUID.test(id));
 	return [...new Set(ids)].slice(0, TEAMS_MAX);
 }
-var localDay = (now) => {
-	const d = new Date(now);
-	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 async function osyncHours(deps, playerId, scope) {
 	const token = deps.store.get(OSYNC_TOKEN_KEY, "");
 	const universe = osyncUniverse(deps.host);
@@ -1323,7 +1348,7 @@ async function osyncHours(deps, playerId, scope) {
 		if (!teams.length) return { hours: null, message: "no-team" };
 		const timeZone = deps.timeZone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
 		const params = new URLSearchParams({
-			day: localDay(now),
+			day: dayKey(now),
 			scope: scope === "all" ? "all" : "weekday",
 			weekday: String(scope === "all" ? (new Date(now).getDay() + 6) % 7 : scope),
 			timezone: timeZone
@@ -1759,21 +1784,21 @@ function downloadBackup(doc, kv, now) {
 // src/core/viewport.ts
 var ZOOMED_OUT = 0.95;
 var PHONE_TEXT = 1.15;
-function placeOnViewport(el4, vv, fit) {
+function placeOnViewport(el2, vv, fit) {
 	const s = vv.scale || 1;
 	if (fit === "bottom") {
-		Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
+		Object.assign(el2.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop + vv.height}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s}) translateY(-100%)` });
 		return;
 	}
 	if (fit === "top") {
-		Object.assign(el4.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
+		Object.assign(el2.style, { left: `${vv.offsetLeft}px`, top: `${vv.offsetTop}px`, width: `${vv.width * s}px`, transform: `scale(${1 / s})` });
 		return;
 	}
 	if (s >= ZOOMED_OUT) {
-		for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el4.style[p] = "";
+		for (const p of ["left", "top", "width", "height", "transform", "transformOrigin", "inset"]) el2.style[p] = "";
 		return;
 	}
-	Object.assign(el4.style, {
+	Object.assign(el2.style, {
 		inset: "auto",
 		left: `${vv.offsetLeft}px`,
 		top: `${vv.offsetTop}px`,
@@ -1783,22 +1808,22 @@ function placeOnViewport(el4, vv, fit) {
 		transform: `scale(${PHONE_TEXT / s})`
 	});
 }
-function followViewport(doc, el4, fit) {
+function followViewport(doc, el2, fit) {
 	const vv = doc.defaultView?.visualViewport;
 	if (!vv) {
-		if (fit === "bottom") Object.assign(el4.style, { top: "auto", bottom: "0", width: "100%" });
-		if (fit === "top") Object.assign(el4.style, { top: "0", bottom: "auto", width: "100%" });
+		if (fit === "bottom") Object.assign(el2.style, { top: "auto", bottom: "0", width: "100%" });
+		if (fit === "top") Object.assign(el2.style, { top: "0", bottom: "auto", width: "100%" });
 		return;
 	}
 	const place3 = () => {
-		if (!el4.isConnected) {
+		if (!el2.isConnected) {
 			vv.removeEventListener("resize", place3);
 			vv.removeEventListener("scroll", place3);
 			return;
 		}
-		placeOnViewport(el4, vv, fit);
+		placeOnViewport(el2, vv, fit);
 	};
-	placeOnViewport(el4, vv, fit);
+	placeOnViewport(el2, vv, fit);
 	vv.addEventListener("resize", place3);
 	vv.addEventListener("scroll", place3);
 }
@@ -2200,6 +2225,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 ::selection { background: ${themed("selection")}; color: var(--text); }
 .num, td, .value, .kpi-line, .roi, .prod-val, .cost, .scale, .hours, .facts { font-variant-numeric: tabular-nums; }
 `;
+var figure = (size, line) => `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) ${size}px/${line}px ${themed("display")}`;
 
 // src/core/tap-tip.ts
 var TAP_TIP_ID = "fut-taptip";
@@ -2271,35 +2297,6 @@ function watchTapTips(doc) {
 		view2.removeEventListener("scroll", hide, { capture: true });
 		view2.visualViewport?.removeEventListener("resize", hide);
 		view2.visualViewport?.removeEventListener("scroll", hide);
-	};
-}
-
-// src/engines/history.ts
-var HISTORY_KEY = "account.history";
-var HISTORY_MAX = 730;
-var dayKey = (at) => {
-	const d = new Date(at);
-	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-function recordDay(history2, entry) {
-	const day = dayKey(entry.at);
-	const prev = history2.find((d) => d.day === day);
-	const next = { ...entry, day, prodDay: entry.prodDay || prev?.prodDay || 0, fleet: entry.fleet || prev?.fleet || 0 };
-	const out = history2.filter((d) => d.day !== day).concat(next).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
-	return out.slice(-HISTORY_MAX);
-}
-function changeOver(history2, days2) {
-	const last2 = history2.at(-1);
-	if (!last2 || history2.length < 2) return null;
-	const limit = last2.at - days2 * 864e5;
-	const base3 = [...history2].reverse().find((d) => d.at <= limit + 36e5) ?? history2[0];
-	if (base3 === last2) return null;
-	const span = Math.max(1, Math.round((last2.at - base3.at) / 864e5));
-	return {
-		days: span,
-		points: last2.points - base3.points,
-		rank: last2.rank !== null && base3.rank !== null ? base3.rank - last2.rank : null,
-		perDay: (last2.points - base3.points) / span
 	};
 }
 
@@ -4958,6 +4955,14 @@ function newerVersion(a, b) {
 	return false;
 }
 
+// src/core/dom.ts
+function el(doc, tag, cls = "", text) {
+	const node = doc.createElement(tag);
+	if (cls) node.className = cls;
+	if (text !== void 0) node.textContent = text;
+	return node;
+}
+
 // src/core/icons.ts
 var PATHS = {
 	close: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -5037,14 +5042,6 @@ function drawIcon(doc, name, size, cls) {
 	svg3.setAttribute("class", cls);
 	svg3.innerHTML = PATHS[name];
 	return svg3;
-}
-
-// src/core/dom.ts
-function el(doc, tag, cls = "", text) {
-	const node = doc.createElement(tag);
-	if (cls) node.className = cls;
-	if (text !== void 0) node.textContent = text;
-	return node;
 }
 
 // src/core/tour.ts
@@ -5337,19 +5334,14 @@ function closeWelcome(doc) {
 function showWelcome(d) {
 	const { doc, t } = d;
 	if (doc.getElementById(HOST_ID) || !doc.body) return;
-	const el4 = (tag, cls = "", text = "") => {
-		const n = doc.createElement(tag);
-		if (cls) n.className = cls;
-		if (text) n.textContent = text;
-		return n;
-	};
-	const host = el4("div");
+	const el2 = (tag, cls = "", text) => el(doc, tag, cls, text);
+	const host = el2("div");
 	host.id = HOST_ID;
 	const root = host.attachShadow({ mode: "open" });
-	const style = el4("style");
+	const style = el2("style");
 	style.textContent = CSS2;
-	const center = el4("div", "center");
-	const card = el4("div", "card");
+	const center = el2("div", "center");
+	const card = el2("div", "card");
 	card.setAttribute("role", "dialog");
 	card.setAttribute("aria-labelledby", "fut-welcome-title");
 	card.tabIndex = -1;
@@ -5365,38 +5357,38 @@ function showWelcome(d) {
 		closeWelcome(doc);
 		then();
 	};
-	const head2 = el4("div", "head");
-	const img = el4("img", "logo");
+	const head2 = el2("div", "head");
+	const img = el2("img", "logo");
 	img.src = `data:image/webp;base64,${logo_mark_default}`;
 	img.alt = "";
-	const titles = el4("div");
-	const h4 = el4("h3", "", t("welcome.title"));
+	const titles = el2("div");
+	const h4 = el2("h3", "", t("welcome.title"));
 	h4.id = "fut-welcome-title";
-	titles.append(h4, el4("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
+	titles.append(h4, el2("p", "sub", d.version ? `Future for OGame · ${d.version}` : "Future for OGame"));
 	head2.append(img, titles);
-	const list = el4("ul");
+	const list = el2("ul");
 	for (const [key2, glyph2] of FEATURES) {
 		const [name = "", text = ""] = t(`welcome.f.${key2}`).split("|");
-		const li = el4("li");
-		const words = el4("span");
-		words.append(el4("b", "", name), doc.createTextNode(` · ${text}`));
+		const li = el2("li");
+		const words = el2("span");
+		words.append(el2("b", "", name), doc.createTextNode(` · ${text}`));
 		li.append(icon(doc, glyph2, 18), words);
 		list.append(li);
 	}
-	const acts = el4("div", "acts");
-	const close = el4("button", "b quiet", t("welcome.close"));
+	const acts = el2("div", "acts");
+	const close = el2("button", "b quiet", t("welcome.close"));
 	close.type = "button";
 	close.addEventListener("click", () => answer(d.onClose));
-	const donate = el4("a", "b ghost");
+	const donate = el2("a", "b ghost");
 	donate.href = DONATE_URL;
 	donate.target = "_blank";
 	donate.rel = "noopener noreferrer";
 	donate.append(icon(doc, "heart", 15), doc.createTextNode(t("welcome.donate")));
-	const guide = el4("button", "b primary", t("welcome.guide"));
+	const guide = el2("button", "b primary", t("welcome.guide"));
 	guide.type = "button";
 	guide.addEventListener("click", () => answer(d.onGuide));
 	acts.append(close, donate, guide);
-	card.append(head2, el4("p", "intro", t("welcome.intro")), list, el4("p", "support", t("welcome.support")), acts);
+	card.append(head2, el2("p", "intro", t("welcome.intro")), list, el2("p", "support", t("welcome.support")), acts);
 	center.append(card);
 	root.append(style, center);
 	doc.body.append(host);
@@ -9584,8 +9576,8 @@ function readPlanetList(doc) {
 }
 function readCurrentResources(doc) {
 	const raw = (id) => {
-		const el4 = doc.getElementById(id);
-		const value = el4?.getAttribute("data-raw") ?? el4?.textContent?.replace(/\D/g, "");
+		const el2 = doc.getElementById(id);
+		const value = el2?.getAttribute("data-raw") ?? el2?.textContent?.replace(/\D/g, "");
 		const n = Number(value);
 		return value != null && value !== "" && Number.isFinite(n) ? n : null;
 	};
@@ -9595,8 +9587,8 @@ function readCurrentResources(doc) {
 	return metal == null || crystal == null || deuterium == null ? null : { metal, crystal, deuterium };
 }
 function readCurrentEnergy(doc) {
-	const el4 = doc.getElementById("resources_energy");
-	const value = el4?.getAttribute("data-raw") ?? el4?.textContent?.replace(/[^\d-]/g, "");
+	const el2 = doc.getElementById("resources_energy");
+	const value = el2?.getAttribute("data-raw") ?? el2?.textContent?.replace(/[^\d-]/g, "");
 	const n = Number(value);
 	return value != null && value !== "" && Number.isFinite(n) ? n : null;
 }
@@ -9768,6 +9760,19 @@ function onPageChange(doc, delay, run) {
 	set2.add(watcher);
 	return () => void set2.delete(watcher);
 }
+function onNewReading(doc, read, onRead) {
+	let last2 = "";
+	const look = () => {
+		const value = read();
+		if (!value) return;
+		const sig = JSON.stringify(value);
+		if (sig === last2) return;
+		last2 = sig;
+		onRead(value);
+	};
+	look();
+	onPageChange(doc, 100, look);
+}
 
 // src/data/flights.ts
 var FLIGHTS_KEY = "fleet.inFlight";
@@ -9834,17 +9839,7 @@ function flyingTotal(flights, now) {
 	return out;
 }
 function watchFlights(doc, offset, onRead) {
-	let last2 = "";
-	const read = () => {
-		const list = readEventFlights(doc, offset);
-		if (!list) return;
-		const sig = JSON.stringify(list);
-		if (sig === last2) return;
-		last2 = sig;
-		onRead(list);
-	};
-	read();
-	onPageChange(doc, 100, read);
+	onNewReading(doc, () => readEventFlights(doc, offset), onRead);
 }
 
 // src/data/score.ts
@@ -12902,9 +12897,9 @@ function ageCell(doc, t, seen3, now, locale) {
 	if (!seen3) return el(doc, "span", "age none", "—");
 	const ms = now - seen3.at;
 	const { n, unit } = ageParts(ms);
-	const el4 = el(doc, "span", `age ${ms < HOUR3 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
-	el4.title = `${new Date(seen3.at).toLocaleString(locale)}${seen3.ptre ? " · PTRE" : seen3.ostats ? " · OStats" : ""}`;
-	return el4;
+	const el2 = el(doc, "span", `age ${ms < HOUR3 ? "fresh" : ms < 3 * 864e5 ? "warm" : "old"}`, t("marks.ago", { n, u: t(`marks.unit.${unit}`) }));
+	el2.title = `${new Date(seen3.at).toLocaleString(locale)}${seen3.ptre ? " · PTRE" : seen3.ostats ? " · OStats" : ""}`;
+	return el2;
 }
 function debrisCell({ doc, t, locale }, seen3) {
 	const debris = seen3?.debris ?? 0;
@@ -13758,7 +13753,7 @@ ${AT} .hint { margin: 0; padding: 8px; color: var(--label); font-size: 12px; lin
 `;
 var drawn = new WeakMap();
 function renderDock(o) {
-	const { doc, t } = o;
+	const { doc } = o;
 	const journalOn = o.journalOn ?? true;
 	const bar = doc.querySelector(".fut-toolbar");
 	const where = o.targets === "off" || o.targets === "menu" ? o.targets : bar ? "top" : "menu";
@@ -14120,12 +14115,7 @@ var PICS = {
 	total: '<path d="M14 6h34a5 5 0 0 1 5 5v42a5 5 0 0 1-5 5H14z" fill="var(--sp)"/><path d="M14 6h7v52h-7a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="var(--lo)"/><path d="M40 6h7v18l-3.5-3-3.5 3z" fill="var(--hi)"/><circle cx="31" cy="34" r="2.5" fill="var(--ink)"/><circle cx="43" cy="34" r="2.5" fill="var(--ink)"/><path d="M34 39c2 2 4 2 6 0" stroke="var(--ink)" stroke-width="2" fill="none" stroke-linecap="round"/>'
 };
 var KIND_COLORS = { ...SOURCE_COLORS, discovery: SPECIES_COLORS[0], total: STATE_COLORS.accent };
-function h(tag, cls = "", text) {
-	const node = document.createElement(tag);
-	if (cls) node.className = cls;
-	if (text !== void 0) node.textContent = text;
-	return node;
-}
+var h = (tag, cls = "", text) => el(document, tag, cls, text);
 var svg = (html, cls = "") => {
 	const span = h("span", `gi${cls ? ` ${cls}` : ""}`);
 	span.innerHTML = html;
@@ -14165,12 +14155,12 @@ function journalParts({ doc, t, locale, period, ships }) {
 	const hero = (o) => {
 		const box = h("section", "sec hero");
 		const top = h("div", "hero-top");
-		const figure3 = h("div", "hero-net");
+		const figure2 = h("div", "hero-net");
 		const v = h("b", `hero-v${o.value < 0 ? " neg" : ""}`, `${o.value > 0 ? "+" : ""}${o.unit ? count3(o.value) : sign(o.value)}`);
 		v.append(h("small", "", o.unit ?? "MSU"));
 		if (o.title) v.title = o.title;
-		figure3.append(v, o.sub);
-		top.append(picture(o.kind, "big"), figure3);
+		figure2.append(v, o.sub);
+		top.append(picture(o.kind, "big"), figure2);
 		box.append(top);
 		if (o.res) {
 			const worth = { metal: o.res.metal, crystal: o.res.crystal * 1.5, deuterium: o.res.deuterium * 3 };
@@ -14419,7 +14409,7 @@ function matcher(store, locale, t) {
 }
 function orionData(doc, store, locale, now) {
 	const archive = loadOrion(store);
-	const home = new Set(Array.from(doc.querySelectorAll("#planetList .planet-koords")).map((el4) => /\d+:\d+:\d+/.exec(el4.textContent ?? "")?.[0] ?? ""));
+	const home = new Set(Array.from(doc.querySelectorAll("#planetList .planet-koords")).map((el2) => /\d+:\d+:\d+/.exec(el2.textContent ?? "")?.[0] ?? ""));
 	return { archive, events: orionEvents(archive, home, now), shipOf: matcher(store, locale) };
 }
 function orionValues(doc, store, locale, now) {
@@ -14749,13 +14739,9 @@ function orionView(c) {
 function orionCsv(events, shipOf) {
 	const days2 = [...new Set(events.map((e) => dayStart(e.at)))].sort((a, b) => a - b);
 	const head2 = ["day", "collections", "waves", "lithium_paid", "lithium_back", "metal", "crystal", "deuterium", "rewards_msu", "ships_reward", "ships_reward_msu", "fuel_deut", "battles", "ships_lost", "ships_lost_msu", "net_msu"];
-	const iso = (d) => {
-		const x = new Date(d);
-		return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
-	};
 	const lines = days2.map((d) => {
 		const x = orionTotals(events.filter((e) => dayStart(e.at) === d), shipOf);
-		return [iso(d), x.collections, x.waves, x.paid, x.back, x.res.metal, x.res.crystal, x.res.deuterium, Math.round(x.gain), x.gotN, Math.round(x.gotMsu), x.fuel, x.battles, x.lostN, Math.round(x.lostMsu), Math.round(balance(x))].join(";");
+		return [dayKey(d), x.collections, x.waves, x.paid, x.back, x.res.metal, x.res.crystal, x.res.deuterium, Math.round(x.gain), x.gotN, Math.round(x.gotMsu), x.fuel, x.battles, x.lostN, Math.round(x.lostMsu), Math.round(balance(x))].join(";");
 	});
 	return `\uFEFF${[head2.join(";"), ...lines].join("\n")}`;
 }
@@ -14834,18 +14820,18 @@ function drawPing(doc, t, timing, locale) {
 	doc.getElementById(PING_ID)?.remove();
 	if (!timing) return null;
 	const clock2 = doc.querySelector(".OGameClock");
-	const el4 = doc.createElement(clock2?.tagName === "LI" ? "li" : "span");
-	el4.id = PING_ID;
-	el4.textContent = t("ping.label", { ms: timing.server.toLocaleString(locale) });
-	el4.style.cssText = `display: inline-block; margin-left: 8px; font: 700 11px Verdana, Arial, sans-serif; color: ${COLORS[pingLevel(timing.server)]}; white-space: nowrap; cursor: help;`;
-	el4.title = timing.total ? t("ping.hint", { ms: timing.server.toLocaleString(locale), s: (timing.total / 1e3).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }) : t("ping.hintShort", { ms: timing.server.toLocaleString(locale) });
-	if (clock2) clock2.after(el4);
+	const el2 = doc.createElement(clock2?.tagName === "LI" ? "li" : "span");
+	el2.id = PING_ID;
+	el2.textContent = t("ping.label", { ms: timing.server.toLocaleString(locale) });
+	el2.style.cssText = `display: inline-block; margin-left: 8px; font: 700 11px Verdana, Arial, sans-serif; color: ${COLORS[pingLevel(timing.server)]}; white-space: nowrap; cursor: help;`;
+	el2.title = timing.total ? t("ping.hint", { ms: timing.server.toLocaleString(locale), s: (timing.total / 1e3).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) }) : t("ping.hintShort", { ms: timing.server.toLocaleString(locale) });
+	if (clock2) clock2.after(el2);
 	else {
 		const row3 = doc.querySelector("#siteFooter .content .fright");
 		if (!row3) return null;
-		row3.append(doc.createTextNode("|"), el4);
+		row3.append(doc.createTextNode("|"), el2);
 	}
-	return el4;
+	return el2;
 }
 function showPing(doc, t, locale) {
 	const win2 = doc.defaultView;
@@ -15287,17 +15273,7 @@ function raidsByPlace(list, now) {
 	return out;
 }
 function watchPageEvents(doc, offset, onRead) {
-	let last2 = "";
-	const read = () => {
-		const list = readPageEvents(doc, offset);
-		if (!list) return;
-		const sig = JSON.stringify(list);
-		if (sig === last2) return;
-		last2 = sig;
-		onRead(list);
-	};
-	read();
-	onPageChange(doc, 100, read);
+	onNewReading(doc, () => readPageEvents(doc, offset), onRead);
 }
 
 // src/engines/reminders.ts
@@ -15320,12 +15296,7 @@ function markFired(list, ids, now) {
 
 // src/core/body-picker.ts
 function bodyPicker(doc, o) {
-	const h4 = (tag, cls = "", text) => {
-		const n = doc.createElement(tag);
-		if (cls) n.className = cls;
-		if (text !== void 0) n.textContent = text;
-		return n;
-	};
+	const h4 = (tag, cls = "", text) => el(doc, tag, cls, text);
 	const name = (b) => `${b.name}${b.moon ? ` (${o.moonWord})` : ""} [${b.coords}]`;
 	const wrap = h4("div", "bpick");
 	const button4 = h4("button", "bpick-btn");
@@ -15867,10 +15838,10 @@ function probeTechIcons(doc, ids) {
 	for (const id of ids) {
 		const cls = TILE_CLASS[id] ? `icon sprite sprite_medium medium ${TILE_CLASS[id]}` : LF_IDS.includes(id) ? `queuePic lifeformqueue lifeformTech${id}` : "";
 		if (!cls) continue;
-		const el4 = doc.createElement("div");
-		el4.className = cls;
-		box.append(el4);
-		const cs = view2.getComputedStyle(el4);
+		const el2 = doc.createElement("div");
+		el2.className = cls;
+		box.append(el2);
+		const cs = view2.getComputedStyle(el2);
 		const url = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)?.[1];
 		const w = parseFloat(cs.width);
 		const pos = cs.backgroundPosition;
@@ -16189,7 +16160,6 @@ function isMessagesPage(doc) {
 }
 
 // src/modules/messages/style.ts
-var figure = (size, line) => `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) ${size}px/${line}px ${themed("display")}`;
 var outcomeCss = [
 	...Object.entries(OUTCOME_COLORS).map(([k, c]) => `.fut-out-${k} { --tone: ${c}; }`),
 	// Transport, deploy, recycling, Orion: the mission's colour, the same as in the fleet movements.
@@ -16609,18 +16579,13 @@ function renderPanel(o, board, view2) {
 	const now = o.now?.() ?? Date.now();
 	const fmt = (n) => formatUnits(n, locale);
 	const exact = (n) => Math.round(n).toLocaleString(locale);
-	const el4 = (tag, cls = "", text) => {
-		const n = doc.createElement(tag);
-		if (cls) n.className = cls;
-		if (text !== void 0) n.textContent = text;
-		return n;
-	};
+	const el2 = (tag, cls = "", text) => el(doc, tag, cls, text);
 	const redraw = (next = {}) => {
 		store.set(VIEW_KEY2, { ...view2, ...next });
 		mountSpyPanel(o);
 	};
 	const iconButton3 = (cls, name, label, onClick) => {
-		const b = el4("button", `fut-sp-ib ${cls}`);
+		const b = el2("button", `fut-sp-ib ${cls}`);
 		b.type = "button";
 		b.title = label;
 		b.setAttribute("aria-label", label);
@@ -16668,19 +16633,19 @@ function renderPanel(o, board, view2) {
 	const grid2 = `22px ${view2.cols.map(width).join(" ")} ${sendTo ? 128 : 102}px`;
 	const raids = raidsByPlace(store.get(EVENTS_KEY, null)?.list ?? [], now);
 	const clock2 = (at) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-	const panel2 = el4("div", "fut-sp");
+	const panel2 = el2("div", "fut-sp");
 	panel2.id = SPY_PANEL_ID;
-	const head2 = el4("div", "fut-sp-head");
-	const toggle = el4("button", "fut-sp-title");
+	const head2 = el2("div", "fut-sp-head");
+	const toggle = el2("button", "fut-sp-title");
 	toggle.type = "button";
 	toggle.dataset.focus = "title";
 	toggle.setAttribute("aria-expanded", String(view2.open));
 	const lootOf = (list2) => list2.reduce((s, r) => s + (r.latest ? r.lootRes : 0), 0);
-	toggle.append(icon(doc, "chevron", 12, "fut-sp-chev"), el4("b", "", t("spy.title")), el4("span", "", t("spy.sub", { n: rows.length, loot: fmt(lootOf(rows)) })));
+	toggle.append(icon(doc, "chevron", 12, "fut-sp-chev"), el2("b", "", t("spy.title")), el2("span", "", t("spy.sub", { n: rows.length, loot: fmt(lootOf(rows)) })));
 	toggle.addEventListener("click", () => redraw({ open: !view2.open }));
 	head2.append(toggle);
 	if (view2.open) {
-		const help = el4("span", "fut-sp-help");
+		const help = el2("span", "fut-sp-help");
 		help.tabIndex = 0;
 		help.title = t("spy.hint");
 		help.setAttribute("role", "img");
@@ -16688,7 +16653,7 @@ function renderPanel(o, board, view2) {
 		help.append(icon(doc, "help", 14));
 		head2.append(help);
 		const chip2 = (id, text, pressed, next) => {
-			const b = el4("button", "fut-sp-chip", text);
+			const b = el2("button", "fut-sp-chip", text);
 			b.type = "button";
 			b.dataset.focus = id;
 			b.setAttribute("aria-pressed", String(pressed));
@@ -16703,33 +16668,33 @@ function renderPanel(o, board, view2) {
 	panel2.append(head2);
 	if (!view2.open) return panel2;
 	if (!rows.length) {
-		panel2.append(el4("p", "fut-sp-note", t(all2.length ? "spy.noneFiltered" : "spy.none")));
+		panel2.append(el2("p", "fut-sp-note", t(all2.length ? "spy.noneFiltered" : "spy.none")));
 		return panel2;
 	}
-	const table = el4("div", "fut-sp-table");
+	const table = el2("div", "fut-sp-table");
 	table.setAttribute("role", "table");
 	table.setAttribute("aria-label", t("spy.title"));
 	const line = (cls) => {
-		const r = el4("div", `fut-sp-row ${cls}`.trim());
+		const r = el2("div", `fut-sp-row ${cls}`.trim());
 		r.setAttribute("role", "row");
 		r.style.gridTemplateColumns = grid2;
 		return r;
 	};
 	const cols = line("fut-sp-cols");
 	const fixedHead = (text, label) => {
-		const c = el4("div", "fut-sp-c");
+		const c = el2("div", "fut-sp-c");
 		c.setAttribute("role", "columnheader");
-		const s = el4("span", "fut-sp-h", text);
+		const s = el2("span", "fut-sp-h", text);
 		s.setAttribute("aria-label", label);
 		c.append(s);
 		return c;
 	};
 	cols.append(fixedHead("#", t("spy.col.n")));
 	for (const key2 of view2.cols) {
-		const cell = el4("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`);
+		const cell = el2("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`);
 		cell.setAttribute("role", "columnheader");
 		cell.setAttribute("aria-sort", view2.sort === key2 ? view2.desc ? "descending" : "ascending" : "none");
-		const b = el4("button", `fut-sp-h${view2.sort === key2 ? " sortBy" : ""}`, t(`spy.col.${key2}`));
+		const b = el2("button", `fut-sp-h${view2.sort === key2 ? " sortBy" : ""}`, t(`spy.col.${key2}`));
 		b.type = "button";
 		b.dataset.focus = `col-${key2}`;
 		b.title = t("spy.colHint");
@@ -16763,7 +16728,7 @@ function renderPanel(o, board, view2) {
 	}
 	cols.append(fixedHead("", t("spy.col.actionsName")));
 	table.append(cols);
-	const list = el4("div", "fut-sp-list");
+	const list = el2("div", "fut-sp-list");
 	list.setAttribute("role", "rowgroup");
 	rows.forEach((r, index) => {
 		var _a;
@@ -16779,18 +16744,18 @@ function renderPanel(o, board, view2) {
 		const attackUrl = (n2, id) => `/game/index.php?page=ingame&component=fleetdispatch&galaxy=${g}&system=${s}&position=${p}&type=${e.moon ? 3 : 1}&mission=1${n2 > 0 ? `&am${id}=${n2}` : ""}`;
 		const cellOf = {
 			age: () => {
-				const c = el4("div", `fut-sp-c ${r.ageMinutes > 360 ? "old" : r.ageMinutes > 60 ? "warm" : "fresh"}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}${t("dash.daysShort")}`);
+				const c = el2("div", `fut-sp-c ${r.ageMinutes > 360 ? "old" : r.ageMinutes > 60 ? "warm" : "fresh"}`, r.ageMinutes < 60 ? `${r.ageMinutes}m` : r.ageMinutes < 2880 ? `${Math.floor(r.ageMinutes / 60)}h` : `${Math.floor(r.ageMinutes / 1440)}${t("dash.daysShort")}`);
 				c.title = spiedAt(e.at, r.ageMinutes);
 				return c;
 			},
 			act: () => {
-				const c = el4("div", `fut-sp-c ${e.activity === 0 ? "bad" : e.activity < 60 ? "warm" : "zero"}`, e.activity === 0 ? "*" : e.activity < 60 ? String(e.activity) : "–");
+				const c = el2("div", `fut-sp-c ${e.activity === 0 ? "bad" : e.activity < 60 ? "warm" : "zero"}`, e.activity === 0 ? "*" : e.activity < 60 ? String(e.activity) : "–");
 				c.title = e.activity === 0 ? t("msg.spy.active") : e.activity < 60 ? t("msg.spy.activity", { n: e.activity }) : t("msg.spy.inactive");
 				return c;
 			},
 			coords: () => {
-				const c = el4("div", "fut-sp-c");
-				const gal = el4("a", "fut-sp-coords", e.coords);
+				const c = el2("div", "fut-sp-c");
+				const gal = el2("a", "fut-sp-coords", e.coords);
 				gal.href = `/game/index.php?page=ingame&component=galaxy&galaxy=${g}&system=${s}`;
 				gal.title = t(e.moon ? "spy.moon" : "spy.planet");
 				gal.prepend(icon(doc, e.moon ? "moon" : "planet", 11, "fut-sp-kind"));
@@ -16798,9 +16763,9 @@ function renderPanel(o, board, view2) {
 				return c;
 			},
 			target: () => {
-				const c = el4("div", "fut-sp-c fut-sp-who");
-				const line1 = el4("span", "fut-sp-wholine");
-				const name = el4("a", "fut-sp-name overlay", e.playerName || "?");
+				const c = el2("div", "fut-sp-c fut-sp-who");
+				const line1 = el2("span", "fut-sp-wholine");
+				const name = el2("a", "fut-sp-name overlay", e.playerName || "?");
 				name.href = `${doc.location.origin}/game/index.php?page=ajax&component=messagedetails&messageId=${encodeURIComponent(e.id)}`;
 				name.dataset.overlayTitle = t("spy.report");
 				const statuses = e.statuses.filter((x) => x !== "active").sort((a, b) => chipRank(a) - chipRank(b));
@@ -16808,9 +16773,9 @@ function renderPanel(o, board, view2) {
 				if (e.shared) chips.push(t("spy.shared"));
 				name.title = [t("spy.reportHint", { name: e.playerName || "?" }), chips.join(" · ")].filter(Boolean).join("\n");
 				line1.append(name);
-				for (const st of statuses) line1.append(el4("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
+				for (const st of statuses) line1.append(el2("span", `fut-sp-st st-${st}`, t(`spy.status.${st}`)));
 				if (e.shared) {
-					const ally = el4("span", "fut-sp-st st-shared", t("spy.shared"));
+					const ally = el2("span", "fut-sp-st st-shared", t("spy.shared"));
 					ally.title = t("spy.sharedHint");
 					line1.append(ally);
 				}
@@ -16818,7 +16783,7 @@ function renderPanel(o, board, view2) {
 				return c;
 			},
 			loot: () => {
-				const c = el4("div", "fut-sp-c fut-sp-r fut-sp-loot", fmt(r.lootRes));
+				const c = el2("div", "fut-sp-c fut-sp-r fut-sp-loot", fmt(r.lootRes));
 				c.title = t("spy.lootHint", {
 					pct: Math.round(e.loot * 100),
 					m: fmt(e.res.metal * e.loot),
@@ -16834,11 +16799,11 @@ function renderPanel(o, board, view2) {
 			def: () => value(e.defValue, t("msg.spy.def"))
 		};
 		const value = (v, label) => {
-			const c = el4("div", `fut-sp-c fut-sp-r ${v !== 0 ? "warm" : "zero"}`, v < 0 ? "?" : v > 0 ? fmt(v) : "0");
+			const c = el2("div", `fut-sp-c fut-sp-r ${v !== 0 ? "warm" : "zero"}`, v < 0 ? "?" : v > 0 ? fmt(v) : "0");
 			c.title = `${label}: ${v < 0 ? t("spy.hidden") : exact(v)}`;
 			return c;
 		};
-		const acts = el4("div", "fut-sp-c fut-sp-acts");
+		const acts = el2("div", "fut-sp-c fut-sp-acts");
 		const more = iconButton3("fut-sp-more", "more", t("spy.waves"), () => {
 			if (open2) expanded.delete(e.id);
 			else expanded.add(e.id);
@@ -16854,10 +16819,10 @@ function renderPanel(o, board, view2) {
 			const sword = iconButton3(`fut-sp-attack${raidState ? ` ${raidState}` : ""}`, "sword", raidText ? `${raidText} · ${hint}` : hint, () => {
 				doc.location.assign(attackUrl(0, 203));
 			});
-			if (raid?.going && raid.going > 1) sword.append(el4("span", "fut-sp-raidn", String(raid.going)));
+			if (raid?.going && raid.going > 1) sword.append(el2("span", "fut-sp-raidn", String(raid.going)));
 			acts.append(sword);
 		} else if (raidState) {
-			const mark3 = el4("span", `fut-sp-ib fut-sp-attack ${raidState}`);
+			const mark3 = el2("span", `fut-sp-ib fut-sp-attack ${raidState}`);
 			mark3.title = raidText;
 			mark3.setAttribute("role", "img");
 			mark3.setAttribute("aria-label", raidText);
@@ -16925,41 +16890,41 @@ function renderPanel(o, board, view2) {
 			(panel3?.querySelector(near2 ? `[data-focus="del-${near2.entry.id}"]` : '[data-focus="title"]') ?? panel3?.querySelector('[data-focus="title"]'))?.focus();
 		}));
 		acts.lastElementChild.setAttribute("data-focus", `del-${e.id}`);
-		const n = el4("div", "fut-sp-c fut-sp-n", String(index + 1));
+		const n = el2("div", "fut-sp-c fut-sp-n", String(index + 1));
 		const cells = [n, ...view2.cols.map((c) => cellOf[c]()), acts];
 		for (const c of cells) c.setAttribute("role", "cell");
 		row3.append(...cells);
 		list.append(row3);
 		if (open2) {
-			const det = el4("div", "fut-sp-waves");
+			const det = el2("div", "fut-sp-waves");
 			det.id = `fut-sp-w-${index}`;
 			det.setAttribute("role", "row");
-			const cell = el4("div");
+			const cell = el2("div");
 			cell.setAttribute("role", "cell");
 			cell.setAttribute("aria-colspan", String(view2.cols.length + 2));
 			const waves = raidWaves(e.res.metal + e.res.crystal + e.res.deuterium, e.loot, 6);
-			const wgrid = el4("div", "fut-sp-wgrid");
-			wgrid.append(el4("span", "k"), ...waves.map((_, i) => el4("span", "h", t("spy.wave", { n: i + 1 }))));
-			wgrid.append(el4("span", "k", t("spy.col.loot")), ...waves.map((w) => el4("b", "", fmt(w))));
+			const wgrid = el2("div", "fut-sp-wgrid");
+			wgrid.append(el2("span", "k"), ...waves.map((_, i) => el2("span", "h", t("spy.wave", { n: i + 1 }))));
+			wgrid.append(el2("span", "k", t("spy.col.loot")), ...waves.map((w) => el2("b", "", fmt(w))));
 			for (const id of RAID_SHIPS) {
-				const label = el4("span", "k");
+				const label = el2("span", "k");
 				label.append(shipIcon(doc, id, shipName(id, ships, t), "fut-msg-icon"), shipName(id, ships, t));
 				wgrid.append(label);
 				for (const [i, w] of waves.entries()) {
 					const n2 = Math.ceil(w / cap(id));
 					if (!from || n2 === 0) {
-						wgrid.append(el4("span", "cnt", n2.toLocaleString(locale)));
+						wgrid.append(el2("span", "cnt", n2.toLocaleString(locale)));
 						continue;
 					}
-					const a = el4("a", "cnt", n2.toLocaleString(locale));
+					const a = el2("a", "cnt", n2.toLocaleString(locale));
 					a.href = attackUrl(n2, id);
 					a.title = t("spy.waveHint", { n: i + 1, count: n2.toLocaleString(locale), ship: shipName(id, ships, t), name: baseName(from) });
 					wgrid.append(a);
 				}
 			}
-			const res = el4("div", "fut-sp-wres");
-			res.append(el4("span", "k", t("spy.onPlanet")), el4("span", "", `M ${fmt(e.res.metal)}`), el4("span", "", `C ${fmt(e.res.crystal)}`), el4("span", "", `D ${fmt(e.res.deuterium)}`), el4("span", "when", spiedAt(e.at, r.ageMinutes, false)));
-			if (from) res.append(el4("span", "from", t("spy.from", { name: baseName(from), coords: from.coords })));
+			const res = el2("div", "fut-sp-wres");
+			res.append(el2("span", "k", t("spy.onPlanet")), el2("span", "", `M ${fmt(e.res.metal)}`), el2("span", "", `C ${fmt(e.res.crystal)}`), el2("span", "", `D ${fmt(e.res.deuterium)}`), el2("span", "when", spiedAt(e.at, r.ageMinutes, false)));
+			if (from) res.append(el2("span", "from", t("spy.from", { name: baseName(from), coords: from.coords })));
 			cell.append(wgrid, res);
 			det.append(cell);
 			list.append(det);
@@ -16967,9 +16932,9 @@ function renderPanel(o, board, view2) {
 	});
 	table.append(list);
 	const foot = line("fut-sp-foot");
-	foot.append(el4("div", "fut-sp-c"));
-	for (const key2 of view2.cols) foot.append(el4("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`, key2 === "loot" ? fmt(lootOf(rows)) : key2 === "target" ? t("spy.total") : ""));
-	foot.append(el4("div", "fut-sp-c"));
+	foot.append(el2("div", "fut-sp-c"));
+	for (const key2 of view2.cols) foot.append(el2("div", `fut-sp-c${RIGHT.includes(key2) ? " fut-sp-r" : ""}`, key2 === "loot" ? fmt(lootOf(rows)) : key2 === "target" ? t("spy.total") : ""));
+	foot.append(el2("div", "fut-sp-c"));
 	table.append(foot);
 	panel2.append(table);
 	return panel2;
@@ -16999,26 +16964,21 @@ function showFreshExpeditions(o, entries) {
 	const fmt = (n) => formatUnits(n, locale);
 	const exact = (n) => Math.round(n).toLocaleString(locale);
 	const ships = o.store.get(SHIPS_INFO_KEY, {});
-	const el4 = (tag, cls = "", text) => {
-		const n = doc.createElement(tag);
-		if (cls) n.className = cls;
-		if (text !== void 0) n.textContent = text;
-		return n;
-	};
-	const panel2 = el4("section", "fut-fresh");
+	const el2 = (tag, cls = "", text) => el(doc, tag, cls, text);
+	const panel2 = el2("section", "fut-fresh");
 	panel2.id = FRESH_ID;
 	panel2.setAttribute("aria-live", "polite");
 	panel2.setAttribute("aria-label", t("fresh.title"));
 	shown2.set(panel2, all2);
-	const timer2 = el4("div", "fut-fresh-timer");
-	const bar = el4("i");
+	const timer2 = el2("div", "fut-fresh-timer");
+	const bar = el2("i");
 	bar.style.animationDuration = `${FRESH_MS}ms`;
 	bar.addEventListener("animationend", () => panel2.remove());
 	timer2.append(bar);
-	const head2 = el4("div", "fut-fresh-head");
-	head2.append(el4("b", "", t("fresh.title")), el4("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
-	for (const i of [0, 1, 2]) if (s.sizes[i]) head2.append(el4("span", `fut-rar-chip fut-rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i]}`));
-	const close = el4("button", "fut-fresh-close");
+	const head2 = el2("div", "fut-fresh-head");
+	head2.append(el2("b", "", t("fresh.title")), el2("span", "fut-fresh-count", t("recap.count", { n: (s.count + s.discoveries).toLocaleString(locale) })));
+	for (const i of [0, 1, 2]) if (s.sizes[i]) head2.append(el2("span", `fut-rar-chip fut-rar-${i}`, `${t(`msg.size.${i}`)} ${s.sizes[i]}`));
+	const close = el2("button", "fut-fresh-close");
 	close.type = "button";
 	close.title = t("fresh.close");
 	close.setAttribute("aria-label", t("fresh.close"));
@@ -17026,39 +16986,39 @@ function showFreshExpeditions(o, entries) {
 	close.addEventListener("click", () => panel2.remove());
 	head2.append(close);
 	panel2.append(timer2, head2);
-	const body = el4("div", "fut-fresh-body");
-	const value = el4("div", `fut-fresh-val${s.netMsu < 0 ? " fut-neg" : ""}`);
-	if (s.netMsu) value.append(el4("b", "", `${s.netMsu < 0 ? "−" : "+"}${fmt(Math.abs(s.netMsu))}`), el4("small", "", "MSU"));
-	else value.append(el4("b", "fut-dash", "—"));
+	const body = el2("div", "fut-fresh-body");
+	const value = el2("div", `fut-fresh-val${s.netMsu < 0 ? " fut-neg" : ""}`);
+	if (s.netMsu) value.append(el2("b", "", `${s.netMsu < 0 ? "−" : "+"}${fmt(Math.abs(s.netMsu))}`), el2("small", "", "MSU"));
+	else value.append(el2("b", "fut-dash", "—"));
 	value.title = `${exact(s.netMsu)} MSU`;
-	const main2 = el4("div", "fut-fresh-main");
+	const main2 = el2("div", "fut-fresh-main");
 	body.append(value, main2);
 	panel2.append(body);
-	const figs = el4("div", "fut-fresh-figs");
+	const figs = el2("div", "fut-fresh-figs");
 	for (const [key2, c] of [["metal", "m"], ["crystal", "c"], ["deuterium", "d"], ["darkMatter", "dm"]]) {
 		const v = s.res[key2];
 		if (!v) continue;
-		const fig = el4("span", `fut-r fut-r-${c}`, `+${fmt(v)}`);
+		const fig = el2("span", `fut-r fut-r-${c}`, `+${fmt(v)}`);
 		fig.insertAdjacentHTML("afterbegin", resIconSvg(key2, 15));
 		fig.title = `${t(`msg.res.${key2}`)}: ${exact(v)}`;
 		figs.append(fig);
 	}
 	if (s.artefacts) {
-		const fig = el4("span", "fut-r fut-r-art", exact(s.artefacts));
+		const fig = el2("span", "fut-r fut-r-art", exact(s.artefacts));
 		fig.prepend(icon(doc, "gem", 15));
 		fig.title = `${t("exp.artefacts")}: ${exact(s.artefacts)}`;
 		figs.append(fig);
 	}
-	if (s.lfXp) figs.append(el4("span", "fut-r fut-lf", t("msg.lfXp", { n: exact(s.lfXp) })));
+	if (s.lfXp) figs.append(el2("span", "fut-r fut-lf", t("msg.lfXp", { n: exact(s.lfXp) })));
 	if (figs.childElementCount) main2.append(figs);
 	const found = Object.entries(s.shipsFound);
 	const lost = Object.entries(s.lost);
 	if (found.length || lost.length) {
-		const list = el4("div", "fut-fresh-ships");
+		const list = el2("div", "fut-fresh-ships");
 		for (const [units3, isLost] of [[found, false], [lost, true]]) {
 			for (const [id, n] of [...units3].sort((a, b) => Number(a[0]) - Number(b[0]))) {
 				const name = shipName(Number(id), ships, t);
-				const tile2 = el4("span", `fut-fresh-ship${isLost ? " fut-neg" : ""}`, `${isLost ? "−" : "+"}${n.toLocaleString(locale)}`);
+				const tile2 = el2("span", `fut-fresh-ship${isLost ? " fut-neg" : ""}`, `${isLost ? "−" : "+"}${n.toLocaleString(locale)}`);
 				tile2.prepend(shipIcon(doc, Number(id), name, "fut-msg-icon"));
 				tile2.title = name;
 				list.append(tile2);
@@ -17066,10 +17026,10 @@ function showFreshExpeditions(o, entries) {
 		}
 		main2.append(list);
 	}
-	const outs = el4("div", "fut-fresh-outs");
+	const outs = el2("div", "fut-fresh-outs");
 	for (const [k, n] of Object.entries(s.outcomes)) {
 		if (!n || SELF_EVIDENT.has(k)) continue;
-		const out = el4("span", `fut-fresh-out fut-out-${k}`, n.toLocaleString(locale));
+		const out = el2("span", `fut-fresh-out fut-out-${k}`, n.toLocaleString(locale));
 		out.prepend(icon(doc, OUTCOME_ICON[k] ?? "help", 14, "fut-out-ico"));
 		out.title = t(`msg.out.${k}`);
 		out.setAttribute("aria-label", `${t(`msg.out.${k}`)}: ${n}`);
@@ -17088,13 +17048,13 @@ var FOREIGN_MS = 3 * 864e5;
 var FOREIGN_CHECK_MS = 4e3;
 var FOREIGN_NAME = /ogame-?tracker|ogt[-_]|ogk[-_]|ogi[-_]|ogl[-_]|oginfinity|ogame-?infinity/i;
 function foreignTool(msg, mine = '[class*="fut-"]') {
-	for (const el4 of Array.from(msg.querySelectorAll("*"))) {
-		const ours2 = el4.closest(mine);
+	for (const el2 of Array.from(msg.querySelectorAll("*"))) {
+		const ours2 = el2.closest(mine);
 		if (ours2 && ours2 !== msg && msg.contains(ours2)) continue;
-		if (el4.shadowRoot) return true;
-		if (Array.from(el4.attributes).some((a) => a.name.startsWith("data-v-"))) return true;
-		const cls = typeof el4.className === "string" ? el4.className : el4.getAttribute("class") ?? "";
-		if (FOREIGN_NAME.test(cls) || FOREIGN_NAME.test(el4.id)) return true;
+		if (el2.shadowRoot) return true;
+		if (Array.from(el2.attributes).some((a) => a.name.startsWith("data-v-"))) return true;
+		const cls = typeof el2.className === "string" ? el2.className : el2.getAttribute("class") ?? "";
+		if (FOREIGN_NAME.test(cls) || FOREIGN_NAME.test(el2.id)) return true;
 	}
 	return false;
 }
@@ -17717,9 +17677,9 @@ function lithiumPerHour(doc, win2) {
 	return Number(scriptValue(doc, /lithiumProduction\s*=\s*([\d.]+)/, /lithiumPerHour\s*:\s*([\d.]+)/)) || 0;
 }
 function lithiumNow(doc) {
-	const el4 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
-	if (!el4) return null;
-	return parseNumber(el4.textContent) || Math.floor(Number(el4.getAttribute("data-value")) || 0);
+	const el2 = doc.querySelector("#lithiumAmount, .orionLithiumAmount");
+	if (!el2) return null;
+	return parseNumber(el2.textContent) || Math.floor(Number(el2.getAttribute("data-value")) || 0);
 }
 function depletionHours(doc) {
 	const v = scriptValue(doc, /lithiumDepletionSeconds\s*=\s*(\d+)/, /depletionSeconds\s*:\s*(\d+)/);
@@ -17730,8 +17690,8 @@ function storageCap(doc) {
 	return v > 0 ? v : Infinity;
 }
 function scanCost(doc) {
-	const el4 = doc.querySelector("#scanCostValue");
-	return el4 ? parseNumber(el4.getAttribute("data-tooltip-title")) || parseNumber(el4.textContent) : 0;
+	const el2 = doc.querySelector("#scanCostValue");
+	return el2 ? parseNumber(el2.getAttribute("data-tooltip-title")) || parseNumber(el2.textContent) : 0;
 }
 var isLithium = (line) => !!line.querySelector("lithium-icon") || /^\s*lit(h)?i/i.test(line.querySelector(".rewardName")?.textContent ?? "");
 var KNOWN_WORDS = {
@@ -17788,9 +17748,9 @@ function isCombat(type, win2) {
 	return !!t && words.some((w) => t.split(/\s*\/\s*/).includes(w));
 }
 function modeOf(card) {
-	for (const el4 of Array.from(card.querySelectorAll("span, div"))) {
-		const t = clean2(el4.textContent);
-		if ((t === "PvP" || t === "PvE") && !el4.children.length) return t;
+	for (const el2 of Array.from(card.querySelectorAll("span, div"))) {
+		const t = clean2(el2.textContent);
+		if ((t === "PvP" || t === "PvE") && !el2.children.length) return t;
 	}
 	return "";
 }
@@ -17860,7 +17820,7 @@ function readCollectRow(row3) {
 		payable: row3.classList.contains("affordable")
 	};
 }
-var isDisabled = (el4) => !!(el4.disabled || el4.classList.contains("disabled") || el4.getAttribute("aria-disabled") === "true");
+var isDisabled = (el2) => !!(el2.disabled || el2.classList.contains("disabled") || el2.getAttribute("aria-disabled") === "true");
 var WAVE_SIM = ".waveSimButton";
 var WAVE_API = ".waveApiButton";
 function readWaveFleet(apiButton2) {
@@ -18298,10 +18258,10 @@ function hoverCards(o) {
 		}
 		return x;
 	};
-	const against = (get, spend, msu4, cost) => {
+	const against = (get, spend, msu3, cost) => {
 		const x = el(doc, "div", "rows two");
-		const top = Math.max(msu4, cost, 1);
-		x.append(el(doc, "small", "", t("orion.hc.receive")), el(doc, "b", "", get), bar("tier", msu4 / top), el(doc, "small", "", t("orion.hc.spend")), el(doc, "b", "", spend), bar("li", cost / top));
+		const top = Math.max(msu3, cost, 1);
+		x.append(el(doc, "small", "", t("orion.hc.receive")), el(doc, "b", "", get), bar("tier", msu3 / top), el(doc, "small", "", t("orion.hc.spend")), el(doc, "b", "", spend), bar("li", cost / top));
 		return x;
 	};
 	const waitLine = (plan2, idle) => line(t("orion.hc.wait"), plan2.wait === null ? "" : hoursText2(plan2.wait), plan2.wait === null ? t(idle ? "orion.hc.idle" : "orion.hc.never") : "");
@@ -18704,7 +18664,7 @@ var hoursText = (hours) => {
 	if (minutes >= 24 * 60) return `${Math.floor(minutes / 1440)}d ${Math.floor(minutes % 1440 / 60)}h`;
 	return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
 };
-var isShown = (el4) => el4.isConnected && el4.getClientRects().length > 0;
+var isShown = (el2) => el2.isConnected && el2.getClientRects().length > 0;
 function watchOrion(o) {
 	const { doc, store, t, locale } = o;
 	const win2 = pageWindow();
@@ -18845,8 +18805,8 @@ function watchOrion(o) {
 			if (confirm && dialog && !isDisabled(confirm)) {
 				const d = readCollectDialog(dialog);
 				if (!d.id) return;
-				const el4 = cardOf(d.id);
-				const m2 = el4 ? readMissionCard(el4) : null;
+				const el2 = cardOf(d.id);
+				const m2 = el2 ? readMissionCard(el2) : null;
 				addPending(d.id, { at: Date.now(), via: "dialog", cost: d.cost, rewards: d.rewards, before: m2?.rewards ?? null, cardCost: m2?.cost ?? 0, cardValue: m2 ? cardValue(m2.rewards) : 0, wave: d.waves.length ? Math.max(...d.waves) : m2?.incoming ?? 0, waves: d.waves.length });
 				return;
 			}
@@ -18923,8 +18883,8 @@ function watchOrion(o) {
 		const wrap = el(doc, "div", "fut-or-board");
 		const by = sortBy();
 		const own2 = by !== "lithium" && by !== "rarity";
-		const figure3 = (r) => !own2 ? r.x : r.free && by !== "hour" ? null : r.metric;
-		const max = Math.max(0, ...rows.map((r) => figure3(r) ?? 0));
+		const figure2 = (r) => !own2 ? r.x : r.free && by !== "hour" ? null : r.metric;
+		const max = Math.max(0, ...rows.map((r) => figure2(r) ?? 0));
 		rows.forEach((r, i) => {
 			const row3 = el(doc, "button", `fut-or-brow fut-or-t-${r.tier}${by === "hour" ? " hour" : ""}`);
 			row3.type = "button";
@@ -18936,7 +18896,7 @@ function watchOrion(o) {
 			n.append(sub);
 			const bar = el(doc, "span", "bar");
 			const fill = el(doc, "i");
-			const f = figure3(r);
+			const f = figure2(r);
 			bar.classList.toggle("hour", by === "hour");
 			if (own2 && r.metric === null) bar.classList.add("none");
 			fill.style.width = `${f !== null && max ? Math.max(6, f / max * 100) : 0}%`;
@@ -19875,12 +19835,7 @@ function accountFill(snapshot, now) {
 }
 function buildSummary(o) {
 	const { doc, t, locale } = o;
-	const node = (tag, cls, text) => {
-		const e = doc.createElement(tag);
-		e.className = cls;
-		if (text !== void 0) e.textContent = text;
-		return e;
-	};
+	const node = (tag, cls = "", text) => el(doc, tag, cls, text);
 	const glyph2 = (name2, cls = "fut-tico") => {
 		const e = node("span", cls);
 		e.innerHTML = iconSvg(name2, 13);
@@ -20418,8 +20373,8 @@ ${CARD_CSS2}`;
 
 // src/engines/account.ts
 var KEYS4 = ["metal", "crystal", "deuterium"];
-var msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
-var metalPackages = (cost, metalPerDay2) => metalPerDay2 > 0 ? msu3(cost) / metalPerDay2 : null;
+var msu2 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
+var metalPackages = (cost, metalPerDay2) => metalPerDay2 > 0 ? msu2(cost) / metalPerDay2 : null;
 var metalPerDay = (snapshot) => {
 	const day = (snapshot?.bodies ?? []).reduce((s, b) => s + b.production.metal, 0) * 24;
 	return day > 0 ? day : null;
@@ -20529,9 +20484,9 @@ function accountAlerts(rows, snapshot, entries, ctx = {}) {
 	const idle = planets.filter((r) => r.idle === true && (!ctx.todo || ctx.todo.has(r.id)) && !ctx.ready?.has(r.id));
 	const stale = rows.filter((r) => r.ageMinutes > STALE_MINUTES);
 	const ready = ctx.ready ? rows.filter((r) => ctx.ready.has(r.id)) : [];
-	const producing = planets.map((r) => msu3(r.perHour)).filter((v) => v > 0);
+	const producing = planets.map((r) => msu2(r.perHour)).filter((v) => v > 0);
 	const average2 = producing.length ? producing.reduce((a, b) => a + b, 0) / producing.length : 0;
-	const stock2 = rows.filter((r) => !full.includes(r)).map((r) => ({ r, value: msu3(r.amount), perHour: msu3(r.perHour) || average2 })).filter((x) => x.perHour > 0 && x.value > x.perHour * 24 * STOCK_DAYS).sort((a, b) => b.value - a.value);
+	const stock2 = rows.filter((r) => !full.includes(r)).map((r) => ({ r, value: msu2(r.amount), perHour: msu2(r.perHour) || average2 })).filter((x) => x.perHour > 0 && x.value > x.perHour * 24 * STOCK_DAYS).sort((a, b) => b.value - a.value);
 	const out = [];
 	const push = (level2, key2, list, extra = {}) => {
 		if (list.length) out.push({ level: level2, key: key2, count: list.length, names: list.map(label), moons: list.map((r) => r.type === "moon"), ...extra });
@@ -21331,9 +21286,9 @@ function row2(doc, list, label, slot) {
 	else list.prepend(li);
 	return value;
 }
-function set(el4, text, color) {
-	if (el4.textContent !== text) el4.textContent = text;
-	el4.style.color = color;
+function set(el2, text, color) {
+	if (el2.textContent !== text) el2.textContent = text;
+	el2.style.color = color;
 }
 function drawAcs(doc, t, locale, now) {
 	const list = doc.querySelector("#fleet2 #fleetBriefingPart1");
@@ -23843,14 +23798,9 @@ function openSettings(o) {
 	const host = doc.createElement("div");
 	host.id = SETTINGS_ID;
 	const root = host.attachShadow({ mode: "open" });
-	const el4 = (tag, cls = "", text) => {
-		const n = doc.createElement(tag);
-		if (cls) n.className = cls;
-		if (text !== void 0) n.textContent = text;
-		return n;
-	};
+	const el2 = (tag, cls = "", text) => el(doc, tag, cls, text);
 	const secretField = (label) => {
-		const input = el4("input", "field secret");
+		const input = el2("input", "field secret");
 		input.type = "text";
 		input.autocomplete = "off";
 		input.setAttribute("autocapitalize", "off");
@@ -23859,10 +23809,10 @@ function openSettings(o) {
 		input.setAttribute("aria-label", label);
 		return input;
 	};
-	const style = el4("style");
+	const style = el2("style");
 	style.textContent = WINDOW_SHEET + CSS8 + (o.rules ? RULES_CSS : "");
-	const backdrop = el4("div", "backdrop");
-	const panel2 = el4("div", "panel");
+	const backdrop = el2("div", "backdrop");
+	const panel2 = el2("div", "panel");
 	panel2.setAttribute("role", "dialog");
 	panel2.setAttribute("aria-modal", "true");
 	panel2.setAttribute("aria-label", t("toolbar.settings"));
@@ -23888,20 +23838,20 @@ function openSettings(o) {
 	let diagOpen = false;
 	let osyncStatus = "";
 	const fold2 = (summary, open2 = false, cls = "") => {
-		const d = el4("details", `fut-fold${cls ? ` ${cls}` : ""}`);
+		const d = el2("details", `fut-fold${cls ? ` ${cls}` : ""}`);
 		d.open = open2;
-		d.append(el4("summary", "", summary));
+		d.append(el2("summary", "", summary));
 		return d;
 	};
 	let update = "";
 	const updateRow = () => {
 		const mine = loggedVersion();
-		const box = el4("span", "control");
+		const box = el2("span", "control");
 		let desc = t("settings.updateHint");
 		if (!o.published) desc = t("settings.updateStore");
 		else if (typeof update === "object" && newerVersion(update.version, mine)) {
 			desc = t("settings.updateNew", { v: update.version });
-			const link = el4("a", "seg", t("settings.updateGet"));
+			const link = el2("a", "seg", t("settings.updateGet"));
 			link.href = SCRIPT_URL;
 			link.target = "_blank";
 			link.rel = "noopener noreferrer";
@@ -23909,7 +23859,7 @@ function openSettings(o) {
 		} else {
 			if (update === "failed") desc = t("settings.updateFailed");
 			else if (typeof update === "object") desc = t(update.version === mine ? "settings.updateSame" : "settings.updateAhead", { v: update.version });
-			const b = el4("button", "seg", t(update === "busy" ? "settings.updateBusy" : "settings.updateCheck"));
+			const b = el2("button", "seg", t(update === "busy" ? "settings.updateBusy" : "settings.updateCheck"));
 			b.type = "button";
 			b.disabled = update === "busy";
 			b.addEventListener("click", () => {
@@ -23933,25 +23883,25 @@ function openSettings(o) {
 	};
 	let resetAsk = null;
 	const themeCards = (theme) => {
-		const box = el4("div", "themes");
+		const box = el2("div", "themes");
 		box.setAttribute("role", "group");
 		box.setAttribute("aria-label", t("settings.section.look"));
 		for (const id of THEME_IDS) {
-			const b = el4("button", "theme");
+			const b = el2("button", "theme");
 			b.type = "button";
 			b.setAttribute("aria-pressed", String(id === theme.current));
 			for (const [k, v] of Object.entries(themeSample(id))) b.style.setProperty(`--p-${k}`, v);
-			const sample = el4("span", "tp");
+			const sample = el2("span", "tp");
 			sample.setAttribute("aria-hidden", "true");
-			const head3 = el4("span", "tp-head", t(`theme.${id}`));
-			const tabs = el4("span", "tp-tabs");
-			tabs.append(el4("i", "on"), el4("i"));
-			const zone = el4("span", "tp-zone");
-			zone.append(el4("b", "", "12.345"), el4("span", "tp-act", "OK"));
-			const band = el4("span", "tp-band");
+			const head3 = el2("span", "tp-head", t(`theme.${id}`));
+			const tabs = el2("span", "tp-tabs");
+			tabs.append(el2("i", "on"), el2("i"));
+			const zone = el2("span", "tp-zone");
+			zone.append(el2("b", "", "12.345"), el2("span", "tp-act", "OK"));
+			const band = el2("span", "tp-band");
 			band.append(head3, tabs);
 			sample.append(band, zone);
-			b.append(sample, el4("span", "tn", t(`theme.${id}`)), el4("span", "td", t(`theme.${id}.desc`)));
+			b.append(sample, el2("span", "tn", t(`theme.${id}`)), el2("span", "td", t(`theme.${id}.desc`)));
 			b.addEventListener("click", () => {
 				if (id === theme.current) return;
 				theme.onPick(id);
@@ -23960,15 +23910,15 @@ function openSettings(o) {
 			});
 			box.append(b);
 		}
-		const wrap = el4("div", "look");
-		wrap.append(el4("p", "hint", t("settings.themeHint")), box);
+		const wrap = el2("div", "look");
+		wrap.append(el2("p", "hint", t("settings.themeHint")), box);
 		return wrap;
 	};
 	const choice = (options, current3, onPick, disabled = false) => {
-		const box = el4("span", "control");
+		const box = el2("span", "control");
 		box.setAttribute("role", "group");
 		for (const [v, label] of options) {
-			const b = el4("button", "seg", label);
+			const b = el2("button", "seg", label);
 			b.type = "button";
 			b.disabled = disabled;
 			b.setAttribute("aria-pressed", String(v === current3));
@@ -23982,20 +23932,20 @@ function openSettings(o) {
 		return box;
 	};
 	const row3 = (name, desc, control) => {
-		const r = el4("div", "row");
-		r.append(el4("span", "name", name), el4("span", "desc", desc), control);
+		const r = el2("div", "row");
+		r.append(el2("span", "name", name), el2("span", "desc", desc), control);
 		control.querySelector(".switch")?.setAttribute("aria-label", name);
 		return r;
 	};
 	const yesNo = (v, onPick, disabled = false) => {
-		const box = el4("span", "control");
-		const b = el4("button", "switch");
+		const box = el2("span", "control");
+		const b = el2("button", "switch");
 		b.type = "button";
 		b.setAttribute("role", "switch");
 		b.setAttribute("aria-checked", String(v));
 		b.title = t(v ? "settings.on" : "settings.off");
 		b.disabled = disabled;
-		b.append(el4("i", "sw-track"));
+		b.append(el2("i", "sw-track"));
 		b.addEventListener("click", () => {
 			onPick(!v);
 			draw();
@@ -24004,23 +23954,23 @@ function openSettings(o) {
 		return box;
 	};
 	const group = (label, glyph2) => {
-		const g = el4("div", "group");
-		const gi = el4("span", "gi");
+		const g = el2("div", "group");
+		const gi = el2("span", "gi");
 		gi.append(glyph2);
 		g.append(gi, doc.createTextNode(label));
 		return g;
 	};
 	const fleetGlyph = (name) => {
-		const span = el4("span");
+		const span = el2("span");
 		span.style.display = "inline-flex";
 		span.innerHTML = iconSvg(name, 16);
 		return span;
 	};
 	const select = (options, current3, onPick) => {
-		const box = el4("span", "control");
-		const sel = el4("select", "field");
+		const box = el2("span", "control");
+		const sel = el2("select", "field");
 		for (const [v, label] of options) {
-			const opt = el4("option", "", label);
+			const opt = el2("option", "", label);
 			opt.value = v;
 			opt.selected = v === current3;
 			sel.append(opt);
@@ -24041,12 +23991,12 @@ function openSettings(o) {
 		const half = halfSpeedSteps(o.doc);
 		const speeds = speedSteps(half).map((v) => [String(v), `${v}%`]);
 		const dest = (current3, onPick) => {
-			const box = el4("span", "control");
+			const box = el2("span", "control");
 			box.append(bodyPicker(o.doc, { bodies: o.bodies ?? [], current: current3, moonWord: t("fleet.typeMoon"), none: t("fleet.none"), label: t("fleet.none"), onPick }));
 			return box;
 		};
-		const value = el4("span", "control");
-		const input = el4("input", "field");
+		const value = el2("span", "control");
+		const input = el2("input", "field");
 		input.type = "text";
 		input.value = f.expeditionValue;
 		input.placeholder = t("fleet.auto");
@@ -24054,11 +24004,11 @@ function openSettings(o) {
 		input.addEventListener("change", () => set2({ expeditionValue: input.value.trim() }));
 		value.append(input);
 		const seen3 = store.get(EXPEDITION_MAX_KEY, null);
-		const calc = el4("small", "calc", seen3 ? t("fleet.expCalc", { value: formatUnits(seen3.max, uiLang) }) : t("fleet.expCalcUnknown"));
+		const calc = el2("small", "calc", seen3 ? t("fleet.expCalc", { value: formatUnits(seen3.max, uiLang) }) : t("fleet.expCalcUnknown"));
 		if (seen3) calc.title = new Date(seen3.at).toLocaleString(uiLang);
 		value.append(calc);
-		const spread = el4("span", "control");
-		const spreadIn = el4("input", "field");
+		const spread = el2("span", "control");
+		const spreadIn = el2("input", "field");
 		spreadIn.type = "text";
 		spreadIn.inputMode = "numeric";
 		spreadIn.value = f.expeditionSpread ? String(f.expeditionSpread) : "";
@@ -24068,8 +24018,8 @@ function openSettings(o) {
 		spread.append(spreadIn);
 		const split = yesNo(f.expeditionSplit, (v) => set2({ expeditionSplit: v }));
 		const shares = seen3?.cargo && seen3.free ? Object.entries(seen3.cargo).filter(([, n]) => n > 0).map(([id, n]) => t("fleet.expSplitCalc", { ship: shipName2(Number(id)), n: n.toLocaleString(uiLang), slots: seen3.free, each: expeditionShare(n, seen3.free).toLocaleString(uiLang) })) : [];
-		const splitCalc = el4("div", "calc wide");
-		if (shares.length) for (const line of shares) splitCalc.append(el4("div", "", line));
+		const splitCalc = el2("div", "calc wide");
+		if (shares.length) for (const line of shares) splitCalc.append(el2("div", "", line));
 		else splitCalc.textContent = t("fleet.expSplitUnknown");
 		if (part === "expedition")
 			return [
@@ -24114,9 +24064,9 @@ function openSettings(o) {
 	};
 	let listening = null;
 	const resetRows = (reset) => ["stats", "settings"].map((kind) => {
-		const box = el4("span", "control");
+		const box = el2("span", "control");
 		const button4 = (label, onClick, cls = "") => {
-			const b = el4("button", `seg ${cls}`.trim(), label);
+			const b = el2("button", `seg ${cls}`.trim(), label);
 			b.type = "button";
 			b.addEventListener("click", onClick);
 			box.append(b);
@@ -24157,8 +24107,8 @@ function openSettings(o) {
 	].filter(Boolean).join(" · ");
 	const syncRows = (sy) => {
 		const state = sy.state();
-		const intro = state ? fold2(t("dsync.what")) : el4("div", "notes fut-ptre-intro");
-		for (const line of t("dsync.consent").split("\n")) intro.append(el4("p", "", line));
+		const intro = state ? fold2(t("dsync.what")) : el2("div", "notes fut-ptre-intro");
+		for (const line of t("dsync.consent").split("\n")) intro.append(el2("p", "", line));
 		const rows = [intro];
 		const said = (r) => {
 			if (r.error === "wiped") return t("dsync.wiped");
@@ -24189,7 +24139,7 @@ function openSettings(o) {
 			});
 		};
 		const button4 = (box, label, onClick, cls = "") => {
-			const b = el4("button", `seg ${cls}`.trim(), label);
+			const b = el2("button", `seg ${cls}`.trim(), label);
 			b.type = "button";
 			b.disabled = syncBusy;
 			b.addEventListener("click", onClick);
@@ -24200,7 +24150,7 @@ function openSettings(o) {
 		const picks = pickedForCode ?? (pickedForCode = new Set(accounts.filter((a) => a.open || Date.now() - a.last < RECENT).map((a) => a.id)));
 		const accountRows = () => {
 			if (!accounts.length) return;
-			rows.push(group(t("dsync.accounts"), icon(doc, "planet", 14)), el4("div", "notes", t(state ? "dsync.accountsHint" : "dsync.accountsPick")));
+			rows.push(group(t("dsync.accounts"), icon(doc, "planet", 14)), el2("div", "notes", t(state ? "dsync.accountsHint" : "dsync.accountsPick")));
 			for (const a of accounts) {
 				rows.push(row3(a.name, accountDesc(a), yesNo(state ? a.synced : picks.has(a.id), (on2) => {
 					if (!state) {
@@ -24223,7 +24173,7 @@ function openSettings(o) {
 				if (syncBusy) syncAgain = true;
 				else run(sy.now);
 			})));
-			into(group(t("dsync.partsData"), icon(doc, "chart", 14)), el4("div", "notes", t("dsync.partsHint")), ...of(DATA_PARTS), group(t("dsync.partsSettings"), fleetGlyph("settings")), ...of(SETTING_PARTS));
+			into(group(t("dsync.partsData"), icon(doc, "chart", 14)), el2("div", "notes", t("dsync.partsHint")), ...of(DATA_PARTS), group(t("dsync.partsSettings"), fleetGlyph("settings")), ...of(SETTING_PARTS));
 		};
 		if (!state) {
 			if (sy.choosePart) {
@@ -24235,8 +24185,8 @@ function openSettings(o) {
 				partRows((...e) => pick.append(...e));
 				rows.push(pick);
 			}
-			const join = el4("span", "control");
-			const input = el4("input", "field fut-sync-code");
+			const join = el2("span", "control");
+			const input = el2("input", "field fut-sync-code");
 			input.type = "text";
 			input.placeholder = "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX";
 			input.autocomplete = "off";
@@ -24247,13 +24197,13 @@ function openSettings(o) {
 			button4(join, t("dsync.joinBtn"), () => run(() => sy.join(input.value)));
 			rows.push(row3(t("dsync.join"), t("dsync.joinHint"), join));
 			accountRows();
-			const make = el4("span", "control");
+			const make = el2("span", "control");
 			make.dataset.tour = "create";
 			button4(make, t("dsync.createBtn"), () => run(() => sy.start([...picks])));
 			rows.push(row3(t("dsync.create"), t("dsync.createHint"), make));
 		} else {
-			const code = el4("span", "control");
-			code.append(el4("span", "fut-ptre-key fut-sync-shown", state.code));
+			const code = el2("span", "control");
+			code.append(el2("span", "fut-ptre-key fut-sync-shown", state.code));
 			button4(code, t("dsync.copy"), () => {
 				const copy = navigator.clipboard?.writeText(state.code) ?? Promise.reject(new Error("no clipboard"));
 				void copy.then(() => {
@@ -24268,7 +24218,7 @@ function openSettings(o) {
 				});
 			}
 			rows.push(row3(t("dsync.code"), t("dsync.codeHint"), code));
-			const last2 = el4("span", "control");
+			const last2 = el2("span", "control");
 			last2.dataset.tour = "now";
 			button4(last2, t("dsync.nowBtn"), () => run(sy.now));
 			const when = state.ok ? new Date(state.ok).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
@@ -24283,7 +24233,7 @@ function openSettings(o) {
 			rows.push(row3(t("dsync.last"), desc, last2));
 			const removed = sy.removed?.() ?? 0;
 			if (removed) {
-				const back = el4("span", "control");
+				const back = el2("span", "control");
 				button4(back, t("dsync.restoreBtn"), () => {
 					sy.restore?.();
 					syncStatus = t("dsync.restored");
@@ -24292,14 +24242,14 @@ function openSettings(o) {
 				});
 				rows.push(row3(t("dsync.restore"), t("dsync.restoreHint", { date: new Date(removed).toLocaleDateString(uiLang, { day: "2-digit", month: "2-digit" }) }), back));
 			}
-			const leave = el4("span", "control");
+			const leave = el2("span", "control");
 			button4(leave, t("dsync.leaveBtn"), () => {
 				void sy.leave(false).then(() => {
 					syncStatus = t("dsync.left");
 				}).finally(draw);
 			});
 			rows.push(row3(t("dsync.leave"), t("dsync.leaveHint"), leave));
-			const wipe = el4("span", "control");
+			const wipe = el2("span", "control");
 			if (wipeAsk) {
 				button4(wipe, t("dsync.wipeConfirm"), () => {
 					wipeAsk = false;
@@ -24326,7 +24276,7 @@ function openSettings(o) {
 				rows.push(...e);
 			});
 		}
-		const st = el4("div", "status", syncStatus);
+		const st = el2("div", "status", syncStatus);
 		st.setAttribute("role", "status");
 		rows.push(st);
 		return rows;
@@ -24334,8 +24284,8 @@ function openSettings(o) {
 	let osyncBusy2 = false;
 	const ostatsRows = (os) => {
 		const connected = os.available && os.connected();
-		const intro = connected ? fold2(t("osync.sentTitle")) : el4("div", "notes fut-ptre-intro");
-		for (const line of t("osync.consent").split("\n")) intro.append(el4("p", "", line));
+		const intro = connected ? fold2(t("osync.sentTitle")) : el2("div", "notes fut-ptre-intro");
+		for (const line of t("osync.consent").split("\n")) intro.append(el2("p", "", line));
 		const rows = [intro];
 		const useCode = (raw) => {
 			const code = normalCode(raw);
@@ -24354,12 +24304,12 @@ function openSettings(o) {
 				draw();
 			});
 		};
-		const box = el4("span", "control");
+		const box = el2("span", "control");
 		if (!os.available) {
-			box.append(el4("span", "calc", t("osync.unavailable")));
+			box.append(el2("span", "calc", t("osync.unavailable")));
 			rows.push(row3(t("osync.account"), t("osync.unavailableHint"), box));
 		} else if (os.connected()) {
-			const drop = el4("button", "seg", t("osync.disconnect"));
+			const drop = el2("button", "seg", t("osync.disconnect"));
 			drop.type = "button";
 			drop.addEventListener("click", () => {
 				void os.disconnect().then(() => {
@@ -24368,17 +24318,17 @@ function openSettings(o) {
 					draw();
 				});
 			});
-			box.append(el4("span", "fut-ptre-key", t("osync.on")), drop);
+			box.append(el2("span", "fut-ptre-key", t("osync.on")), drop);
 			rows.push(row3(t("osync.account"), t("osync.onHint"), box));
 			if (!store.get(OSYNC_GALAXY_OK, false)) {
-				const yes = el4("button", "seg", t("osync.galaxyYes"));
+				const yes = el2("button", "seg", t("osync.galaxyYes"));
 				yes.type = "button";
 				yes.addEventListener("click", () => {
 					store.set(OSYNC_GALAXY_OK, true);
 					osyncStatus = t("osync.galaxyDone");
 					draw();
 				});
-				const yesBox = el4("span", "control");
+				const yesBox = el2("span", "control");
 				yesBox.append(yes);
 				rows.push(row3(t("osync.galaxy"), t("osync.galaxyHint"), yesBox));
 			}
@@ -24387,7 +24337,7 @@ function openSettings(o) {
 				o.onMailChange?.();
 			})));
 		} else {
-			const open2 = el4("button", "seg", t("osync.open"));
+			const open2 = el2("button", "seg", t("osync.open"));
 			open2.type = "button";
 			open2.disabled = osyncBusy2;
 			open2.addEventListener("click", () => {
@@ -24404,47 +24354,47 @@ function openSettings(o) {
 			});
 			box.append(open2);
 			rows.push(row3(t("osync.account"), t("osync.offHint"), box));
-			const pasteBox = el4("span", "control");
+			const pasteBox = el2("span", "control");
 			const input = secretField(t("osync.code"));
 			input.addEventListener("keydown", (e) => {
 				e.stopPropagation();
 				if (e.key === "Enter") go2.click();
 			});
-			const go2 = el4("button", "seg", t("osync.useCode"));
+			const go2 = el2("button", "seg", t("osync.useCode"));
 			go2.type = "button";
 			go2.disabled = osyncBusy2;
 			go2.addEventListener("click", () => useCode(input.value));
 			pasteBox.append(input, go2);
 			rows.push(row3(t("osync.code"), t("osync.codeHint"), pasteBox));
 		}
-		const st = el4("div", "status", osyncStatus);
+		const st = el2("div", "status", osyncStatus);
 		st.setAttribute("role", "status");
 		rows.push(st);
 		if (connected) {
 			if (store.get(OSYNC_GALAXY_OK, false)) {
 				const last2 = store.get(OSYNC_GALAXY_LAST, null);
-				const line = el4("div", "notes fut-ptre-errors");
+				const line = el2("div", "notes fut-ptre-errors");
 				const when = last2 && new Date(last2.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-				line.append(el4("b", "", t("osync.galaxyLast")), el4("p", "", !last2 ? t("osync.galaxyNone") : last2.status >= 200 && last2.status < 300 ? t("osync.galaxyLine", { when, system: last2.system, n: last2.systems, ms: last2.took }) : t("osync.galaxyFailed", { when, system: last2.system, message: [last2.status ? `HTTP ${last2.status}` : "", last2.message].filter(Boolean).join(" · ") || "?" })));
+				line.append(el2("b", "", t("osync.galaxyLast")), el2("p", "", !last2 ? t("osync.galaxyNone") : last2.status >= 200 && last2.status < 300 ? t("osync.galaxyLine", { when, system: last2.system, n: last2.systems, ms: last2.took }) : t("osync.galaxyFailed", { when, system: last2.system, message: [last2.status ? `HTTP ${last2.status}` : "", last2.message].filter(Boolean).join(" · ") || "?" })));
 				rows.push(line);
 			}
 			const diag = fold2(t("osync.diag"));
 			const lastPull = store.get(OSYNC_LAST_KEY, null);
-			const box2 = el4("div", "notes fut-ptre-errors");
-			box2.append(el4("b", "", t("osync.last")));
-			if (!lastPull) box2.append(el4("p", "", t("osync.lastNone")));
+			const box2 = el2("div", "notes fut-ptre-errors");
+			box2.append(el2("b", "", t("osync.last")));
+			if (!lastPull) box2.append(el2("p", "", t("osync.lastNone")));
 			else {
 				const when = new Date(lastPull.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-				box2.append(el4("p", "", t("osync.lastLine", { when, id: lastPull.playerId, status: lastPull.status || "—", rows: lastPull.rows, planets: lastPull.planets })));
-				if (lastPull.fields.length) box2.append(el4("p", "", t("osync.lastFields", { fields: lastPull.fields.join(", ") })));
+				box2.append(el2("p", "", t("osync.lastLine", { when, id: lastPull.playerId, status: lastPull.status || "—", rows: lastPull.rows, planets: lastPull.planets })));
+				if (lastPull.fields.length) box2.append(el2("p", "", t("osync.lastFields", { fields: lastPull.fields.join(", ") })));
 			}
 			diag.append(box2);
 			const lastTargets = store.get(OSYNC_TARGETS_LAST_KEY, null);
 			if (lastTargets) {
-				const tbox = el4("div", "notes fut-ptre-errors");
+				const tbox = el2("div", "notes fut-ptre-errors");
 				const when = new Date(lastTargets.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-				tbox.append(el4("b", "", t("osync.targetsLast")), el4("p", "", t("osync.targetsLastLine", { when, status: lastTargets.status || "—", rows: lastTargets.rows, targets: lastTargets.targets })));
-				if (lastTargets.fields.length) tbox.append(el4("p", "", t("osync.lastFields", { fields: lastTargets.fields.join(", ") })));
+				tbox.append(el2("b", "", t("osync.targetsLast")), el2("p", "", t("osync.targetsLastLine", { when, status: lastTargets.status || "—", rows: lastTargets.rows, targets: lastTargets.targets })));
+				if (lastTargets.fields.length) tbox.append(el2("p", "", t("osync.lastFields", { fields: lastTargets.fields.join(", ") })));
 				diag.append(tbox);
 			}
 			rows.push(diag);
@@ -24453,17 +24403,17 @@ function openSettings(o) {
 	};
 	const ptreRows = () => {
 		const key2 = normalTeamKey(store.get(TEAM_KEY, ""));
-		const intro = key2 ? fold2(t("ptre.sentTitle")) : el4("div", "notes fut-ptre-intro");
-		for (const line of t("ptre.consent").split("\n")) intro.append(el4("p", "", line));
-		const link = el4("a", "", t("ptre.open"));
+		const intro = key2 ? fold2(t("ptre.sentTitle")) : el2("div", "notes fut-ptre-intro");
+		for (const line of t("ptre.consent").split("\n")) intro.append(el2("p", "", line));
+		const link = el2("a", "", t("ptre.open"));
 		link.href = "https://ptre.chez.gg/";
 		link.target = "_blank";
 		link.rel = "noopener noreferrer";
 		intro.append(link);
-		const box = el4("span", "control");
+		const box = el2("span", "control");
 		if (key2) {
-			const shown3 = el4("span", "fut-ptre-key", `TM-••••-••••-••••-${key2.replace(/-/g, "").slice(-4)}`);
-			const drop = el4("button", "seg", t("ptre.remove"));
+			const shown3 = el2("span", "fut-ptre-key", `TM-••••-••••-••••-${key2.replace(/-/g, "").slice(-4)}`);
+			const drop = el2("button", "seg", t("ptre.remove"));
 			drop.type = "button";
 			drop.addEventListener("click", () => {
 				store.delete(TEAM_KEY);
@@ -24478,7 +24428,7 @@ function openSettings(o) {
 				e.stopPropagation();
 				if (e.key === "Enter") save.click();
 			});
-			const save = el4("button", "seg", t("ptre.keySave"));
+			const save = el2("button", "seg", t("ptre.keySave"));
 			save.type = "button";
 			save.addEventListener("click", () => {
 				const next = normalTeamKey(input.value);
@@ -24496,29 +24446,29 @@ function openSettings(o) {
 				status = t(v ? "ptre.autoOn" : "ptre.autoOff");
 			})));
 			const what = fold2(t("ptre.autoWhatTitle"), !auto);
-			what.append(el4("p", "", t("ptre.autoWhat")));
+			what.append(el2("p", "", t("ptre.autoWhat")));
 			rows.push(what);
 		}
-		const st = el4("div", "status", status);
+		const st = el2("div", "status", status);
 		st.setAttribute("role", "status");
 		rows.push(st);
 		const last2 = store.get(LAST_KEY, null);
-		const lastBox = el4("div", "notes fut-ptre-errors");
-		lastBox.append(el4("b", "", t("ptre.last")));
-		if (!last2) lastBox.append(el4("p", "", t("ptre.lastNone")));
+		const lastBox = el2("div", "notes fut-ptre-errors");
+		lastBox.append(el2("b", "", t("ptre.last")));
+		if (!last2) lastBox.append(el2("p", "", t("ptre.lastNone")));
 		else {
 			const when = new Date(last2.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 			const whatKey = `ptre.what.${last2.script.replace(/\.php$/, "")}`;
 			const what = t(whatKey) === whatKey ? last2.script : t(whatKey);
-			lastBox.append(el4("p", last2.ok ? "" : "bad", `${when} · ${what} · ${last2.ok ? "ok" : `${t("ptre.lastRefused")} (${last2.code})`}${last2.message ? ` · ${last2.message}` : ""}`));
+			lastBox.append(el2("p", last2.ok ? "" : "bad", `${when} · ${what} · ${last2.ok ? "ok" : `${t("ptre.lastRefused")} (${last2.code})`}${last2.message ? ` · ${last2.message}` : ""}`));
 		}
 		rows.push(lastBox);
 		const errors = store.get(ERRORS_KEY2, []);
-		const list = errors.length ? fold2(t("ptre.errorsCount", { n: errors.length }), false, "fut-ptre-errors") : el4("div", "notes fut-ptre-errors");
-		if (!errors.length) list.append(el4("b", "", t("ptre.errors")), el4("p", "", t("ptre.noErrors")));
+		const list = errors.length ? fold2(t("ptre.errorsCount", { n: errors.length }), false, "fut-ptre-errors") : el2("div", "notes fut-ptre-errors");
+		if (!errors.length) list.append(el2("b", "", t("ptre.errors")), el2("p", "", t("ptre.noErrors")));
 		for (const e of [...errors].reverse()) {
 			const when = new Date(e.at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-			list.append(el4("p", "", `${when} · ${e.code} · ${e.message || "—"}`));
+			list.append(el2("p", "", `${when} · ${e.code} · ${e.message || "—"}`));
 		}
 		rows.push(list);
 		return rows;
@@ -24532,22 +24482,22 @@ function openSettings(o) {
 			}))
 		];
 		let section4 = "";
-		let grid2 = el4("div", "keygrid");
+		let grid2 = el2("div", "keygrid");
 		for (const a of ACTIONS) {
 			if (a.group !== section4) {
 				section4 = a.group;
-				grid2 = el4("div", "keygrid");
+				grid2 = el2("div", "keygrid");
 				out.push(group(t(`settings.keys.${section4}`), icon(doc, { planet: "planet", targets: "target", fleet: "fleet", galaxy: "star" }[section4] ?? "sliders", 16)), grid2);
 			}
-			const r = el4("div", "keyrow");
-			const g = el4("span", "g");
+			const r = el2("div", "keyrow");
+			const g = el2("span", "g");
 			g.append(glyph(doc, a, 16));
 			const key2 = map.get(a.id) ?? null;
-			const cap = el4("button", `keycap${key2 ? "" : " none"}${listening === a.id ? " listening" : ""}`, listening === a.id ? t("settings.keyPress") : key2 ? keyLabel(key2) : t("settings.keyNone"));
+			const cap = el2("button", `keycap${key2 ? "" : " none"}${listening === a.id ? " listening" : ""}`, listening === a.id ? t("settings.keyPress") : key2 ? keyLabel(key2) : t("settings.keyNone"));
 			cap.type = "button";
 			cap.dataset.id = a.id;
 			cap.setAttribute("aria-label", `${t(a.label)}: ${key2 ? keyLabel(key2) : t("settings.keyNone")}. ${a.fixed ? t("settings.keyFixed") : t("settings.keyChange")}`);
-			const reset = el4("button", "mini", t("settings.keyReset"));
+			const reset = el2("button", "mini", t("settings.keyReset"));
 			reset.type = "button";
 			if (a.fixed) {
 				cap.disabled = true;
@@ -24568,13 +24518,13 @@ function openSettings(o) {
 					draw();
 				});
 			}
-			const name = el4("span", "name", t(a.label));
-			if (a.touchOnly) name.append(el4("span", "fixed", t("settings.keyGame")));
+			const name = el2("span", "name", t(a.label));
+			if (a.touchOnly) name.append(el2("span", "fixed", t("settings.keyGame")));
 			r.append(g, name, reset, cap);
 			grid2.append(r);
 		}
-		const all2 = el4("span", "control");
-		const b = el4("button", "seg", t("tour.resetDo"));
+		const all2 = el2("span", "control");
+		const b = el2("button", "seg", t("tour.resetDo"));
 		b.type = "button";
 		b.addEventListener("click", () => {
 			resetKeys2(store);
@@ -24585,7 +24535,7 @@ function openSettings(o) {
 		});
 		all2.append(b);
 		out.push(row3(t("settings.keysDefault"), t("settings.keysHint"), all2));
-		const st = el4("div", "status", status);
+		const st = el2("div", "status", status);
 		st.setAttribute("role", "status");
 		out.push(st);
 		return out;
@@ -24623,11 +24573,11 @@ function openSettings(o) {
 			};
 			const mode = menu.card ?? "future";
 			const parts = menu.cardParts ?? CARD_PARTS;
-			const partsBox = el4("span", "control chips");
+			const partsBox = el2("span", "control chips");
 			partsBox.setAttribute("role", "group");
 			for (const p of CARD_PARTS) {
 				const on2 = parts.includes(p);
-				const b = el4("button", "seg", t(`settings.cardPart.${p}`));
+				const b = el2("button", "seg", t(`settings.cardPart.${p}`));
 				b.type = "button";
 				b.setAttribute("aria-pressed", String(on2));
 				if (on2) b.prepend(icon(doc, "check", 12));
@@ -24640,10 +24590,10 @@ function openSettings(o) {
 			}
 			const flagRow = (f) => row3(t(f.label), t(`${f.label}Hint`), yesNo(isOn(menu, f.flag), (v) => setMenu({ [f.flag]: v }), f.flag === "totalsTop" && !isOn(menu, "showTotals")));
 			const withPic = (r, css, what) => {
-				const box = el4("div", "pic");
+				const box = el2("div", "pic");
 				box.inert = true;
 				box.setAttribute("aria-hidden", "true");
-				const style2 = el4("style");
+				const style2 = el2("style");
 				style2.textContent = css;
 				box.append(style2, what);
 				r.classList.add("with-pic");
@@ -24655,7 +24605,7 @@ function openSettings(o) {
 				const card = mode === "future" ? o.cardPreview?.(parts) : null;
 				if (!card) return r;
 				card.removeAttribute("id");
-				if (parts.includes("activity") && !card.querySelector(".fut-pc-act")) r.append(el4("small", "calc", t("settings.cardIdle")));
+				if (parts.includes("activity") && !card.querySelector(".fut-pc-act")) r.append(el2("small", "calc", t("settings.cardIdle")));
 				return withPic(r, CARD_CSS2, card);
 			};
 			const summaryRow = () => {
@@ -24684,11 +24634,11 @@ function openSettings(o) {
 				o.onDockChange?.();
 			};
 			const journalOn = store.get(DOCK_JOURNAL_ON_KEY, true);
-			const sources = el4("span", "control chips");
+			const sources = el2("span", "control chips");
 			sources.setAttribute("role", "group");
 			for (const k of SOURCES) {
 				const on2 = dock.sources.includes(k);
-				const b = el4("button", "seg", t({ expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" }[k]));
+				const b = el2("button", "seg", t({ expedition: "exp.kind.expedition", raid: "exp.kind.raid", orion: "exp.totalOrion" }[k]));
 				b.type = "button";
 				b.disabled = !journalOn;
 				b.setAttribute("aria-pressed", String(on2));
@@ -24700,24 +24650,24 @@ function openSettings(o) {
 				});
 				sources.append(b);
 			}
-			const shows = el4("span", "control gallery");
+			const shows = el2("span", "control gallery");
 			shows.setAttribute("role", "group");
 			shows.setAttribute("aria-label", t("settings.dockShow"));
 			const preview = o.dockPreviews?.();
 			if (preview) {
-				const style2 = el4("style");
+				const style2 = el2("style");
 				style2.textContent = DOCK_CSS;
 				shows.append(style2);
 			}
 			for (const v of DOCK_SHOWS) {
-				const b = el4("button", "shot");
+				const b = el2("button", "shot");
 				b.type = "button";
 				const alone = v === "sources" && dock.sources.length < 2;
 				b.disabled = !journalOn || alone;
 				b.setAttribute("aria-pressed", String(v === shownPart(dock)));
 				if (preview) b.append(preview(v));
-				b.append(el4("span", "shot-name", t(`settings.dockShow.${v}`)));
-				if (alone) b.append(el4("span", "shot-why", t("settings.dockShowAlone")));
+				b.append(el2("span", "shot-name", t(`settings.dockShow.${v}`)));
+				if (alone) b.append(el2("span", "shot-why", t("settings.dockShowAlone")));
 				b.addEventListener("click", () => {
 					setDock({ show: v });
 					draw();
@@ -24765,22 +24715,22 @@ function openSettings(o) {
 					set2(SPY_HIGHLIGHT_KEY, { ...highlights(store.get(SPY_HIGHLIGHT_KEY, null)), [metric]: next });
 					draw();
 				};
-				const add = el4("button", "seg", t("settings.hl.add"));
+				const add = el2("button", "seg", t("settings.hl.add"));
 				add.type = "button";
 				add.disabled = tiers.length >= HL_MAX;
 				add.addEventListener("click", () => {
 					const top = tiers[tiers.length - 1];
 					save([...tiers, { min: top ? top.min * 5 : 1e9, color: HL_COLORS.find((c) => !tiers.some((x) => x.color === c)) ?? "yellow" }]);
 				});
-				const box = el4("span", "control");
+				const box = el2("span", "control");
 				box.append(add);
 				const r = row3(t(`settings.hl.${metric}`), t(`settings.hl.${metric}Hint`), box);
-				const list = el4("div", "tiers");
-				if (!tiers.length) list.append(el4("span", "calc", t("settings.hl.none")));
+				const list = el2("div", "tiers");
+				if (!tiers.length) list.append(el2("span", "calc", t("settings.hl.none")));
 				tiers.forEach((tier, i) => {
-					const line = el4("div", "tier");
+					const line = el2("div", "tier");
 					line.style.setProperty("--hl", HIGHLIGHT_COLORS[tier.color]);
-					const input = el4("input", "field num");
+					const input = el2("input", "field num");
 					input.type = "text";
 					input.value = formatUnits(tier.min, uiLang);
 					input.setAttribute("aria-label", t("settings.hl.min", { name: t(`settings.hl.${metric}`), n: i + 1 }));
@@ -24794,11 +24744,11 @@ function openSettings(o) {
 						input.value = formatUnits(tier.min, uiLang);
 						hlStatus.textContent = n > 0 ? "" : t("settings.hl.bad");
 					});
-					const sw = el4("span", "swatches");
+					const sw = el2("span", "swatches");
 					sw.setAttribute("role", "group");
 					sw.setAttribute("aria-label", t("settings.hl.color"));
 					for (const c of HL_COLORS) {
-						const b = el4("button", "swatch");
+						const b = el2("button", "swatch");
 						b.type = "button";
 						b.style.setProperty("--hl", HIGHLIGHT_COLORS[c]);
 						b.title = t(`settings.color.${c}`);
@@ -24807,19 +24757,19 @@ function openSettings(o) {
 						b.addEventListener("click", () => save(tiers.map((x, j) => j === i ? { ...x, color: c } : x)));
 						sw.append(b);
 					}
-					const del = el4("button", "mini");
+					const del = el2("button", "mini");
 					del.type = "button";
 					del.title = t("settings.hl.remove");
 					del.setAttribute("aria-label", t("settings.hl.remove"));
 					del.append(icon(doc, "close", 14));
 					del.addEventListener("click", () => save(tiers.filter((_, j) => j !== i)));
-					line.append(el4("span", "from", t("settings.hl.from")), input, sw, del);
+					line.append(el2("span", "from", t("settings.hl.from")), input, sw, del);
 					list.append(line);
 				});
 				r.append(list);
 				return r;
 			};
-			const hlStatus = el4("div", "status", status);
+			const hlStatus = el2("div", "status", status);
 			hlStatus.setAttribute("role", "status");
 			body.append(
 				group(t("settings.msgGroup"), icon(doc, "note", 16)),
@@ -24833,8 +24783,8 @@ function openSettings(o) {
 			);
 		} else if (s === "galaxy") {
 			const current3 = store.get(BIG_DEBRIS_KEY, BIG_DEBRIS);
-			const box = el4("span", "control");
-			const input = el4("input", "field");
+			const box = el2("span", "control");
+			const input = el2("input", "field");
 			input.type = "text";
 			input.value = formatUnits(current3, uiLang);
 			input.setAttribute("aria-label", t("settings.bigDebris"));
@@ -24846,7 +24796,7 @@ function openSettings(o) {
 				st.textContent = n > 0 ? t("settings.bigDebrisSaved", { n: n.toLocaleString(uiLang) }) : t("settings.bigDebrisBad");
 			});
 			box.append(input);
-			const st = el4("div", "status", status);
+			const st = el2("div", "status", status);
 			st.setAttribute("role", "status");
 			body.append(
 				row3(t("settings.dockTargets"), t("settings.dockTargetsHint"), choice(DOCK_TARGETS.map((v) => [v, t(`settings.dockTargets.${v}`)]), dockTargets(store.get(DOCK_TARGETS_KEY, "top")), (v) => {
@@ -24894,7 +24844,7 @@ function openSettings(o) {
 			if (o.backup) {
 				const { onExport, onImport, onImportStats } = o.backup;
 				let joining = false;
-				const picker = el4("input");
+				const picker = el2("input");
 				picker.type = "file";
 				picker.hidden = true;
 				picker.title = t("settings.backupImportHint");
@@ -24915,9 +24865,9 @@ function openSettings(o) {
 					picker.click();
 				};
 				const buttons = (list2) => {
-					const box = el4("span", "control");
+					const box = el2("span", "control");
 					for (const [label, fn] of list2) {
-						const b = el4("button", "seg", label);
+						const b = el2("button", "seg", label);
 						b.type = "button";
 						b.addEventListener("click", fn);
 						box.append(b);
@@ -24939,11 +24889,11 @@ function openSettings(o) {
 				const others = o.sync?.accounts().filter((a) => !a.open) ?? [];
 				if (o.sync && others.length) {
 					const sy = o.sync;
-					body.append(group(t("settings.dataAccounts"), icon(doc, "planet", 14)), el4("div", "notes", t("settings.forgetHint")));
+					body.append(group(t("settings.dataAccounts"), icon(doc, "planet", 14)), el2("div", "notes", t("settings.forgetHint")));
 					for (const a of others) {
-						const box = el4("span", "control");
+						const box = el2("span", "control");
 						const press = (label, fn, cls = "") => {
-							const b = el4("button", `seg ${cls}`.trim(), label);
+							const b = el2("button", `seg ${cls}`.trim(), label);
 							b.type = "button";
 							b.addEventListener("click", fn);
 							box.append(b);
@@ -24987,25 +24937,25 @@ function openSettings(o) {
 				diag.querySelectorAll("button")[1].disabled = !errors.length;
 				body.append(group(t("settings.diag"), icon(doc, "warn", 14)), row3(`Future ${loggedVersion()}`, errors.length ? t("settings.diagHint") : t("ptre.noErrors"), diag));
 				const list = fold2(t("settings.diagCount", { n: errors.length }), diagOpen, "fut-ptre-errors fut-diag");
-				list.append(el4("pre", "", report));
+				list.append(el2("pre", "", report));
 				body.append(list);
-				const st = el4("div", "status", status);
+				const st = el2("div", "status", status);
 				st.setAttribute("role", "status");
 				body.append(st, picker);
 			}
-			if (o.notes?.length) body.append(el4("div", "notes", o.notes.join(" · ")));
+			if (o.notes?.length) body.append(el2("div", "notes", o.notes.join(" · ")));
 		}
 	};
-	const head2 = el4("div", "head");
-	const titles = el4("div", "titles");
-	titles.append(el4("h2", "", t("toolbar.settings")));
-	const close = el4("button", "close");
+	const head2 = el2("div", "head");
+	const titles = el2("div", "titles");
+	titles.append(el2("h2", "", t("toolbar.settings")));
+	const close = el2("button", "close");
 	close.type = "button";
 	close.title = t("fleet.close");
 	close.setAttribute("aria-label", t("fleet.close"));
 	close.append(icon(doc, "close", 16));
 	close.addEventListener("click", () => closeSettings(doc));
-	const search = el4("input", "search");
+	const search = el2("input", "search");
 	search.type = "search";
 	search.autocomplete = "off";
 	search.placeholder = t("settings.search");
@@ -25027,10 +24977,10 @@ function openSettings(o) {
 		}));
 	}
 	head2.append(close);
-	const shell = el4("div", "shell");
-	const nav = el4("nav", "nav");
+	const shell = el2("div", "shell");
+	const nav = el2("nav", "nav");
 	nav.setAttribute("aria-label", t("toolbar.settings"));
-	const page = el4("div", "page");
+	const page = el2("div", "page");
 	shell.append(nav, page);
 	panel2.replaceChildren(head2, shell);
 	let atPage = !!o.section;
@@ -25064,7 +25014,7 @@ function openSettings(o) {
 		for (const s of sections) {
 			const name = t(`settings.section.${s}`);
 			const found = matches([name, ...(PANEL_TITLES[s] ?? []).map((k) => t(k))].join(" "), query);
-			const box = el4("div");
+			const box = el2("div");
 			if (!PANEL_TITLES[s]) fill(s, box);
 			const hits = [];
 			let inGroup = false;
@@ -25073,20 +25023,20 @@ function openSettings(o) {
 				else if (inGroup || matches(Array.from(n.querySelectorAll(".name, .desc"), (x) => x.textContent ?? "").join(" "), query)) hits.push(n);
 			}
 			if (!hits.length && !found) continue;
-			const open2 = el4("button", "hit", name);
+			const open2 = el2("button", "hit", name);
 			open2.type = "button";
 			open2.append(icon(doc, "next", 14));
 			open2.addEventListener("click", () => go(s));
 			out.push(open2, ...hits);
 		}
-		return out.length ? out : [el4("p", "empty", t("settings.searchNone"))];
+		return out.length ? out : [el2("p", "empty", t("settings.searchNone"))];
 	};
 	const FOCUSABLE = "button, input, select, summary, a[href]";
 	const draw = () => {
 		const at = root.activeElement && page.contains(root.activeElement) ? [...page.querySelectorAll(FOCUSABLE)].indexOf(root.activeElement) : -1;
 		const query = search.value.trim();
-		const title = el4("div", "pagehead");
-		const back = el4("button", "back");
+		const title = el2("div", "pagehead");
+		const back = el2("button", "back");
 		back.type = "button";
 		back.append(icon(doc, "back", 16), doc.createTextNode(t("tour.back")));
 		back.addEventListener("click", () => {
@@ -25095,7 +25045,7 @@ function openSettings(o) {
 			draw();
 			nav.querySelector('.item[aria-current="page"]')?.focus();
 		});
-		title.append(back, el4("h3", "", query ? t("settings.search") : t(`settings.section.${section3}`)));
+		title.append(back, el2("h3", "", query ? t("settings.search") : t(`settings.section.${section3}`)));
 		page.replaceChildren(title);
 		if (query) page.append(...results(query));
 		else fill(section3, page);
@@ -25104,10 +25054,10 @@ function openSettings(o) {
 		for (const [area, list] of AREAS) {
 			const shown3 = list.filter((s) => sections.includes(s));
 			if (!shown3.length) continue;
-			nav.append(el4("div", "area", t(`settings.area.${area}`)));
+			nav.append(el2("div", "area", t(`settings.area.${area}`)));
 			for (const s of shown3) {
 				const on2 = !query && s === section3;
-				const b = el4("button", "item", t(`settings.section.${s}`));
+				const b = el2("button", "item", t(`settings.section.${s}`));
 				b.type = "button";
 				b.dataset.section = s;
 				if (on2) b.setAttribute("aria-current", "page");
@@ -25115,9 +25065,9 @@ function openSettings(o) {
 				nav.append(b);
 				const heads = on2 ? Array.from(page.querySelectorAll(".group, h5.fut-fsec")) : [];
 				if (heads.length < 2) continue;
-				const subs = el4("div", "subs");
+				const subs = el2("div", "subs");
 				heads.forEach((h4, i) => {
-					const a = el4("button", "subitem", h4.textContent ?? "");
+					const a = el2("button", "subitem", h4.textContent ?? "");
 					a.type = "button";
 					a.addEventListener("click", () => {
 						const now = page.querySelectorAll(".group, h5.fut-fsec")[i];
@@ -25387,28 +25337,23 @@ function guideUrl(href, id) {
 }
 function guidePanel(o) {
 	const { doc, t } = o;
-	const el4 = (tag, cls = "", text = "") => {
-		const n = doc.createElement(tag);
-		if (cls) n.className = cls;
-		if (text) n.textContent = text;
-		return n;
-	};
+	const el2 = (tag, cls = "", text) => el(doc, tag, cls, text);
 	const row3 = (name, desc, control) => {
-		const r = el4("div", "row");
-		r.append(el4("span", "name", name), el4("span", "desc", desc), control);
+		const r = el2("div", "row");
+		r.append(el2("span", "name", name), el2("span", "desc", desc), control);
 		return r;
 	};
 	const action = (label, onClick) => {
-		const box2 = el4("span", "control");
-		const b2 = el4("button", "seg", label);
+		const box2 = el2("span", "control");
+		const b2 = el2("button", "seg", label);
 		b2.type = "button";
 		b2.addEventListener("click", onClick);
 		box2.append(b2);
 		return box2;
 	};
 	const group = (label, glyph2) => {
-		const g = el4("div", "group");
-		const gi = el4("span", "gi");
+		const g = el2("div", "group");
+		const gi = el2("span", "gi");
 		gi.append(icon(doc, glyph2, 16));
 		g.append(gi, doc.createTextNode(label));
 		return g;
@@ -25417,8 +25362,8 @@ function guidePanel(o) {
 	o.steps.forEach((s, n) => {
 		let control;
 		if (s.done) {
-			control = el4("span", "control fut-done");
-			control.append(icon(doc, "check", 16), el4("span", "", t("tour.stepDone")));
+			control = el2("span", "control fut-done");
+			control.append(icon(doc, "check", 16), el2("span", "", t("tour.stepDone")));
 		} else control = action(t("tour.show"), s.show);
 		const r = row3(`${n + 1} · ${t(`tour.step.${s.key}`)}`, t(`tour.step.${s.key}Hint`), control);
 		if (s.done) r.classList.add("fut-step-done");
@@ -25428,13 +25373,13 @@ function guidePanel(o) {
 	for (const id of GUIDES) out.push(row3(t(`tour.name.${id}`), t(`tour.where.${id}`), action(t("tour.start"), () => o.onStart(id))));
 	if (o.onWelcome) out.push(row3(t("welcome.again"), t("welcome.againHint"), action(t("welcome.againDo"), o.onWelcome)));
 	const on2 = o.store.get(OFFER_KEY, true);
-	const sw = el4("span", "control");
-	const b = el4("button", "switch");
+	const sw = el2("span", "control");
+	const b = el2("button", "switch");
 	b.type = "button";
 	b.setAttribute("role", "switch");
 	b.setAttribute("aria-checked", String(on2));
 	b.setAttribute("aria-label", t("tour.offer"));
-	b.append(el4("i", "sw-track"));
+	b.append(el2("i", "sw-track"));
 	b.addEventListener("click", () => {
 		o.store.set(OFFER_KEY, !on2);
 		o.redraw();
@@ -25452,8 +25397,8 @@ function guidePanel(o) {
 			})
 		)
 	);
-	const box = el4("span", "control");
-	const kofi = el4("a", "seg");
+	const box = el2("span", "control");
+	const kofi = el2("a", "seg");
 	kofi.href = DONATE_URL;
 	kofi.target = "_blank";
 	kofi.rel = "noopener noreferrer";
@@ -25496,44 +25441,38 @@ function gateClock(until, now) {
 // src/modules/planet-menu/card.ts
 var CARD_ID2 = "fut-planet-card";
 var TIP_ID = "fut-plan-tip";
-function el2(doc, tag, className, text) {
-	const node = doc.createElement(tag);
-	node.className = className;
-	if (text !== void 0) node.textContent = text;
-	return node;
-}
 function gameLink(doc, link, className, text = link.text) {
-	const a = el2(doc, "a", className, text);
+	const a = el(doc, "a", className, text);
 	a.href = link.href;
 	return a;
 }
 function section(doc, title, link, body) {
-	const box = el2(doc, "div", "fut-pc-sec");
-	box.append(link ? gameLink(doc, link, "fut-pc-h", title) : el2(doc, "div", "fut-pc-h", title), body);
+	const box = el(doc, "div", "fut-pc-sec");
+	box.append(link ? gameLink(doc, link, "fut-pc-h", title) : el(doc, "div", "fut-pc-h", title), body);
 	return box;
 }
 function levels(doc, ids, body, x) {
-	const grid2 = el2(doc, "div", "fut-pc-grid");
+	const grid2 = el(doc, "div", "fut-pc-grid");
 	for (const id of ids) {
 		const level2 = body.levels[String(id)] ?? 0;
 		if (!level2) continue;
 		const name = x.techName(id);
-		const cell = el2(doc, "span", "fut-pc-lv");
+		const cell = el(doc, "span", "fut-pc-lv");
 		cell.title = `${name} ${level2}`;
-		cell.append(el2(doc, "span", "n", name), el2(doc, "b", "", String(level2)));
+		cell.append(el(doc, "span", "n", name), el(doc, "b", "", String(level2)));
 		grid2.append(cell);
 	}
 	return grid2.childElementCount ? grid2 : null;
 }
 function buildCard2(doc, d, x) {
-	const card = el2(doc, "div", `fut-pcard${d.moon ? " fut-pcard-moon" : ""}`);
+	const card = el(doc, "div", `fut-pcard${d.moon ? " fut-pcard-moon" : ""}`);
 	card.id = CARD_ID2;
 	card.setAttribute("role", "group");
 	card.setAttribute("aria-label", `${d.name} [${d.coords}]`);
 	const links = d.game?.links ?? [];
 	const page = (p) => links.find((l) => l.page === p);
 	const has = (p) => x.parts.includes(p);
-	const head2 = el2(doc, "div", "fut-pc-head");
+	const head2 = el(doc, "div", "fut-pc-head");
 	if (d.pic) {
 		const pic = d.pic.cloneNode(false);
 		pic.removeAttribute("id");
@@ -25541,28 +25480,28 @@ function buildCard2(doc, d, x) {
 		pic.alt = "";
 		head2.append(pic);
 	}
-	const who = el2(doc, "div", "fut-pc-who");
-	who.append(el2(doc, "b", "", d.name), el2(doc, "span", "fut-pc-co", `[${d.coords}]`));
+	const who = el(doc, "div", "fut-pc-who");
+	who.append(el(doc, "b", "", d.name), el(doc, "span", "fut-pc-co", `[${d.coords}]`));
 	for (const fact of d.game?.facts ?? []) {
-		if (!fact.includes(":")) who.append(el2(doc, "span", "fut-pc-fact", fact));
+		if (!fact.includes(":")) who.append(el(doc, "span", "fut-pc-fact", fact));
 		else if (has("lifeform")) {
 			const lf = page("lfbuildings");
-			who.append(lf ? gameLink(doc, lf, "fut-pc-fact fut-pc-lf", fact) : el2(doc, "span", "fut-pc-fact fut-pc-lf", fact));
+			who.append(lf ? gameLink(doc, lf, "fut-pc-fact fut-pc-lf", fact) : el(doc, "span", "fut-pc-fact fut-pc-lf", fact));
 		}
 	}
 	head2.append(who);
 	card.append(head2);
 	if (has("activity") && d.activity.length) {
-		const list = el2(doc, "ul", "fut-pc-act");
-		for (const line of d.activity) list.append(el2(doc, "li", line.tone ? `fut-pc-${line.tone}` : "", line.text));
+		const list = el(doc, "ul", "fut-pc-act");
+		for (const line of d.activity) list.append(el(doc, "li", line.tone ? `fut-pc-${line.tone}` : "", line.text));
 		card.append(section(doc, x.t("card.activity"), void 0, list));
 	}
 	const body = d.body;
 	if (body && has("mines") && !d.moon) {
-		const row3 = el2(doc, "div", "fut-pc-mines");
+		const row3 = el(doc, "div", "fut-pc-mines");
 		["metal", "crystal", "deuterium"].forEach((k, i) => {
 			const id = MINES[i];
-			const cell = el2(doc, "span", `fut-pc-${k}`);
+			const cell = el(doc, "span", `fut-pc-${k}`);
 			cell.title = x.techName(id);
 			cell.innerHTML = resIconSvg(k, 12);
 			cell.append(doc.createTextNode(String(body.levels[String(id)] ?? 0)));
@@ -25570,7 +25509,7 @@ function buildCard2(doc, d, x) {
 		});
 		const supplies = page("supplies");
 		const energy = levels(doc, [4, 12], body, x);
-		const box = el2(doc, "div", "");
+		const box = el(doc, "div", "");
 		box.append(row3);
 		if (energy) box.append(energy);
 		card.append(section(doc, supplies?.text || x.techName(1), supplies, box));
@@ -25581,7 +25520,7 @@ function buildCard2(doc, d, x) {
 		if (grid2) card.append(section(doc, facilities?.text || x.techName(14), facilities, grid2));
 	}
 	if (has("links") && links.length) {
-		const nav = el2(doc, "nav", "fut-pc-links");
+		const nav = el(doc, "nav", "fut-pc-links");
 		for (const link of links) nav.append(gameLink(doc, link, "fut-pc-a"));
 		card.append(nav);
 	}
@@ -25698,14 +25637,8 @@ var ICONS2 = {
 	sync: '<path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9" fill="none" stroke-width="2.2"/><path d="M19 3v5h-5M5 21v-5h5" fill="none" stroke-width="2.2"/>',
 	settings: '<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke-width="2.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" fill="none" stroke-width="2.2"/>'
 };
-function el3(doc, tag, className, text) {
-	const node = doc.createElement(tag);
-	node.className = className;
-	if (text !== void 0) node.textContent = text;
-	return node;
-}
 function iconButton2(doc, icon2, title, onClick) {
-	const button4 = el3(doc, "button", `fut-tool fut-tool-${icon2}`);
+	const button4 = el(doc, "button", `fut-tool fut-tool-${icon2}`);
 	button4.type = "button";
 	button4.title = title;
 	button4.setAttribute("aria-label", title);
@@ -25717,16 +25650,16 @@ function iconButton2(doc, icon2, title, onClick) {
 	return button4;
 }
 function resourceColumn(doc, body, now, locale, withStorage) {
-	const box = el3(doc, "span", "fut-res");
+	const box = el(doc, "span", "fut-res");
 	if (!body) {
-		for (const cls of ["fut-m", "fut-c", "fut-d"]) box.append(el3(doc, "span", `fut-cell ${cls} fut-missing`, "—"));
+		for (const cls of ["fut-m", "fut-c", "fut-d"]) box.append(el(doc, "span", `fut-cell ${cls} fut-missing`, "—"));
 		return box;
 	}
 	const amount = estimateResources(body, now);
 	const fill = withStorage ? storageFill(body, amount) : null;
 	const cell = (key2, cls) => {
 		const full = fill !== null && fill[key2] >= 0.9;
-		const node = el3(doc, "span", full ? `fut-cell ${cls} fut-full` : `fut-cell ${cls}`, formatUnits(amount[key2], locale));
+		const node = el(doc, "span", full ? `fut-cell ${cls} fut-full` : `fut-cell ${cls}`, formatUnits(amount[key2], locale));
 		if (fill !== null) {
 			const pct = Math.round(fill[key2] * 100);
 			node.style.setProperty("--fut-fill", `${pct}%`);
@@ -25744,13 +25677,13 @@ function fleetLine(doc, planet, moon, locale, t) {
 	const p = planet ? fleetValue(planet) : 0;
 	const m = moon ? fleetValue(moon) : 0;
 	if (!p && !m) return null;
-	const line = el3(doc, "span", "fut-fleet");
+	const line = el(doc, "span", "fut-fleet");
 	line.title = t("planetMenu.fleetHint");
 	line.dataset.words = `${t("planetMenu.fleet")}: ${[p ? formatUnits(p, locale) : "", m ? `${t("planetMenu.moon")} ${formatUnits(m, locale)}` : ""].filter(Boolean).join(" · ")}`;
 	if (p || m) line.append(icon(doc, "fleet", 12));
-	if (p) line.append(el3(doc, "span", "fut-fleet-p", formatUnits(p, locale)));
+	if (p) line.append(el(doc, "span", "fut-fleet-p", formatUnits(p, locale)));
 	if (m) {
-		const moonPart = el3(doc, "span", "fut-fleet-m");
+		const moonPart = el(doc, "span", "fut-fleet-m");
 		moonPart.innerHTML = '<svg viewBox="0 0 24 24" width="8" height="8" aria-hidden="true" fill="currentColor"><path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/></svg>';
 		moonPart.append(formatUnits(m, locale));
 		line.append(moonPart);
@@ -25759,12 +25692,12 @@ function fleetLine(doc, planet, moon, locale, t) {
 }
 var MOON_MARK = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor"><path d="M14.6 2.6A9.6 9.6 0 1 0 21.4 16 8 8 0 0 1 14.6 2.6z"/></svg>';
 function fleetPeek(doc, value, o, cls, moon = false) {
-	const peek = el3(doc, "span", `fut-fleet-peek ${cls}`);
+	const peek = el(doc, "span", `fut-fleet-peek ${cls}`);
 	peek.setAttribute("aria-hidden", "true");
-	const v = el3(doc, "span", "fut-peek-v");
+	const v = el(doc, "span", "fut-peek-v");
 	v.append(icon(doc, "fleet", 12));
 	if (moon) {
-		const mark2 = el3(doc, "span", "fut-peek-moonmark");
+		const mark2 = el(doc, "span", "fut-peek-moonmark");
 		mark2.innerHTML = MOON_MARK;
 		v.append(mark2);
 	}
@@ -25797,7 +25730,7 @@ function ageBadge(doc, id, visits, now, t) {
 	if (!id) return null;
 	const at = visits?.[String(id)];
 	const { text, cls } = at ? dataAge(at, now) : { text: "60", cls: "fut-age-old" };
-	const badge = el3(doc, "span", `fut-age ${cls}`, text);
+	const badge = el(doc, "span", `fut-age ${cls}`, text);
 	if (at) badge.dataset.at = String(at);
 	badge.title = t("planetMenu.age");
 	return badge;
@@ -25836,12 +25769,12 @@ function moveChip(doc, planetId, o, compact) {
 	if (end <= o.now) return null;
 	const clash = o.moveClash?.has(String(planetId)) ?? false;
 	const warn = !!move.problem || clash;
-	const box = el3(doc, "span", "fut-moveline");
-	const chip2 = el3(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
+	const box = el(doc, "span", "fut-moveline");
+	const chip2 = el(doc, "span", `fut-move${warn ? " fut-move-warn" : ""}`);
 	chip2.dataset.end = String(end);
 	if (compact) chip2.dataset.short = "1";
 	chip2.dataset.day = o.t("dash.dayShort");
-	chip2.append(icon(doc, "swap", 11), el3(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now, o.t("dash.dayShort"))));
+	chip2.append(icon(doc, "swap", 11), el(doc, "span", "t", (compact ? remainingShort : remaining)(end, o.now, o.t("dash.dayShort"))));
 	const when = new Date(end).toLocaleString(o.locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 	const lines = [o.t("move.chip", { to: move.to, time: when })];
 	if (clash) lines.push(o.t("move.clash"));
@@ -25853,10 +25786,10 @@ function moveChip(doc, planetId, o, compact) {
 	return box;
 }
 function gateTab(doc, until, o) {
-	const tab2 = el3(doc, "span", "fut-gate");
+	const tab2 = el(doc, "span", "fut-gate");
 	tab2.dataset.end = String(until);
 	tab2.innerHTML = iconSvg("gate", 14);
-	tab2.append(el3(doc, "span", "t", gateClock(until, o.now)));
+	tab2.append(el(doc, "span", "t", gateClock(until, o.now)));
 	const text = o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) });
 	tab2.title = text;
 	tab2.setAttribute("aria-label", text);
@@ -25879,7 +25812,7 @@ function markGate(doc, moon, until, o) {
 	if (!moon || !until || until <= o.now) return;
 	moon.classList.add("fut-gate-wait");
 	moon.dataset.futGate = String(until);
-	const sr = el3(doc, "span", "fut-gate-sr", o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) }));
+	const sr = el(doc, "span", "fut-gate-sr", o.t("planetMenu.gateWait", { time: new Date(until).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" }) }));
 	moon.append(sr);
 }
 var gateTimer = null;
@@ -25910,20 +25843,20 @@ function startGateClock(doc) {
 }
 function queueDots(doc, items, building2, now, t, locale) {
 	if (!items.length && !building2) return null;
-	const box = el3(doc, "span", "fut-queue");
+	const box = el(doc, "span", "fut-queue");
 	if (items.length) {
 		box.title = items.map((i) => `${t(queueKindKey(i))}: ${queueLabel(i, locale)} · ${remaining(i.end, now, t("dash.dayShort"))}`).join("\n");
-		for (const kind of new Set(items.map((i) => i.kind))) box.append(el3(doc, "span", `fut-q fut-q-${kind}`));
+		for (const kind of new Set(items.map((i) => i.kind))) box.append(el(doc, "span", `fut-q fut-q-${kind}`));
 	} else {
 		box.title = building2?.getAttribute("title") || t("planetMenu.building");
-		box.append(el3(doc, "span", "fut-q fut-q-unknown"));
+		box.append(el(doc, "span", "fut-q fut-q-unknown"));
 	}
 	return box;
 }
 var PLAN_ICON = '<path d="M3 4h4v4H3zM3 10h4v4H3zM3 16h4v4H3z"/><path d="M9 4.8h12v2.4H9zM9 10.8h12v2.4H9zM9 16.8h12v2.4H9z" opacity=".7"/>';
 function planBadge(doc, mark2, o, where) {
 	if (!mark2) return null;
-	const b = el3(doc, "span", `fut-plan fut-plan-${mark2.state}`);
+	const b = el(doc, "span", `fut-plan fut-plan-${mark2.state}`);
 	b.textContent = String(mark2.items.length);
 	b.tabIndex = 0;
 	b.setAttribute("role", "button");
@@ -25960,30 +25893,30 @@ function placeTip2(doc, tip, anchor) {
 }
 function showPlanTip(doc, anchor, mark2, o, where) {
 	doc.getElementById(TIP_ID)?.remove();
-	const tip = el3(doc, "div", `fut-plan-tip fut-plan-${mark2.state}`);
+	const tip = el(doc, "div", `fut-plan-tip fut-plan-${mark2.state}`);
 	tip.id = TIP_ID;
 	tip.setAttribute("role", "tooltip");
-	const head2 = el3(doc, "div", "fut-pt-head");
-	head2.append(el3(doc, "b", "", where.name), el3(doc, "span", "", `[${where.coords}]${where.moon ? ` · ${o.t("planetMenu.moon")}` : ""}`));
-	const title = el3(doc, "div", "fut-pt-title");
+	const head2 = el(doc, "div", "fut-pt-head");
+	head2.append(el(doc, "b", "", where.name), el(doc, "span", "", `[${where.coords}]${where.moon ? ` · ${o.t("planetMenu.moon")}` : ""}`));
+	const title = el(doc, "div", "fut-pt-title");
 	title.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor">${PLAN_ICON}</svg>`;
 	title.append(doc.createTextNode(o.t("plan.title")));
-	const list = el3(doc, "ul", "fut-pt-items");
-	for (const i of mark2.items) list.append(el3(doc, "li", "", i));
+	const list = el(doc, "ul", "fut-pt-items");
+	for (const i of mark2.items) list.append(el(doc, "li", "", i));
 	const time = (ms) => new Date(ms).toLocaleTimeString(o.locale, { hour: "2-digit", minute: "2-digit" });
 	const resRow = (r) => {
-		const row3 = el3(doc, "div", "fut-pt-res");
+		const row3 = el(doc, "div", "fut-pt-res");
 		for (const k of ["metal", "crystal", "deuterium"]) {
 			if (!r[k]) continue;
-			const c = el3(doc, "span", `fut-pt-${k}`);
+			const c = el(doc, "span", `fut-pt-${k}`);
 			c.innerHTML = resIconSvg(k, 12);
 			c.append(doc.createTextNode(formatUnits(r[k], o.locale)));
 			row3.append(c);
 		}
 		return row3;
 	};
-	const status = el3(doc, "div", "fut-pt-status");
-	const say = (text) => status.append(el3(doc, "div", "fut-pt-say", text));
+	const status = el(doc, "div", "fut-pt-status");
+	const say = (text) => status.append(el(doc, "div", "fut-pt-say", text));
 	const sent = mark2.pending.metal + mark2.pending.crystal + mark2.pending.deuterium > 0;
 	const sentText = mark2.pending.arriveAt > o.now ? o.t("plan.sentArriving", { time: time(mark2.pending.arriveAt) }) : o.t("plan.sentArrived");
 	if (mark2.state === "ready") say(o.t("plan.readyHere"));
@@ -25993,7 +25926,7 @@ function showPlanTip(doc, anchor, mark2, o, where) {
 		status.append(resRow(mark2.lack ?? { metal: 0, crystal: 0, deuterium: 0 }));
 	}
 	if (mark2.state !== "ready" && mark2.state !== "unknown" && sent) {
-		const line = el3(doc, "div", "fut-pt-say fut-pt-sent", sentText);
+		const line = el(doc, "div", "fut-pt-say fut-pt-sent", sentText);
 		status.append(line, resRow(mark2.pending));
 	}
 	tip.append(head2, title, list, status);
@@ -26016,42 +25949,42 @@ function formatTime(at, locale) {
 }
 function colonyLine(o, colonies) {
 	const { doc } = o;
-	const line = el3(doc, "div", "fut-colonies");
-	const ico = el3(doc, "span", "fut-cell-i");
+	const line = el(doc, "div", "fut-colonies");
+	const ico = el(doc, "span", "fut-cell-i");
 	ico.innerHTML = iconSvg("planet", 12);
 	const [figures2, used, most] = /(\d+)\s*\/\s*(\d+)/.exec(colonies) ?? [];
 	if (!figures2) {
-		line.append(ico, el3(doc, "span", "fut-cell-k", colonies));
+		line.append(ico, el(doc, "span", "fut-cell-k", colonies));
 		return line;
 	}
 	line.title = o.t("bar.coloniesHint");
-	line.append(ico, el3(doc, "span", "fut-cell-k", colonies.replace(figures2, "").trim()), el3(doc, "b", "", `${used}/${most}`));
+	line.append(ico, el(doc, "span", "fut-cell-k", colonies.replace(figures2, "").trim()), el(doc, "b", "", `${used}/${most}`));
 	const free = Number(most) - Number(used);
-	if (free > 0) line.append(el3(doc, "span", "fut-colonies-free", o.t("bar.coloniesFree", { n: free })));
+	if (free > 0) line.append(el(doc, "span", "fut-colonies-free", o.t("bar.coloniesFree", { n: free })));
 	return line;
 }
 function toolbar(o, colonies) {
 	const { doc, t } = o;
-	const bar = el3(doc, "div", "fut-toolbar");
+	const bar = el(doc, "div", "fut-toolbar");
 	const fmt = (n) => formatUnits(n, o.locale);
-	const msu4 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
+	const msu3 = (r) => r.metal + r.crystal * 1.5 + r.deuterium * 3;
 	const cell = (glyph2, label, value, unit, cls, title, onClick) => {
-		const b = el3(doc, "button", "fut-cell");
+		const b = el(doc, "button", "fut-cell");
 		b.type = "button";
 		b.title = title;
-		const top = el3(doc, "span", "fut-cell-t");
-		const ico = el3(doc, "span", "fut-cell-i");
+		const top = el(doc, "span", "fut-cell-t");
+		const ico = el(doc, "span", "fut-cell-i");
 		ico.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="currentColor" stroke="currentColor">${ICONS2[glyph2]}</svg>`;
-		top.append(ico, el3(doc, "span", "fut-cell-k", label));
-		const v = el3(doc, "span", `fut-cell-v ${cls}`.trim());
+		top.append(ico, el(doc, "span", "fut-cell-k", label));
+		const v = el(doc, "span", `fut-cell-v ${cls}`.trim());
 		v.append(value);
-		if (unit) v.append(" ", el3(doc, "small", "", unit));
+		if (unit) v.append(" ", el(doc, "small", "", unit));
 		b.append(top, v);
 		if (onClick) b.addEventListener("click", onClick);
 		else b.disabled = true;
 		bar.append(b);
 	};
-	const perDay = o.snapshot ? msu4(totals(o.snapshot, o.now).perHour) * 24 : null;
+	const perDay = o.snapshot ? msu3(totals(o.snapshot, o.now).perHour) * 24 : null;
 	cell("dashboard", t("bar.prod"), perDay === null ? "—" : formatSigned(perDay, o.locale), perDay === null ? "" : t("bar.msuDay"), "", `${t("dash.title")}${perDay === null ? "" : ` · ${t("bar.dashHint")}`}`, o.onOpenDashboard);
 	const count3 = o.planCount ?? 0;
 	const gap = o.planGap;
@@ -26067,7 +26000,7 @@ function toolbar(o, colonies) {
 		`${t("plan.title")}${count3 ? ` · ${t("bar.planItems", { n: count3 })}` : ""}${known && gap > 0 ? ` · ${t("bar.missing")} ${fmt(gap)}` : ""}${count3 && gap ? ` · ${t("bar.planHint")}` : ""}`,
 		() => o.onOpenPlanner?.()
 	);
-	const side = el3(doc, "div", "fut-side");
+	const side = el(doc, "div", "fut-side");
 	const lastSync = o.snapshot ? t("toolbar.lastSync", { time: formatTime(o.snapshot.fetchedAt, o.locale) }) : "";
 	const sync = iconButton2(doc, "sync", [t("sync.button"), lastSync].filter(Boolean).join(" · "), () => {
 		if (sync.classList.contains("fut-busy")) return;
@@ -26120,8 +26053,8 @@ function clock(at, locale) {
 }
 function showInfoTip(doc, anchor, title, lines) {
 	doc.getElementById(TIP_ID)?.remove();
-	const note = el3(doc, "div", "fut-info-note");
-	const shut = el3(doc, "button", "");
+	const note = el(doc, "div", "fut-info-note");
+	const shut = el(doc, "button", "");
 	shut.append(icon(doc, "close", 16));
 	shut.type = "button";
 	shut.setAttribute("aria-label", title);
@@ -26130,18 +26063,18 @@ function showInfoTip(doc, anchor, title, lines) {
 		setTouchNote(doc, null);
 	});
 	noteOf.set(note, anchor);
-	const text = el3(doc, "span", "q");
-	text.append(el3(doc, "b", "", title));
-	for (const line of lines) text.append(el3(doc, "span", "l", line));
+	const text = el(doc, "span", "q");
+	text.append(el(doc, "b", "", title));
+	for (const line of lines) text.append(el(doc, "span", "l", line));
 	note.append(text, shut);
 	if (setTouchNote(doc, note)) return;
-	const tip = el3(doc, "div", "fut-plan-tip fut-info-tip");
+	const tip = el(doc, "div", "fut-plan-tip fut-info-tip");
 	tip.id = TIP_ID;
 	tip.setAttribute("role", "tooltip");
-	const head2 = el3(doc, "div", "fut-pt-head");
-	head2.append(el3(doc, "b", "", title));
-	const list = el3(doc, "ul", "fut-pt-items");
-	for (const line of lines) list.append(el3(doc, "li", "", line));
+	const head2 = el(doc, "div", "fut-pt-head");
+	head2.append(el(doc, "b", "", title));
+	const list = el(doc, "ul", "fut-pt-items");
+	for (const line of lines) list.append(el(doc, "li", "", line));
 	tip.append(head2, list);
 	doc.body.append(tip);
 	placeTip2(doc, tip, anchor);
@@ -26176,32 +26109,32 @@ function markThreat(link, ev, o) {
 	const lines = [];
 	if (ev.attack !== null) lines.push(t("threat.attack", { time: clock(ev.attack, o.locale) }));
 	if (ev.spy !== null) lines.push(t("threat.spy", { time: clock(ev.spy, o.locale) }));
-	link.append(el3(doc, "span", "fut-threat", lines.join(". ")));
+	link.append(el(doc, "span", "fut-threat", lines.join(". ")));
 }
 function flightChips(doc, planet, moon, o) {
 	const groups = [planet?.own ?? [], moon?.own ?? []];
 	if (!groups[0].length && !groups[1].length) return null;
-	const line = el3(doc, "span", "fut-flights");
+	const line = el(doc, "span", "fut-flights");
 	const lines = [];
 	const order = { out: 0, in: 1, back: 2 };
 	groups.forEach((own2, i) => {
 		if (!own2.length) return;
 		if (i === 1) {
-			const mark2 = el3(doc, "span", "fut-fl-moon");
+			const mark2 = el(doc, "span", "fut-fl-moon");
 			mark2.innerHTML = MOON_MARK;
 			line.append(mark2);
 			lines.push(o.t("flights.moon"));
 		}
 		for (const f of [...own2].sort((a, b) => order[a.way] - order[b.way] || a.first - b.first)) {
 			const look = MISSION_LOOK[f.mission] ?? { icon: "ships" };
-			const chip2 = el3(doc, "span", "fut-fl");
+			const chip2 = el(doc, "span", "fut-fl");
 			chip2.dataset.way = f.way;
 			if (look.tone) chip2.style.setProperty("--tone", MISSION_TONES[look.tone]);
 			chip2.innerHTML = iconSvg(look.icon, 11);
-			const way = el3(doc, "span", "w");
+			const way = el(doc, "span", "w");
 			way.append(icon(doc, WAY_MARK[f.way].icon, 10));
 			chip2.append(way);
-			if (f.count > 1) chip2.append(el3(doc, "span", "n", String(f.count)));
+			if (f.count > 1) chip2.append(el(doc, "span", "n", String(f.count)));
 			const text = o.t(`flights.${f.way}`, { mission: o.t(`mission.${f.mission}`), n: f.count, time: clock(f.first, o.locale) });
 			chip2.title = text;
 			lines.push(`${i === 1 ? "  " : ""}${text}`);
@@ -26235,7 +26168,7 @@ function fitFlights(doc, line) {
 	if (!over()) return;
 	line.classList.add("fut-fl-tight");
 	if (!over()) return;
-	const more = el3(doc, "span", "fut-fl fut-fl-more");
+	const more = el(doc, "span", "fut-fl fut-fl-more");
 	line.append(more);
 	const shown3 = [...line.querySelectorAll(".fut-fl:not(.fut-fl-more), .fut-fl-moon")];
 	let left = 0;
@@ -26338,7 +26271,7 @@ function renderPlanetMenu(o) {
 	if (drawn2.get(doc) === looks && doc.querySelector(".fut-toolbar") && o.entries.every((e) => e.element.classList.contains("fut-row"))) return;
 	drawn2.set(doc, looks);
 	if (!doc.getElementById(STYLE_ID6)) {
-		const style = el3(doc, "style", "");
+		const style = el(doc, "style", "");
 		style.id = STYLE_ID6;
 		style.textContent = PLANET_MENU_CSS;
 		doc.head.append(style);
@@ -26372,10 +26305,10 @@ function renderPlanetMenu(o) {
 		if (entry.current) entry.element.classList.add("fut-current");
 		const link = entry.planetLink;
 		if (link) {
-			const wrap = el3(doc, "span", "fut-name");
+			const wrap = el(doc, "span", "fut-name");
 			link.querySelectorAll(".planet-name, .planet-koords").forEach((n) => wrap.append(n));
 			const planetBody = entry.planetId ? byId.get(entry.planetId) : void 0;
-			const third = el3(doc, "span", "fut-line3");
+			const third = el(doc, "span", "fut-line3");
 			const flights = !isOn(o.settings, "showFlights") ? null : flightChips(doc, o.events?.get(`${entry.coords}|p`), entry.moonId ? o.events?.get(`${entry.coords}|m`) : void 0, o);
 			const moving = !isOn(o.settings, "showMoves") ? null : moveChip(doc, entry.planetId, o, !!flights);
 			if (moving) {
@@ -26421,22 +26354,22 @@ function renderPlanetMenu(o) {
 			const mq = !isOn(o.settings, "showQueues") ? null : queueDots(doc, entry.moonId ? activeItems(o.queues?.bodies[String(entry.moonId)], o.now) : [], entry.construction.moon, o.now, o.t, o.locale);
 			if (mq) moon.append(mq);
 		} else {
-			gap = el3(doc, "span", "fut-nomoon");
+			gap = el(doc, "span", "fut-nomoon");
 			link?.after(gap);
 		}
 		if (isOn(o.settings, "showPlan")) {
-			const col = el3(doc, "span", "fut-plancol");
+			const col = el(doc, "span", "fut-plancol");
 			const pb = planBadge(doc, entry.planetId ? o.planMarks?.[String(entry.planetId)] : void 0, o, { id: entry.planetId, name: entry.name, coords: entry.coords, moon: false });
 			const moonName = entry.moonLink?.querySelector("img")?.getAttribute("alt") || entry.name;
 			const mb = planBadge(doc, entry.moonId ? o.planMarks?.[String(entry.moonId)] : void 0, o, { id: entry.moonId, name: moonName, coords: entry.coords, moon: true });
 			if (pb) pb.classList.add("fut-plan-p");
 			if (mb) mb.classList.add("fut-plan-m");
 			const empty = () => {
-				const slot = el3(doc, "span", "fut-plan-empty");
+				const slot = el(doc, "span", "fut-plan-empty");
 				slot.setAttribute("aria-hidden", "true");
 				return slot;
 			};
-			col.append(pb ?? (entry.planetId ? empty() : el3(doc, "span", "")), mb ?? (moon ? empty() : el3(doc, "span", "")));
+			col.append(pb ?? (entry.planetId ? empty() : el(doc, "span", "")), mb ?? (moon ? empty() : el(doc, "span", "")));
 			const after = moon ?? gap;
 			if (after) after.after(col);
 			else entry.element.append(col);
@@ -26878,12 +26811,7 @@ var LINKS_CSS = `
 }
 `;
 function linksView(doc, t) {
-	const h4 = (tag, cls, text) => {
-		const n = doc.createElement(tag);
-		n.className = cls;
-		if (text !== void 0) n.textContent = text;
-		return n;
-	};
+	const h4 = (tag, cls = "", text) => el(doc, tag, cls, text);
 	return LINK_GROUPS.map((g) => {
 		const box = h4("section", "lk-g");
 		box.append(h4("h3", "", t(g.title)));
@@ -27328,12 +27256,7 @@ var lfScope = "buildings";
 var investOpts = false;
 var investOpen = new Set();
 var keyHandler2 = null;
-function h2(tag, className = "", text) {
-	const node = document.createElement(tag);
-	if (className) node.className = className;
-	if (text !== void 0) node.textContent = text;
-	return node;
-}
+var h2 = (tag, cls = "", text) => el(document, tag, cls, text);
 function closeDashboard(doc) {
 	doc.getElementById(HOST_ID2)?.remove();
 	if (keyHandler2) doc.removeEventListener("keydown", keyHandler2);
@@ -27384,7 +27307,7 @@ function fleetValueOf(bodies) {
 }
 function dayFigures(snapshot) {
 	if (!snapshot) return { prodDay: 0, fleet: 0 };
-	const prod = snapshot.bodies.reduce((s, b) => s + msu3(b.production), 0) * 24;
+	const prod = snapshot.bodies.reduce((s, b) => s + msu2(b.production), 0) * 24;
 	return { prodDay: Math.round(prod), fleet: Math.round(fleetValueOf(snapshot.bodies).value) };
 }
 var SCRAP_MAX = 100;
@@ -27601,7 +27524,7 @@ function summaryTab(parent, ctx) {
 	};
 	if (o.score) fact(groupInt(o.score.points, o.locale), t("dash.factPoints"), void 0, "lead");
 	if (o.score?.rank != null) fact(`${groupInt(o.score.rank, o.locale)}°`, t("dash.factRank", { of: o.score.of == null ? "?" : groupInt(o.score.of, o.locale) }), void 0, "rank");
-	fact(fmt(msu3(sum.stock)), t("dash.factStock"), `${fmt(sum.stock.metal)} · ${fmt(sum.stock.crystal)} · ${fmt(sum.stock.deuterium)}`);
+	fact(fmt(msu2(sum.stock)), t("dash.factStock"), `${fmt(sum.stock.metal)} · ${fmt(sum.stock.crystal)} · ${fmt(sum.stock.deuterium)}`);
 	const fleet = fleetValueOf(ctx.bodies);
 	let def = { value: 0, count: 0 };
 	for (const b of ctx.bodies) {
@@ -27645,7 +27568,7 @@ function summaryTab(parent, ctx) {
 	scale.append(h2("span", "", "0"), h2("span", "", fmt(scaleTop / 2)), h2("span", "", fmt(scaleTop)));
 	prod.append(scale);
 	const total2 = h2("p", "prod-total");
-	total2.append(h2("b", "", `+${fmt(msu3(sum.perHour) * 24)}`), document.createTextNode(` ${t("dash.factProdDay")} · ${t("dash.prodHourNote", { value: fmt(msu3(sum.perHour)) })}`));
+	total2.append(h2("b", "", `+${fmt(msu2(sum.perHour) * 24)}`), document.createTextNode(` ${t("dash.factProdDay")} · ${t("dash.prodHourNote", { value: fmt(msu2(sum.perHour)) })}`));
 	prod.append(total2);
 	const bySpecies = new Map();
 	for (const b of ctx.bodies) if (b.type === "planet" && b.species) bySpecies.set(b.species, (bySpecies.get(b.species) ?? 0) + 1);
@@ -28602,7 +28525,7 @@ function scrapTab(parent, ctx) {
 		totalCells[0].textContent = ctx.fmt(total2.metal);
 		totalCells[1].textContent = ctx.fmt(total2.crystal);
 		totalCells[2].textContent = ctx.fmt(total2.deuterium);
-		msuCell.textContent = `${ctx.fmt(msu3(total2))} MSU`;
+		msuCell.textContent = `${ctx.fmt(msu2(total2))} MSU`;
 		const fit = storageAfter(storeBody, ctx.o.now, total2);
 		RES5.forEach((k, i) => {
 			const f = fit[k];
@@ -28646,7 +28569,7 @@ function scrapTab(parent, ctx) {
 
 // src/modules/fleet-sim/index.ts
 var foldName = (s) => s.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-var coordsIn = (el4) => /(\d+:\d+:\d+)/.exec(el4?.textContent ?? "")?.[1] ?? "";
+var coordsIn = (el2) => /(\d+:\d+:\d+)/.exec(el2?.textContent ?? "")?.[1] ?? "";
 function readFleetRow(row3, names) {
 	const origin = coordsIn(row3.querySelector(".coordsOrigin"));
 	const destination = coordsIn(row3.querySelector(".destCoords"));
@@ -28778,22 +28701,22 @@ var num4 = (value) => {
 	return Number.isFinite(n) && String(value).trim() !== "" ? n : null;
 };
 function readTechList(doc) {
-	return Array.from(doc.querySelectorAll("#technologies .technology[data-technology]")).flatMap((el4) => {
-		const id = Number(el4.getAttribute("data-technology"));
-		const built = num4(el4.querySelector(".level")?.getAttribute("data-value"));
+	return Array.from(doc.querySelectorAll("#technologies .technology[data-technology]")).flatMap((el2) => {
+		const id = Number(el2.getAttribute("data-technology"));
+		const built = num4(el2.querySelector(".level")?.getAttribute("data-value"));
 		if (!id || built === null) return [];
-		const target = num4(el4.querySelector(".targetlevel")?.getAttribute("data-value"));
-		const end = Number(el4.getAttribute("data-end")) * 1e3;
-		return [{ id, name: el4.getAttribute("aria-label") ?? el4.getAttribute("title") ?? String(id), built, level: Math.max(built, target ?? 0), ...end > 0 ? { end } : {} }];
+		const target = num4(el2.querySelector(".targetlevel")?.getAttribute("data-value"));
+		const end = Number(el2.getAttribute("data-end")) * 1e3;
+		return [{ id, name: el2.getAttribute("aria-label") ?? el2.getAttribute("title") ?? String(id), built, level: Math.max(built, target ?? 0), ...end > 0 ? { end } : {} }];
 	});
 }
 function levelsOf(list) {
 	return Object.fromEntries(list.map((e) => [e.id, e.level]));
 }
 function costValue(root, cls) {
-	const el4 = root.querySelector(`.costs .${cls}`);
-	if (!el4) return void 0;
-	const v = num4(el4.getAttribute("data-value")) ?? num4(el4.getAttribute("data-tooltip-title") ?? el4.getAttribute("title")) ?? num4(el4.textContent);
+	const el2 = root.querySelector(`.costs .${cls}`);
+	if (!el2) return void 0;
+	const v = num4(el2.getAttribute("data-value")) ?? num4(el2.getAttribute("data-tooltip-title") ?? el2.getAttribute("title")) ?? num4(el2.textContent);
 	return v ?? void 0;
 }
 function readEnergyProduction(root) {
@@ -29304,7 +29227,7 @@ function grid(o, view2, have) {
 	const { doc, t, locale } = o;
 	const g = el(doc, "div", "fut-tp-grid");
 	g.style.gridTemplateColumns = `minmax(0, auto) repeat(${view2.cols.length}, minmax(0, 1fr))`;
-	const band = (col) => col.short ? msu3(col.cost) > 0 ? " fut-tp-miss" : " fut-tp-miss fut-tp-none" : "";
+	const band = (col) => col.short ? msu2(col.cost) > 0 ? " fut-tp-miss" : " fut-tp-miss fut-tp-none" : "";
 	g.append(el(doc, "span", "fut-tp-h"));
 	view2.heads.forEach((h4, i) => g.append(el(doc, "span", `fut-tp-h${band(view2.cols[i])}`, h4)));
 	const rows = RES2.filter(([key2]) => view2.cols.some((c) => !c.short && c.cost[key2] > 0));
@@ -29327,7 +29250,7 @@ function grid(o, view2, have) {
 	}
 	g.append(el(doc, "span", "fut-tp-k fut-tp-msu fut-tp-total", "MSU"));
 	for (const col of view2.cols) {
-		const v = msu3(col.cost);
+		const v = msu2(col.cost);
 		if (col.short) g.append(v > 0 ? cell(-v, `fut-tp-short fut-tp-msu fut-tp-total${band(col)}`) : okCell(doc, have, `fut-tp-v fut-tp-ok fut-tp-msu fut-tp-total${band(col)}`));
 		else g.append(cell(v, `${col.cls ?? ""} fut-tp-msu fut-tp-total`));
 	}
@@ -29346,9 +29269,9 @@ function packChip(o, cost, gap) {
 	if (n === null || day === null) return null;
 	const fmt = (x) => x < 0.05 ? `<${0.1.toLocaleString(o.locale)}` : x.toLocaleString(o.locale, { maximumFractionDigits: x < 10 ? 1 : 0, minimumFractionDigits: x < 10 ? 1 : 0 });
 	const v = fmt(n);
-	let title = o.t("tech.packs", { msu: groupInt(Math.round(msu3(cost)), o.locale), n: v, day: groupInt(Math.round(day), o.locale) });
+	let title = o.t("tech.packs", { msu: groupInt(Math.round(msu2(cost)), o.locale), n: v, day: groupInt(Math.round(day), o.locale) });
 	const c = chip(o.doc, ICON.pack, o.t("tech.packsShort", { n: v }), title, "fut-tp-pack");
-	const short = gap ? msu3(gap) : 0;
+	const short = gap ? msu2(gap) : 0;
 	if (short > 0) {
 		const m = fmt(short / day);
 		c.lastElementChild?.append(" · ", el(o.doc, "span", "fut-tp-pack-gap", m.startsWith("<") ? m : `-${m}`));
@@ -29812,12 +29735,7 @@ var copyFrom = null;
 var opened = new Set();
 var PLANNER_ID = "fut-planner";
 var keyHandler3 = null;
-function h3(tag, cls = "", text) {
-	const node = document.createElement(tag);
-	if (cls) node.className = cls;
-	if (text !== void 0) node.textContent = text;
-	return node;
-}
+var h3 = (tag, cls = "", text) => el(document, tag, cls, text);
 function closePlanner(doc) {
 	doc.getElementById(PLANNER_ID)?.remove();
 	if (keyHandler3) doc.removeEventListener("keydown", keyHandler3, true);
@@ -30362,7 +30280,6 @@ function openPlanner(o) {
 }
 
 // src/modules/messages/journal-style.ts
-var figure2 = (size, line) => `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) ${size}px/${line}px ${themed("display")}`;
 var round = (px) => `calc(${px}px * var(--fut-t-round, 1))`;
 var JOURNAL_CSS = `
 :host { --panel-w: 860px; }
@@ -30376,7 +30293,7 @@ var JOURNAL_CSS = `
 .pic.big { width: 48px; height: 48px; }
 
 .kinds .tab { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 8px; }
-.kinds .tab small { font: ${figure2(13, 16)}; color: var(--label); }
+.kinds .tab small { font: ${figure(13, 16)}; color: var(--label); }
 .periods { gap: 4px; padding: 12px 12px 0; background: none; }
 .periods .tab { height: 28px; padding: 0 12px; border-radius: ${round(4)}; background: none; box-shadow: none; color: var(--on-band); font: 13px/1 var(--body); }
 .periods .tab:hover { background: var(--hover); }
@@ -30401,14 +30318,14 @@ var JOURNAL_CSS = `
 
 .hero-top { display: flex; align-items: center; gap: 12px; }
 .hero-net { min-width: 0; }
-.hero-v { display: block; font: ${figure2(32, 36)}; color: var(--text); white-space: nowrap; }
+.hero-v { display: block; font: ${figure(32, 36)}; color: var(--text); white-space: nowrap; }
 .hero-v.neg { color: var(--bad); }
 .hero-v small { margin-left: 4px; font: 12px var(--body); color: var(--muted); }
 .hero-sub { margin: 0; color: var(--muted); font-size: 12px; }
 .hero-sub b { color: var(--text-2); font-weight: 400; }
 .res-tiles { display: grid; gap: 8px; margin-top: 16px; }
 .res-tile { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 8px; line-height: 20px; color: var(--text-2); }
-.res-tile b, .ln b { font: ${figure2(16, 20)}; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+.res-tile b, .ln b { font: ${figure(16, 20)}; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
 .res-tile b.neg, .ln b.neg { color: var(--bad); }
 
 .lines { display: grid; gap: 12px; }
@@ -30424,7 +30341,7 @@ var JOURNAL_CSS = `
 .chart { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; height: 88px; }
 .chart.dense { gap: 2px; height: 72px; }
 .col { display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; }
-.col .tot { height: 16px; display: flex; justify-content: center; font: ${figure2(11, 16)}; color: var(--text); white-space: nowrap; }
+.col .tot { height: 16px; display: flex; justify-content: center; font: ${figure(11, 16)}; color: var(--text); white-space: nowrap; }
 .col .tot.neg { color: var(--bad); }
 .col .area { flex: var(--up) 1 0; display: flex; align-items: flex-end; min-height: 0; border-bottom: 1px solid var(--line-strong); }
 .col.empty .area { border-bottom-color: var(--line); }
@@ -30442,7 +30359,7 @@ var JOURNAL_CSS = `
 
 .outs { display: grid; grid-template-columns: max-content minmax(40px, 1fr) auto 48px; align-items: center; gap: 8px 12px; color: var(--text-2); }
 .outs .track { height: 8px; border-radius: ${round(4)}; }
-.outs .o-n { text-align: right; font: ${figure2(16, 20)}; font-variant-numeric: tabular-nums; color: var(--text); }
+.outs .o-n { text-align: right; font: ${figure(16, 20)}; font-variant-numeric: tabular-nums; color: var(--text); }
 .outs .o-p { text-align: right; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .outs.raids { grid-template-columns: max-content max-content minmax(40px, 1fr) auto; }
 .outs .o-x { color: var(--muted); font-size: 12px; }
@@ -30457,12 +30374,12 @@ ${RARITY_COLORS.map((c, i) => `.rar-${i} { --rar: ${c}; }`).join(" ")}
 .ship-img { width: 28px; height: 28px; flex: none; border-radius: 50%; object-fit: cover; background: var(--line-soft); }
 .ship-img-none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; }
 .ship-info { display: flex; flex-direction: column; min-width: 0; }
-.ship-info b { font: ${figure2(14, 16)}; font-variant-numeric: tabular-nums; }
+.ship-info b { font: ${figure(14, 16)}; font-variant-numeric: tabular-nums; }
 .ship-name { color: var(--muted); font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 table { width: 100%; border-collapse: collapse; }
 th { padding: 0 4px 4px; text-align: right; font-weight: 400; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; }
-td { height: 28px; padding: 0 4px; text-align: right; font: ${figure2(14, 16)}; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text-2); border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+td { height: 28px; padding: 0 4px; text-align: right; font: ${figure(14, 16)}; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text-2); border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
 th:first-child, td:first-child { padding-left: 0; text-align: left; } th:last-child, td:last-child { padding-right: 0; }
 td:first-child { font: 12px var(--body); color: var(--text-2); }
 td.neg { color: var(--bad); } td.hi { color: var(--text); font-weight: 600; }

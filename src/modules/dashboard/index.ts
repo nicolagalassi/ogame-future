@@ -6,6 +6,7 @@
  * game's own planet pages (a normal click = one navigation, AGENTS.md §1). The scrap tab
  * only calculates: selling stays on the game's own merchant page.
  */
+import { el as make } from '../../core/dom';
 import { bodyPicker as sharedPicker } from '../../core/body-picker';
 import { resToken } from '../../core/res-icons';
 import { icon } from '../../core/icons';
@@ -90,12 +91,7 @@ let investOpts = false;
 const investOpen = new Set<string>();
 let keyHandler: ((e: KeyboardEvent) => void) | null = null;
 
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(document, tag, cls, text);
 
 export function isDashboardOpen(doc: Document): boolean {
   return doc.getElementById(HOST_ID) !== null;

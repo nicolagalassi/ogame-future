@@ -3,6 +3,7 @@
  * with one row per planet and its moon beside it (the fleet bar's destination list). Styles: `.bpick`
  * and `.bmenu` in core/sheet.ts.
  */
+import { el as make } from './dom';
 import { icon } from './icons';
 
 export interface PickBody {
@@ -30,12 +31,7 @@ export interface BodyPickerOptions {
 }
 
 export function bodyPicker(doc: Document, o: BodyPickerOptions): HTMLElement {
-  const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
+  const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(doc, tag, cls, text);
   const name = (b: PickBody) => `${b.name}${b.moon ? ` (${o.moonWord})` : ''} [${b.coords}]`;
   const wrap = h('div', 'bpick');
   const button = h('button', 'bpick-btn');

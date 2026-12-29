@@ -10,6 +10,7 @@
  * banner beside the menu (§1.7). Pointers that can hover and the keyboard only: a tap still opens
  * the planet, as the game hides its card on phones too.
  */
+import { el } from '../../core/dom';
 import type { OwnBody } from '../../data/account-info';
 import type { GameCard, GameCardLink } from '../../data/planet-list';
 import { MINES, MOON_FACILITIES, PLANET_FACILITIES } from '../../data/tech-names';
@@ -43,12 +44,6 @@ export interface CardText {
   parts: CardPart[];
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, className: string, text?: string) {
-  const node = doc.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 /** A game link, as the game wrote it. */
 function gameLink(doc: Document, link: GameCardLink, className: string, text = link.text): HTMLAnchorElement {

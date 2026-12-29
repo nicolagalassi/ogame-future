@@ -3,6 +3,7 @@
  * targets bar on 2026-12-24). Plain links opening a new tab on the player's click: no request of ours, and no
  * picture from those sites: the drawings are Future's own.
  */
+import { el as make } from '../../core/dom';
 import type { T } from '../../core/i18n';
 import { RES_COLORS, SCORE_COLORS, SPECIES_COLORS, themed } from '../../core/sheet';
 
@@ -96,12 +97,7 @@ export const LINKS_CSS = `
 
 /** The groups, each a heading and its cards: the drawing, the name, what it is and the site's address. */
 export function linksView(doc: Document, t: T): HTMLElement[] {
-  const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
-    const n = doc.createElement(tag);
-    n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
+  const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(doc, tag, cls, text);
   return LINK_GROUPS.map((g) => {
     const box = h('section', 'lk-g');
     box.append(h('h3', '', t(g.title)));

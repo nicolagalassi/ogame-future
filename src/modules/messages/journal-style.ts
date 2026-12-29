@@ -2,9 +2,8 @@
  * The journal window's sheet (Shadow DOM): one layout for its five tabs. Spacing on steps of 4, three sizes of figures
  * (32, 16, 14), the display face for every number.
  */
-import { CHART_COLORS, RARITY_COLORS, themed } from '../../core/sheet';
+import { CHART_COLORS, RARITY_COLORS, themed, figure } from '../../core/sheet';
 
-const figure = (size: number, line: number) => `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) ${size}px/${line}px ${themed('display')}`;
 const round = (px: number) => `calc(${px}px * var(--fut-t-round, 1))`;
 
 export const JOURNAL_CSS = `
