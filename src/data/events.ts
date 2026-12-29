@@ -14,7 +14,7 @@
  * - Not awaited by the page: started inside the load window, the menu is redrawn when it lands (main.ts).
  * - Nothing is sent anywhere and no alarm fires: the planet menu only paints what the game already lists.
  */
-import { onPageChange } from '../core/page-watch';
+import { onNewReading } from '../core/page-watch';
 import type { CallReason, NetworkGuard } from '../core/guard';
 import type { Store } from '../core/storage';
 
@@ -258,15 +258,5 @@ export function raidsByPlace(list: FleetEvent[], now: number): Map<string, RaidF
  * changed. Reacts to the page only: the observer reads the DOM, it never calls the server.
  */
 export function watchPageEvents(doc: Document, offset: number, onRead: (list: FleetEvent[]) => void): void {
-  let last = '';
-  const read = () => {
-    const list = readPageEvents(doc, offset);
-    if (!list) return;
-    const sig = JSON.stringify(list);
-    if (sig === last) return;
-    last = sig;
-    onRead(list);
-  };
-  read();
-  onPageChange(doc, 100, read);
+  onNewReading(doc, () => readPageEvents(doc, offset), onRead);
 }

@@ -40,3 +40,18 @@ export function onPageChange(doc: Document, delay: number, run: () => void): () 
   set.add(watcher);
   return () => void set.delete(watcher);
 }
+
+/** Reads now and whenever the page changes; `onRead` hears only a reading that differs from the last one. */
+export function onNewReading<T>(doc: Document, read: () => T | null, onRead: (value: T) => void): void {
+  let last = '';
+  const look = () => {
+    const value = read();
+    if (!value) return;
+    const sig = JSON.stringify(value);
+    if (sig === last) return;
+    last = sig;
+    onRead(value);
+  };
+  look();
+  onPageChange(doc, 100, look);
+}

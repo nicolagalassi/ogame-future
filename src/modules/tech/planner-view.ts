@@ -5,6 +5,7 @@
  * where that planet lacks it. The game's picture next to each name.
  * Shadow DOM, like the dashboard. Data already stored only: no network, no game action.
  */
+import { el as make } from '../../core/dom';
 import { icon } from '../../core/icons';
 import { helpButton } from '../../core/tour';
 import { WINDOW_SHEET } from '../../core/sheet';
@@ -62,12 +63,7 @@ export interface PlannerOptions {
 
 let keyHandler: ((e: KeyboardEvent) => void) | null = null;
 
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(document, tag, cls, text);
 
 export function closePlanner(doc: Document): void {
   doc.getElementById(PLANNER_ID)?.remove();

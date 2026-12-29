@@ -12,6 +12,7 @@
  * target filled in (the raid links add the cargo ships) (one normal navigation, no `cp=`, §4.2; Send stays with
  * the player, §1.1), Simulate opens the picked simulator with the report's API key.
  */
+import { el as make } from '../../core/dom';
 import { icon } from '../../core/icons';
 import type { Store } from '../../core/storage';
 import { formatUnits } from '../../core/format';
@@ -222,12 +223,7 @@ function renderPanel(o: SpyPanelOptions, board: SpyBoard, view: View): HTMLEleme
   const now = o.now?.() ?? Date.now();
   const fmt = (n: number) => formatUnits(n, locale);
   const exact = (n: number) => Math.round(n).toLocaleString(locale);
-  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(doc, tag, cls, text);
   const redraw = (next: Partial<View> = {}) => {
     store.set(VIEW_KEY, { ...view, ...next });
     mountSpyPanel(o);

@@ -305,3 +305,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 ::selection { background: ${themed('selection')}; color: var(--text); }
 .num, td, .value, .kpi-line, .roi, .prod-val, .cost, .scale, .hours, .facts { font-variant-numeric: tabular-nums; }
 `;
+
+/** Figures in the board's display face (DESIGN.md, Printed Once Rule). */
+export const figure = (size: number, line: number) => `var(--fut-t-display-weight, 600) var(--fut-t-display-stretch, condensed) ${size}px/${line}px ${themed('display')}`;

@@ -3,6 +3,7 @@
  * spy table, fleet, keys and touch bar, data). The gear in the toolbar opens it. Each choice applies at once and is saved
  * locally; nothing here reaches the server.
  */
+import { el as make } from '../../core/dom';
 import { REMIND_DESKTOP_KEY } from '../../engines/reminders';
 import { bodyPicker, type PickBody } from '../../core/body-picker';
 import { icon } from '../../core/icons';
@@ -375,12 +376,7 @@ export function openSettings(o: SettingsOptions): void {
   const host = doc.createElement('div');
   host.id = SETTINGS_ID;
   const root = host.attachShadow({ mode: 'open' });
-  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(doc, tag, cls, text);
   /**
    * A key typed by the player (PTRE team key, OStats code): a text field masked by CSS, never type="password",
    * which password managers take for a login and answer by filling the search with an email (issue 361).

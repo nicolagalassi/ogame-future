@@ -6,6 +6,7 @@
  * it (the game's banners and ads stay as they are); the donation is an optional link that opens a tab on the
  * player's click (§1.8 allows a donation button). No game action, no network call.
  */
+import { el as make } from '../../core/dom';
 import type { Store } from '../../core/storage';
 import type { T } from '../../core/i18n';
 import { icon, type IconName } from '../../core/icons';
@@ -80,12 +81,7 @@ export function closeWelcome(doc: Document): void {
 export function showWelcome(d: WelcomeDeps): void {
   const { doc, t } = d;
   if (doc.getElementById(HOST_ID) || !doc.body) return;
-  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
-    const n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  };
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => make(doc, tag, cls, text);
   const host = el('div');
   host.id = HOST_ID;
   const root = host.attachShadow({ mode: 'open' });
