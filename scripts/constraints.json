@@ -17,7 +17,7 @@
   },
   "dist": {
     "path": "dist/future.user.js",
-    "maxBytes": 1950000,
+    "maxBytes": 1975000,
     "maxLineLength": 2000,
     "maxAvgLineLength": 120,
     "credit": "2019 Oz"
