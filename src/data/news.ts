@@ -16,6 +16,18 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.59.0',
+    date: '2026-12-29',
+    items: [
+      ['new', {
+        it: 'Orion: «Simula ondate» prova la tua flotta contro tutte le ondate di un’anomalia e cerca quelle che costano meno, tra perdite e deuterio.',
+        en: 'Orion: “Simulate waves” tries your fleet against every wave of an anomaly and looks for the ones that cost least, in losses and deuterium.',
+        fr: 'Orion : « Simuler les vagues » teste ta flotte contre toutes les vagues d’une anomalie et cherche celles qui coûtent le moins, en pertes et en deutérium.',
+        de: 'Orion: „Wellen simulieren“ testet deine Flotte gegen alle Wellen einer Anomalie und sucht die günstigsten, nach Verlusten und Deuterium.',
+      }],
+    ],
+  },
+  {
     version: '1.58.0',
     date: '2026-12-29',
     items: [

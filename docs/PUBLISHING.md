@@ -279,6 +279,7 @@ UI MODIFICATIONS
 - Inbox: reports drawn as cards, a spy table, the "Future" tab. The game's API button of a report is redrawn in the card.
 - Galaxy: marks, a player card, the debris value over the debris icon.
 - Orion: the cards restyled, figures added and the cards reordered. The game's simulator button on a wave is replaced by one that opens the simulator the player chose. An eye button hides all of Future's figures there, and a setting turns Future's graphics on those pages off entirely.
+- Orion, "Simulate waves": on the player's click, a window computes one fleet against every wave of a combat mission and tries up to 400 mixes of the ships entered, on the player's device. It only shows figures: no request to the game or to anyone, nothing sent, nothing filled in on the game's pages.
 - Nothing of the ads, Merchant, Shop or footer is hidden or covered; links are added at the end of the footer.
 Screenshots attached.
 

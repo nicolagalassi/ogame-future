@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.58.3
+// @version      1.59.0
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -4888,6 +4888,18 @@ var logo_mark_default = "UklGRmguAABXRUJQVlA4TFsuAAAvf8AfEAGIbRtJkmC7uqrcfZt/wP3
 
 // src/data/news.ts
 var NEWS2 = [
+	{
+		version: "1.59.0",
+		date: "2026-12-29",
+		items: [
+			["new", {
+				it: "Orion: «Simula ondate» prova la tua flotta contro tutte le ondate di un’anomalia e cerca quelle che costano meno, tra perdite e deuterio.",
+				en: "Orion: “Simulate waves” tries your fleet against every wave of an anomaly and looks for the ones that cost least, in losses and deuterium.",
+				fr: "Orion : « Simuler les vagues » teste ta flotte contre toutes les vagues d’une anomalie et cherche celles qui coûtent le moins, en pertes et en deutérium.",
+				de: "Orion: „Wellen simulieren“ testet deine Flotte gegen alle Wellen einer Anomalie und sucht die günstigsten, nach Verlusten und Deuterium."
+			}]
+		]
+	},
 	{
 		version: "1.58.0",
 		date: "2026-12-29",
