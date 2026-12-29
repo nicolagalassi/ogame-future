@@ -117,7 +117,7 @@ describe('the window', () => {
   }
   const facts = (over: Partial<WavesFacts> = {}): WavesFacts => ({
     doc: document, t: (k, v) => (v ? `${k} ${Object.values(v).join(' ')}` : k), locale: 'en', name: 'Wreck', coords: '1:2:3', waves: [WAVE, WAVE], first: 3, next: 60, end: 9000, player: null,
-    bodies: [{ id: 1, type: 'planet', name: 'Home', coords: '1:9:3', levels: { 207: 900 } }] as unknown as WavesFacts['bodies'], here: 1,
+    bodies: [{ id: 1, type: 'planet', name: 'Home', coords: '1:9:3', levels: { 207: 900 } }, { id: 2, type: 'moon', name: 'Moon', coords: '1:9:3', levels: { 207: 40 } }] as unknown as WavesFacts['bodies'], here: 1, home: null, setHome: () => {},
     ships: { 207: { name: 'Battleship', capacity: 1, speed: 10000, fuel: 250 }, 206: { name: 'Cruiser', capacity: 1, speed: 15000, fuel: 150 } },
     universe: { galaxies: 9, systems: 499, donutGalaxy: true, donutSystem: true, fleetSpeed: 1 }, ...over,
   });
@@ -150,7 +150,7 @@ describe('the window', () => {
     openWaves(facts({ locale: 'de', waves: [WAVE, WAVE, WAVE] }));
     enter('Battleship', '120');
     buttons()[1]!.click();
-    const widths = Array.from(root().querySelectorAll<HTMLElement>('.left i')).map((x) => x.style.width);
+    const widths = Array.from(root().querySelectorAll<HTMLElement>('.rest i')).map((x) => x.style.width);
     expect(widths).toHaveLength(3);
     for (const w of widths) expect(w).toMatch(/^[\d.]+%$/);
     expect(parseFloat(widths[2]!)).toBeLessThan(50);
@@ -166,6 +166,37 @@ describe('the window', () => {
     buttons()[0]!.click();
     FakeWorker.last.onmessage!({ data: { tried: 40, best: [], done: true } satisfies SearchState });
     expect(root().querySelector('.hint')!.textContent).toBe('orion.ws.noWin 40');
+  });
+  it('keeps the size of its fleet bars off the planet list', () => {
+    setup();
+    openWaves(facts());
+    const menu = root().querySelector<HTMLElement>('.bmenu')!;
+    root().querySelector<HTMLButtonElement>('.bpick-btn')!.click();
+    expect(menu.hidden).toBe(false);
+    expect(getComputedStyle(menu).height).not.toBe('6px');
+  });
+  it('starts from the default planet or moon, set and removed with the star', () => {
+    setup();
+    let home: number | null = null;
+    const open = () => openWaves(facts({ home, setHome: (id) => { home = id; } }));
+    const ships = () => root().querySelector<HTMLInputElement>('input[aria-label="Battleship"]')!.value;
+    const star = () => root().querySelector<HTMLButtonElement>('.home')!;
+    open();
+    expect(star().getAttribute('aria-pressed')).toBe('false');
+    root().querySelector<HTMLButtonElement>('.bmenu .moon')!.click();
+    star().click();
+    expect(home).toBe(2);
+    open();
+    expect([ships(), star().getAttribute('aria-pressed')]).toEqual(['40', 'true']);
+    root().querySelector<HTMLButtonElement>('.bmenu .planet')!.click();
+    expect([star().getAttribute('aria-pressed'), home]).toEqual(['false', 2]);
+    root().querySelector<HTMLButtonElement>('.bmenu .moon')!.click();
+    star().click();
+    expect(home).toBeNull();
+    // One that no longer exists: the planet the player is on.
+    home = 99;
+    open();
+    expect(ships()).toBe('900');
   });
   it('compares the fleets tried, and a click puts one back', () => {
     setup();

@@ -27,7 +27,7 @@ import { LOG_KEY, yieldChanges, type AccountLog, expectedUnits, followBonuses, L
 import { SNAPSHOT_KEY, type AccountSnapshot } from '../../data/account-info';
 import { ITEMS_KEY, LF_BONUS_KEY, orionItemBoost, type ActiveItems, type LfBonuses } from '../../data/bonuses';
 import { closeInsights, openInsights, type InsightRow } from './insights';
-import { closeWaves, openWaves } from './waves';
+import { closeWaves, openWaves, WAVES_HOME_KEY } from './waves';
 import { currentBodyId, orderedBodies, readPlanetList } from '../../data/planet-list';
 import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import { universeOf } from '../messages/spy-table';
@@ -1579,6 +1579,7 @@ export function watchOrion(o: OrionOptions): () => void {
           doc, t, locale, waves, name: m.name, coords: m.coords, first: m.incoming || 1, end: m.seconds,
           next: Number(card.querySelector('[id^="nextWave_"]')?.getAttribute('data-seconds')) || 0,
           player: o.sim.player(), bodies: orderedBodies(store.get<AccountSnapshot | null>(SNAPSHOT_KEY, null), readPlanetList(doc)), here: currentBodyId(doc),
+          home: store.get<number | null>(WAVES_HOME_KEY, null), setHome: (id) => store.set(WAVES_HOME_KEY, id),
           ships: store.get<ShipsInfo>(SHIPS_INFO_KEY, {}), universe: universeOf(doc, store.get<ServerData | null>(SERVER_DATA_KEY, null)),
         }, () => b.focus());
       });

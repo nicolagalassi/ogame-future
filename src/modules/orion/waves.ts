@@ -7,6 +7,7 @@
  */
 import { bodyPicker } from '../../core/body-picker';
 import { el } from '../../core/dom';
+import { icon } from '../../core/icons';
 import { formatUnits } from '../../core/format';
 import { display, round, MOUSE } from '../../core/sheet';
 import { closeWindow, makeWindow } from '../../core/window';
@@ -21,6 +22,8 @@ import { mySide, waveSide, type Attacker, type WaveFleet } from '../../engines/s
 import { workerSource, type Fleet, type FleetResult, type SearchState, type WaveInput } from '../../engines/wave-sim';
 
 const ID = 'fut-orion-waves';
+/** The planet or moon the simulation starts from, when the player chose one. */
+export const WAVES_HOME_KEY = 'orion.from';
 /** Hours of hold the game offers. */
 const HOLDS = [1, 2, 4, 8, 16, 32];
 const RUNS = 40;
@@ -40,15 +43,22 @@ export interface WavesFacts {
   player: Attacker | null;
   bodies: OwnBody[];
   here: number | null;
+  /** Where the player always starts from; null: the planet they are on. */
+  home: number | null;
+  setHome: (id: number | null) => void;
   ships: ShipsInfo;
   universe: Universe;
 }
 
 const CSS = `
 :host { --panel-w: 760px; }
+/* Room for the open planet list before the first figures: a shorter window would scroll its own head away. */
+.panel { min-height: min(440px, 100vh - 80px); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .bar > :first-child { display: flex; align-items: center; gap: 8px; margin-right: auto; }
 .bar .act { height: 32px; padding: 0 16px; }
+.bar .home { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
+.home[aria-pressed="true"] { color: var(--accent); } .home[aria-pressed="true"] svg { fill: currentColor; }
 .ships { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin: 12px 0 0; }
 .ship { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px; background: var(--raised); cursor: text; }
 .ship:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -64,7 +74,7 @@ const CSS = `
 b { font: ${display('16px/20px')}; color: var(--text); } b.pos { color: var(--ok); } b.neg { color: var(--bad); }
 .wave > :last-child { text-align: right; }
 /* How much of the fleet is left after the wave. */
-.left { height: 6px; background: var(--line); } .left i { display: block; height: 100%; background: var(--ok); }
+.rest { height: 6px; background: var(--line); } .rest i { display: block; height: 100%; background: var(--ok); }
 .fleet { display: flex; flex-wrap: wrap; gap: 4px 12px; font-variant-numeric: tabular-nums; }
 .fleet span { display: inline-flex; align-items: center; gap: 4px; }
 .try { display: grid; grid-template-columns: minmax(0, 1fr) 92px 72px 116px; align-items: center; gap: 4px 12px; width: 100%; min-height: 48px; margin-top: 2px; padding: 6px 10px; border: 0; background: var(--raised); color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -74,7 +84,7 @@ b { font: ${display('16px/20px')}; color: var(--text); } b.pos { color: var(--ok
 button.try:active { background: var(--hover); }
 @media ${MOUSE} { button.try:hover { background: var(--hover); } }
 @container (max-width: 640px) {
-  .ships { grid-template-columns: repeat(3, minmax(0, 1fr)); } .bar .act { flex: 1; height: 44px; } .bar > :first-child { width: 100%; }
+  .ships { grid-template-columns: repeat(3, minmax(0, 1fr)); } .bar .act { flex: 1; height: 44px; } .bar > :first-child { width: 100%; white-space: nowrap; } .bpick { flex: 1; min-width: 0; } .bpick-btn { width: 100%; min-width: 0; } .bar .home { flex: none; } .home span { display: none; }
   .wave { grid-template-columns: 76px 48px minmax(0, 1fr) 72px; } .wave .fleet { grid-area: 2 / 1 / 3 / -1; } .kpis { row-gap: 10px; }
   .try { grid-template-columns: repeat(3, 1fr); } .try > :first-child { grid-column: 1 / -1; }
 }
@@ -95,7 +105,9 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
   });
 
   // ---------- the fleet ----------
-  let from = f.bodies.find((b) => b.id === f.here) ?? f.bodies[0];
+  // A default planet or moon that is gone leaves the choice to the one the player is on.
+  let home = f.home;
+  let from = f.bodies.find((b) => b.id === home) ?? f.bodies.find((b) => b.id === f.here) ?? f.bodies[0];
   let fleet: Fleet = {};
   /** The most of each ship the search may use: what the player entered, not what a click on a result put back. */
   let most: Fleet = {};
@@ -142,6 +154,21 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
     current: from?.id ?? null, moonWord: t('dash.moon'), label: t('orion.ws.from'), align: 'left',
     onPick: (id) => { from = f.bodies.find((b) => b.id === id); load(); },
   }));
+  const star = h('button', 'act ghost home');
+  star.type = 'button';
+  star.append(icon(doc, 'star', 16), h('span', '', t('orion.ws.home')));
+  star.setAttribute('aria-label', t('orion.ws.home'));
+  const drawStar = () => {
+    const on = !!from && from.id === home;
+    star.setAttribute('aria-pressed', String(on));
+    star.title = t(on ? 'orion.ws.homeOn' : 'orion.ws.homeOff');
+  };
+  star.addEventListener('click', () => {
+    home = from && from.id !== home ? from.id : null;
+    f.setHome(home);
+    drawStar();
+  });
+  pick.append(star);
   row.append(pick, find, run);
   setup.append(row, grid, late);
   const out = h('div', 'card');
@@ -243,7 +270,7 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
         const gone = left < worth * 1e-6;
         left -= w.msu;
         const line = h('div', 'wave');
-        const bar = h('span', 'left');
+        const bar = h('span', 'rest');
         const fill = h('i');
         fill.style.width = `${worth && Math.max(0, (left / worth) * 100)}%`;
         bar.append(fill);
@@ -276,6 +303,7 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
   /** Another fleet or planet: the figures shown are no longer its own. */
   const changed = () => { stop(); result = null; draw(); };
   const load = () => {
+    drawStar();
     setFleet(Object.fromEntries(FLEET_PAGE_SHIPS.map((id) => [id, from?.levels[id] ?? 0])));
     most = { ...fleet };
     // From elsewhere the trip costs something else: the comparison starts again.

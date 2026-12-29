@@ -16,6 +16,24 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.60.0',
+    date: '2026-12-29',
+    items: [
+      ['new', {
+        it: 'Simula ondate: con la stella scegli il pianeta o la luna da cui partire sempre.',
+        en: 'Simulate waves: the star sets the planet or moon you always start from.',
+        fr: 'Simuler les vagues : l’étoile fixe la planète ou la lune d’où tu pars toujours.',
+        de: 'Wellen simulieren: Der Stern legt den Planeten oder Mond fest, von dem du immer startest.',
+      }],
+      ['fix', {
+        it: 'Simula ondate: la lista dei pianeti si apre per intero.',
+        en: 'Simulate waves: the planet list opens in full.',
+        fr: 'Simuler les vagues : la liste des planètes s’ouvre en entier.',
+        de: 'Wellen simulieren: Die Planetenliste öffnet sich vollständig.',
+      }],
+    ],
+  },
+  {
     version: '1.59.0',
     date: '2026-12-29',
     items: [
