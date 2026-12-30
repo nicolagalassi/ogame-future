@@ -5,7 +5,7 @@ import type { Store } from '../../core/storage';
 
 /**
  * The game's two fleet lists, readable at a glance: the event list (#eventContent, on any page) and the fleets in
- * flight (#movementcomponent). Which way each fleet goes is said by an arrow along the route and the ground of its row (and a word in flight), whose
+ * flight (#movementcomponent). Which way each fleet goes is said by the game's own icon and the ground of its row (and a word in flight), whose
  * fleet it is by its colour and mark. Rule 19 of docs/OGLIGHT-RULES.md.
  *
  * COMPLIANCE (AGENTS.md §1.1, §1.2, §4): reads and dresses what the game drew. No request, no timer, no click of ours
@@ -64,13 +64,23 @@ const FLEET = '#movementcomponent .fut-row';
 const SHORT = '#movementcomponent .fut-compact';
 const LISTS_CSS = `
 #eventContent { background: ${themed('bg')}; background-clip: padding-box; border: solid transparent; border-width: 0 4px; padding: 4px 0; border-collapse: separate; border-spacing: 0 1px; }
-/* The game's own type, sizes and columns: only ground, arrow and ink say more (OGLight leaves them too). */
+/* The game's own type, size and icons. Fixed columns: what the numbers and buttons do not need goes to the two names. */
+#eventContent:has(tr[data-fut]) { table-layout: fixed; }
 ${ROW} { background: ${themed('surface')}; }
-${ROW} > td { background: none; color: ${themed('text')}; }
-${ROW} a, ${ROW} :is(.originFleet, .destFleet) span { color: inherit; vertical-align: middle; }
-${ROW} .missionFleet { white-space: nowrap; }
-${ROW} :is(.icon_movement, .icon_movement_reserve) { position: relative; background-image: none; color: var(--fut-mt, ${themed('text')}); }
-#eventContent .fut-way { position: absolute; inset: 0; margin: auto; pointer-events: none; }
+${ROW} > td { box-sizing: border-box; width: 19px; padding: 0; line-height: 20px; vertical-align: middle; white-space: nowrap; background-color: transparent; color: ${themed('text')}; }
+${ROW} > .countDown { width: 86px; padding-right: 6px; text-align: right; }
+${ROW} > .arrivalTime { width: 78px; text-align: left; }
+${ROW} > .missionFleet { width: 22px; }
+${ROW} > :is(.originFleet, .destFleet) { width: auto; padding-left: 5px; overflow: hidden; text-align: left; text-overflow: ellipsis; }
+${ROW} > :is(.coordsOrigin, .destCoords) { width: 68px; }
+${ROW} > .detailsFleet { width: 50px; }
+${ROW} > :is(.icon_movement, .icon_movement_reserve) { display: table-cell; width: 20px; height: 20px; background-position: center; }
+${ROW} :is(.originFleet, .destFleet) > span { display: block; width: auto; }
+${ROW} figure.planetIcon { margin-right: 3px; vertical-align: -4px; }
+${ROW} .fut-clock { display: none; }
+${ROW} > :is(.sendMail, .sendProbe) { line-height: 0; }
+${ROW} > :is(.sendMail, .sendProbe) :is(a, span, img) { vertical-align: middle; }
+${ROW} a, ${ROW} :is(.originFleet, .destFleet) span { color: inherit; }
 /* Coming home: on the darker ground. */
 ${ROW}[data-fut="own"][data-return-flight="true"] { background: none; }
 ${ROW}[data-fut="own"][data-return-flight="true"] > td { color: ${themed('text-2')}; }
@@ -78,7 +88,7 @@ ${ROW}:not([data-fut="own"]) { --fut-mt: ${themed('text')}; }
 ${ROW}[data-fut="hostile"] { background: color-mix(in srgb, ${themed('bad')} 24%, ${themed('bg')}); outline: 1px solid ${themed('bad')}; outline-offset: -1px; }
 ${ROW}[data-fut="neutral"] { background: ${themed('band-2')}; }
 ${ROW}[data-fut="hostile"] .countDown span { color: ${themed('text')}; }
-#eventContent .fut-whose { margin-left: 3px; vertical-align: middle; color: var(--fut-mt); }
+#eventContent .fut-whose { margin-right: 3px; vertical-align: -2px; color: var(--fut-mt); }
 ${ROW}[data-fut="hostile"] .fut-whose { color: ${themed('bad')}; }
 [data-fut-gone], .fleetDetails.fut-gone { display: none; }
 #fut-hidden-rows, .fut-fleetbar { ${WINDOW_TOKENS} font: 11px ${themed('body')}; }
@@ -102,6 +112,7 @@ ${FLEET}.fut-back { background: ${themed('bg')}; }
 ${FLEET} .timer { font-size: 12px; font-weight: 700; color: ${themed('text')}; }
 ${FLEET} :is(.nextTimer, .nextabsTime, .nextMission) { color: ${themed('text-2')}; }
 ${FLEET} [class*="inactive"], ${FLEET} [class*="inactive"] span { color: ${themed('muted')}; }
+${FLEET} .mission { max-width: 114px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ${FLEET} .allianceName { display: none; }
 /* Coming home: the planet it left is where it lands. */
 #movementcomponent .fut-back .originPlanet span { color: ${themed('text')}; }
@@ -116,7 +127,7 @@ ${FLEET} .allianceName { display: none; }
 const PLACES: [string, number, number, number, string?][] = [
   ['.timer', 8, 1, 84, 'height: 17px;'],
   ['.absTime', 8, 17, 84, 'visibility: visible;'],
-  ['.mission', 98, 2, 100, 'height: 16px;'],
+  ['.mission', 98, 2, 102, 'height: 16px;'],
   ['.fut-dir', 98, 18, 100],
   ['.originData', 202, 2, 122, 'height: 32px;'],
   ['.destinationData', 350, 2, 122, 'height: 32px; text-align: left;'],
@@ -135,7 +146,7 @@ ${SHORT} { height: 34px; margin-top: 2px; }
 ${SHORT} > * { padding: 0; line-height: 15px; }
 ${PLACES.map(([sel, left, top, width, more = '']) => `${SHORT} ${sel} { position: absolute; left: ${left}px; top: ${top}px; width: ${width}px; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; ${more} }`).join('\n')}
 ${SHORT} :is(.starStreak, .marker01, .marker02, .nextMission, .openDetails), .fut-allcompact .closeAll, .fut-compactable.detailsOpened .openDetails { display: none; }
-${SHORT} .fleetDetailButton a { margin: 0; width: 18px; height: 18px; background: none; }
+${SHORT} .fleetDetailButton a { margin: 0; }
 ${SHORT} .fut-recall { left: 496px !important; top: 18px; background: none; font-size: 10px; line-height: 15px; }
 .fut-compactable .fut-open { position: absolute; right: 2px; top: 5px; display: grid; place-items: center; width: 22px; height: 24px; padding: 0; border: 0; background: none; color: ${themed('muted')}; cursor: pointer; --accent: ${themed('accent')}; }
 .fut-compactable:not(.fut-compact) .fut-open .fut-ico { transform: rotate(180deg); }
@@ -157,6 +168,24 @@ const span = (doc: Document, cls: string, words = '') => {
   return e;
 };
 
+/** The game cuts names at ten letters and repeats «Clock» on every row: the whole name (from its own tooltip) takes that room. */
+function roomForNames(row: HTMLElement): void {
+  for (const cell of row.querySelectorAll('td.originFleet > span, td.destFleet > span')) {
+    const full = cell.getAttribute('data-tooltip-title') ?? cell.getAttribute('title') ?? '';
+    const cut = [...cell.childNodes].find((n) => n.nodeType === 3 && /(\.{3}|…)\s*$/.test(n.nodeValue ?? ''));
+    const start = cut?.nodeValue?.replace(/(\.{3}|…)\s*$/, '').trim();
+    if (cut && start && full.startsWith(start)) cut.nodeValue = full;
+  }
+  const clock = row.querySelector('td.arrivalTime')?.firstChild;
+  const word = clock?.nodeType === 3 ? /[^\d\s:.]+\s*$/.exec(clock.nodeValue ?? '') : null;
+  if (!word?.index) return;
+  const rest = (clock as Text).splitText(word.index);
+  const hidden = row.ownerDocument.createElement('span');
+  hidden.className = 'fut-clock';
+  rest.replaceWith(hidden);
+  hidden.append(rest);
+}
+
 /** Dresses the event rows not dressed yet, then hides the ends of exploration if the player asked. */
 export function drawEvents(doc: Document, t: T, short: boolean, shown: boolean, onShow: () => void): void {
   const table = doc.getElementById('eventContent');
@@ -167,9 +196,9 @@ export function drawEvents(doc: Document, t: T, short: boolean, shown: boolean, 
     const side = row.dataset.fut ? null : sideOf(row);
     if (!side) continue;
     row.dataset.fut = side;
-    const mission = row.querySelector<HTMLElement>('td.missionFleet');
-    if (side !== 'own') mission?.append(icon(doc, side === 'hostile' ? 'warn' : 'user', 13, 'fut-ico fut-whose'));
-    row.querySelector('.icon_movement, .icon_movement_reserve')?.append(icon(doc, row.dataset.returnFlight === 'true' ? 'back' : 'next', 15, 'fut-ico fut-way'));
+    roomForNames(row);
+    const from = row.querySelector<HTMLElement>('td.originFleet');
+    if (side !== 'own') (from?.querySelector('span') ?? from)?.prepend(icon(doc, side === 'hostile' ? 'warn' : 'user', 13, 'fut-ico fut-whose'));
   }
   const ends = short ? endsOfStay(rows) : [];
   for (const row of rows) row.toggleAttribute('data-fut-gone', !shown && ends.includes(row));
@@ -204,6 +233,10 @@ export function watchLists(doc: Document, store: Store, t: T): () => void {
       f.el.classList.add('fut-row');
       f.el.classList.toggle('fut-back', f.way === 'back');
       if (!f.el.querySelector('.fut-dir')) {
+        // «Attack (R)»: the line below says it is returning, and a long mission did not fit with both.
+        const word = f.el.querySelector<HTMLElement>('.mission');
+        if (word && f.way === 'back' && !word.childElementCount) word.textContent = f.name;
+        if (word) word.title = f.name;
         const dir = span(doc, 'fut-dir');
         const union = text(f.el, '.allianceName');
         dir.append(icon(doc, WAY_ICONS[f.way], 13), t(`lists.${f.way}`), union && ` · ${union}`);
@@ -215,7 +248,6 @@ export function watchLists(doc: Document, store: Store, t: T): () => void {
           home.append(icon(doc, 'back', 13));
           next.before(home);
         }
-        f.el.querySelector('.fleetDetailButton a')?.append(icon(doc, f.way === 'back' ? 'back' : 'next', 18));
         const b = doc.createElement('button');
         b.type = 'button';
         b.className = 'fut-open';
