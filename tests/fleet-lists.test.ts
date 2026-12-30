@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MemoryStore, Store } from '../src/core/storage';
 import { translator } from '../src/core/i18n';
 import { COMPACT_KEY, endsOfStay, SHORT_EXPEDITIONS_KEY, sideOf, watchLists, wayOf } from '../src/modules/movement/lists';
+import { decorateEventList } from '../src/modules/reminders';
+import { REMINDERS_KEY, type Reminder } from '../src/engines/reminders';
 import { ATTACK, DEPLOYMENT, EVENT_ROW, HOLDING } from './fleet-lists-v13';
 
 const t = translator('it');
@@ -34,7 +36,7 @@ describe('event list', () => {
     watchLists(document, store, t);
     expect(document.querySelectorAll('[data-fut-gone]')).toHaveLength(0);
     expect(document.getElementById('fut-hidden-rows')).toBeNull();
-    expect(document.querySelectorAll('.fut-way')).toHaveLength(3);
+    expect(document.querySelectorAll('[data-fut]')).toHaveLength(3);
   });
   it('hides the end of the exploration, says how many, and gives them back', () => {
     store.set(SHORT_EXPEDITIONS_KEY, true);
@@ -78,14 +80,15 @@ describe('event list', () => {
   }, 60_000);
   it('the game rewrites a row’s classes (its stripes): nothing is written twice, the hidden stay hidden', () => {
     store.set(SHORT_EXPEDITIONS_KEY, true);
-    document.body.innerHTML = events(trio(10, '1:1:1', 5));
+    document.body.innerHTML = events([...trio(10, '1:1:1', 5), { id: 30, mission: 1, back: false, side: 'hostile', ships: 1, from: '2:2:2' }]);
     const draw = watchLists(document, store, t);
     for (let i = 0; i < 3; i++) {
       for (const r of document.querySelectorAll('tr')) r.className = 'eventFleet odd';
       expect(document.querySelectorAll('[data-fut-gone]')).toHaveLength(1);
       draw();
     }
-    expect(document.querySelectorAll('.fut-way')).toHaveLength(3);
+    expect(document.querySelectorAll('.fut-whose')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-fut]')).toHaveLength(4);
   });
   it('marks others and enemies, and never hides them', () => {
     store.set(SHORT_EXPEDITIONS_KEY, true);
@@ -94,6 +97,30 @@ describe('event list', () => {
     expect(document.querySelectorAll('[data-fut="hostile"] .fut-whose')).toHaveLength(3);
     expect(document.querySelectorAll('[data-fut="neutral"] .fut-whose')).toHaveLength(3);
     expect(document.querySelectorAll('[data-fut-gone]')).toHaveLength(0);
+  });
+});
+
+describe('names in the event list', () => {
+  it('shows the whole name the game cut, only when its tooltip says the same, and hides the word after the time', () => {
+    document.body.innerHTML = events(trio(10, '1:1:1', 5));
+    const [a, b] = [...document.querySelectorAll('tr.eventFleet')] as [Element, Element];
+    a.querySelector('td.originFleet')!.innerHTML = '<span class="tooltip" data-tooltip-title="Facentemente Scarso"><figure class="planetIcon moon"></figure>Facenteme...</span>';
+    b.querySelector('td.originFleet')!.innerHTML = '<span class="tooltip" data-tooltip-title="Moon">Facenteme...</span>';
+    a.querySelector('td.arrivalTime')!.textContent = '12:42:45 Orologio';
+    watchLists(document, store, t)();
+    expect(a.querySelector('td.originFleet')!.textContent).toBe('Facentemente Scarso');
+    expect(b.querySelector('td.originFleet')!.textContent).toBe('Facenteme...');
+    expect(a.querySelector('.fut-clock')!.textContent).toBe('Orologio');
+    expect(a.querySelector('td.arrivalTime')!.textContent).toBe('12:42:45 Orologio');
+  });
+});
+
+describe('the bell of a fleet (#581)', () => {
+  it('says the mission of the game’s own row, and for a return the place it lands on', () => {
+    document.body.innerHTML = events(trio(10, '1:1:1', 5));
+    decorateEventList({ doc: document, store, t, locale: 'it', offset: 0 });
+    for (const b of document.querySelectorAll<HTMLButtonElement>('.fut-bell')) b.click();
+    expect(store.get<Reminder[]>(REMINDERS_KEY, []).map((r) => r.label).sort()).toEqual(['Expedition (ritorno) [1:1:1]', 'Expedition [1:257:16]', 'Expedition [1:257:16]']);
   });
 });
 
@@ -162,7 +189,7 @@ describe('fleets in flight', () => {
     await wait(80);
     expect(document.querySelectorAll('#fut-hidden-rows, .fut-fleetbar, #fut-lists-style')).toHaveLength(3);
     expect(document.querySelectorAll('.fut-dir')).toHaveLength(5);
-    expect(document.querySelectorAll('#eventContent .fut-way')).toHaveLength(3);
+    expect(document.querySelectorAll('#eventContent [data-fut]')).toHaveLength(3);
     expect(shown()).toEqual(['fleet1', 'fleet2', 'fleet5']);
     expect(document.getElementById('fleet1')!.classList.contains('fut-compact')).toBe(false);
   });

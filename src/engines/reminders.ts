@@ -10,6 +10,8 @@ export interface Reminder {
   /** Due time, ms since epoch, server clock. */
   at: number;
   fired?: boolean;
+  /** The game's mission code of a fleet, for its colour. */
+  mission?: number;
 }
 
 export const REMINDERS_KEY = 'reminders';

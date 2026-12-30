@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.63.1
+// @version      1.63.2
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -15886,19 +15886,28 @@ var FLEET = "#movementcomponent .fut-row";
 var SHORT = "#movementcomponent .fut-compact";
 var LISTS_CSS = `
 #eventContent { background: ${themed("bg")}; background-clip: padding-box; border: solid transparent; border-width: 0 4px; padding: 4px 0; border-collapse: separate; border-spacing: 0 1px; }
+#eventContent:has(tr[data-fut]) { table-layout: fixed; }
 ${ROW2} { background: ${themed("surface")}; }
-${ROW2} > td { background: none; color: ${themed("text")}; }
-${ROW2} a, ${ROW2} :is(.originFleet, .destFleet) span { color: inherit; vertical-align: middle; }
-${ROW2} .missionFleet { white-space: nowrap; }
-${ROW2} :is(.icon_movement, .icon_movement_reserve) { position: relative; background-image: none; color: var(--fut-mt, ${themed("text")}); }
-#eventContent .fut-way { position: absolute; inset: 0; margin: auto; pointer-events: none; }
+${ROW2} > td { box-sizing: border-box; width: 19px; padding: 0; line-height: 20px; vertical-align: middle; white-space: nowrap; background-color: transparent; color: ${themed("text")}; }
+${ROW2} > .countDown { width: 86px; padding-right: 6px; text-align: right; }
+${ROW2} > .arrivalTime { width: 78px; text-align: left; }
+${ROW2} > .missionFleet { width: 22px; }
+${ROW2} > :is(.originFleet, .destFleet) { width: auto; padding-left: 5px; overflow: hidden; text-align: left; text-overflow: ellipsis; }
+${ROW2} > :is(.coordsOrigin, .destCoords) { width: 68px; }
+${ROW2} > .detailsFleet { width: 50px; }
+${ROW2} > :is(.icon_movement, .icon_movement_reserve) { display: table-cell; width: 20px; height: 20px; background-position: center; }
+${ROW2} :is(.originFleet, .destFleet) > span { display: block; width: auto; }
+${ROW2} figure.planetIcon { margin-right: 3px; vertical-align: -4px; }
+${ROW2} .fut-clock { display: none; }
+${ROW2} > :is(.sendMail, .sendProbe) :is(a, span, img) { vertical-align: middle; }
+${ROW2} a, ${ROW2} :is(.originFleet, .destFleet) span { color: inherit; }
 ${ROW2}[data-fut="own"][data-return-flight="true"] { background: none; }
 ${ROW2}[data-fut="own"][data-return-flight="true"] > td { color: ${themed("text-2")}; }
 ${ROW2}:not([data-fut="own"]) { --fut-mt: ${themed("text")}; }
 ${ROW2}[data-fut="hostile"] { background: color-mix(in srgb, ${themed("bad")} 24%, ${themed("bg")}); outline: 1px solid ${themed("bad")}; outline-offset: -1px; }
 ${ROW2}[data-fut="neutral"] { background: ${themed("band-2")}; }
 ${ROW2}[data-fut="hostile"] .countDown span { color: ${themed("text")}; }
-#eventContent .fut-whose { margin-left: 3px; vertical-align: middle; color: var(--fut-mt); }
+#eventContent .fut-whose { margin-right: 3px; vertical-align: -2px; color: var(--fut-mt); }
 ${ROW2}[data-fut="hostile"] .fut-whose { color: ${themed("bad")}; }
 [data-fut-gone], .fleetDetails.fut-gone { display: none; }
 #fut-hidden-rows, .fut-fleetbar { ${WINDOW_TOKENS} font: 11px ${themed("body")}; }
@@ -15952,7 +15961,7 @@ ${SHORT} { height: 34px; margin-top: 2px; }
 ${SHORT} > * { padding: 0; line-height: 15px; }
 ${PLACES.map(([sel, left, top, width, more = ""]) => `${SHORT} ${sel} { position: absolute; left: ${left}px; top: ${top}px; width: ${width}px; padding: 0; ${CUT_TEXT}; ${more} }`).join("\n")}
 ${SHORT} :is(.starStreak, .marker01, .marker02, .nextMission, .openDetails), .fut-allcompact .closeAll, .fut-compactable.detailsOpened .openDetails { display: none; }
-${SHORT} .fleetDetailButton a { margin: 0; width: 18px; height: 18px; background: none; }
+${SHORT} .fleetDetailButton a { margin: 0; }
 ${SHORT} .fut-recall { left: 496px !important; top: 18px; background: none; font-size: 10px; line-height: 15px; }
 .fut-compactable .fut-open { position: absolute; right: 2px; top: 5px; display: grid; place-items: center; width: 22px; height: 24px; padding: 0; border: 0; background: none; color: ${themed("muted")}; cursor: pointer; --accent: ${themed("accent")}; }
 .fut-compactable:not(.fut-compact) .fut-open .fut-ico { transform: rotate(180deg); }
@@ -15971,6 +15980,22 @@ var span = (doc, cls, words = "") => {
 	e.textContent = words;
 	return e;
 };
+function roomForNames(row3) {
+	for (const cell of row3.querySelectorAll("td.originFleet > span, td.destFleet > span")) {
+		const full = cell.getAttribute("data-tooltip-title") ?? cell.getAttribute("title") ?? "";
+		const cut = [...cell.childNodes].find((n) => n.nodeType === 3 && /(\.{3}|…)\s*$/.test(n.nodeValue ?? ""));
+		const start2 = cut?.nodeValue?.replace(/(\.{3}|…)\s*$/, "").trim();
+		if (cut && start2 && full.startsWith(start2)) cut.nodeValue = full;
+	}
+	const clock3 = row3.querySelector("td.arrivalTime")?.firstChild;
+	const word = clock3?.nodeType === 3 ? /[^\d\s:.]+\s*$/.exec(clock3.nodeValue ?? "") : null;
+	if (!word?.index) return;
+	const rest = clock3.splitText(word.index);
+	const hidden2 = row3.ownerDocument.createElement("span");
+	hidden2.className = "fut-clock";
+	rest.replaceWith(hidden2);
+	hidden2.append(rest);
+}
 function drawEvents(doc, t, short, shown3, onShow) {
 	const table = doc.getElementById("eventContent");
 	if (!table) return;
@@ -15979,9 +16004,9 @@ function drawEvents(doc, t, short, shown3, onShow) {
 		const side = row3.dataset.fut ? null : sideOf(row3);
 		if (!side) continue;
 		row3.dataset.fut = side;
-		const mission = row3.querySelector("td.missionFleet");
-		if (side !== "own") mission?.append(icon(doc, side === "hostile" ? "warn" : "user", 13, "fut-ico fut-whose"));
-		row3.querySelector(".icon_movement, .icon_movement_reserve")?.append(icon(doc, row3.dataset.returnFlight === "true" ? "back" : "next", 15, "fut-ico fut-way"));
+		roomForNames(row3);
+		const from = row3.querySelector("td.originFleet");
+		if (side !== "own") (from?.querySelector("span") ?? from)?.prepend(icon(doc, side === "hostile" ? "warn" : "user", 13, "fut-ico fut-whose"));
 	}
 	const ends = short ? endsOfStay(rows) : [];
 	for (const row3 of rows) row3.toggleAttribute("data-fut-gone", !shown3 && ends.includes(row3));
@@ -16025,7 +16050,6 @@ function watchLists(doc, store, t) {
 					home.append(icon(doc, "back", 13));
 					next.before(home);
 				}
-				f.el.querySelector(".fleetDetailButton a")?.append(icon(doc, f.way === "back" ? "back" : "next", 18));
 				const b2 = doc.createElement("button");
 				b2.type = "button";
 				b2.className = "fut-open";
@@ -33160,39 +33184,59 @@ function toastHost(doc) {
 	const root = host.attachShadow({ mode: "open" });
 	const style = doc.createElement("style");
 	style.textContent = `
-.stack { position: fixed; right: 16px; bottom: 16px; z-index: 1000002; ${COLUMN}; gap: 8px; max-width: 340px; }
-.toast { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: ${round(10)}; background: #111B2A; border: 1px solid ${themed("signal")};
-  color: #E6EDF5; font: 13px ${themed("body")}; box-shadow: 0 8px 24px ${tint("shade", 50)}; }
-.toast svg { flex-shrink: 0; margin-top: 1px; color: ${themed("signal")}; }
-.toast b { display: block; margin-bottom: 2px; }
-.toast span { color: #8A9BB0; font-size: 12px; }
-.toast button { margin-left: auto; height: 24px; padding: 0 10px; border-radius: ${round(6)}; border: 1px solid #1F2C40; background: #0A111C; color: #E6EDF5; cursor: pointer; font: 12px ${themed("body")}; }
-.toast button:hover, .toast button:focus-visible { border-color: ${themed("signal")}; }`;
-	const stack = doc.createElement("div");
-	stack.className = "stack";
-	root.append(style, stack);
+:host { ${WINDOW_TOKENS} }
+.panel { position: fixed; right: 16px; bottom: 16px; z-index: 1000002; box-sizing: border-box; width: min(350px, calc(100vw - 32px)); max-height: 60vh; ${COLUMN};
+  border: 1px solid var(--line-strong); border-radius: ${round(6)}; overflow: hidden; background: var(--bg); color: var(--text); font: 13px/1.35 var(--body); box-shadow: 0 10px 30px ${tint("shade", 60)};
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
+@starting-style { .panel { opacity: 0; transform: translateY(8px); } }
+.head { ${ROW}; gap: 8px; padding: 4px 4px 4px 12px; background: var(--band); font: ${display("14px")}; }
+.head svg { color: var(--accent); }
+.head button { margin-left: auto; min-height: 28px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: ${round(4)}; background: var(--surface); color: var(--text); font: ${display("12px")}; cursor: pointer; }
+.head button:hover, .head button:focus-visible { border-color: var(--accent); }
+.head button:focus-visible { ${FOCUS}; outline-offset: 1px; }
+.head button:active { transform: scale(.97); }
+.list { overflow-y: auto; }
+.toast { display: grid; grid-template-columns: 8px 1fr auto; gap: 8px; align-items: baseline; margin-top: 2px; padding: 7px 12px; background: var(--surface); }
+.toast i { width: 8px; height: 8px; border-radius: 50%; background: var(--tone, var(--accent)); }
+.toast b { font-weight: 600; overflow-wrap: anywhere; }
+.toast span { color: var(--text-2); font-size: 12px; ${DIGITS}; }
+@media (prefers-reduced-motion: reduce) { .panel { transition: none; } }`;
+	root.append(style);
 	doc.body.append(host);
 	return root;
 }
 function show2(o, r, late) {
 	const { doc, t, locale } = o;
-	const stack = toastHost(doc).querySelector(".stack");
-	const box = doc.createElement("div");
-	box.className = "toast";
-	box.setAttribute("role", "alert");
-	const text2 = doc.createElement("div");
+	const root = toastHost(doc);
+	let list = root.querySelector(".list");
+	if (!list) {
+		const panel2 = doc.createElement("section");
+		panel2.className = "panel";
+		const head2 = doc.createElement("div");
+		head2.className = "head";
+		const ok = doc.createElement("button");
+		ok.type = "button";
+		ok.textContent = t("remind.ok");
+		ok.addEventListener("click", () => panel2.remove());
+		head2.append(icon(doc, "bell", 14), t("settings.remindGroup"), ok);
+		list = doc.createElement("div");
+		list.className = "list";
+		list.setAttribute("role", "alert");
+		panel2.append(head2, list);
+		root.append(panel2);
+	}
+	const line = doc.createElement("div");
+	line.className = "toast";
+	const dot = doc.createElement("i");
+	const tone = r.mission && GAME_MISSION_TONES[r.mission];
+	if (tone) dot.style.setProperty("--tone", tone);
 	const title = doc.createElement("b");
 	title.textContent = r.label;
 	const when = doc.createElement("span");
 	const time = new Date(r.at - o.offset).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
 	when.textContent = t(late ? "remind.late" : "remind.now", { time });
-	text2.append(title, when);
-	const ok = doc.createElement("button");
-	ok.type = "button";
-	ok.textContent = t("remind.ok");
-	ok.addEventListener("click", () => box.remove());
-	box.append(icon(doc, "bell", 16), text2, ok);
-	stack.append(box);
+	line.append(dot, title, when);
+	list.append(line);
 	desktop(o, r.label, when.textContent ?? "", r.id);
 }
 function desktop(o, title, body, tag) {
@@ -33254,18 +33298,23 @@ function decorateEventList(o) {
 		const arrival = Number(row3.dataset.arrivalTime);
 		const cell = row3.querySelector("td.arrivalTime");
 		if (!arrival || !cell) continue;
-		const mission = row3.querySelector("td.missionFleet img")?.getAttribute("title")?.replace(/^.*\|/, "").trim() || "";
-		const dest = row3.querySelector("td.destCoords")?.textContent?.trim() || "";
-		const back = row3.dataset.returnFlight === "true" ? ` ${t("remind.return")}` : "";
-		cell.append(bellButton(doc, store, t, { id: `f:${row3.id || `${arrival}:${dest}`}`, label: `${mission}${back} ${dest}`.trim(), at: arrival * 1e3 }));
+		const img = row3.querySelector("td.missionFleet img");
+		const mission = (img?.getAttribute("data-tooltip-title") ?? img?.getAttribute("title") ?? "").replace(/^.*\|/, "").replace(/\([^)]*\)\s*$/, "").trim();
+		const back = row3.dataset.returnFlight === "true";
+		const at = (sel) => row3.querySelector(sel)?.textContent?.trim() ?? "";
+		const place3 = back && at("td.coordsOrigin") || at("td.destCoords");
+		const label = [mission, back && t("remind.return"), place3].filter(Boolean).join(" ");
+		cell.append(bellButton(doc, store, t, { id: `f:${row3.id || `${arrival}:${place3}`}`, label, at: arrival * 1e3, mission: Number(row3.dataset.missionType) || void 0 }));
 	}
 }
 var EVENT_CSS = `
 #eventContent .fut-bell { ${WINDOW_TOKENS} }
-#eventContent .fut-bell { ${ICON_ROW}; justify-content: center; width: 18px; height: 18px; margin-left: 4px; padding: 0;
-  border: 1px solid var(--line); border-radius: ${round(4)}; background: var(--bg); color: var(--muted); cursor: pointer; vertical-align: middle; }
-#eventContent .fut-bell:hover, #eventContent .fut-bell:focus-visible { border-color: var(--accent); color: var(--text); }
-#eventContent .fut-bell.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }`;
+#eventContent .fut-bell { ${ICON_ROW}; justify-content: center; width: 20px; height: 18px; margin-left: 2px; padding: 0;
+  border: 0; border-radius: ${round(4)}; background: none; color: var(--muted); cursor: pointer; vertical-align: middle; }
+#eventContent .fut-bell:hover { background: var(--accent-soft); color: var(--text); }
+#eventContent .fut-bell:focus-visible { ${FOCUS}; }
+#eventContent .fut-bell.on { color: var(--accent); }
+#eventContent .fut-bell.on svg { fill: currentColor; }`;
 function watchEventList(o) {
 	if (!o.doc.getElementById("fut-bell-style")) {
 		const style = o.doc.createElement("style");
