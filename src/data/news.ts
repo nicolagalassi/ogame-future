@@ -16,6 +16,30 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.62.0',
+    date: '2026-12-30',
+    items: [
+      ['new', {
+        it: 'Simula ondate: con «Dividi le ondate in turni» Future cerca anche piani con più flotte, con gli orari di invio e richiamo, e dice se convengono.',
+        en: 'Simulate waves: with “Split the waves into shifts” Future also looks for plans with several fleets, with the times to send and recall them, and says whether they pay.',
+        fr: 'Simuler les vagues : avec « Répartir les vagues en tours », Future cherche aussi des plans à plusieurs flottes, avec les heures d’envoi et de rappel, et dit s’ils valent le coup.',
+        de: 'Wellen simulieren: Mit „Wellen in Schichten aufteilen“ sucht Future auch Pläne mit mehreren Flotten, samt Sende- und Rückrufzeiten, und sagt, ob sie sich lohnen.',
+      }],
+      ['new', {
+        it: 'Diario, Orion: «Simulato e reale» mette le perdite previste accanto a quelle vere, per le flotte preparate da Simula ondate.',
+        en: 'Journal, Orion: “Simulated and real” sets the losses foretold beside the real ones, for fleets prepared from Simulate waves.',
+        fr: 'Journal, Orion : « Simulé et réel » met les pertes prévues à côté des vraies, pour les flottes préparées depuis Simuler les vagues.',
+        de: 'Tagebuch, Orion: „Simuliert und echt“ stellt die vorhergesagten Verluste neben die echten, für Flotten aus Wellen simulieren.',
+      }],
+      ['fix', {
+        it: 'Diario: i detriti raccolti a un’anomalia contano in Orion e non più nei raid, anche quelli passati.',
+        en: 'Journal: debris collected at an anomaly counts with Orion, no longer with raids, past ones included.',
+        fr: 'Journal : les débris récoltés à une anomalie comptent dans Orion et non plus dans les raids, même les anciens.',
+        de: 'Tagebuch: An einer Anomalie gesammelte Trümmer zählen zu Orion statt zu den Raids, auch die früheren.',
+      }],
+    ],
+  },
+  {
     version: '1.61.2',
     date: '2026-12-29',
     items: [
@@ -144,18 +168,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Guides: three new ones, for Project Orion, Targets and Sync. Start them from the window’s ? or from Settings, Guide.',
         fr: 'Guides : trois nouveaux, pour Project Orion, Cibles et Synchro. Ils partent du ? de la fenêtre ou de Réglages, Guide.',
         de: 'Anleitungen: drei neue, für Project Orion, Ziele und Sync. Start über das ? im Fenster oder unter Einstellungen, Anleitung.',
-      }],
-    ],
-  },
-  {
-    version: '1.54.0',
-    date: '2026-12-28',
-    items: [
-      ['new', {
-        it: 'Sincronizza: scegli cosa passa su ogni dispositivo. Diario, Orion, storico, bersagli e piani, e quali impostazioni: menu pianeti, flotta, messaggi, galassia, tasti.',
-        en: 'Sync: choose what goes across on each device. Journal, Orion, history, targets and plans, and which settings: planet menu, fleet, messages, galaxy, keys.',
-        fr: 'Synchro : choisis ce qui passe sur chaque appareil. Journal, Orion, historique, cibles et plans, et quels réglages : menu des planètes, flotte, messages, galaxie, touches.',
-        de: 'Sync: Wähle auf jedem Gerät, was übertragen wird. Tagebuch, Orion, Verlauf, Ziele und Pläne, und welche Einstellungen: Planetenmenü, Flotte, Nachrichten, Galaxie, Tasten.',
       }],
     ],
   },

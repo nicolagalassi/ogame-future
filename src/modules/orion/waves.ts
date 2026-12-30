@@ -20,7 +20,8 @@ import { msu, unitsValue } from '../../engines/expeditions';
 import { parseAmount } from '../../engines/fleet';
 import { distance, type Universe } from '../../engines/raids';
 import { mySide, waveSide, type Attacker, type WaveFleet } from '../../engines/sim-links';
-import { workerSource, type Fleet, type FleetResult, type SearchState, type WaveInput } from '../../engines/wave-sim';
+import type { Flight } from '../../engines/flights';
+import { workerSource, type Fleet, type FleetResult, type SearchState, type Shift, type WaveInput } from '../../engines/wave-sim';
 
 const ID = 'fut-orion-waves';
 /** The planet or moon the simulation starts from, when the player chose one. */
@@ -29,6 +30,8 @@ export const WAVES_HOME_KEY = 'orion.from';
 export const BATTLE_SHIPS = ['204', '205', '206', '207', '215', '211', '213', '218', '219'];
 /** Ids of those the player leaves out (Settings, beside the simulator). */
 export const WAVES_SKIP_KEY = 'orion.simSkip';
+/** Whether the search also divides the waves among several fleets. */
+export const WAVES_SHIFTS_KEY = 'orion.shifts';
 export const simShips = (skip: unknown): string[] => {
   const kept = BATTLE_SHIPS.filter((id) => !(Array.isArray(skip) && skip.includes(id)));
   return kept.length ? kept : BATTLE_SHIPS;
@@ -58,6 +61,10 @@ export interface WavesFacts {
   /** Where the player always starts from; null: the planet they are on. */
   home: number | null;
   setHome: (id: number | null) => void;
+  shifts: boolean;
+  setShifts: (on: boolean) => void;
+  /** Remembers what was foretold of a fleet being prepared, to compare it with what happens. */
+  keep: (flight: Flight) => void;
   ships: ShipsInfo;
   universe: Universe;
   /** When the player's research and lifeform bonuses were read (ms); null: they are not known. */
@@ -84,6 +91,7 @@ const CSS = `
 .bar .home { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
 .home[aria-pressed="true"] { color: var(--accent); } .home[aria-pressed="true"] svg { fill: currentColor; }
 /* Both words in one place: the button keeps its width when they change. */
+.shifts { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; cursor: pointer; } .shifts input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); } .shifts small { margin-left: 4px; color: var(--muted); font-size: inherit; }
 .two { display: inline-grid; } .two > * { grid-area: 1 / 1; } .two > .off { visibility: hidden; }
 .ships { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0; }
 .ships.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -117,6 +125,9 @@ b { font: ${display('16px/20px')}; color: var(--text); } b.pos { color: var(--ok
 .stop > :last-child { text-align: right; }
 .stop.missed, .stop.wait { color: var(--muted); }
 .stop > .say { grid-column: 3 / -1; text-align: left; } .arrive > .say { grid-column: 2 / -1; color: var(--text-2); }
+/* A plan in shifts: each fleet's own stop, before the first wave it is there for. */
+.turn { padding: 6px 0; } .turn[hidden], .arrive[hidden], .foot .act[hidden] { display: none; } .turn .say { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; } .turn p { flex: 1 1 220px; margin: 0; }
+.turn .say > div { flex: 1 1 100%; } .turn .say .fleet { flex-wrap: wrap; gap: 4px 12px; } .turn .act { flex: none; height: 32px; padding: 0 14px; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 32px; padding-top: 12px; } .foot p { flex: 1 1 240px; margin: 0; }
 .foot .act { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 16px; } .foot .act:disabled { text-decoration: none; }
 /* How much of the fleet is left after the wave. */
@@ -141,10 +152,10 @@ button.try:active { background: var(--hover); }
 `;
 
 const clock = (s: number) => `${s >= 3600 ? `${Math.floor(s / 3600)}h ` : ''}${Math.floor((s % 3600) / 60)}m`;
-/** The game's fleet page from `cp`, towards the anomaly with these ships: the hold lasts until the anomaly ends (fixAnomalyHold). */
-export const encounterUrl = (cp: number, coords: string, fleet: Fleet): string => {
+/** The game's fleet page from `cp`, towards the anomaly with these ships: the hold lasts until the anomaly ends, or `hold` hours (fixAnomalyHold). */
+export const encounterUrl = (cp: number, coords: string, fleet: Fleet, hold = 0): string => {
   const [g, s, p] = coords.split(':');
-  return `/game/index.php?page=ingame&component=fleetdispatch&cp=${cp}&galaxy=${g}&system=${s}&position=${p}&type=${ANOMALY}&mission=${ENCOUNTER}${Object.entries(fleet).map(([id, n]) => (n > 0 ? `&am${id}=${n}` : '')).join('')}&${ENCOUNTER_PARAM}=1`;
+  return `/game/index.php?page=ingame&component=fleetdispatch&cp=${cp}&galaxy=${g}&system=${s}&position=${p}&type=${ANOMALY}&mission=${ENCOUNTER}${Object.entries(fleet).map(([id, n]) => (n > 0 ? `&am${id}=${n}` : '')).join('')}&${ENCOUNTER_PARAM}=${hold ? `h${hold}` : 1}`;
 };
 
 export const closeWaves = (): void => closeWindow(ID);
@@ -183,7 +194,7 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
   const plus = SHIPS.flatMap((id) => (me.units[id]?.weapon ? [`${nameOf(id)} +${share(me.units[id]!.weapon!)}`] : []));
   const when = (at: number | null) => (at ? new Date(at).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
   about.append(...[
-    t('orion.ws.alpha'), t('orion.ws.systems'), t('orion.ws.note'),
+    t('orion.ws.alpha'), t('orion.ws.systems'), t('orion.ws.note'), t('orion.ws.shiftsNote'),
     t('orion.ws.levels', { w: me.tech[0], s: me.tech[1], a: me.tech[2], at: when(f.read.research) }),
     t('orion.ws.lf', { v: plus.join(', ') || '0', at: when(f.read.lf) }),
   ].map((x) => h('p', '', x)));
@@ -214,6 +225,10 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
   let triesFrom = from;
   let tried = 0;
   let late = false;
+  let shifts = f.shifts;
+  /** The best plan in shifts of the last search (undefined: not looked for), and when its times start from (ms). */
+  let plan: FleetResult | null | undefined;
+  let planFrom = 0;
   /** The best of a search still going: kept when the player stops it. */
   let soFar: FleetResult[] = [];
   let searching = false;
@@ -283,7 +298,17 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
   ship.append(icon(doc, 'fleet', 20));
   track.append(ship);
   line.append(says, track, run);
+  const turnsBox = h('label', 'shifts');
+  const turns = h('input');
+  turns.type = 'checkbox';
+  turns.checked = shifts;
+  turns.addEventListener('change', () => { shifts = turns.checked; f.setShifts(shifts); });
+  const what = h('span', '', `${t('orion.ws.shifts')} `);
+  what.append(h('small', '', t('orion.ws.shiftsHint')));
+  turnsBox.append(turns, what);
   setup.append(row, grid);
+  // One wave cannot be divided.
+  if (waves.length > 1) setup.append(turnsBox);
   if (lacking) {
     const lack = h('p', 'lack');
     lack.append(icon(doc, 'warn', 16), lacking);
@@ -306,7 +331,7 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
   const note = (rs: FleetResult[]) => {
     if (triesFrom !== from) { tries = []; tried = 0; }
     triesFrom = from;
-    tries = [...rs, ...tries.filter((o) => !rs.some((r) => sameFleet(r.fleet, o.fleet)))]
+    tries = [...rs, ...tries.filter((o) => !rs.some((r) => (r.shifts || o.shifts ? r.shifts && o.shifts : sameFleet(r.fleet, o.fleet))))]
       .sort((a, b) => Number(b.won > 0.99) - Number(a.won > 0.99) || a.missed - b.missed || (a.won > 0.99 ? 0 : b.won - a.won) || a.total - b.total).slice(0, 8);
   };
   const ask = <R>(order: object, on: (r: R) => void) => {
@@ -344,13 +369,17 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
     soFar = [];
     if (!Object.values(most).some(Boolean)) { stop(); failed = t('orion.ws.empty'); draw(); return; }
     note([]);
+    tries = tries.filter((r) => !r.shifts);
+    if (result?.shifts) result = null;
+    plan = undefined;
+    planFrom = Date.now();
     tried = 0;
     searching = true;
-    ask<SearchState>({ find: true, fleet: most }, (s) => {
+    ask<SearchState>({ find: true, fleet: most, shifts: shifts && waves.length > 1 }, (s) => {
       tried = s.tried;
       soFar = s.best;
       late = !!s.late;
-      if (s.done) found(s.best);
+      if (s.done) { plan = s.plan; found(plan?.won ? [...s.best, plan] : s.best); }
       draw();
     });
   };
@@ -405,13 +434,46 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
   arriveDot.append(icon(doc, 'fleet', 14));
   const arriveSay = h('span', 'say');
   arrive.append(arriveDot, arriveSay);
-  route.append(arrive, ...stops.map((s) => s.line));
+  const hour = (at: number) => new Date(at).toLocaleString(locale, { hour: '2-digit', minute: '2-digit', ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { weekday: 'short' }) });
+  /** One stop for each fleet a plan may have. */
+  const legs = waves.map((_, k) => {
+    const line = h('div', 'stop arrive turn');
+    const dot = h('span', 'dot');
+    dot.append(icon(doc, 'fleet', 14));
+    const say = h('div', 'say');
+    const words = h('p');
+    const ships = h('div');
+    const b = button('act ghost', t('orion.ws.go'));
+    b.title = t('orion.ws.goHint');
+    b.addEventListener('click', () => { const s = result?.shifts?.[k]; if (s) prepare(s.fleet, s); });
+    say.append(words, b, ships);
+    line.append(dot, say);
+    line.hidden = true;
+    return { line, b, fill: (s: Shift) => {
+      const at = (x: number) => hour(planFrom + x * 1000);
+      words.replaceChildren(h('b', '', t('orion.ws.turn', { n: k + 1 })), ` ${s.send ? t('orion.ws.sendAt', { t: at(s.send) }) : t('orion.ws.sendNow')} ${t(s.recall ? 'orion.ws.recallAt' : 'orion.ws.staysFor', { h: s.hold, t: at(s.leave) })}`);
+      ships.replaceChildren(fleetOf(s.fleet));
+    } };
+  });
+  route.append(arrive, ...stops.map((s) => s.line), ...legs.map((l) => l.line));
   const foot = h('div', 'foot');
   const hint = h('p', 'hint');
   const go = button('act ghost');
   go.append(icon(doc, 'fleet', 16), t('orion.ws.go'));
   go.title = t('orion.ws.goHint');
-  go.addEventListener('click', () => { if (result && resultFrom) f.go(encounterUrl(resultFrom.id, f.coords, result.fleet)); });
+  /** Opens the fleet page with these ships, and remembers what was foretold of them. */
+  const prepare = (ships: Fleet, s?: Shift) => {
+    const r = result;
+    if (!r || !resultFrom) return;
+    const now = Date.now();
+    const met = waves.map((_, i) => !r.waves[i]?.missed && (!s || (i >= s.from && i <= s.to)));
+    f.keep({
+      asked: now, sent: 0, coords: f.coords, name: f.name, ships, deut: s ? s.deut : r.deut, used: 0, waves: waves.filter((_, i) => met[i]).map((w) => ({ n: w.n, at: w.at })),
+      input: { me, waves: waves.filter((_, i) => met[i]).map((w) => waveSide(w.fleet)), value: input().value, flight: null },
+    });
+    f.go(encounterUrl(resultFrom.id, f.coords, ships, s && s !== r.shifts?.at(-1) ? s.hold : 0));
+  };
+  go.addEventListener('click', () => { if (result) prepare(result.fleet); });
   foot.append(hint, go);
   out.append(kpis, route, foot);
 
@@ -420,6 +482,9 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
     const fresh = !!r && resultFrom === from && sameFleet(r.fleet, fleet);
     out.classList.toggle('stale', !!r && !fresh);
     go.disabled = !fresh;
+    go.hidden = !!r?.shifts;
+    arrive.hidden = !!r?.shifts;
+    legs.forEach((l, k) => { l.line.hidden = !r?.shifts?.[k]; l.b.disabled = !fresh; });
     if (!r) {
       for (const put of [won, lost, total]) put('—', '');
       deut('—', fuelKnown() ? '' : t('orion.ws.fuelNone'));
@@ -430,17 +495,20 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
     }
     won(r.missed < waves.length ? share(r.won) : '—', r.missed ? t('orion.ws.missed', { n: r.missed }) : '');
     lost(fmt(r.lost), t('orion.ws.worst', { v: fmt(r.worst) }));
-    deut(r.deut ? fmt(r.deut) : '—', r.deut ? t('orion.ws.hold', { h: r.hold }) : t('orion.ws.fuelNone'));
+    deut(r.deut ? fmt(r.deut) : '—', r.shifts ? t('orion.ws.trips', { n: r.shifts.length, s: Math.max(...r.shifts.map((x) => r.shifts!.filter((o) => o.send <= x.send && o.home > x.send).length)) }) : r.deut ? t('orion.ws.hold', { h: r.hold }) : t('orion.ws.fuelNone'));
     total(fmt(r.total), 'MSU');
     const slow = SHIPS.filter((id) => r.fleet[id]).sort((a, b) => (f.ships[a]?.speed ?? 0) - (f.ships[b]?.speed ?? 0))[0]!;
     arriveSay.textContent = r.seconds ? t('orion.ws.trip', { t: clock(r.seconds), ship: nameOf(slow) }) : t('orion.ws.start');
     const next = stops[r.waves.findIndex((w) => !w.missed)]?.line ?? null;
     if (arrive.nextElementSibling !== next) route.insertBefore(arrive, next);
-    const worth = msu(unitsValue(r.fleet));
+    r.shifts?.forEach((s, k) => { legs[k]!.fill(s); route.insertBefore(legs[k]!.line, stops[s.from]!.line); });
+    let worth = msu(unitsValue(r.fleet));
     let left = worth;
     r.waves.forEach((w, i) => {
       const s = stops[i];
       if (!s) return;
+      const leg = r.shifts?.find((x) => x.from === i);
+      if (leg) left = worth = msu(unitsValue(leg.fleet));
       if (w.missed) { s.say('missed', t('orion.ws.before')); return; }
       // The fleet is gone already: nothing left to lose is not «no losses».
       const gone = left < worth * 1e-6;
@@ -455,7 +523,7 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
       s.line.className = 'stop wave';
       s.fill(tone(w.won), w.won > 0.99 ? 'check' : w.won < 0.5 ? 'close' : 'warn', h('b', tone(w.won), share(w.won)), bar, gave, h('b', '', gone ? '—' : fmt(w.msu)));
     });
-    hint.textContent = !fresh ? t('orion.ws.stale') : SHIPS.some((id) => (r.fleet[id] ?? 0) > (from?.levels[id] ?? 0)) ? t('orion.ws.short') : '';
+    hint.textContent = !fresh ? t('orion.ws.stale') : r.shifts ? t('orion.ws.byHand') : SHIPS.some((id) => (r.fleet[id] ?? 0) > (from?.levels[id] ?? 0)) ? t('orion.ws.short') : '';
   };
 
   // ---------- the fleets compared: a row for each, kept as long as the fleet is ----------
@@ -466,16 +534,26 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
   const list = h('div');
   board.append(h('h3', '', t('orion.ws.tried')), boardHint, cols, list);
   const rows = new Map<string, HTMLButtonElement>();
+  /** Whether dividing the waves pays, with the figures. */
+  const verdict = () => {
+    if (plan === undefined) return '';
+    const one = tries.find((r) => !r.shifts && r.won > 0.99);
+    if (!plan || plan.won < 0.99) return ` ${t('orion.ws.shiftsNone')}`;
+    if (!one || one.missed > plan.missed) return ` ${t('orion.ws.shiftsOnly')}`;
+    const less = one.total - plan.total;
+    return ` ${t(less > 0 ? 'orion.ws.shiftsWin' : 'orion.ws.shiftsLose', { v: fmt(Math.abs(less)) })}`;
+  };
   const drawBoard = () => {
     const other = triesFrom !== from;
-    boardHint.textContent = other ? t('orion.ws.stale') : tried && !searching ? t(tries.some((r) => r.won) ? 'orion.ws.triedN' : late ? 'orion.ws.tooLate' : 'orion.ws.noWin', { n: tried }) : t('orion.ws.boardHint');
+    boardHint.textContent = other ? t('orion.ws.stale') : tried && !searching ? t(tries.some((r) => r.won) ? 'orion.ws.triedN' : late ? 'orion.ws.tooLate' : 'orion.ws.noWin', { n: tried }) + verdict() : t('orion.ws.boardHint');
     cols.hidden = !tries.length;
-    const keys = tries.map((r) => SHIPS.map((id) => r.fleet[id] ?? 0).join());
+    const keys = tries.map((r) => (r.shifts ? 's' : '') + SHIPS.map((id) => r.fleet[id] ?? 0).join());
     for (const [k, b] of rows) if (!keys.includes(k)) { b.remove(); rows.delete(k); }
     tries.forEach((r, i) => {
       let b = rows.get(keys[i]!);
       if (!b) rows.set(keys[i]!, (b = button('try')));
       const ships = fleetOf(r.fleet);
+      if (r.shifts) ships.prepend(h('b', '', t('orion.ws.shiftsN', { n: r.shifts.length })));
       if (r.missed) ships.append(h('b', 'late', t('orion.ws.missed', { n: r.missed })));
       if (r.won < 0.99) ships.append(h('b', 'neg', `${t('orion.ws.won')}: ${share(r.won)}`));
       b.replaceChildren(icon(doc, 'star', 16), ships, h('b', '', fmt(r.lost)), h('b', '', r.deut ? fmt(r.deut) : '—'), h('b', '', fmt(r.total)));
@@ -491,7 +569,7 @@ export function openWaves(f: WavesFacts, back?: () => void): void {
       list.append(...order);
       if (at instanceof HTMLElement && list.contains(at)) at.focus({ preventScroll: true });
     }
-    for (const [i, r] of tries.entries()) order[i]!.setAttribute('aria-pressed', String(!other && sameFleet(r.fleet, fleet)));
+    for (const [i, r] of tries.entries()) order[i]!.setAttribute('aria-pressed', String(!other && sameFleet(r.fleet, fleet) && !!r.shifts === !!result?.shifts));
   };
   const draw = () => {
     words.forEach((w, i) => { w.classList.toggle('off', searching !== !!i); w.setAttribute('aria-hidden', String(searching !== !!i)); });
