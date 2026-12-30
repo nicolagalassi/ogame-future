@@ -35,7 +35,7 @@ import { loadServerDataOnPageLoad, SERVER_DATA_KEY, type ServerData } from './da
 import { highlightPosition, isGalaxyPage, rememberShown, TARGETS_KEY, watchGalaxy } from './modules/galaxy';
 import { galaxyDrawn, nextInSide, onSideFollow, onSideNavigate, openSide, restoreSide, toggleSide } from './modules/marks/side';
 import { DOCK_JOURNAL_KEY, DOCK_JOURNAL_ON_KEY, DOCK_TARGETS_KEY, dockJournal, dockTargets, journalPreview, renderDock, type DockShow } from './modules/dock';
-import { orionValues } from './modules/messages/orion-view';
+import { journalSplit, orionValues } from './modules/messages/orion-view';
 import { addFooterLinks } from './modules/footer-links';
 import { watchMovement } from './modules/movement';
 import { showPing } from './modules/ping';
@@ -703,11 +703,11 @@ async function bootstrap(): Promise<void> {
   const side = { doc: document, store, guard, t, locale, ptre: ptreDeps, onHelp: () => startGuide(guide, 'targets') };
   // Dock under the game's menu: journal and targets at a glance; redrawn with the planet menu.
   const journalDays = () => {
-    const entries = recentEntries(store, Date.now());
+    const { rest, orion: harvests } = journalSplit(store, Date.now(), recentEntries(store, Date.now()));
     const prefs = dockJournal(store.get<unknown>(DOCK_JOURNAL_KEY, null));
     // Orion's events are valued only when the player counts them: the dock redraws on every page.
-    const orion = prefs.sources.includes('orion') ? orionValues(document, store, locale, Date.now()) : [];
-    const stats = (period: 'today' | 'yesterday') => sourceTotals(entries, orion, periodRange(period, Date.now()));
+    const orion = prefs.sources.includes('orion') ? orionValues(document, store, locale, Date.now(), harvests) : [];
+    const stats = (period: 'today' | 'yesterday') => sourceTotals(rest, orion, periodRange(period, Date.now()));
     return { today: stats('today'), yesterday: stats('yesterday'), prefs };
   };
   journalPreviews = () => {

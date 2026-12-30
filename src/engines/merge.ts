@@ -14,6 +14,7 @@ import { dayStart, JOURNAL_KEY, type Journal } from './expeditions';
 import { HISTORY_KEY, HISTORY_MAX, type History, type HistoryDay } from './history';
 import { LOG_KEY, mergeLog, mergeUnits, UNITS_KEY, type AccountLog, type Units } from './orion-yield';
 import { mergeOffers, OFFERS_KEY, type Offers } from '../data/orion-rarity';
+import { FLIGHTS_KEY, mergeFlights, type Flights } from './flights';
 import { ARCHIVE_KEY, IGNORED_KEY, LEDGER_KEY, loadArchive, MULT_KEY, type Archive, type Collection, type Entry, type Fuel, type Ignored, type Ledger, type Mults } from './orion';
 
 const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -64,10 +65,13 @@ export function mergeJournal(mine: Journal, theirs: Journal): Journal {
   for (const [id, e] of Object.entries(theirs)) {
     // Read by both devices, one of them less of it (an older Future): the fuller report stays.
     const own = mine[id];
-    if (own && next[id] && isMap(e) && figures({ ...e, share: 0 }) > figures({ ...own, share: 0 })) next[id] = own.share ? { ...e, share: own.share } : e;
-    // A raid's share set on both devices: the later setting.
-    const kept = next[id];
-    if (isMap(e) && isMap(e.share) && isTime(e.share.at) && kept && (!kept.share || e.share.at > kept.share.at)) next[id] = { ...kept, share: e.share };
+    if (own && next[id] && isMap(e) && figures({ ...e, share: 0, side: 0 }) > figures({ ...own, share: 0, side: 0 })) next[id] = { ...e, ...(own.share ? { share: own.share } : {}), ...(own.side ? { side: own.side } : {}) };
+    // A raid's share or a harvest's side set on both devices: the later setting.
+    for (const k of ['share', 'side'] as const) {
+      const kept = next[id];
+      const set = isMap(e) ? e[k] : undefined;
+      if (isMap(set) && isTime(set.at) && kept && (!kept[k] || set.at > kept[k].at)) next[id] = { ...kept, [k]: set };
+    }
   }
   return next;
 }
@@ -169,6 +173,7 @@ export const MERGERS: Record<string, Merger> = {
   [LOG_KEY]: both((v): v is AccountLog => isMap(v), mergeLog),
   [IGNORED_KEY]: both((v): v is Ignored => isMap(v), (m, t) => ({ ...t, ...m })),
   // Scanner offers learned for the rarity: each once, so a device's copy never counts them twice.
+  [FLIGHTS_KEY]: both((v): v is Flights => isMap(v), mergeFlights),
   [OFFERS_KEY]: both((v): v is Offers => isMap(v), mergeOffers),
 };
 

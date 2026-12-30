@@ -685,7 +685,7 @@ export function processMessages(o: MessagesOptions): number {
     // Project Orion: a battle at an anomaly the archive knows, its ships lost (modules/orion, journal Orion tab).
     if (parsed.kind === 'combat') {
       archive ??= loadArchive(store.get<Archive | null>(ARCHIVE_KEY, null));
-      const next = noteBattle(archive, { id: parsed.id, at: parsed.at, coords: parsed.coords ?? '', targetType: parsed.place?.type, targetId: parsed.place?.id, lost: parsed.lost, won: parsed.winner === 'won', draw: parsed.winner === 'draw' }, now);
+      const next = noteBattle(archive, { id: parsed.id, at: parsed.at, coords: parsed.coords ?? '', targetType: parsed.place?.type, targetId: parsed.place?.id, lost: parsed.lost, won: parsed.winner === 'won', draw: parsed.winner === 'draw', debris: parsed.debris }, now);
       if (next) {
         archive = next;
         archiveChanged = true;
@@ -709,8 +709,8 @@ export function processMessages(o: MessagesOptions): number {
       journal ??= store.get<Journal>(JOURNAL_KEY, {});
       const r: { journal: Journal; added: number } =
         parsed.kind !== 'combat' ? recordHarvest(journal, parsed.id, parsed.at, parsed.res, parsed.coords)
-        : parsed.attacker ? recordRaid(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords)
-        : recordSuffered(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords);
+        : parsed.attacker ? recordRaid(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords, parsed.debris)
+        : recordSuffered(journal, parsed.id, parsed.at, parsed.loot, parsed.lost, parsed.coords, parsed.debris);
       journal = r.journal;
       added += r.added;
       // A raid or harvest done with others (ACS): the player says their part, and only that counts.

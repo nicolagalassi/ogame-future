@@ -23,7 +23,8 @@ import { groupInt, groupWhileTyping, formatUnits } from '../../core/format';
 import { PLAN_KEY, QUEUED_KEY, reservedFor, SENT_KEY, type Plan, type Queued, type Shipment } from '../../engines/planner';
 import { expeditionItemBoost, ITEMS_KEY, LF_BONUS_KEY, type ActiveItems, type LfBonuses } from '../../data/bonuses';
 import type { Store } from '../../core/storage';
-import { ARCHIVE_KEY, loadArchive, noteFuel, type Archive } from '../../engines/orion';
+import { ANOMALY_MISSION, ARCHIVE_KEY, loadArchive, noteFuel, type Archive } from '../../engines/orion';
+import { FLIGHTS_KEY, noteSent, type Flights } from '../../engines/flights';
 import { CARGO_SHIPS, EMPTY_RESERVE, cargoLoad, activeProfile, reserveFor, parseAmount, parseCoords, profileFor, SETTINGS_KEY, LAST_FLEET_KEY, DELIVERY_KEY, type Delivery, type LastFleet, type Reserve, roundSkips, SKIP_USES, type SkipUse, type FleetSettings, type ResourcePick, type SendTarget, pickedLoad, cargoMix, resolveSend, EXPEDITION_MAX_KEY, type ExpeditionMaxSeen, freeExpeditionSlots, expeditionShare, expeditionShortfall, expeditionTarget, EXPEDITION_SHIPS, liveFleetsave } from '../../engines/fleet';
 import { SERVER_DATA_KEY, type ServerData } from '../../data/server-data';
 import { universeOf } from '../messages/spy-table';
@@ -1939,7 +1940,8 @@ export function renderFleetTools(o: FleetOptions): void {
     if (!fd) return;
     followFuel(doc, fd);
     keepAim(fd);
-    if (new URL(href).searchParams.has(ENCOUNTER_PARAM)) fixAnomalyHold(fd);
+    const waves = new URL(href).searchParams.get(ENCOUNTER_PARAM);
+    if (waves) fixAnomalyHold(fd, Date.now, waves.startsWith('h') ? Number(waves.slice(1)) : 0);
     showPickArmed(o);
     applyFood(o.store, fd);
     // Names and capacities for the inbox summaries (spy loot, ships found): kept locally.
@@ -2101,6 +2103,11 @@ function recordOrionFuel(store: Store, fd: FleetDispatcher): void {
   const archive = loadArchive(store.get<Archive | null>(ARCHIVE_KEY, null));
   const next = noteFuel(archive, { at: Date.now(), coords: `${tp.galaxy}:${tp.system}:${tp.position}`, type: Number(tp.type), mission: Number(fd.mission), deut: Math.round(Number(fd.getConsumption()) || 0) });
   if (next) store.set(ARCHIVE_KEY, next);
+  // The fleet «Simulate waves» prepared: what really left, to set what it foretold beside what happens.
+  if (Number(fd.mission) !== ANOMALY_MISSION) return;
+  const ships = Object.fromEntries((fd.shipsToSend ?? []).map((s) => [String(s.id), s.number]));
+  const flights = noteSent(store.get<Flights>(FLIGHTS_KEY, {}), { at: Date.now(), coords: `${tp.galaxy}:${tp.system}:${tp.position}`, ships, deut: Math.round(Number(fd.getConsumption()) || 0), seconds: Number(fd.getDuration?.()) || 0 });
+  if (flights) store.set(FLIGHTS_KEY, flights);
 }
 
 const initialFood = new WeakMap<FleetDispatcher, number>();
