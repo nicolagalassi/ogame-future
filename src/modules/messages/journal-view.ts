@@ -9,7 +9,7 @@ import { OUTCOME_COLORS, WINDOW_SHEET } from '../../core/sheet';
 import type { Store } from '../../core/storage';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import type { Outcome } from '../../data/messages';
-import { breakdown, byDay, dayTotals, daySeries, entriesIn, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidRes, raidStats, raidTargets, setHarvestSide, sourceTotals, valueMix, type Journal, type JournalEntry, type Period, type PeriodStats } from '../../engines/expeditions';
+import { breakdown, byDay, dayTotals, daySeries, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidRes, raidStats, raidTargets, setHarvestSide, sourceTotals, valueMix, type Journal, type JournalEntry, type Period, type PeriodStats } from '../../engines/expeditions';
 import { noteErased } from '../../engines/erased';
 import { resIconSvg } from '../../core/res-icons';
 import type { T } from '../../core/i18n';

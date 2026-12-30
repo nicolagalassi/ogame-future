@@ -6,6 +6,7 @@ import { context } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { stripCssComments } from './css-comments.mjs';
+import { nameCss, wordsModule } from './css-words.mjs';
 import { tabIndent } from './indent.mjs';
 import { LANGS, oneLanguage, textRows } from './same-text.mjs';
 
@@ -55,7 +56,7 @@ const ctx = await context({
   entryPoints: ['src/main.ts'],
   bundle: true,
   format: 'iife',
-  target: 'es2020',
+  target: 'es2021',
   minify: false,
   legalComments: 'inline',
   // Accented letters as they are (à, é, ü), not as \u escapes: the same text, half the bytes. Tampermonkey
@@ -69,14 +70,17 @@ const ctx = await context({
   write: false,
   logLevel: 'info',
   plugins: [{
-    // The CSS design notes stay in src/, not in the published script (./css-comments.mjs).
-    name: 'css-comments',
+    // The CSS design notes stay in src/, not in the published script (./css-comments.mjs); the runs of CSS written
+    // over and over are written once (./css-words.mjs).
+    name: 'css',
     setup(build) {
       build.onLoad({ filter: /[\\/]src[\\/].*\.ts$/ }, (args) => {
         const source = readFileSync(args.path, 'utf8');
-        const contents = stripCssComments(source, args.path);
+        const contents = nameCss(stripCssComments(source, args.path), args.path);
         return contents === source ? undefined : { contents, loader: 'ts' };
       });
+      build.onResolve({ filter: /^future:css-words$/ }, () => ({ path: 'css-words', namespace: 'css' }));
+      build.onLoad({ filter: /./, namespace: 'css' }, () => ({ contents: wordsModule(), loader: 'js' }));
     },
   }, {
     // The four languages side by side, each key written once (./same-text.mjs).

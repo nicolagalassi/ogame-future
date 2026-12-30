@@ -562,7 +562,6 @@ export function waveLab() {
 export const workerSource = (): string => `const lab = (${waveLab.toString()})();
 onmessage = ({ data }) => {
   if (data.find) lab.search(data.input, data.fleet, (state) => postMessage(state), data.shifts ? 3000 : 7000, 400, data.shifts);
-  else if (data.shifts) postMessage(lab.play(data.input, data.fleet, data.shifts, data.times));
   else if (data.worn) postMessage([lab.simulate(data.input, data.fleet, data.times), lab.simulate(data.input, data.fleet, data.times, true)]);
   else postMessage(lab.simulate(data.input, data.fleet, data.times));
 };`;
