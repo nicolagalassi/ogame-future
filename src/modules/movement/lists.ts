@@ -78,6 +78,7 @@ ${ROW} > :is(.icon_movement, .icon_movement_reserve) { display: table-cell; widt
 ${ROW} :is(.originFleet, .destFleet) > span { display: block; width: auto; }
 ${ROW} figure.planetIcon { margin-right: 3px; vertical-align: -4px; }
 ${ROW} .fut-clock { display: none; }
+${ROW} > :is(.sendMail, .sendProbe) { line-height: 0; }
 ${ROW} > :is(.sendMail, .sendProbe) :is(a, span, img) { vertical-align: middle; }
 ${ROW} a, ${ROW} :is(.originFleet, .destFleet) span { color: inherit; }
 /* Coming home: on the darker ground. */
@@ -111,6 +112,7 @@ ${FLEET}.fut-back { background: ${themed('bg')}; }
 ${FLEET} .timer { font-size: 12px; font-weight: 700; color: ${themed('text')}; }
 ${FLEET} :is(.nextTimer, .nextabsTime, .nextMission) { color: ${themed('text-2')}; }
 ${FLEET} [class*="inactive"], ${FLEET} [class*="inactive"] span { color: ${themed('muted')}; }
+${FLEET} .mission { max-width: 114px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ${FLEET} .allianceName { display: none; }
 /* Coming home: the planet it left is where it lands. */
 #movementcomponent .fut-back .originPlanet span { color: ${themed('text')}; }
@@ -125,7 +127,7 @@ ${FLEET} .allianceName { display: none; }
 const PLACES: [string, number, number, number, string?][] = [
   ['.timer', 8, 1, 84, 'height: 17px;'],
   ['.absTime', 8, 17, 84, 'visibility: visible;'],
-  ['.mission', 98, 2, 100, 'height: 16px;'],
+  ['.mission', 98, 2, 102, 'height: 16px;'],
   ['.fut-dir', 98, 18, 100],
   ['.originData', 202, 2, 122, 'height: 32px;'],
   ['.destinationData', 350, 2, 122, 'height: 32px; text-align: left;'],
@@ -231,6 +233,10 @@ export function watchLists(doc: Document, store: Store, t: T): () => void {
       f.el.classList.add('fut-row');
       f.el.classList.toggle('fut-back', f.way === 'back');
       if (!f.el.querySelector('.fut-dir')) {
+        // «Attack (R)»: the line below says it is returning, and a long mission did not fit with both.
+        const word = f.el.querySelector<HTMLElement>('.mission');
+        if (word && f.way === 'back' && !word.childElementCount) word.textContent = f.name;
+        if (word) word.title = f.name;
         const dir = span(doc, 'fut-dir');
         const union = text(f.el, '.allianceName');
         dir.append(icon(doc, WAY_ICONS[f.way], 13), t(`lists.${f.way}`), union && ` · ${union}`);

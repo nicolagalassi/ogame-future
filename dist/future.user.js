@@ -15899,6 +15899,7 @@ ${ROW2} > :is(.icon_movement, .icon_movement_reserve) { display: table-cell; wid
 ${ROW2} :is(.originFleet, .destFleet) > span { display: block; width: auto; }
 ${ROW2} figure.planetIcon { margin-right: 3px; vertical-align: -4px; }
 ${ROW2} .fut-clock { display: none; }
+${ROW2} > :is(.sendMail, .sendProbe) { line-height: 0; }
 ${ROW2} > :is(.sendMail, .sendProbe) :is(a, span, img) { vertical-align: middle; }
 ${ROW2} a, ${ROW2} :is(.originFleet, .destFleet) span { color: inherit; }
 ${ROW2}[data-fut="own"][data-return-flight="true"] { background: none; }
@@ -15931,6 +15932,7 @@ ${FLEET}.fut-back { background: ${themed("bg")}; }
 ${FLEET} .timer { font-size: 12px; font-weight: 700; color: ${themed("text")}; }
 ${FLEET} :is(.nextTimer, .nextabsTime, .nextMission) { color: ${themed("text-2")}; }
 ${FLEET} [class*="inactive"], ${FLEET} [class*="inactive"] span { color: ${themed("muted")}; }
+${FLEET} .mission { max-width: 114px; ${CUT_TEXT}; }
 ${FLEET} .allianceName { display: none; }
 #movementcomponent .fut-back .originPlanet span { color: ${themed("text")}; }
 #movementcomponent .fut-back .destinationData :is(span, a) { color: ${themed("muted")}; }
@@ -15942,7 +15944,7 @@ ${FLEET} .allianceName { display: none; }
 var PLACES = [
 	[".timer", 8, 1, 84, "height: 17px;"],
 	[".absTime", 8, 17, 84, "visibility: visible;"],
-	[".mission", 98, 2, 100, "height: 16px;"],
+	[".mission", 98, 2, 102, "height: 16px;"],
 	[".fut-dir", 98, 18, 100],
 	[".originData", 202, 2, 122, "height: 32px;"],
 	[".destinationData", 350, 2, 122, "height: 32px; text-align: left;"],
@@ -16039,6 +16041,9 @@ function watchLists(doc, store, t) {
 			f.el.classList.add("fut-row");
 			f.el.classList.toggle("fut-back", f.way === "back");
 			if (!f.el.querySelector(".fut-dir")) {
+				const word = f.el.querySelector(".mission");
+				if (word && f.way === "back" && !word.childElementCount) word.textContent = f.name;
+				if (word) word.title = f.name;
 				const dir = span(doc, "fut-dir");
 				const union = text(f.el, ".allianceName");
 				dir.append(icon(doc, WAY_ICONS[f.way], 13), t(`lists.${f.way}`), union && ` · ${union}`);

@@ -129,7 +129,10 @@ describe('fleets in flight', () => {
   it('reads the way from the game: going, holding, coming back', () => {
     document.body.innerHTML = page();
     expect([...document.querySelectorAll<HTMLElement>('.fleetDetails')].map(wayOf)).toEqual(['out', 'back', 'stay', 'out', 'out']);
+    const back = document.querySelector('.fleetDetails[data-return-flight="1"] .mission')!;
+    back.textContent = 'Incontro anomalo (R)';
     watchLists(document, store, t);
+    expect(back.textContent).toBe('Incontro anomalo');
     expect([...document.querySelectorAll('.fut-dir')].map((e) => e.textContent)).toEqual(['Andata', 'Ritorno', 'In sosta', 'Andata', 'Andata · Union']);
   });
   it('filters by mission and way with their counts; a joint attack always stays; a new page starts unfiltered', () => {
