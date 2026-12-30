@@ -20,10 +20,10 @@ export const NEWS: NewsEntry[] = [
     date: '2026-12-30',
     items: [
       ['better', {
-        it: 'Riepilogo flotte e flotte in volo: missione, andata, sosta o ritorno si leggono subito, nei colori del tema. Le flotte ostili risaltano.',
-        en: 'Event list and fleets in flight: mission, outbound, holding or returning read at once, in the theme’s colours. Hostile fleets stand out.',
-        fr: 'Liste des évènements et flottes en vol : mission, aller, sur place ou retour se lisent tout de suite, aux couleurs du thème. Les flottes hostiles ressortent.',
-        de: 'Ereignisliste und Flotten im Flug: Mission, Hinflug, vor Ort oder Rückflug sind sofort lesbar, in den Farben des Themes. Feindliche Flotten fallen auf.',
+        it: 'Riepilogo flotte e flotte in volo: andate, soste e ritorni si distinguono subito, nei colori del tema. Le flotte ostili risaltano.',
+        en: 'Event list and fleets in flight: outbound, holding and returning told apart at once, in the theme’s colours. Hostile fleets stand out.',
+        fr: 'Liste des évènements et flottes en vol : aller, sur place et retour se distinguent tout de suite, aux couleurs du thème. Les flottes hostiles ressortent.',
+        de: 'Ereignisliste und Flotten im Flug: Hinflug, vor Ort und Rückflug sind sofort zu unterscheiden, in den Farben des Themes. Feindliche Flotten fallen auf.',
       }],
       ['new', {
         it: 'Flotte in volo: «Vista compatta» mostra il doppio delle flotte, e i filtri scelgono missione e verso.',

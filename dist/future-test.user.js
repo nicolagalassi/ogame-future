@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Future
 // @namespace    https://github.com/nicolagalassi/ogame-future
-// @version      1.63.0
+// @version      1.63.1
 // @description  Future for OGame: plan and grow your account inside the game's own pages (plan, ROI, board, planet menu, fleet, journal, Orion). Follows the OGame team's rules; your data stays in your browser.
 // @description:it Future for OGame: pianifica e sviluppa l'account dentro le pagine del gioco (piano, ROI, plancia, menu pianeti, flotta, diario, Orion). Rispetta le regole del team OGame, i dati restano nel browser.
 // @description:fr Future for OGame : planifiez et développez votre compte dans les pages du jeu (plan, ROI, tableau de bord, menu des planètes, flotte, journal, Orion). Respecte les règles de l'équipe OGame, les données restent dans le navigateur.
@@ -5005,10 +5005,10 @@ var NEWS2 = [
 		date: "2026-12-30",
 		items: [
 			["better", {
-				it: "Riepilogo flotte e flotte in volo: missione, andata, sosta o ritorno si leggono subito, nei colori del tema. Le flotte ostili risaltano.",
-				en: "Event list and fleets in flight: mission, outbound, holding or returning read at once, in the theme’s colours. Hostile fleets stand out.",
-				fr: "Liste des évènements et flottes en vol : mission, aller, sur place ou retour se lisent tout de suite, aux couleurs du thème. Les flottes hostiles ressortent.",
-				de: "Ereignisliste und Flotten im Flug: Mission, Hinflug, vor Ort oder Rückflug sind sofort lesbar, in den Farben des Themes. Feindliche Flotten fallen auf."
+				it: "Riepilogo flotte e flotte in volo: andate, soste e ritorni si distinguono subito, nei colori del tema. Le flotte ostili risaltano.",
+				en: "Event list and fleets in flight: outbound, holding and returning told apart at once, in the theme’s colours. Hostile fleets stand out.",
+				fr: "Liste des évènements et flottes en vol : aller, sur place et retour se distinguent tout de suite, aux couleurs du thème. Les flottes hostiles ressortent.",
+				de: "Ereignisliste und Flotten im Flug: Hinflug, vor Ort und Rückflug sind sofort zu unterscheiden, in den Farben des Themes. Feindliche Flotten fallen auf."
 			}],
 			["new", {
 				it: "Flotte in volo: «Vista compatta» mostra il doppio delle flotte, e i filtri scelgono missione e verso.",
@@ -15885,31 +15885,23 @@ var ROW2 = "#eventContent tr[data-fut]";
 var FLEET = "#movementcomponent .fut-row";
 var SHORT = "#movementcomponent .fut-compact";
 var LISTS_CSS = `
-#eventContent, #movementcomponent, #fut-hidden-rows { --display: ${themed("display")}; }
-#eventContent { background: ${themed("bg")}; background-clip: padding-box; border: solid transparent; border-width: 0 4px; padding: 4px 0; border-collapse: separate; border-spacing: 0 2px; }
+#eventContent { background: ${themed("bg")}; background-clip: padding-box; border: solid transparent; border-width: 0 4px; padding: 4px 0; border-collapse: separate; border-spacing: 0 1px; }
 ${ROW2} { background: ${themed("surface")}; }
-${ROW2} > td { height: 22px; padding: 0 1px; vertical-align: middle; background: none; color: ${themed("text")}; font: ${display("12px/22px")}; ${DIGITS}; }
-${ROW2} .countDown { padding-right: 5px; white-space: nowrap; }
-${ROW2} .countDown span { font: inherit; }
-${ROW2} a { color: ${themed("muted")}; }
-${ROW2} :is(.originFleet, .destFleet) { width: 90px; max-width: 90px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-${ROW2} :is(.originFleet, .destFleet) span { width: auto; max-width: 90px; color: inherit; vertical-align: top; }
-${ROW2} :is(.originFleet, .destFleet) figure { vertical-align: middle; }
-${ROW2} .missionFleet { text-align: left; white-space: nowrap; }
-${ROW2} :is(td.sendMail, td.sendProbe) { line-height: normal; }
-#eventContent .fut-word { display: inline-block; max-width: 88px; margin-left: 5px; overflow: hidden; color: var(--fut-mt, inherit); text-overflow: ellipsis; vertical-align: top; }
-${ROW2} :is(.icon_movement, .icon_movement_reserve) { display: table-cell; position: relative; width: 20px; min-width: 20px; background-image: none; color: var(--fut-mt, ${themed("text")}); }
+${ROW2} > td { background: none; color: ${themed("text")}; }
+${ROW2} a, ${ROW2} :is(.originFleet, .destFleet) span { color: inherit; vertical-align: middle; }
+${ROW2} .missionFleet { white-space: nowrap; }
+${ROW2} :is(.icon_movement, .icon_movement_reserve) { position: relative; background-image: none; color: var(--fut-mt, ${themed("text")}); }
 #eventContent .fut-way { position: absolute; inset: 0; margin: auto; pointer-events: none; }
 ${ROW2}[data-fut="own"][data-return-flight="true"] { background: none; }
-${ROW2}[data-fut="own"][data-return-flight="true"] > td { color: ${themed("muted")}; }
+${ROW2}[data-fut="own"][data-return-flight="true"] > td { color: ${themed("text-2")}; }
 ${ROW2}:not([data-fut="own"]) { --fut-mt: ${themed("text")}; }
 ${ROW2}[data-fut="hostile"] { background: color-mix(in srgb, ${themed("bad")} 24%, ${themed("bg")}); outline: 1px solid ${themed("bad")}; outline-offset: -1px; }
 ${ROW2}[data-fut="neutral"] { background: ${themed("band-2")}; }
-${ROW2}[data-fut="hostile"] .countDown span, ${ROW2}:not([data-fut="own"]) a { color: ${themed("text")}; }
-#eventContent .fut-whose { margin-left: 5px; vertical-align: -2px; color: var(--fut-mt); }
+${ROW2}[data-fut="hostile"] .countDown span { color: ${themed("text")}; }
+#eventContent .fut-whose { margin-left: 3px; vertical-align: middle; color: var(--fut-mt); }
 ${ROW2}[data-fut="hostile"] .fut-whose { color: ${themed("bad")}; }
 [data-fut-gone], .fleetDetails.fut-gone { display: none; }
-#fut-hidden-rows, .fut-fleetbar { ${WINDOW_TOKENS} font: ${display("12px")}; }
+#fut-hidden-rows, .fut-fleetbar { ${WINDOW_TOKENS} font: 11px ${themed("body")}; }
 #fut-hidden-rows { display: block; width: calc(100% - 8px); min-height: 26px; margin: 4px 4px 0; border: 0; border-radius: ${round(4)}; background: var(--raised); color: var(--text-2); cursor: pointer; }
 .fut-fleetbar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; width: 658px; box-sizing: border-box; margin: 4px auto 0; padding: 4px; background: var(--bg); }
 .fut-fleetbar button { ${ICON_ROW}; gap: 5px; min-height: 26px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: ${round(4)}; background: var(--surface); color: var(--text-2); font: inherit; cursor: pointer; }
@@ -15919,7 +15911,7 @@ ${ROW2}[data-fut="hostile"] .fut-whose { color: ${themed("bad")}; }
 .fut-fleetbar button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
 .fut-fleetbar button:not(:disabled):active, #fut-hidden-rows:active { transform: scale(.98); }
 .fut-fleetbar button:disabled { opacity: .45; cursor: default; }
-.fut-fleetbar .fut-gap { flex: 1; }
+.fut-fleetbar button:last-child { margin-left: auto; }
 .fut-fleetbar .fut-part { width: 1px; height: 18px; margin: 0 4px; background: var(--line-strong); }
 #fut-hidden-rows:focus-visible, .fut-fleetbar button:focus-visible, .fut-open:focus-visible { ${FOCUS}; outline-offset: 1px; }
 @media ${MOUSE} { #fut-hidden-rows:hover, .fut-fleetbar button:not(:disabled):hover { border-color: var(--accent); color: var(--text); } }
@@ -15927,15 +15919,13 @@ ${ROW2}[data-fut="hostile"] .fut-whose { color: ${themed("bad")}; }
 
 ${FLEET} { background: ${themed("surface")}; border-color: ${themed("line-soft")}; color: ${themed("text-2")}; ${DIGITS}; }
 ${FLEET}.fut-back { background: ${themed("bg")}; }
-${FLEET} .timer { font: ${display("14px/16px")}; color: ${themed("text")}; }
-${FLEET} .mission { font: ${display("13px/15px")}; }
-${FLEET} :is(.absTime, .originData, .destinationData, .nextTimer, .nextabsTime, .nextMission) { font: ${display("12px/15px")}; }
+${FLEET} .timer { font-size: 12px; font-weight: 700; color: ${themed("text")}; }
 ${FLEET} :is(.nextTimer, .nextabsTime, .nextMission) { color: ${themed("text-2")}; }
 ${FLEET} [class*="inactive"], ${FLEET} [class*="inactive"] span { color: ${themed("muted")}; }
 ${FLEET} .allianceName { display: none; }
 #movementcomponent .fut-back .originPlanet span { color: ${themed("text")}; }
 #movementcomponent .fut-back .destinationData :is(span, a) { color: ${themed("muted")}; }
-.fut-dir { position: absolute; left: 7px; top: 48px; display: block; max-width: 112px; overflow: hidden; color: ${themed("text-2")}; font: ${display("12px/14px")}; text-overflow: ellipsis; white-space: nowrap; }
+.fut-dir { position: absolute; left: 7px; top: 48px; display: block; max-width: 112px; overflow: hidden; color: ${themed("text-2")}; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .fut-dir .fut-ico { margin-right: 4px; color: var(--fut-mt, inherit); vertical-align: -2px; }
 .detailsClosed:not(.fut-compact) .fut-dir { display: none; }
 .fut-open, .fut-home { display: none; }
@@ -15947,13 +15937,13 @@ var PLACES = [
 	[".fut-dir", 98, 18, 100],
 	[".originData", 202, 2, 122, "height: 32px;"],
 	[".destinationData", 350, 2, 122, "height: 32px; text-align: left;"],
-	[":is(.originPlanet, .destinationPlanet)", 0, 0, 122, `right: auto; text-align: left; font: ${display("13px/15px")};`],
+	[":is(.originPlanet, .destinationPlanet)", 0, 0, 122, `right: auto; text-align: left; font-size: 11px;`],
 	[":is(.originCoords, .destinationCoords)", 0, 15, 122, "right: auto;"],
 	[".fleetDetailButton", 327, 8, 18, "display: block; visibility: visible; height: 18px;"],
 	[".reversal", 488, 1, 16],
-	[".fut-home", 526, 10, 13, `display: block; color: ${themed("muted")};`],
-	[".nextTimer", 542, 2, 72],
-	[".nextabsTime", 542, 17, 72],
+	[".fut-home", 522, 10, 13, `display: block; color: ${themed("muted")};`],
+	[".nextTimer", 536, 2, 77],
+	[".nextabsTime", 536, 17, 77],
 	[".sendMail", 614, 0, 16],
 	[".fedAttack", 614, 17, 16]
 ];
@@ -15963,7 +15953,7 @@ ${SHORT} > * { padding: 0; line-height: 15px; }
 ${PLACES.map(([sel, left, top, width, more = ""]) => `${SHORT} ${sel} { position: absolute; left: ${left}px; top: ${top}px; width: ${width}px; padding: 0; ${CUT_TEXT}; ${more} }`).join("\n")}
 ${SHORT} :is(.starStreak, .marker01, .marker02, .nextMission, .openDetails), .fut-allcompact .closeAll, .fut-compactable.detailsOpened .openDetails { display: none; }
 ${SHORT} .fleetDetailButton a { margin: 0; width: 18px; height: 18px; background: none; }
-${SHORT} .fut-recall { left: 496px !important; top: 18px; background: none; font: ${display("12px/15px")}; }
+${SHORT} .fut-recall { left: 496px !important; top: 18px; background: none; font-size: 10px; line-height: 15px; }
 .fut-compactable .fut-open { position: absolute; right: 2px; top: 5px; display: grid; place-items: center; width: 22px; height: 24px; padding: 0; border: 0; background: none; color: ${themed("muted")}; cursor: pointer; --accent: ${themed("accent")}; }
 .fut-compactable:not(.fut-compact) .fut-open .fut-ico { transform: rotate(180deg); }
 @media ${MOUSE} { .fut-open:hover { color: ${themed("text")}; } }
@@ -15990,13 +15980,6 @@ function drawEvents(doc, t, short, shown3, onShow) {
 		if (!side) continue;
 		row3.dataset.fut = side;
 		const mission = row3.querySelector("td.missionFleet");
-		const img = mission?.querySelector("img");
-		const word = (img?.getAttribute("data-tooltip-title") ?? img?.getAttribute("title") ?? "").split("|")[1]?.trim();
-		if (mission && word) {
-			const w = span(doc, "fut-word", word);
-			w.title = word;
-			mission.append(w);
-		}
 		if (side !== "own") mission?.append(icon(doc, side === "hostile" ? "warn" : "user", 13, "fut-ico fut-whose"));
 		row3.querySelector(".icon_movement, .icon_movement_reserve")?.append(icon(doc, row3.dataset.returnFlight === "true" ? "back" : "next", 15, "fut-ico fut-way"));
 	}
@@ -16113,7 +16096,6 @@ function watchLists(doc, store, t) {
 			...ways.length > 1 || way ? ways.map((w) => chip2(w.id, way === w.id, [icon(doc, WAY_ICONS[w.id], 13), t(`lists.${w.id}`)], w.n, () => {
 				way = way === w.id ? null : w.id;
 			})) : [],
-			span(doc, "fut-gap"),
 			chip2("compact", compact, [t("lists.compact")], null, () => store.set(COMPACT_KEY, !compact))
 		);
 		if (had) bar.querySelector(`[data-key="${had}"]`)?.focus();
