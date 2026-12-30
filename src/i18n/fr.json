@@ -1856,5 +1856,15 @@
   "orion.ch.more": "Afficher {n} de plus",
   "settings.lookGroup": "Orion et expéditions",
   "settings.orionLook": "Affichage d'Orion",
-  "settings.orionLookHint": "Tu utilises un autre outil pour Orion ? Future peut ne rien afficher sur ces pages. Les données sont enregistrées quand même."
+  "settings.orionLookHint": "Tu utilises un autre outil pour Orion ? Future peut ne rien afficher sur ces pages. Les données sont enregistrées quand même.",
+  "lists.out": "Aller",
+  "lists.stay": "Sur place",
+  "lists.back": "Retour",
+  "lists.compact": "Vue compacte",
+  "lists.open": "Ouvrir la flotte",
+  "lists.close": "Fermer la flotte",
+  "lists.showEnds": "Lignes de fin d’exploration masquées : {n} · afficher",
+  "lists.hideEnds": "Lignes de fin d’exploration : {n} · masquer",
+  "settings.shortExpeditions": "Expéditions : aller et retour seulement",
+  "settings.shortExpeditionsHint": "Dans la liste des évènements, masque la ligne de fin d’exploration de tes expéditions. Une ligne en haut dit combien sont masquées et les réaffiche."
 }

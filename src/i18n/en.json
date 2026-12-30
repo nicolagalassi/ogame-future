@@ -1856,5 +1856,15 @@
   "orion.ch.more": "Show {n} more",
   "settings.lookGroup": "Orion and expeditions",
   "settings.orionLook": "Orion graphics",
-  "settings.orionLookHint": "Using another tool for Orion? Future can draw nothing on those pages. The data is still recorded."
+  "settings.orionLookHint": "Using another tool for Orion? Future can draw nothing on those pages. The data is still recorded.",
+  "lists.out": "Outbound",
+  "lists.stay": "Holding",
+  "lists.back": "Returning",
+  "lists.compact": "Compact view",
+  "lists.open": "Open the fleet",
+  "lists.close": "Close the fleet",
+  "lists.showEnds": "End-of-exploration rows hidden: {n} · show",
+  "lists.hideEnds": "End-of-exploration rows: {n} · hide",
+  "settings.shortExpeditions": "Expeditions: only out and back",
+  "settings.shortExpeditionsHint": "In the event list, hides the end-of-exploration row of your own expeditions. A line on top says how many are hidden and brings them back."
 }
