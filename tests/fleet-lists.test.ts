@@ -34,7 +34,6 @@ describe('event list', () => {
     watchLists(document, store, t);
     expect(document.querySelectorAll('[data-fut-gone]')).toHaveLength(0);
     expect(document.getElementById('fut-hidden-rows')).toBeNull();
-    expect(document.querySelector('.fut-word')?.textContent).toBe('Expedition');
     expect(document.querySelectorAll('.fut-way')).toHaveLength(3);
   });
   it('hides the end of the exploration, says how many, and gives them back', () => {
@@ -86,7 +85,6 @@ describe('event list', () => {
       expect(document.querySelectorAll('[data-fut-gone]')).toHaveLength(1);
       draw();
     }
-    expect(document.querySelectorAll('.fut-word')).toHaveLength(3);
     expect(document.querySelectorAll('.fut-way')).toHaveLength(3);
   });
   it('marks others and enemies, and never hides them', () => {
@@ -164,7 +162,7 @@ describe('fleets in flight', () => {
     await wait(80);
     expect(document.querySelectorAll('#fut-hidden-rows, .fut-fleetbar, #fut-lists-style')).toHaveLength(3);
     expect(document.querySelectorAll('.fut-dir')).toHaveLength(5);
-    expect(document.querySelectorAll('.fut-word')).toHaveLength(3);
+    expect(document.querySelectorAll('#eventContent .fut-way')).toHaveLength(3);
     expect(shown()).toEqual(['fleet1', 'fleet2', 'fleet5']);
     expect(document.getElementById('fleet1')!.classList.contains('fut-compact')).toBe(false);
   });

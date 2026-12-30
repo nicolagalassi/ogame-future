@@ -5,4 +5,5 @@
 - Fine esplorazione = riga di andata con id N, propria, missione 15, con la riga di ritorno N+1 della stessa flotta. Nel dubbio resta.
 - Sosta = `.fleet_icon_forward_end`; ritorno = `data-return-flight` non vuoto.
 - Misure: 73 → 38 px per flotta; 42 flotte, caso peggiore 33 ms a CPU 6 volte più lenta; contrasto ≥ 4,5:1 nei 4 temi.
+- Caratteri: quelli del gioco (1.63.1, Nicola: lo stretto a 12 px si leggeva peggio). La larghezza dipende dal computer: provare anche con un font largo come Verdana.
 - Peso: +17,8 KB (obiettivo 12, non raggiunto).
