@@ -1856,5 +1856,15 @@
   "orion.ch.more": "{n} weitere zeigen",
   "settings.lookGroup": "Orion und Expeditionen",
   "settings.orionLook": "Orion-Anzeige",
-  "settings.orionLookHint": "Nutzt du für Orion ein anderes Tool? Future kann auf diesen Seiten nichts anzeigen. Die Daten werden trotzdem erfasst."
+  "settings.orionLookHint": "Nutzt du für Orion ein anderes Tool? Future kann auf diesen Seiten nichts anzeigen. Die Daten werden trotzdem erfasst.",
+  "lists.out": "Hinflug",
+  "lists.stay": "Vor Ort",
+  "lists.back": "Rückflug",
+  "lists.compact": "Kompakte Ansicht",
+  "lists.open": "Flotte öffnen",
+  "lists.close": "Flotte schließen",
+  "lists.showEnds": "Zeilen zum Erkundungsende ausgeblendet: {n} · anzeigen",
+  "lists.hideEnds": "Zeilen zum Erkundungsende: {n} · ausblenden",
+  "settings.shortExpeditions": "Expeditionen: nur Hin- und Rückflug",
+  "settings.shortExpeditionsHint": "Blendet in der Ereignisliste die Zeile zum Erkundungsende deiner Expeditionen aus. Eine Zeile oben sagt, wie viele fehlen, und zeigt sie wieder an."
 }

@@ -38,6 +38,7 @@ import { DOCK_JOURNAL_KEY, DOCK_JOURNAL_ON_KEY, DOCK_TARGETS_KEY, dockJournal, d
 import { journalSplit, orionValues } from './modules/messages/orion-view';
 import { addFooterLinks } from './modules/footer-links';
 import { watchMovement } from './modules/movement';
+import { watchLists } from './modules/movement/lists';
 import { showPing } from './modules/ping';
 import { watchQueueEnds } from './modules/queue-ends';
 import { fetchImportExport, forgetImportExportRead, importExportOncePerSession } from './data/import-export';
@@ -348,6 +349,7 @@ async function bootstrap(): Promise<void> {
   /** Redraws the inbox panels after a choice in the settings (set once the inbox is watched). */
   let refreshInbox: (() => void) | null = null;
   let refreshOrion: (() => void) | null = null;
+  let refreshLists: (() => void) | undefined;
   let refreshSpyTable: (() => void) | null = null;
   let refreshFleet: (() => void) | null = null;
   // Planet menu facts the settings show (whether the side view fits, colonies); updated by the menu.
@@ -417,6 +419,7 @@ async function bootstrap(): Promise<void> {
       },
       notes: [menuCtx.colonies, snapshot ? t('toolbar.lastSync', { time: new Date(snapshot.fetchedAt).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }) : ''].filter(Boolean),
       onMailChange: () => refreshInbox?.(),
+      onListsChange: () => refreshLists?.(),
       onOrionChange: () => refreshOrion?.(),
       sync: {
         state: () => loadSyncState(gm),
@@ -733,6 +736,7 @@ async function bootstrap(): Promise<void> {
   safely('footer', () => addFooterLinks(document));
   // Own fleets in their mission's colour (event list, movement page); on the movement page the time a fleet would be home if recalled now.
   safely('movement', () => watchMovement(document, t));
+  safely('fleet-lists', () => { refreshLists = watchLists(document, store, t); });
   // The game's ping next to its clock, from this page's own load timing (no request).
   safely('ping', () => showPing(document, t, locale));
   // The hour each running construction ends, beside the game's countdown (read from the page, no request).

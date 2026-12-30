@@ -16,6 +16,30 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.63.0',
+    date: '2026-12-30',
+    items: [
+      ['better', {
+        it: 'Riepilogo flotte e flotte in volo: missione, andata, sosta o ritorno si leggono subito, nei colori del tema. Le flotte ostili risaltano.',
+        en: 'Event list and fleets in flight: mission, outbound, holding or returning read at once, in the theme’s colours. Hostile fleets stand out.',
+        fr: 'Liste des évènements et flottes en vol : mission, aller, sur place ou retour se lisent tout de suite, aux couleurs du thème. Les flottes hostiles ressortent.',
+        de: 'Ereignisliste und Flotten im Flug: Mission, Hinflug, vor Ort oder Rückflug sind sofort lesbar, in den Farben des Themes. Feindliche Flotten fallen auf.',
+      }],
+      ['new', {
+        it: 'Flotte in volo: «Vista compatta» mostra il doppio delle flotte, e i filtri scelgono missione e verso.',
+        en: 'Fleets in flight: “Compact view” shows twice the fleets, and filters pick mission and direction.',
+        fr: 'Flottes en vol : « Vue compacte » montre deux fois plus de flottes, et des filtres choisissent la mission et le sens.',
+        de: 'Flotten im Flug: „Kompakte Ansicht“ zeigt doppelt so viele Flotten, Filter wählen Mission und Richtung.',
+      }],
+      ['new', {
+        it: 'Impostazioni, Aspetto: «Spedizioni: solo andata e ritorno» toglie dal riepilogo la riga di fine esplorazione.',
+        en: 'Settings, Look: “Expeditions: only out and back” takes the end-of-exploration row out of the event list.',
+        fr: 'Réglages, Apparence : « Expéditions : aller et retour seulement » retire de la liste la ligne de fin d’exploration.',
+        de: 'Einstellungen, Aussehen: „Expeditionen: nur Hin- und Rückflug“ nimmt die Zeile zum Erkundungsende aus der Liste.',
+      }],
+    ],
+  },
+  {
     version: '1.62.0',
     date: '2026-12-30',
     items: [
@@ -156,18 +180,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Sync: new expedition, raid and anomaly reports go as soon as you read them. Close the game and find them on your other device.',
         fr: 'Synchro : les nouveaux rapports d’expédition, de raid et d’anomalie partent dès que tu les lis. Ferme le jeu et retrouve-les sur l’autre appareil.',
         de: 'Sync: Neue Berichte zu Expeditionen, Raids und Anomalien gehen raus, sobald du sie liest. Schließ das Spiel, auf dem anderen Gerät sind sie da.',
-      }],
-    ],
-  },
-  {
-    version: '1.55.0',
-    date: '2026-12-28',
-    items: [
-      ['new', {
-        it: 'Guide: tre nuove, per Project Orion, Bersagli e Sincronizza. Partono dal ? della finestra o da Impostazioni, Guida.',
-        en: 'Guides: three new ones, for Project Orion, Targets and Sync. Start them from the window’s ? or from Settings, Guide.',
-        fr: 'Guides : trois nouveaux, pour Project Orion, Cibles et Synchro. Ils partent du ? de la fenêtre ou de Réglages, Guide.',
-        de: 'Anleitungen: drei neue, für Project Orion, Ziele und Sync. Start über das ? im Fenster oder unter Einstellungen, Anleitung.',
       }],
     ],
   },

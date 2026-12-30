@@ -1856,5 +1856,15 @@
   "orion.ch.more": "Mostra altri {n}",
   "settings.lookGroup": "Orion e spedizioni",
   "settings.orionLook": "Grafica di Orion",
-  "settings.orionLookHint": "Usi un altro strumento per Orion? Future può non disegnare nulla in quelle pagine. I dati si registrano lo stesso."
+  "settings.orionLookHint": "Usi un altro strumento per Orion? Future può non disegnare nulla in quelle pagine. I dati si registrano lo stesso.",
+  "lists.out": "Andata",
+  "lists.stay": "In sosta",
+  "lists.back": "Ritorno",
+  "lists.compact": "Vista compatta",
+  "lists.open": "Apri la flotta",
+  "lists.close": "Chiudi la flotta",
+  "lists.showEnds": "Righe di fine esplorazione nascoste: {n} · mostra",
+  "lists.hideEnds": "Righe di fine esplorazione: {n} · nascondi",
+  "settings.shortExpeditions": "Spedizioni: solo andata e ritorno",
+  "settings.shortExpeditionsHint": "Nel riepilogo flotte nasconde la riga di fine esplorazione delle tue spedizioni. Una riga in cima dice quante ne mancano e le riapre."
 }
