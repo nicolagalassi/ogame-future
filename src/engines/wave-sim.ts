@@ -20,7 +20,10 @@ export interface WaveInput {
   /** `end`: seconds the anomaly has left, the fleet holds until then. Null when the ships' speeds are not known yet. */
   flight: { ships: Record<string, { fuel: number; speed: number }>; distance: number; fleetSpeed: number; end: number } | null;
 }
-export interface WaveResult { won: number; lost: Fleet; msu: number; missed: boolean }
+/** `low` and `high`: the cheapest and the dearest of the runs, in MSU. */
+export interface WaveResult { won: number; lost: Fleet; msu: number; low: number; high: number; missed: boolean }
+/** One fleet of a plan in shifts, for the waves `from`…`to` (places in the list). Times in seconds from now. */
+export interface Shift { from: number; to: number; fleet: Fleet; send: number; arrive: number; hold: number; leave: number; recall: boolean; home: number; deut: number }
 export interface FleetResult {
   fleet: Fleet;
   waves: WaveResult[];
@@ -36,8 +39,11 @@ export interface FleetResult {
   deut: number;
   /** Losses and deuterium together, MSU. */
   total: number;
+  /** A plan in shifts: `fleet` is then the most ships it has out at once. */
+  shifts?: Shift[];
 }
-export interface SearchState { tried: number; best: FleetResult[]; done: boolean }
+/** `late`: none of those tried gets there before the last wave. `splits`: ways to divide the waves weighed; `plan`: the best in shifts. */
+export interface SearchState { tried: number; best: FleetResult[]; done: boolean; late?: boolean; splits?: number; plan?: FleetResult | null }
 
 /** Self-contained (nothing from outside the function): its own source is what the worker runs. */
 export function waveLab() {
@@ -200,8 +206,8 @@ export function waveLab() {
   };
 
   /** The fleet after one battle, and whether the wave was wiped out. */
-  const battle = (me: Side, fleet: Fleet, wave: Side): { left: Fleet; won: boolean } => {
-    const mine = arm(me, fleet);
+  const battle = (me: Side, fleet: Fleet, wave: Side, hurt?: Group[]): { left: Fleet; won: boolean; mine: Group[] } => {
+    const mine = hurt ?? arm(me, fleet);
     const theirs = arm(wave);
     for (let r = 0; r < ROUNDS; r++) {
       const a = mine.map(size);
@@ -212,33 +218,52 @@ export function waveLab() {
     }
     const left: Fleet = {};
     for (const g of mine) if (size(g)) left[g.id] = size(g);
-    return { left, won: Object.keys(left).length > 0 && !theirs.some(size) };
+    return { left, won: Object.keys(left).length > 0 && !theirs.some(size), mine };
   };
 
-  /**
-   * The game's own formulas (fleet page): the flight at full speed, the shortest hold it offers that lasts until
-   * the anomaly ends (its own default), and the fuel for the trip there and back plus the hold.
-   */
-  const journey = (fleet: Fleet, f: WaveInput['flight']): { seconds: number; hold: number; deut: number } => {
+  /** The game's own formulas (fleet page): the flight at full speed, the fuel there and back, and that of an hour's hold (×10). */
+  const travel = (fleet: Fleet, f: WaveInput['flight']): { seconds: number; trip: number; stay: number } | null => {
     const ships = f ? Object.entries(fleet).filter(([id, n]) => n > 0 && f.ships[id]).map(([id, n]) => ({ n, ...f.ships[id]! })) : [];
-    if (!f || !ships.length) return { seconds: 0, hold: 0, deut: 0 };
+    if (!f || !ships.length) return null;
     const slowest = Math.min(...ships.map((s) => s.speed));
     const seconds = Math.max(1, Math.round((3500 * Math.sqrt((f.distance * 10) / slowest) + 10) / f.fleetSpeed));
-    const hours = [1, 2, 4, 8, 16, 32].find((h) => h * 3600 >= f.end - seconds) ?? 32;
     const pace = Math.max(0.5, seconds * f.fleetSpeed - 10);
     let trip = 0;
-    let hold = 0;
+    let stay = 0;
     for (const s of ships) {
       trip += ((s.fuel * s.n * f.distance) / 35000) * ((3500 / pace) * Math.sqrt((f.distance * 10) / s.speed) + 1) ** 2;
-      hold += s.fuel * s.n * hours;
+      stay += s.fuel * s.n;
     }
-    return { seconds, hold: hours, deut: Math.round(trip) + Math.floor(hold / 10) };
+    return { seconds, trip: Math.round(trip), stay };
+  };
+  /** The shortest hold the game offers that lasts `seconds`. */
+  const holdFor = (seconds: number) => [1, 2, 4, 8, 16, 32].find((h) => h * 3600 >= seconds) ?? 32;
+  const journey = (fleet: Fleet, f: WaveInput['flight']): { seconds: number; hold: number; deut: number } => {
+    const go = travel(fleet, f);
+    if (!f || !go) return { seconds: 0, hold: 0, deut: 0 };
+    const hold = holdFor(f.end - go.seconds);
+    return { seconds: go.seconds, hold, deut: go.trip + Math.floor((go.stay * hold) / 10) };
   };
 
-  /** `times` runs through all the waves: ships lost in one are missing in the next. */
-  const simulate = (input: WaveInput, fleet: Fleet, times: number): FleetResult => {
+  /** Adds one run of a wave to its figures; what it cost, in MSU. */
+  const count = (input: WaveInput, w: WaveResult, before: Fleet, left: Fleet, times: number) => {
+    let cost = 0;
+    for (const [id, n] of Object.entries(before)) {
+      const gone = n - (left[id] ?? 0);
+      if (!gone) continue;
+      w.lost[id] = (w.lost[id] ?? 0) + gone / times;
+      w.msu += (gone * (input.value[id] ?? 0)) / times;
+      cost += gone * (input.value[id] ?? 0);
+    }
+    w.low = Math.min(w.low, cost);
+    w.high = Math.max(w.high, cost);
+    return cost;
+  };
+
+  /** `times` runs through all the waves: ships lost in one are missing in the next. `worn`: the hulls stay damaged too. */
+  const simulate = (input: WaveInput, fleet: Fleet, times: number, worn = false): FleetResult => {
     const trip = journey(fleet, input.flight);
-    const waves = input.waves.map((w): WaveResult => ({ won: 0, lost: {}, msu: 0, missed: (w.at ?? Infinity) < trip.seconds }));
+    const waves = input.waves.map((w): WaveResult => ({ won: 0, lost: {}, msu: 0, low: Infinity, high: 0, missed: (w.at ?? Infinity) < trip.seconds }));
     const missed = waves.filter((w) => w.missed).length;
     let lost = 0;
     let worst = 0;
@@ -247,21 +272,17 @@ export function waveLab() {
       state = (0x9e3779b9 * (i + 1)) >>> 0 || 1;
       let now = fleet;
       let run = 0;
+      let hurt: Group[] | undefined;
       let all = missed < waves.length;
       input.waves.forEach((wave, k) => {
         const w = waves[k]!;
         if (w.missed) return;
-        const r = battle(input.me, now, wave);
+        const r = battle(input.me, now, wave, hurt);
         if (r.won) w.won += 1 / times;
         else all = false;
-        for (const [id, n] of Object.entries(now)) {
-          const gone = n - (r.left[id] ?? 0);
-          if (!gone) continue;
-          w.lost[id] = (w.lost[id] ?? 0) + gone / times;
-          w.msu += (gone * (input.value[id] ?? 0)) / times;
-          run += gone * (input.value[id] ?? 0);
-        }
+        run += count(input, w, now, r.left, times);
         now = r.left;
+        if (worn) hurt = r.mine.filter(size);
       });
       lost += run / times;
       worst = Math.max(worst, run);
@@ -270,19 +291,225 @@ export function waveLab() {
     return { fleet, waves, won, lost, worst, missed, ...trip, total: lost + trip.deut * 3 };
   };
 
+  /** A fleet that lets a wave through, or gets there after it, comes after every fleet that beats them all. */
+  const score = (r: FleetResult) => r.total + (r.won > 0.99 ? 0 : (1 + r.waves.reduce((n, w) => n + 1 - w.won, 0)) * 1e15) + r.missed * 1e15;
+
+  /** A shift is there this long before its first wave, and leaves this long after its last: time for the player's own clicks. */
+  const EARLY = 300;
+  const AFTER = 60;
+  type Part = { from: number; to: number; fleet: Fleet };
+  /**
+   * When each fleet of a plan leaves, holds and comes home; null when it cannot be done. The first leaves now, the
+   * others as late as they can. A fleet is called back only when its hold would run into the next shift's waves, or
+   * its ships are needed; one that is not home yet lends nothing, so a later fleet may get fewer ships than asked.
+   */
+  const schedule = (input: WaveInput, most: Fleet, parts: Part[]): Shift[] | null => {
+    const f = input.flight;
+    if (!f) return null;
+    const at = (i: number) => input.waves[i]!.at ?? Infinity;
+    const out: Shift[] = [];
+    const back = (s: Shift) => { s.leave = at(s.to) + AFTER; s.home = s.leave + (s.arrive - s.send); s.recall = true; };
+    for (const [k, part] of parts.entries()) {
+      const place = (fleet: Fleet): Shift | null => {
+        const go = travel(fleet, f);
+        if (!go) return null;
+        const arrive = k ? at(part.from) - EARLY : go.seconds;
+        const send = arrive - go.seconds;
+        if (send < 0 || (k ? arrive < at(part.from - 1) + AFTER : arrive > at(part.to))) return null;
+        const last = k === parts.length - 1;
+        const hold = holdFor((last ? f.end : at(part.to) + AFTER) - arrive);
+        const leave = arrive + hold * 3600;
+        const s: Shift = { from: part.from, to: part.to, fleet, send, arrive, hold, leave, recall: false, home: leave + go.seconds, deut: go.trip + Math.floor((go.stay * hold) / 10) };
+        if (!last && leave > at(part.to + 1) - AFTER) back(s);
+        return s;
+      };
+      const free = (s: Shift, id: string) => (most[id] ?? 0) - out.reduce((n, o) => n + (o.home > s.send ? (o.fleet[id] ?? 0) : 0), 0);
+      const short = (s: Shift) => Object.keys(s.fleet).some((id) => s.fleet[id]! > free(s, id));
+      let s = place(part.fleet);
+      if (s && short(s)) {
+        const kept = out.map((o) => ({ ...o }));
+        for (const o of out) if (!o.recall && o.leave > at(o.to) + AFTER) back(o);
+        // Calling them back was no use: they stay their hold.
+        if (Object.keys(s.fleet).every((id) => free(s!, id) === (most[id] ?? 0) - kept.reduce((n, o) => n + (o.home > s!.send ? (o.fleet[id] ?? 0) : 0), 0))) out.splice(0, out.length, ...kept);
+        if (short(s)) s = place(Object.fromEntries(Object.entries(s.fleet).map(([id, n]) => [id, Math.max(0, Math.min(n, free(s!, id)))]).filter(([, n]) => n)) as Fleet);
+      }
+      if (!s) return null;
+      out.push(s);
+    }
+    return out;
+  };
+
+  /** The plan fought `times` times: what a shift lost is missing from every later one. */
+  const play = (input: WaveInput, most: Fleet, shifts: Shift[], times: number): FleetResult => {
+    const waves = input.waves.map((w): WaveResult => ({ won: 0, lost: {}, msu: 0, low: Infinity, high: 0, missed: (w.at ?? Infinity) < shifts[0]!.arrive }));
+    const least = shifts.map((s) => ({ ...s.fleet }));
+    let lost = 0;
+    let worst = 0;
+    let won = 0;
+    for (let i = 0; i < times; i++) {
+      state = (0x9e3779b9 * (i + 1)) >>> 0 || 1;
+      const stock = { ...most };
+      const flying: { home: number; fleet: Fleet }[] = [];
+      let run = 0;
+      let all = true;
+      for (const [k, s] of shifts.entries()) {
+        const sent: Fleet = {};
+        for (const id of Object.keys(s.fleet)) {
+          const n = Math.min(s.fleet[id]!, stock[id]! - flying.reduce((sum, o) => sum + (o.home > s.send ? (o.fleet[id] ?? 0) : 0), 0));
+          if (n > 0) sent[id] = n;
+          least[k]![id] = Math.min(least[k]![id]!, Math.max(0, n));
+        }
+        let now = sent;
+        for (let j = s.from; j <= s.to; j++) {
+          const w = waves[j]!;
+          if (w.missed) continue;
+          const r = battle(input.me, now, input.waves[j]!);
+          if (r.won) w.won += 1 / times;
+          else all = false;
+          run += count(input, w, now, r.left, times);
+          now = r.left;
+        }
+        for (const id of Object.keys(sent)) stock[id] = stock[id]! - sent[id]! + (now[id] ?? 0);
+        flying.push({ home: s.home, fleet: now });
+      }
+      lost += run / times;
+      worst = Math.max(worst, run);
+      if (all) won += 1 / times;
+    }
+    const deut = shifts.reduce((n, s) => n + s.deut, 0);
+    const fleet: Fleet = {};
+    for (const s of shifts) for (const [id] of Object.entries(s.fleet)) {
+      const out = shifts.reduce((n, o) => n + (o.send <= s.send && o.home > s.send ? (o.fleet[id] ?? 0) : 0), 0);
+      fleet[id] = Math.max(fleet[id] ?? 0, out);
+    }
+    const plan = shifts.map((s, k) => ({ ...s, fleet: Object.fromEntries(Object.entries(least[k]!).filter(([, n]) => n > 0)) }));
+    return { fleet, waves, won, lost, worst, missed: waves.filter((w) => w.missed).length, seconds: shifts[0]!.arrive, hold: shifts[0]!.hold, deut, total: lost + deut * 3, shifts: plan };
+  };
+
+  /**
+   * Every way to divide the waves into consecutive shifts, each with its own fleet. A fleet fights on from every
+   * wave once: that tells what it costs against any stretch starting there. The divisions are then played in the
+   * order of what their stretches cost apart, until those left cost clearly more than the best plan already found.
+   */
+  const divide = (input: WaveInput, most: Fleet, seeds: Fleet[], tell: (splits: number) => void, ms: number): { plan: FleetResult | null; splits: number } => {
+    const f = input.flight!;
+    const ids = Object.keys(most).filter((id) => most[id]! > 0 && STATS[id]);
+    const n = input.waves.length;
+    const started = Date.now();
+    const at = (i: number) => input.waves[i]!.at ?? Infinity;
+    /** The best few fleets for each stretch, by `from * n + to`. */
+    const good = new Map<number, { fleet: Fleet; cost: number }[]>();
+    const seen = new Set<string>();
+    const fight = (fleet: Fleet, start: number) => {
+      const key = `${start}${JSON.stringify(fleet)}`;
+      const go = travel(fleet, f);
+      if (seen.has(key) || !go) return;
+      seen.add(key);
+      const arrive = start ? at(start) - EARLY : go.seconds;
+      if (arrive < go.seconds) return;
+      // Three fights at once: a fleet that only wins by luck is no use to a plan.
+      const runs = [fleet, fleet, fleet];
+      let cost = 0;
+      for (let j = start; j < n; j++) {
+        if (at(j) < arrive) cost += 1e15;
+        else for (const [x, now] of runs.entries()) {
+          state = (0x9e3779b9 * (x + 1) + j) >>> 0 || 1;
+          const r = battle(input.me, now, input.waves[j]!);
+          // Whoever loses here is no good for any longer stretch either.
+          if (!r.won) return;
+          for (const id of Object.keys(now)) cost += ((now[id]! - (r.left[id] ?? 0)) * (input.value[id] ?? 0)) / runs.length;
+          runs[x] = r.left;
+        }
+        const hold = holdFor((j === n - 1 ? f.end : at(j) + AFTER) - arrive);
+        const list = good.get(start * n + j) ?? [];
+        list.push({ fleet, cost: cost + (go.trip + Math.floor((go.stay * hold) / 10)) * 3 });
+        good.set(start * n + j, list.sort((a, b) => a.cost - b.cost).slice(0, 4));
+      }
+    };
+    const of = (part: (id: string, i: number) => number): Fleet => Object.fromEntries(ids.map((id, i) => [id, Math.round(most[id]! * Math.max(0, Math.min(1, part(id, i))))] as const).filter(([, x]) => x > 0));
+    const plain = [...seeds.slice(0, 6)];
+    for (const p of [1, 0.5, 0.2, 0.07]) {
+      plain.push(of(() => p));
+      ids.forEach((id) => plain.push(of((x) => (x === id ? p : 0)), of((x) => (x === id ? 0 : p))));
+    }
+    // The first half of the time to know the stretches: the plain fleets everywhere, then changes to the best of each.
+    for (const fleet of plain) for (let i = 0; i < n && Date.now() - started < ms * 0.4; i++) fight(fleet, i);
+    for (let i = 1; i < 6000 && Date.now() - started < ms * 0.6; i++) {
+      state = (Math.imul(i, 2654435761) >>> 0) || 1;
+      const start = i % n;
+      const list = good.get(start * n + start + Math.floor(uniform() * (n - start)));
+      const from = list?.[Math.floor(uniform() * list.length)]?.fleet;
+      if (!from) continue;
+      const parts = ids.map((id) => {
+        const now = (from[id] ?? 0) / most[id]!;
+        const dice = uniform();
+        return dice < 0.45 ? now : dice < 0.6 ? 0 : now * (0.5 + uniform()) + (dice > 0.9 ? uniform() * 0.2 : 0);
+      });
+      fight(of((_id, k) => parts[k]!), start);
+    }
+    const ways: { parts: [number, number][]; bound: number }[] = [];
+    let splits = 0;
+    for (let mask = 1; mask < 2 ** (n - 1); mask++) {
+      const parts: [number, number][] = [];
+      let from = 0;
+      for (let j = 0; j < n; j++) if (j === n - 1 || mask & (1 << j)) { parts.push([from, j]); from = j + 1; }
+      splits++;
+      const bound = parts.reduce((sum, [a, b]) => sum + (good.get(a * n + b)?.[0]?.cost ?? Infinity), 0);
+      if (bound < Infinity) ways.push({ parts, bound });
+    }
+    ways.sort((a, b) => a.bound - b.bound);
+    let plans: { r: FleetResult; s: number }[] = [];
+    const attempt = (parts: [number, number][], picks: number[]) => {
+      const shifts = schedule(input, most, parts.map(([from, to], k) => { const list = good.get(from * n + to)!; return { from, to, fleet: list[Math.min(picks[k]!, list.length - 1)]!.fleet }; }));
+      if (!shifts) return Infinity;
+      const r = play(input, most, shifts, 5);
+      const s = score(r);
+      plans = [...plans, { r, s }].sort((a, b) => a.s - b.s).slice(0, 12);
+      return s;
+    };
+    let told = Date.now();
+    for (const [i, way] of ways.entries()) {
+      if (Date.now() - started > ms || (plans[0] && way.bound > plans[0].s * 1.15)) break;
+      const picks = way.parts.map(() => 0);
+      let best = attempt(way.parts, picks);
+      // The stretches share the ships: the best for one may leave too few for another.
+      if (i < 40) for (const k of picks.keys()) for (const other of [1, 2, 3]) {
+        if (Date.now() - started > ms) break;
+        const next = picks.map((p, x) => (x === k ? other : p));
+        const s = attempt(way.parts, next);
+        if (s < best) { best = s; picks[k] = other; }
+      }
+      if (Date.now() - told > 250) { told = Date.now(); tell(i + 1); }
+    }
+    // The finalists fight again, with the ships that were there in every run. One that can still lose gets more ships.
+    const final: FleetResult[] = [];
+    let sure = 0;
+    for (const more of [1, 1.12, 1.3, 1.6]) for (const { r } of plans) {
+      if (sure >= 5 || (sure && Date.now() - started > ms * 1.3)) break;
+      const grown = more === 1 ? r.shifts! : schedule(input, most, r.shifts!.map((x) => ({ ...x, fleet: Object.fromEntries(Object.entries(x.fleet).map(([id, c]) => [id, Math.min(most[id]!, Math.ceil(c * more))])) })));
+      const there = grown && play(input, most, grown, 12).shifts!;
+      const again = there?.every((x) => Object.keys(x.fleet).length) ? schedule(input, most, there) : null;
+      if (!again) continue;
+      const end = play(input, most, again, 12);
+      if (end.won > 0.99) sure++;
+      if (end.won) final.push(end);
+    }
+    final.sort((x, y) => score(x) - score(y));
+    return { plan: final[0] ?? null, splits };
+  };
+
   /**
    * Fleets made of the player's own ships, the ones entered being the most of each: first the plain ideas (all,
    * one type only, all but one, a part of everything), then changes to the best found. `tell` gets the state of the
    * search now and then; the last one is `done`. Not a proof: the best of those tried.
    */
-  const search = (input: WaveInput, most: Fleet, tell: (s: SearchState) => void, ms = 7000, limit = 400): void => {
+  const search = (input: WaveInput, most: Fleet, tell: (s: SearchState) => void, ms = 7000, limit = 400, shifts = false): void => {
     const ids = Object.keys(most).filter((id) => most[id]! > 0 && STATS[id]);
-    // A fleet that lets a wave through, or gets there after it, comes after every fleet that beats them all.
-    const score = (r: FleetResult) => r.total + (r.won > 0.99 ? 0 : (1 + r.waves.reduce((n, w) => n + 1 - w.won, 0)) * 1e15) + r.missed * 1e15;
     const seen = new Set<string>();
     let found: FleetResult[] = [];
     /** The best of each mix of ship types: five near copies of one fleet would tell nothing. Only fleets that can beat every wave. */
     const mixes = new Map<string, FleetResult>();
+    let late = true;
     const top = (n: number) => [...mixes.values()].sort((a, b) => score(a) - score(b)).slice(0, n);
     const attempt = (part: number[]) => {
       const fleet: Fleet = {};
@@ -293,6 +520,7 @@ export function waveLab() {
       const r = simulate(input, fleet, 2);
       found = [...found, r].sort((a, b) => score(a) - score(b)).slice(0, 12);
       const mix = Object.keys(fleet).join();
+      if (r.missed < input.waves.length) late = false;
       const best = mixes.get(mix);
       if (r.won && (!best || score(r) < score(best))) mixes.set(mix, r);
     };
@@ -322,14 +550,18 @@ export function waveLab() {
     }
     // Two runs are enough to pick, not to print: the finalists fight again.
     const best = top(10).map((r) => simulate(input, r.fleet, 12)).filter((r) => r.won).sort((a, b) => score(a) - score(b)).slice(0, 5);
-    tell({ tried: seen.size, best, done: true });
+    if (!shifts || input.waves.length < 2 || !input.flight) return tell({ tried: seen.size, best, done: true, late });
+    tell({ tried: seen.size, best, done: false, splits: 0 });
+    const p = divide(input, most, [...best, ...found].map((r) => r.fleet), (splits) => tell({ tried: seen.size, best, done: false, splits }), Math.max(1000, ms * 0.8));
+    tell({ tried: seen.size, best, done: true, late: late && !p.plan?.won, splits: p.splits, plan: p.plan });
   };
-  return { simulate, search };
+  return { simulate, search, schedule, play, divide };
 }
 
 /** What the worker runs: the lab's own readable source and its two orders. */
 export const workerSource = (): string => `const lab = (${waveLab.toString()})();
 onmessage = ({ data }) => {
-  if (data.find) lab.search(data.input, data.fleet, (state) => postMessage(state));
+  if (data.find) lab.search(data.input, data.fleet, (state) => postMessage(state), data.shifts ? 3000 : 7000, 400, data.shifts);
+  else if (data.worn) postMessage([lab.simulate(data.input, data.fleet, data.times), lab.simulate(data.input, data.fleet, data.times, true)]);
   else postMessage(lab.simulate(data.input, data.fleet, data.times));
 };`;

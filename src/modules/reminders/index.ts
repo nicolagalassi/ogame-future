@@ -1,5 +1,5 @@
 import { onPageChange } from '../../core/page-watch';
-import { themed, tint, WINDOW_TOKENS, round } from '../../core/sheet';
+import { display, GAME_MISSION_TONES, tint, WINDOW_TOKENS, round } from '../../core/sheet';
 /**
  * Manual reminders on the page.
  *
@@ -45,40 +45,61 @@ function toastHost(doc: Document): ShadowRoot {
   const root = host.attachShadow({ mode: 'open' });
   const style = doc.createElement('style');
   style.textContent = `
-.stack { position: fixed; right: 16px; bottom: 16px; z-index: 1000002; display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
-.toast { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: ${round(10)}; background: #111B2A; border: 1px solid ${themed('signal')};
-  color: #E6EDF5; font: 13px ${themed('body')}; box-shadow: 0 8px 24px ${tint('shade', 50)}; }
-.toast svg { flex-shrink: 0; margin-top: 1px; color: ${themed('signal')}; }
-.toast b { display: block; margin-bottom: 2px; }
-.toast span { color: #8A9BB0; font-size: 12px; }
-.toast button { margin-left: auto; height: 24px; padding: 0 10px; border-radius: ${round(6)}; border: 1px solid #1F2C40; background: #0A111C; color: #E6EDF5; cursor: pointer; font: 12px ${themed('body')}; }
-.toast button:hover, .toast button:focus-visible { border-color: ${themed('signal')}; }`;
-  const stack = doc.createElement('div');
-  stack.className = 'stack';
-  root.append(style, stack);
+:host { ${WINDOW_TOKENS} }
+.panel { position: fixed; right: 16px; bottom: 16px; z-index: 1000002; box-sizing: border-box; width: min(350px, calc(100vw - 32px)); max-height: 60vh; display: flex; flex-direction: column;
+  border: 1px solid var(--line-strong); border-radius: ${round(6)}; overflow: hidden; background: var(--bg); color: var(--text); font: 13px/1.35 var(--body); box-shadow: 0 10px 30px ${tint('shade', 60)};
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out); }
+@starting-style { .panel { opacity: 0; transform: translateY(8px); } }
+.head { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; background: var(--band); font: ${display('14px')}; }
+.head svg { color: var(--accent); }
+.head button { margin-left: auto; min-height: 28px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: ${round(4)}; background: var(--surface); color: var(--text); font: ${display('12px')}; cursor: pointer; }
+.head button:hover, .head button:focus-visible { border-color: var(--accent); }
+.head button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.head button:active { transform: scale(.97); }
+.list { overflow-y: auto; }
+.toast { display: grid; grid-template-columns: 8px 1fr auto; gap: 8px; align-items: baseline; margin-top: 2px; padding: 7px 12px; background: var(--surface); }
+.toast i { width: 8px; height: 8px; border-radius: 50%; background: var(--tone, var(--accent)); }
+.toast b { font-weight: 600; overflow-wrap: anywhere; }
+.toast span { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .panel { transition: none; } }`;
+  root.append(style);
   doc.body.append(host);
   return root;
 }
 
+/** Everything due goes in one panel, a line each, closed by one button: nine expeditions are nine lines, not nine boxes. */
 function show(o: RemindersOptions, r: Reminder, late: boolean): void {
   const { doc, t, locale } = o;
-  const stack = toastHost(doc).querySelector('.stack')!;
-  const box = doc.createElement('div');
-  box.className = 'toast';
-  box.setAttribute('role', 'alert');
-  const text = doc.createElement('div');
+  const root = toastHost(doc);
+  let list = root.querySelector('.list');
+  if (!list) {
+    const panel = doc.createElement('section');
+    panel.className = 'panel';
+    const head = doc.createElement('div');
+    head.className = 'head';
+    const ok = doc.createElement('button');
+    ok.type = 'button';
+    ok.textContent = t('remind.ok');
+    ok.addEventListener('click', () => panel.remove());
+    head.append(icon(doc, 'bell', 14), t('settings.remindGroup'), ok);
+    list = doc.createElement('div');
+    list.className = 'list';
+    list.setAttribute('role', 'alert');
+    panel.append(head, list);
+    root.append(panel);
+  }
+  const line = doc.createElement('div');
+  line.className = 'toast';
+  const dot = doc.createElement('i');
+  const tone = r.mission && GAME_MISSION_TONES[r.mission];
+  if (tone) dot.style.setProperty('--tone', tone);
   const title = doc.createElement('b');
   title.textContent = r.label;
   const when = doc.createElement('span');
   const time = new Date(r.at - o.offset).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   when.textContent = t(late ? 'remind.late' : 'remind.now', { time });
-  text.append(title, when);
-  const ok = doc.createElement('button');
-  ok.type = 'button';
-  ok.textContent = t('remind.ok');
-  ok.addEventListener('click', () => box.remove());
-  box.append(icon(doc, 'bell', 16), text, ok);
-  stack.append(box);
+  line.append(dot, title, when);
+  list.append(line);
   desktop(o, r.label, when.textContent ?? '', r.id);
 }
 
@@ -155,10 +176,15 @@ export function decorateEventList(o: RemindersOptions): void {
     const arrival = Number(row.dataset.arrivalTime);
     const cell = row.querySelector('td.arrivalTime');
     if (!arrival || !cell) continue;
-    const mission = row.querySelector<HTMLElement>('td.missionFleet img')?.getAttribute('title')?.replace(/^.*\|/, '').trim() || '';
-    const dest = row.querySelector('td.destCoords')?.textContent?.trim() || '';
-    const back = row.dataset.returnFlight === 'true' ? ` ${t('remind.return')}` : '';
-    cell.append(bellButton(doc, store, t, { id: `f:${row.id || `${arrival}:${dest}`}`, label: `${mission}${back} ${dest}`.trim(), at: arrival * 1000 }));
+    const img = row.querySelector('td.missionFleet img');
+    // «Own fleet | Attack (R)»: the game's own word, in the attribute its version uses.
+    const mission = (img?.getAttribute('data-tooltip-title') ?? img?.getAttribute('title') ?? '').replace(/^.*\|/, '').replace(/\([^)]*\)\s*$/, '').trim();
+    const back = row.dataset.returnFlight === 'true';
+    const at = (sel: string) => row.querySelector(sel)?.textContent?.trim() ?? '';
+    // Where it lands: a return comes back to the planet or moon it left.
+    const place = (back && at('td.coordsOrigin')) || at('td.destCoords');
+    const label = [mission, back && t('remind.return'), place].filter(Boolean).join(' ');
+    cell.append(bellButton(doc, store, t, { id: `f:${row.id || `${arrival}:${place}`}`, label, at: arrival * 1000, mission: Number(row.dataset.missionType) || undefined }));
   }
 }
 
@@ -166,10 +192,13 @@ const EVENT_CSS = `
 /* Window tokens (core/sheet.ts) on the bells only, never on the game's event list itself: the game's own
    (mobile) styles may use variables of the same names, and turned red (Nicola, 2026-11-26). */
 #eventContent .fut-bell { ${WINDOW_TOKENS} }
-#eventContent .fut-bell { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 4px; padding: 0;
-  border: 1px solid var(--line); border-radius: ${round(4)}; background: var(--bg); color: var(--muted); cursor: pointer; vertical-align: middle; }
-#eventContent .fut-bell:hover, #eventContent .fut-bell:focus-visible { border-color: var(--accent); color: var(--text); }
-#eventContent .fut-bell.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }`;
+/* Quiet until it is set: a list shows one per row. */
+#eventContent .fut-bell { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 18px; margin-left: 2px; padding: 0;
+  border: 0; border-radius: ${round(4)}; background: none; color: var(--muted); cursor: pointer; vertical-align: middle; }
+#eventContent .fut-bell:hover { background: var(--accent-soft); color: var(--text); }
+#eventContent .fut-bell:focus-visible { outline: 2px solid var(--accent); }
+#eventContent .fut-bell.on { color: var(--accent); }
+#eventContent .fut-bell.on svg { fill: currentColor; }`;
 
 export function watchEventList(o: RemindersOptions): void {
   if (!o.doc.getElementById('fut-bell-style')) {

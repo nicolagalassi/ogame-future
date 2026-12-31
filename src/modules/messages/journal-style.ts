@@ -95,6 +95,8 @@ export const JOURNAL_CSS = `
 .outs .o-n { text-align: right; font: ${figure(16, 20)}; font-variant-numeric: tabular-nums; color: var(--text); }
 .outs .o-p { text-align: right; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .outs.raids { grid-template-columns: max-content max-content minmax(40px, 1fr) auto; }
+.unsure { margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px 12px; } .unsure .un-in { color: var(--muted); }
+@container (max-width: 640px) { .unsure { grid-template-columns: minmax(0, 1fr) auto; } .unsure .act { min-height: 40px; } }
 .outs .o-x { color: var(--muted); font-size: 12px; }
 .outs a.o-l { color: var(--link); text-decoration: none; font-variant-numeric: tabular-nums; }
 @media ${MOUSE} { .outs a.o-l:hover { color: var(--text); text-decoration: underline; } }

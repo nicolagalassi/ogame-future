@@ -88,7 +88,7 @@ export type Part = (typeof PARTS)[number];
  */
 const PART_OF: [RegExp, Part][] = [
   [/^exp\.journal$/, 'journal'],
-  [/^orion\.(sort|folded|board|look|from|simSkip)$/, 'inbox'],
+  [/^orion\.(sort|folded|board|look|from|simSkip|shifts)$/, 'inbox'],
   [/^orion\./, 'orion'],
   [/^account\.history$/, 'history'],
   [/^(marks|galaxy\.targets|rivals\..+|spy\.dismissed)$/, 'marks'],

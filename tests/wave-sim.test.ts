@@ -147,7 +147,9 @@ describe('the window', () => {
     dead = false;
     constructor() { FakeWorker.last = this; }
     terminate() { this.dead = true; }
-    postMessage(data: { find?: boolean }) {
+    order!: { fleet: Fleet };
+    postMessage(data: { find?: boolean; fleet: Fleet }) {
+      this.order = data;
       const scope: { onmessage?: (e: { data: unknown }) => void } = {};
       new Function('scope', 'postMessage', workerSource().replace('onmessage =', 'scope.onmessage ='))(scope, (r: unknown) => { if (!this.dead) this.onmessage?.({ data: r }); });
       if (!data.find) scope.onmessage!({ data });
@@ -156,12 +158,12 @@ describe('the window', () => {
   const at = (...waves: WaveFleet[]) => waves.map((fleet, i) => ({ n: 3 + i, at: Date.now() + 2e7 + i * 1e6, fleet }));
   const facts = (over: Partial<WavesFacts> = {}): WavesFacts => ({
     doc: document, t: (k, v) => (v ? `${k} ${Object.values(v).join(' ')}` : k), locale: 'en', name: 'Wreck', coords: '1:2:3', waves: at(WAVE, WAVE), end: Date.now() + 3e7, use: [...BATTLE_SHIPS], go: () => {}, player: null,
-    bodies: [{ id: 1, type: 'planet', name: 'Home', coords: '1:9:3', levels: { 207: 900 } }, { id: 2, type: 'moon', name: 'Moon', coords: '1:9:3', levels: { 207: 40 } }] as unknown as WavesFacts['bodies'], here: 1, home: null, setHome: () => {},
+    bodies: [{ id: 1, type: 'planet', name: 'Home', coords: '1:9:3', levels: { 207: 900 } }, { id: 2, type: 'moon', name: 'Moon', coords: '1:9:3', levels: { 207: 40 } }] as unknown as WavesFacts['bodies'], here: 1, home: null, setHome: () => {}, shifts: false, setShifts: () => {}, keep: () => {},
     ships: { 207: { name: 'Battleship', capacity: 1, speed: 10000, fuel: 250 }, 206: { name: 'Cruiser', capacity: 1, speed: 15000, fuel: 150 } },
     universe: { galaxies: 9, systems: 499, donutGalaxy: true, donutSystem: true, fleetSpeed: 1 }, read: { research: 1, lf: 1 }, ...over,
   });
   const root = () => document.querySelector('#fut-orion-waves')!.shadowRoot!;
-  const buttons = () => Array.from(root().querySelectorAll<HTMLButtonElement>('.bar > .act'));
+  const buttons = () => Array.from(root().querySelectorAll<HTMLButtonElement>('.bar > .act, .now > .act'));
   const enter = (name: string, v: string) => {
     const i = root().querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!;
     i.value = v;
@@ -300,6 +302,34 @@ describe('the window', () => {
     expect(FakeWorker.last.dead).toBe(true);
     expect(root().querySelectorAll('button.try')).toHaveLength(1);
   });
+  it('leads with the search, opens its best by itself, and still searches among all the ships', () => {
+    setup();
+    openWaves(facts());
+    const [find, run] = buttons();
+    expect([find!.className, run!.className]).toEqual(['act', 'act ghost']);
+    find!.click();
+    const all = FakeWorker.last.order.fleet;
+    const one: FleetResult = { fleet: { 207: 5 }, waves: [], won: 1, lost: 5, worst: 6, missed: 0, seconds: 1, hold: 1, deut: 7, total: 26 };
+    FakeWorker.last.onmessage!({ data: { tried: 400, best: [one, { ...one, fleet: { 207: 6 }, total: 30 }], done: true } satisfies SearchState });
+    expect(root().querySelector('button.try')!.getAttribute('aria-pressed')).toBe('true');
+    expect(root().querySelector<HTMLButtonElement>('.foot .act')!.disabled).toBe(false);
+    enter('Cruiser', '3');
+    find!.click();
+    expect(FakeWorker.last.order.fleet).toEqual({ ...all, 206: 3 });
+  });
+  it('says when no fleet gets there in time, instead of asking for more ships', () => {
+    const states: SearchState[] = [];
+    const soon = (at: number) => ({ me: { tech: [16, 16, 16], units: { 207: { n: 0 } } }, waves: [{ tech: [1, 1, 1], units: { 204: { n: 1 } }, at }], value: { 207: 67.5 }, flight: { ships: { 207: { fuel: 250, speed: 28_748 } }, distance: 20_000, fleetSpeed: 1, end: 1e6 } }) as unknown as Parameters<ReturnType<typeof waveLab>['search']>[0];
+    waveLab().search(soon(1), { 207: 50 }, (s) => states.push(s));
+    waveLab().search(soon(9e5), { 207: 50 }, (s) => states.push(s));
+    expect(states.filter((s) => s.done).map((s) => [s.late, s.best.length > 0])).toEqual([[true, false], [false, true]]);
+    setup();
+    openWaves(facts());
+    buttons()[0]!.click();
+    FakeWorker.last.onmessage!({ data: { tried: 9, best: [], done: true, late: true } satisfies SearchState });
+    expect(root().querySelector('.board > .hint')!.textContent).toContain('orion.ws.tooLate');
+    expect(root().querySelector<HTMLElement>('.cols')!.hidden).toBe(true);
+  });
   it('says it is on trial, and keeps what the figures stand on behind the «i»', () => {
     setup();
     openWaves(facts());
@@ -362,7 +392,7 @@ describe('the window', () => {
     let seed = 1;
     const dice = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return Math.floor((seed / 2 ** 32) * n); };
     const mark = (x: Fleet) => (x['207'] ?? 0) * 7 + (x['206'] ?? 0) * 3 + 1;
-    const figures = (x: Fleet): FleetResult => ({ fleet: x, waves: [0, 1].map((i) => ({ won: 1, lost: {}, msu: 0, missed: !i && mark(x) % 2 === 0 })), won: 1, lost: mark(x), worst: 0, missed: 0, seconds: 60, hold: 1, deut: 1, total: mark(x) });
+    const figures = (x: Fleet): FleetResult => ({ fleet: x, waves: [0, 1].map((i) => ({ won: 1, lost: {}, msu: 0, low: 0, high: 0, missed: !i && mark(x) % 2 === 0 })), won: 1, lost: mark(x), worst: 0, missed: 0, seconds: 60, hold: 1, deut: 1, total: mark(x) });
     const go = vi.fn();
     let checks = 0;
     for (let story = from; story < from + 500; story++) {
@@ -376,7 +406,7 @@ describe('the window', () => {
         [
           () => buttons()[1]!.click(), () => buttons()[0]!.click(), () => enter('Battleship', String(dice(4) * 100)), () => enter('Cruiser', String(dice(3) * 10)),
           () => click('.bmenu [role="option"], .bmenu button'), () => click('button.try'), () => click('.home'), () => click('.know'), () => click('.foot .act'),
-          () => { if (w && !w.dead) w.onmessage!({ data: w.order.find ? { tried: 9, best: dice(3) ? [figures(w.order.fleet), figures({ 207: dice(90) + 1 })] : [], done: !dice(2) } : figures(w.order.fleet) }); },
+          () => { if (w && !w.dead) w.onmessage!({ data: w.order.find ? { tried: 9, best: dice(3) ? [figures(w.order.fleet), figures({ 207: dice(90) + 1 })] : [], done: !dice(2), ...(dice(2) ? { splits: 1, plan: { ...figures({ 207: dice(90) + 1 }), shifts: [0, 1].map((k) => ({ from: k, to: k, fleet: { 207: 1 }, send: k, arrive: 9, hold: 1, leave: 99, recall: !k, home: 100, deut: 1 })) } } : {}) } : figures(w.order.fleet) }); },
           () => { if (w && !w.dead) w.onerror!(); },
           () => { closeWaves(); if (dice(2)) openWaves(facts({ go })); openWaves(facts({ go })); frame = Array.from(root().querySelectorAll('.wave, .kpi, .card')); },
         ][dice(12)]!();
@@ -399,6 +429,38 @@ describe('the window', () => {
     }
     expect(checks).toBe(6_000);
   }, 60_000);
+  it('a plan in shifts: each fleet at its wave, with its hour, its hold and its own button', () => {
+    let order: { shifts?: boolean } = {};
+    const wave = (msu: number) => ({ won: 1, lost: { 207: 1 }, msu, low: 0, high: msu * 2, missed: false });
+    const leg = (from: number, fleet: Fleet, over = {}) => ({ from, to: from, fleet, send: from * 9000, arrive: 18_000 + from, hold: 2, leave: 25_000, recall: !from, home: 26_000, deut: 100, ...over });
+    const plan: FleetResult = { fleet: { 207: 300, 206: 40 }, waves: [wave(5), wave(6)], won: 1, lost: 11, worst: 20, missed: 0, seconds: 9, hold: 2, deut: 200, total: 611, shifts: [leg(0, { 207: 300 }), leg(1, { 206: 40 })] };
+    const single: FleetResult = { ...plan, fleet: { 207: 900 }, total: 1000, shifts: undefined };
+    setup();
+    vi.stubGlobal('Worker', class { onmessage: ((e: { data: unknown }) => void) | null = null; terminate() {} postMessage(o: typeof order) { order = o; this.onmessage!({ data: { tried: 5, best: [single], done: true, splits: 1, plan } }); } });
+    const keep = vi.fn();
+    const go = vi.fn();
+    const setShifts = vi.fn();
+    openWaves(facts({ keep, go, setShifts }));
+    const box = root().querySelector<HTMLInputElement>('.shifts input')!;
+    expect(box.checked).toBe(false);
+    box.click();
+    expect(setShifts).toHaveBeenCalledWith(true);
+    buttons()[0]!.click();
+    expect(order.shifts).toBe(true);
+    const line = Array.from(root().querySelectorAll('.route > .stop:not([hidden])')).map((x) => (x.classList.contains('turn') ? 'fleet' : 'wave'));
+    expect(line).toEqual(['fleet', 'wave', 'fleet', 'wave']);
+    expect(root().querySelector('.turn')!.textContent).toContain('orion.ws.recallAt 2');
+    expect(root().querySelector('.board .hint')!.textContent).toContain('orion.ws.shiftsWin 389');
+    root().querySelectorAll<HTMLButtonElement>('.turn .act')[0]!.click();
+    root().querySelectorAll<HTMLButtonElement>('.turn .act')[1]!.click();
+    // The first holds its own hours, the last until the anomaly ends.
+    expect(go.mock.calls.map(([u]) => /futwaves=.*/.exec(u as string)![0])).toEqual(['futwaves=h2', 'futwaves=1']);
+    expect(keep.mock.calls.map(([k]) => [k.ships, k.waves.map((w: { n: number }) => w.n), k.input.waves.length])).toEqual([[{ 207: 300 }, [3], 1], [{ 206: 40 }, [4], 1]]);
+    // The single fleet again: its own stop and button come back.
+    root().querySelectorAll<HTMLButtonElement>('button.try')[1]!.click();
+    expect(root().querySelectorAll('.turn:not([hidden])')).toHaveLength(0);
+    expect(root().querySelector<HTMLButtonElement>('.foot .act')!.hidden).toBe(false);
+  });
   it('says what is missing: no ship, no fuel figures, no worker', () => {
     vi.stubGlobal('Worker', undefined);
     openWaves(facts({ ships: {} }));
@@ -431,6 +493,10 @@ describe('the hold on the fleet page', () => {
     expect(fd.getAnomalyHoldingTimeDefault!([1, 2, 4])).toBe(2);
     fd.anomalyDespawnTime = 10_000 + 99_999;
     expect(fd.getAnomalyHoldingTimeDefault!([1, 2, 4])).toBe(4);
+    // One shift of several: its own hours, when the game offers them.
+    fixAnomalyHold(fd, () => 10_000_000, 2);
+    expect(fd.getAnomalyHoldingTimeDefault!([1, 2, 4])).toBe(2);
+    fixAnomalyHold(fd, () => 10_000_000);
     // Not known yet: the first the game offers, as it does.
     fd.anomalyDespawnTime = 0;
     expect(fd.getAnomalyHoldingTimeDefault!([1, 2, 4])).toBe(1);

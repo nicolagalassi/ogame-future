@@ -5,7 +5,7 @@
  * - the archive of the anomalies taken on (collections, fuel, battles), summed per period.
  * No DOM, no network: the readers are in data/orion.ts, the page work in modules/orion.
  */
-import { msu, unitsValue } from './expeditions';
+import { msu, unitsValue, type JournalEntry } from './expeditions';
 
 export const LEDGER_KEY = 'orion.ledger';
 export const IGNORED_KEY = 'orion.ignored';
@@ -351,6 +351,8 @@ export interface Battle {
   lost: Record<string, number>;
   won: boolean;
   draw: boolean;
+  /** Debris left there by the battle (reports read since 1.62.0). */
+  debris?: Res3;
 }
 
 export interface Archive {
@@ -546,7 +548,7 @@ export function noteFuel(archive: Archive, f: Fuel & { type: number }): Archive 
  * it names an archived anomaly by id (the report's defender space object), or falls at its
  * coordinates during its life; a battle on a planet or moon never does.
  */
-export function noteBattle(archive: Archive, b: { id: string; at: number; coords: string; targetType?: string; targetId?: string; lost: Record<number, number>; won: boolean; draw: boolean }, now: number): Archive | null {
+export function noteBattle(archive: Archive, b: { id: string; at: number; coords: string; targetType?: string; targetId?: string; lost: Record<number, number>; won: boolean; draw: boolean; debris?: Res3 }, now: number): Archive | null {
   if (!b.id || archive.battles[b.id]) return null;
   if (b.targetType && b.targetType !== 'anomaly') return null;
   const byId = b.targetId ? archive.entries[b.targetId] : undefined;
@@ -555,7 +557,50 @@ export function noteBattle(archive: Archive, b: { id: string; at: number; coords
   if (!entry && b.targetType !== 'anomaly') return null;
   const entries = entry && !entry.located && b.coords ? { ...archive.entries, [entry.id]: { ...entry, coords: b.coords, located: true } } : archive.entries;
   const lost = Object.fromEntries(Object.entries(b.lost).map(([k, n]) => [k, n]));
-  return { ...archive, entries, battles: { ...archive.battles, [b.id]: { at: b.at, coords: b.coords, entry: entry?.id ?? b.targetId ?? '', lost, won: b.won, draw: b.draw } } };
+  return { ...archive, entries, battles: { ...archive.battles, [b.id]: { at: b.at, coords: b.coords, entry: entry?.id ?? b.targetId ?? '', lost, won: b.won, draw: b.draw, ...(b.debris ? { debris: b.debris } : {}) } } };
+}
+
+// ---------- debris harvested at an anomaly ----------
+
+/** A harvest just before the anomaly's own start: the clocks of the device and of the server differ a little. */
+const HARVEST_EARLY = 10 * 60_000;
+/** A raid at the same coordinates this long before the harvest may have left that debris too. */
+const RAID_BEFORE = 48 * HOUR;
+
+/**
+ * The harvests at an anomaly told apart from those of the raids (issue 576), worked out each time from what is
+ * stored: so it holds for the reports read long ago, for those of another device, and for an anomaly known only
+ * later. `unsure`: a raid at the same coordinates may have left that debris; the sizes of the two fields decide,
+ * and when they cannot it stays with the raids until the player moves it.
+ */
+export function splitHarvests(entries: JournalEntry[], archive: Archive, now: number): { rest: JournalEntry[]; orion: { entry: string; e: JournalEntry }[]; unsure: JournalEntry[] } {
+  const place = (e: JournalEntry) => e.coords?.replace(/[[\]]/g, '') ?? '';
+  const orion: { entry: string; e: JournalEntry }[] = [];
+  const unsure: JournalEntry[] = [];
+  const harvests = entries.filter((e) => e.kind === 'raid' && e.debris && place(e));
+  if (!harvests.length) return { rest: entries, orion, unsure };
+  const known = [...Object.values(archive.entries).filter((e) => e.located), ...inferredEntries(archive, now)];
+  const raids = entries.filter((e) => e.kind === 'raid' && !e.debris);
+  const battles = Object.values(archive.battles);
+  for (const e of harvests) {
+    const at = place(e);
+    const anomaly = matchEntry(known.filter((x) => e.at >= (x.spawnedAt || x.firstSeen || 0) - HARVEST_EARLY), at, e.at, now);
+    if (e.side ? e.side.to === 'orion' : anomaly) {
+      const near = (x: { at: number }) => x.at <= e.at && e.at - x.at < RAID_BEFORE;
+      const rivals = raids.filter((r) => place(r) === at && near(r));
+      if (rivals.length || e.side) {
+        // Enough debris there for this harvest: null when a report did not say.
+        const enough = (fields: (Res3 | undefined)[]) => (fields.length && fields.every(Boolean) ? fields.reduce((n, f) => n + msu(f!), 0) >= msu(e.res) : null);
+        const mine = enough(battles.filter((b) => b.coords === at && near(b)).map((b) => b.debris));
+        const clear = mine === true && enough(rivals.map((r) => r.field)) === false;
+        if (e.side || !clear) unsure.push(e);
+        if (!e.side && !clear) continue;
+      }
+      orion.push({ entry: anomaly?.id ?? '', e });
+    } else if (e.side) unsure.push(e);
+  }
+  const gone = new Set(orion.map((x) => x.e));
+  return { rest: entries.filter((e) => !gone.has(e)), orion, unsure };
 }
 
 // ---------- reward reports ----------
@@ -644,7 +689,7 @@ function collectionsOf(e: Entry, reports: RewardReport[]): Collection[] {
 
 // ---------- per period ----------
 
-export type OrionEvent = { at: number; entry: string } & ({ kind: 'collect'; c: Collection } | { kind: 'fuel'; deut: number } | { kind: 'battle'; lost: Record<string, number> });
+export type OrionEvent = { at: number; entry: string } & ({ kind: 'collect'; c: Collection } | { kind: 'fuel'; deut: number } | { kind: 'battle'; lost: Record<string, number> } | { kind: 'debris'; res: Res3 });
 
 /**
  * Every dated event, each tied to its anomaly. A flight to one of the player's own planets is left
@@ -693,13 +738,15 @@ export interface OrionTotals {
   gotMsu: number;
   fuel: number;
   fuelMsu: number;
+  /** Debris harvested there. */
+  debris: Res3;
   battles: number;
   lost: Record<string, number>;
   lostN: number;
   lostMsu: number;
 }
 
-export const noTotals = (): OrionTotals => ({ collections: 0, waves: 0, paid: 0, back: 0, res: { metal: 0, crystal: 0, deuterium: 0 }, gain: 0, other: [], got: {}, gotN: 0, gotMsu: 0, fuel: 0, fuelMsu: 0, battles: 0, lost: {}, lostN: 0, lostMsu: 0 });
+export const noTotals = (): OrionTotals => ({ collections: 0, waves: 0, paid: 0, back: 0, res: { metal: 0, crystal: 0, deuterium: 0 }, gain: 0, other: [], got: {}, gotN: 0, gotMsu: 0, fuel: 0, fuelMsu: 0, debris: { metal: 0, crystal: 0, deuterium: 0 }, battles: 0, lost: {}, lostN: 0, lostMsu: 0 });
 
 const unitsMsu = (units: Record<string, number>) => msu(unitsValue(Object.fromEntries(Object.entries(units).map(([k, n]) => [Number(k), n]))));
 
@@ -738,6 +785,8 @@ export function orionTotals(events: OrionEvent[], shipOf: (text: string) => { id
     } else if (ev.kind === 'fuel') {
       t.fuel += ev.deut || 0;
       t.fuelMsu += msu({ metal: 0, crystal: 0, deuterium: ev.deut || 0 });
+    } else if (ev.kind === 'debris') {
+      for (const k of ['metal', 'crystal', 'deuterium'] as const) t.debris[k] += ev.res[k];
     } else {
       t.battles++;
       for (const [id, n] of Object.entries(ev.lost)) {
@@ -750,18 +799,18 @@ export function orionTotals(events: OrionEvent[], shipOf: (text: string) => { id
   return t;
 }
 
-/** Rewards + ships received − ships lost − fuel, in MSU (lithium apart). */
-export const balance = (t: OrionTotals): number => t.gain + t.gotMsu - t.lostMsu - t.fuelMsu;
+/** Rewards + ships received + debris − ships lost − fuel, in MSU (lithium apart). */
+export const balance = (t: OrionTotals): number => t.gain + t.gotMsu + msu(t.debris) - t.lostMsu - t.fuelMsu;
 
-/** The same balance by resource: rewards, plus the ships received at their cost, minus the ships lost and the fuel. */
+/** The same balance by resource: rewards and debris, plus the ships received at their cost, minus the ships lost and the fuel. */
 export function balanceRes(t: OrionTotals): Res3 {
   const units = (u: Record<string, number>) => unitsValue(Object.fromEntries(Object.entries(u).map(([k, n]) => [Number(k), n])));
   const got = units(t.got);
   const lost = units(t.lost);
   return {
-    metal: t.res.metal + got.metal - lost.metal,
-    crystal: t.res.crystal + got.crystal - lost.crystal,
-    deuterium: t.res.deuterium + got.deuterium - lost.deuterium - t.fuel,
+    metal: t.res.metal + t.debris.metal + got.metal - lost.metal,
+    crystal: t.res.crystal + t.debris.crystal + got.crystal - lost.crystal,
+    deuterium: t.res.deuterium + t.debris.deuterium + got.deuterium - lost.deuterium - t.fuel,
   };
 }
 

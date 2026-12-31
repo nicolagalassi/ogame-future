@@ -13,6 +13,7 @@ import { clearErrors, errorsReport, loggedErrors, loggedVersion } from '../../co
 import { HIGHLIGHT_COLORS, WINDOW_SHEET, round, MOUSE } from '../../core/sheet';
 import { THEME_IDS, themeSample, type ThemeId } from '../../themes';
 import { SIM_KEY, SIM_TOOLS, simTool, type SimTool } from '../../engines/sim-links';
+import { SHORT_EXPEDITIONS_KEY } from '../movement/lists';
 import { ORION_LOOK_KEY, type OrionLook } from '../orion';
 import { BATTLE_SHIPS, simShips, WAVES_SKIP_KEY } from '../orion/waves';
 import { shipIcon, shipName as nameOfShip } from '../../data/ship-icons';
@@ -102,6 +103,8 @@ export interface SettingsOptions {
   onOrionChange?: () => void;
   /** Called after an inbox choice, so the open inbox redraws. */
   onMailChange?: () => void;
+  /** The fleet lists (event list, fleets in flight) changed their look. */
+  onListsChange?: () => void;
   /** The player's planets and moons, for the fleet favourites. */
   bodies?: PickBody[];
   /** Called after a fleet or key choice, so the fleet bar and the touch bar redraw. */
@@ -1531,6 +1534,8 @@ export function openSettings(o: SettingsOptions): void {
         (v) => { store.set(key, v); done?.(); });
       body.append(
         themeCards(o.theme),
+        group(t('settings.area.fleet'), icon(doc, 'fleet', 16)),
+        row(t('settings.shortExpeditions'), t('settings.shortExpeditionsHint'), yesNo(store.get<boolean>(SHORT_EXPEDITIONS_KEY, false), (v) => { store.set(SHORT_EXPEDITIONS_KEY, v); o.onListsChange?.(); })),
         // Side by side with another tool: who draws, Future or the other (the figures are kept anyway).
         group(t('settings.lookGroup'), icon(doc, 'orbit', 16)),
         row(t('settings.orionLook'), t('settings.orionLookHint'), looks<OrionLook>(ORION_LOOK_KEY, store.get<OrionLook>(ORION_LOOK_KEY, 'always'), o.onOrionChange)),

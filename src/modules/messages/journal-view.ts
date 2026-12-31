@@ -9,13 +9,13 @@ import { OUTCOME_COLORS, WINDOW_SHEET } from '../../core/sheet';
 import type { Store } from '../../core/storage';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
 import type { Outcome } from '../../data/messages';
-import { breakdown, byDay, dayTotals, daySeries, entriesIn, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidStats, raidTargets, sourceTotals, valueMix, type Journal, type JournalEntry, type Period, type PeriodStats } from '../../engines/expeditions';
+import { breakdown, byDay, dayTotals, daySeries, hourSeries, JOURNAL_KEY, msu, periodRange, periodStats, raidDays, raidHours, raidRes, raidStats, raidTargets, setHarvestSide, sourceTotals, valueMix, type Journal, type JournalEntry, type Period, type PeriodStats } from '../../engines/expeditions';
 import { noteErased } from '../../engines/erased';
 import { resIconSvg } from '../../core/res-icons';
 import type { T } from '../../core/i18n';
 import { JOURNAL_CSS } from './journal-style';
 import { h, journalParts, KIND_COLORS, picture, RES3, svg, type Kind, type Line, type View } from './journal-parts';
-import { clearOrion, hasOrion, loadOrion, ORION_CSS, orionCount, orionCsv, orionData, orionState, orionValues, orionView } from './orion-view';
+import { clearOrion, hasOrion, journalSplit, loadOrion, ORION_CSS, orionCount, orionCsv, orionData, orionState, orionValues, orionView } from './orion-view';
 import { followViewport, revealActiveTabs } from '../../core/viewport';
 
 export const JOURNAL_ID = 'fut-journal';
@@ -323,7 +323,7 @@ export function openJournal(o: JournalOptions): void {
     };
   };
 
-  const raidView = (entries: JournalEntry[]): View => {
+  const raidView = (entries: JournalEntry[], unsure: [string, JournalEntry][]): View => {
     const r = raidStats(entries);
     const [from] = periodRange(period, o.now);
     const buckets = ui.single ? raidHours(entries, from) : raidDays(entries, o.now, period === 'week' ? 7 : 30);
@@ -358,6 +358,21 @@ export function openJournal(o: JournalOptions): void {
       ui.section(`${t('exp.raidTargets')}${suffix(picked)}`, [targets.length ? list : h('p', 'none', t('exp.noneHere'))]),
       ui.section(`${t('exp.raidUnits')}${suffix(picked)}`, [gone.length ? ui.shipGrid(gone, true) : h('p', 'none', t('exp.noneHere'))]),
     ];
+    if (unsure.length) {
+      const rows = h('div', 'unsure');
+      for (const [id, e] of unsure) {
+        const orion = e.side?.to === 'orion';
+        const b = h('button', 'act ghost', t(orion ? 'exp.toRaid' : 'exp.toOrion'));
+        b.type = 'button';
+        b.dataset.key = `side-${id}`;
+        b.addEventListener('click', () => {
+          store.set(JOURNAL_KEY, setHarvestSide(store.get<Journal>(JOURNAL_KEY, {}), id, orion ? 'raid' : 'orion', Date.now()));
+          draw();
+        });
+        rows.append(h('span', '', `${new Date(e.at).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · [${e.coords?.replace(/[[\]]/g, '')}]`), h('b', '', `${fmt(msu(raidRes(e)))} MSU`), h('span', 'un-in', t(`exp.kind.${orion ? 'orion' : 'raid'}`)), b);
+      }
+      main.push(ui.section(t('exp.unsure'), [h('p', 'none', t('exp.unsureHint')), rows]));
+    }
     if (!ui.single) {
       main.push(ui.section(t('exp.daysTable'), [ui.table(
         [t('exp.day'), t('exp.countShort'), ...RES3.map(ui.resHead), t('exp.debris'), t('exp.raidLost'), 'MSU'],
@@ -378,13 +393,13 @@ export function openJournal(o: JournalOptions): void {
    * Totale: what the period brought from every source, in MSU and by resource, and day by day with the sum of each
    * column; artefacts counted apart, never in the total (they have no MSU value). Nicola, 2026-11-29.
    */
-  const totalView = (journal: Journal, hasRaids: boolean, hasAnomalies: boolean): View | null => {
+  const totalView = (rest: JournalEntry[], hasRaids: boolean, hasAnomalies: boolean): View | null => {
     const range = periodRange(period, o.now);
     const orionMsu = hasAnomalies ? orionValues(doc, store, locale, o.now) : [];
-    const { days, sum } = dayTotals(Object.values(journal), orionMsu, range);
+    const { days, sum } = dayTotals(rest, orionMsu, range);
     if (!days.length) return null;
     const sources = (['expedition', 'raid', 'orion'] as const).filter((k) => k === 'expedition' || (k === 'raid' ? hasRaids : hasAnomalies));
-    const of = sourceTotals(Object.values(journal), orionMsu, range);
+    const of = sourceTotals(rest, orionMsu, range);
     const made: Line[] = [
       ...sources.map((k) => ({ name: t(`exp.kind.${k}`), value: sum[k], color: KIND_COLORS[k], glyph: picture(k) })),
       { name: t('exp.kind.discovery'), value: sum.artefacts, text: ui.count(sum.artefacts), glyph: picture('discovery') },
@@ -459,8 +474,11 @@ export function openJournal(o: JournalOptions): void {
   const draw = () => {
     ui = journalParts({ doc, t, locale, period, ships });
     const journal = store.get<Journal>(JOURNAL_KEY, {});
-    const inPeriod = entriesIn(journal, periodRange(period, o.now));
-    const hasRaids = Object.values(journal).some((e) => e.kind === 'raid');
+    // A harvest at an anomaly is Orion's, not a raid's (issue 576).
+    const split = journalSplit(store, o.now, Object.values(journal));
+    const range = periodRange(period, o.now);
+    const inPeriod = split.rest.filter((e) => e.at >= range[0] && e.at < range[1]);
+    const hasRaids = split.rest.some((e) => e.kind === 'raid') || split.unsure.length > 0;
     if (kind === 'raid' && !hasRaids) kind = 'expedition';
     const hasAnomalies = hasOrion(store);
     if (kind === 'orion' && !hasAnomalies) kind = 'expedition';
@@ -510,10 +528,11 @@ export function openJournal(o: JournalOptions): void {
       periods.append(b);
     }
 
+    const unsure = Object.entries(journal).filter(([, e]) => split.unsure.includes(e) && e.at >= range[0] && e.at < range[1]).sort((a, b) => b[1].at - a[1].at);
     let view: View | null = null;
     if (kind === 'orion') view = orionView({ doc, store, locale, now: o.now, period, state: orion, redraw: draw, ui });
-    else if (kind === 'total') view = totalView(journal, hasRaids, hasAnomalies);
-    else if (entries.length) view = kind === 'raid' ? raidView(entries) : kind === 'discovery' ? discoveryView(entries, s) : expeditionView(entries, s);
+    else if (kind === 'total') view = totalView(split.rest, hasRaids, hasAnomalies);
+    else if (entries.length || (kind === 'raid' && unsure.length)) view = kind === 'raid' ? raidView(entries, unsure) : kind === 'discovery' ? discoveryView(entries, s) : expeditionView(entries, s);
     const sheet = h('div', 'sheet');
     if (deep && kind === 'expedition' && entries.length) sheet.append(deepView(entries));
     else if (!view) sheet.append(emptyView(kind === 'total' ? Object.keys(journal).length > 0 || hasAnomalies : kind === 'orion' || Object.values(journal).some((e) => e.kind === kind)));

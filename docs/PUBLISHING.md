@@ -50,6 +50,9 @@ Informativa privacy: `docs/PRIVACY.md`.
    **2026-12-29:** Nicola porta su main tutto `fixes` (1.61.1); il modulo è aggiornato. Se la richiesta è già sul forum
    con una versione precedente, nel thread vanno scritti il passaggio e «Simula ondate»: calcolo sul dispositivo, pulsante
    «Prepara la flotta» e sosta corretta nella pagina Flotta.
+   **2026-12-31:** Nicola porta su main tutto `fixes` (1.63.2); il modulo è aggiornato. Se la richiesta è già sul forum
+   con una versione precedente, nel thread vanno scritti il passaggio, i turni di «Simula ondate» (orari solo scritti,
+   nessun invio o richiamo da parte di Future), «Simulato e reale» e la nuova veste di riepilogo flotte e flotte in volo.
 4. **Prova in gioco completa** con il browser di sviluppo (`npm run dev`): la lista pagina per pagina, su PC e telefono,
    è in `docs/RELEASE.md`.
 5. **Dopo la toleration:** release su GitHub con changelog, schermate, scheda su Greasy Fork (che riscrive
@@ -208,7 +211,7 @@ apertamente nella richiesta, con il precedente di OGLight dove c'è.
 
 ## Main congelato durante la revisione
 
-Dalla richiesta sul forum (prima 1.19.5, poi 1.30.1, dal 2026-12-22 la 1.35.12, dal 2026-12-23 la 1.36.1, dal 2026-12-24 la 1.44.1, dal 2026-12-26 la 1.53.1, dal 2026-12-28 la 1.57.0, dal 2026-12-29 la 1.61.1) il codice su main resta quello inviato ai ToolDev: è la versione che
+Dalla richiesta sul forum (prima 1.19.5, poi 1.30.1, dal 2026-12-22 la 1.35.12, dal 2026-12-23 la 1.36.1, dal 2026-12-24 la 1.44.1, dal 2026-12-26 la 1.53.1, dal 2026-12-28 la 1.57.0, dal 2026-12-29 la 1.61.1, dal 2026-12-31 la 1.63.2) il codice su main resta quello inviato ai ToolDev: è la versione che
 ricevono gli utenti da GitHub e da Greasy Fork. Niente merge su main. Le correzioni vanno sul branch `fixes` (PR verso
 `fixes`, versione alzata lì); su main arrivano solo quando Nicola lo dice, dopo la risposta dei ToolDev o, per un
 bug grave, avvisando nel thread. Gli store ricevono versioni nuove solo da main. Il passaggio da `fixes` a main
@@ -228,7 +231,7 @@ Titolo: `Future for OGame – all-in-one tool (userscript + extension)`. Allegat
 ```text
 TOOL INFORMATION
 Tool Name: Future for OGame
-Current Version: 1.61.1
+Current Version: 1.63.2
 Author / Team: Nicola Galassi
 Website / Repository: https://github.com/nicolagalassi/ogame-future (presentation site: https://future.ovalue.net)
 Support / Contact: https://github.com/nicolagalassi/ogame-future/issues
@@ -256,6 +259,7 @@ COMPLETE FEATURE LIST
 - Fleet page: Transport / Deploy / Expedition / Fleetsave / Collect buttons that fill in the game's form; cargo and resource reserves; jump gate helper; "Repeat" (gray area 3). The player always presses Send.
 - Keyboard shortcuts and a touch bar for phones (gray area 12). Each key or tap does one thing: previous / next planet, open the fleet page, next target, prepare one of the fleets above, the galaxy's arrows, and on the touch bar the game's own Next / Send.
 - Fleet movement and event list: mission colours, return times, a simulator link for an incoming or phalanxed fleet.
+- Same two lists, how they look: the rows the game drew are restyled in the game's own type and icons (ground, aligned columns, whole planet names from the row's own tooltip, outbound/holding/returning). By the player's choice only: the end-of-exploration row of their OWN expeditions is hidden (a line says how many and brings them back), fleets take two lines instead of four, and filters pick mission and direction (off again on every page). Hostile and other players' fleets are never hidden, dimmed or moved; the order is the game's; recall, message and spy stay the game's own buttons. No request, no timer, no alert.
 - Reminders: only by hand, a bell the player clicks on one queue item or one fleet. The message shows on the page; a browser notification is possible only if the player turns it on (gray area 13). No sound, e-mail or webhook; nothing is ever set automatically.
 - Inbox: report summaries as cards, spy table (gray area 4), journal of expeditions, raids and Orion anomalies with daily totals, and a "Future" tab with what is new in each version.
 - Galaxy and highscore: system summary, player marks, a player card on player names (gray area 7), target list, debris field contents (gray area 10).
@@ -282,7 +286,7 @@ UI MODIFICATIONS
 - Inbox: reports drawn as cards, a spy table, the "Future" tab. The game's API button of a report is redrawn in the card.
 - Galaxy: marks, a player card, the debris value over the debris icon.
 - Orion: the cards restyled, figures added and the cards reordered. The game's simulator button on a wave is replaced by one that opens the simulator the player chose. An eye button hides all of Future's figures there, and a setting turns Future's graphics on those pages off entirely.
-- Orion, "Simulate waves": on the player's click, a window computes one fleet against every wave of a combat mission and tries up to 400 mixes of the ships entered, on the player's device. No request to the game or to anyone, nothing sent. A "Prepare the fleet" button opens the game's fleet page with the same link as the mission's own "Send fleet" button, plus the planet and the ships (`cp`, `am…`): one click, one page load, and the player still presses the game's own send button. On that page the hold time the game proposes is corrected to the shortest one that lasts until the anomaly ends (the game's own rule, which goes wrong when the browser is in another time zone); the player can change it.
+- Orion, "Simulate waves": on the player's click, a window computes one fleet against every wave of a combat mission and tries up to 400 mixes of the ships entered, on the player's device. No request to the game or to anyone, nothing sent. A "Prepare the fleet" button opens the game's fleet page with the same link as the mission's own "Send fleet" button, plus the planet and the ships (`cp`, `am…`): one click, one page load, and the player still presses the game's own send button. On that page the hold time the game proposes is corrected to the shortest one that lasts until the anomaly ends (the game's own rule, which goes wrong when the browser is in another time zone); the player can change it. Optionally the search also divides the waves among several fleets and lists, as text, when to send and when to recall each one: Future never sends or recalls, sets no timer and gives no alert; each fleet has its own "Prepare the fleet" button. When a fleet prepared this way is sent, its ships and fuel are kept on the device and set beside the battle reports the player opens ("Simulated and real" in the journal).
 - Nothing of the ads, Merchant, Shop or footer is hidden or covered; links are added at the end of the footer.
 Screenshots attached.
 
@@ -319,7 +323,7 @@ Each one can be changed or removed on its own if you do not approve it.
 13. Browser notification for a reminder the player set by hand; off by default.
 
 CHANGELOG
-Version 1.61.1. My earlier requests (1.19.5 on 2026-12-08, then 1.30.1) were lost with forum updates; this one replaces them. New since 1.30.1: sync between devices (gray area 11), redesigned Orion pages with a ranking of the scanner's offers, Orion journal by anomaly type, a "Future" news tab in the inbox, explanations on tap for phones, faster start, a target list built around fleets and planets with a "Round of all" (the M key or its button opens the next system of the listed players in the galaxy: one press, one system, nothing moves by itself; gray area 12). The fleet page, journal, dashboard and planet menu were also redesigned, with an optional larger planet menu (gray area 1) and an outline on the Merchant entry (gray area 2). Latest: galaxy systems sent to OStats Sync once connected (gray area 9), an Orion "Insights" window with the yield of each anomaly type and what changed it over time, small windows explaining each Orion figure, and a setting to turn Orion's graphics off; the player chooses what the device sync carries, and new reports go to it as soon as they are read (gray area 11); a "Check for updates" button that asks Greasy Fork on the player's click; "Simulate waves" for Orion combat missions, computed on the player's device, with a button that opens the fleet page filled in (the player presses Send; see UI modifications); levels started from the plan stay listed until they are done. New since 1.19.5: message cards, expedition journal by rarity, Orion values and rarity, fleet page layout, debris field in the galaxy (gray area 10), local error log. Full list: https://github.com/nicolagalassi/ogame-future/blob/main/docs/RELEASE.md
+Version 1.63.2. My earlier requests (1.19.5 on 2026-12-08, then 1.30.1) were lost with forum updates; this one replaces them. New since 1.30.1: sync between devices (gray area 11), redesigned Orion pages with a ranking of the scanner's offers, Orion journal by anomaly type, a "Future" news tab in the inbox, explanations on tap for phones, faster start, a target list built around fleets and planets with a "Round of all" (the M key or its button opens the next system of the listed players in the galaxy: one press, one system, nothing moves by itself; gray area 12). The fleet page, journal, dashboard and planet menu were also redesigned, with an optional larger planet menu (gray area 1) and an outline on the Merchant entry (gray area 2). Latest: galaxy systems sent to OStats Sync once connected (gray area 9), an Orion "Insights" window with the yield of each anomaly type and what changed it over time, small windows explaining each Orion figure, and a setting to turn Orion's graphics off; the player chooses what the device sync carries, and new reports go to it as soon as they are read (gray area 11); a "Check for updates" button that asks Greasy Fork on the player's click; "Simulate waves" for Orion combat missions, computed on the player's device, with a button that opens the fleet page filled in (the player presses Send; see UI modifications); levels started from the plan stay listed until they are done; "Simulate waves" can also split the waves among several fleets, listing when to send and recall each one as text only, and the journal sets the simulated losses beside the real ones; the event list and the fleets in flight are easier to read, with an optional compact view and filters (see UI modifications). New since 1.19.5: message cards, expedition journal by rarity, Orion values and rarity, fleet page layout, debris field in the galaxy (gray area 10), local error log. Full list: https://github.com/nicolagalassi/ogame-future/blob/main/docs/RELEASE.md
 
 COMPLIANCE DECLARATION
 I confirm that this tool:
@@ -330,5 +334,5 @@ I confirm that this tool:
 - Is my own work, written from scratch. I used OGLight (MIT) as a reference to compare behaviour and for the data format PTRE expects; no code was copied. Some game data and formulas come from it (cost constants, expedition limits and item bonuses, jump gate recharge time), credited in NOTICE.
 
 CODE FREEZE DURING REVIEW
-From this submission on, the code on the main branch stays unchanged, so the version you review (1.61.1) is the one users get from GitHub and Greasy Fork. Further work goes to a separate branch.
+From this submission on, the code on the main branch stays unchanged, so the version you review (1.63.2) is the one users get from GitHub and Greasy Fork. Further work goes to a separate branch.
 ```

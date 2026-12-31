@@ -8,10 +8,13 @@ import { dayKey } from '../../engines/history';
 import { icon } from '../../core/icons';
 import type { Store } from '../../core/storage';
 import { SHIPS_INFO_KEY, type ShipsInfo } from '../../data/fleet-dispatcher';
+import { shipName } from '../../data/ship-icons';
 import { SHIPS, TECH_NAMES_KEY, techName, type TechNames } from '../../data/tech-names';
-import { dayStart, periodRange, type OrionValue, type Period } from '../../engines/expeditions';
+import { dayStart, JOURNAL_KEY, msu, periodRange, raidRes, type Journal, type JournalEntry, type OrionValue, type Period } from '../../engines/expeditions';
+import { compare, ENOUGH, FLIGHTS_KEY, foretold, mark, type Flight, type Flights } from '../../engines/flights';
+import { workerSource, type FleetResult } from '../../engines/wave-sim';
 import { noteErased } from '../../engines/erased';
-import { ARCHIVE_KEY, balance, balanceRes, emptyArchive, inferredEntries, shareTier, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
+import { ARCHIVE_KEY, balance, balanceRes, emptyArchive, inferredEntries, shareTier, shownStatus, loadArchive, orionEvents, orionTotals, otherSummary, shipMatcher, splitHarvests, type Archive, type Entry, type OrionEvent, type OrionTotals } from '../../engines/orion';
 import { themed, round } from '../../core/sheet';
 import { resIconSvg } from '../../core/res-icons';
 import { h, KIND_COLORS, RES3, svg, type Line, type Parts, type View } from './journal-parts';
@@ -82,6 +85,7 @@ export const ORION_CSS = `
 .odel { padding: 0 6px; border: 0; background: none; color: var(--quiet); font-weight: 700; cursor: pointer; }
 .odel:hover, .odel:focus-visible { color: var(--bad); }
 .odel.armed { color: ${themed('glare')}; background: var(--bad); border-radius: ${round(3)}; }
+.ocmp { margin-top: 10px; } .ocmp summary { min-height: 28px; color: var(--text); font-weight: 700; cursor: pointer; } .ocmp .pos { color: var(--ok); } .ocmp .neg { color: var(--bad); }
 .oother { margin: 6px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.6; }
 `;
 
@@ -143,16 +147,20 @@ export function matcher(store: Store, locale: string, t?: (key: string) => strin
   return shipMatcher(names);
 }
 
+/** The journal's reports with the harvests at anomalies set apart (engines/orion splitHarvests). */
+export const journalSplit = (store: Store, now: number, entries: JournalEntry[] = Object.values(store.get<Journal>(JOURNAL_KEY, {}))) => splitHarvests(entries, loadOrion(store), now);
+
 /** Every dated event, with the player's own planets known (a flight home is not anomaly fuel). */
-export function orionData(doc: Document, store: Store, locale: string, now: number) {
+export function orionData(doc: Document, store: Store, locale: string, now: number, harvests = journalSplit(store, now).orion) {
   const archive = loadOrion(store);
   const home = new Set(Array.from(doc.querySelectorAll('#planetList .planet-koords')).map((el) => /\d+:\d+:\d+/.exec(el.textContent ?? '')?.[0] ?? ''));
-  return { archive, events: orionEvents(archive, home, now), shipOf: matcher(store, locale) };
+  const debris = harvests.map(({ entry, e }): OrionEvent => ({ kind: 'debris', at: e.at, entry, res: raidRes(e) }));
+  return { archive, events: [...orionEvents(archive, home, now), ...debris], shipOf: matcher(store, locale) };
 }
 
 /** Every Orion event valued on its own (MSU and by resource, fuel taken off): the journal's Totale and the dock. */
-export function orionValues(doc: Document, store: Store, locale: string, now: number): OrionValue[] {
-  const { events, shipOf } = orionData(doc, store, locale, now);
+export function orionValues(doc: Document, store: Store, locale: string, now: number, harvests?: ReturnType<typeof journalSplit>['orion']): OrionValue[] {
+  const { events, shipOf } = orionData(doc, store, locale, now, harvests);
   return events.map((ev) => {
     const one = orionTotals([ev], shipOf);
     return { at: ev.at, msu: balance(one), res: balanceRes(one) };
@@ -215,19 +223,20 @@ export function orionView(c: OrionViewContext): View | null {
   const made: Line[] = [
     { name: t('orion.rewardsK'), value: tot.gain, color },
     { name: t('orion.shipsGot'), value: tot.gotMsu, color, title: ui.shareOf(t('orion.shipsGot'), tot.gotMsu, tot.gain + tot.gotMsu), ...(tot.gotN ? { note: `${fmt(tot.gotN)} ${t('orion.shipsN')}` } : {}) },
+    ...(msu(tot.debris) ? [{ name: t('exp.debris'), value: msu(tot.debris), color }] : []),
     ...(tot.battles || tot.lostN ? [{ name: t('orion.lost'), value: -tot.lostMsu, color, title: costs, note: `${fmt(tot.lostN)} ${t('orion.shipsN')} · ${ui.count(tot.battles)} ${t('orion.battlesN')}` }] : []),
     ...(tot.fuel ? [{ name: t('orion.fuel'), value: -tot.fuelMsu, color, title: costs, note: `${fmt(tot.fuel)} ${t('msg.res.deuterium')}` }] : []),
   ];
   const cols = starts.map((s, i) => {
     const x = orionTotals(inRange(events, s, endOf(s, i)), shipOf);
-    return { start: s, up: ui.mixParts({ metal: x.res.metal, crystal: x.res.crystal * 1.5, deuterium: x.res.deuterium * 3, ships: x.gotMsu }, t('orion.shipsGot')), down: x.lostMsu + x.fuelMsu, net: balance(x), what: `${ui.count(x.collections)} ${t('orion.collectionsN')} · ${t('orion.rewardsK')} ${fmt(x.gain)}`, busy: x.gain + x.gotMsu + x.lostMsu + x.fuelMsu > 0 };
+    return { start: s, up: ui.mixParts({ metal: x.res.metal + x.debris.metal, crystal: (x.res.crystal + x.debris.crystal) * 1.5, deuterium: (x.res.deuterium + x.debris.deuterium) * 3, ships: x.gotMsu }, t('orion.shipsGot')), down: x.lostMsu + x.fuelMsu, net: balance(x), what: `${ui.count(x.collections)} ${t('orion.collectionsN')} · ${t('orion.rewardsK')} ${fmt(x.gain)}`, busy: x.gain + x.gotMsu + x.lostMsu + x.fuelMsu > 0 };
   });
   const pick = (start: number | null) => {
     state.focus = start;
     c.redraw();
   };
   const side = [
-    ui.hero({ kind: 'orion', value: net, res: Object.fromEntries(RES3.map((k) => [k, tot.res[k]])) as Record<(typeof RES3)[number], number>, ships: tot.gotMsu, sub, title: t('orion.balanceHint') }),
+    ui.hero({ kind: 'orion', value: net, res: Object.fromEntries(RES3.map((k) => [k, tot.res[k] + tot.debris[k]])) as Record<(typeof RES3)[number], number>, ships: tot.gotMsu, sub, title: t('orion.balanceHint') }),
     ui.lines(made),
     ...ui.timeline(cols, state.focus, pick, t('orion.costs')),
   ];
@@ -270,6 +279,9 @@ export function orionView(c: OrionViewContext): View | null {
   main.push(ui.section(`${t('orion.shipsGot')}${suffix}`, [got.length ? ui.shipGrid(got, false) : h('p', 'none', t('exp.noneHere')), ...(tot.other.length ? [h('p', 'oother', `${t('orion.other')}: ${otherSummary(tot.other, locale)}`)] : [])]));
   if (lost.length) main.push(ui.section(`${t('orion.lost')}${suffix}`, [ui.shipGrid(lost, true)]));
 
+  const both = compareView(c, archive, from, to);
+  if (both) main.push(both);
+
   // The anomalies that appeared in the period (or column), with that period's own figures.
   const q = state.q.toLowerCase();
   type Row = Entry & { date: number; x: OrionTotals };
@@ -309,9 +321,10 @@ export function orionView(c: OrionViewContext): View | null {
     { k: 'back', label: t('orion.col.back'), num: true, v: (r) => r.x.back, show: (r) => (r.x.back ? fmt(r.x.back) : '') },
     { k: 'gain', label: t('orion.rewardsK'), num: true, v: (r) => r.x.gain, show: (r) => (r.x.gain ? fmt(r.x.gain) : '') },
     { k: 'got', label: t('orion.shipsGot'), num: true, v: (r) => r.x.gotMsu, show: (r) => (r.x.gotN ? `${fmt(r.x.gotMsu)} (${fmt(r.x.gotN)})` : '') },
+    { k: 'debris', label: t('exp.debris'), num: true, v: (r) => msu(r.x.debris), show: (r) => (msu(r.x.debris) ? fmt(msu(r.x.debris)) : '') },
     { k: 'fuel', label: t('orion.fuel'), num: true, v: (r) => r.x.fuel, show: (r) => (r.x.fuel ? fmt(r.x.fuel) : '') },
     { k: 'lost', label: t('orion.lost'), num: true, v: (r) => r.x.lostMsu, show: (r) => (r.x.lostN ? `${fmt(r.x.lostMsu)} (${fmt(r.x.lostN)})` : '') },
-    { k: 'net', label: t('orion.balance'), num: true, v: (r) => balance(r.x), show: (r) => { const n = balance(r.x); return r.x.gain || r.x.gotMsu || r.x.lostMsu || r.x.fuelMsu ? h('span', n < 0 ? 'neg' : '', sign(n)) : ''; } },
+    { k: 'net', label: t('orion.balance'), num: true, v: (r) => balance(r.x), show: (r) => { const n = balance(r.x); return r.x.gain || r.x.gotMsu || msu(r.x.debris) || r.x.lostMsu || r.x.fuelMsu ? h('span', n < 0 ? 'neg' : '', sign(n)) : ''; } },
     { k: 'yield', label: t('orion.col.yield'), num: true, v: (r) => yieldOf(r) ?? -1, show: yieldTag },
     { k: 'other', label: t('orion.other'), v: (r) => otherSummary(r.x.other, locale), show: (r) => otherSummary(r.x.other, locale) },
   ];
@@ -447,7 +460,7 @@ export function orionView(c: OrionViewContext): View | null {
       for (const bit of [date, `[${r.coords}]`, COLS[3]!.show(r), COLS[4]!.show(r), r.waves && r.wave < r.waves ? `${t('orion.col.waves')} ${r.wave}/${r.waves}` : '']) if (bit) meta.append(typeof bit === 'string' ? h('span', '', bit) : bit);
       card.append(meta);
       const n = balance(r.x);
-      if (r.x.gain || r.x.gotMsu || r.x.lostMsu || r.x.fuelMsu) {
+      if (r.x.gain || r.x.gotMsu || msu(r.x.debris) || r.x.lostMsu || r.x.fuelMsu) {
         // Under way the rewards are still to come: its balance so far is not a loss yet.
         const net = h('b', `onet${r.status === 'running' ? ' open' : n < 0 ? ' neg' : ''}`, sign(n));
         net.append(h('small', '', 'MSU'));
@@ -458,6 +471,7 @@ export function orionView(c: OrionViewContext): View | null {
         [t('orion.col.paid'), r.x.paid ? fmt(r.x.paid) : ''],
         [t('orion.rewardsK'), r.x.gain ? fmt(r.x.gain) : ''],
         [t('orion.shipsGot'), r.x.gotN ? `${fmt(r.x.gotMsu)} (${fmt(r.x.gotN)})` : ''],
+        [t('exp.debris'), msu(r.x.debris) ? fmt(msu(r.x.debris)) : ''],
         [t('orion.fuel'), r.x.fuel ? fmt(r.x.fuel) : ''],
         [t('orion.lost'), r.x.lostN ? `${fmt(r.x.lostMsu)} (${fmt(r.x.lostN)})` : ''],
       ];
@@ -479,13 +493,73 @@ export function orionView(c: OrionViewContext): View | null {
   return { side, main, wide: [tcard] };
 }
 
+/** The figures for the ships really sent are worked out once, when the journal first shows them. */
+let working = false;
+function workOut(c: OrionViewContext, id: string, f: Flight): void {
+  if (working) return;
+  working = true;
+  try {
+    const url = URL.createObjectURL(new Blob([workerSource()], { type: 'text/javascript' }));
+    const worker = new Worker(url);
+    URL.revokeObjectURL(url);
+    const end = () => { working = false; worker.terminate(); };
+    worker.onerror = end;
+    worker.onmessage = ({ data: [fresh, worn] }: MessageEvent<[FleetResult, FleetResult]>) => {
+      end();
+      const all = c.store.get<Flights>(FLIGHTS_KEY, {});
+      const { input: _done, ...rest } = all[id] ?? f;
+      c.store.set(FLIGHTS_KEY, { ...all, [id]: { ...rest, sim: foretold(fresh.waves, worn.waves) } });
+      c.redraw();
+    };
+    worker.postMessage({ input: f.input, fleet: f.ships, times: 40, worn: true });
+  } catch {
+    working = false;
+  }
+}
+
+/** «Simulated and real»: each fleet prepared with the simulator, wave by wave, beside its battle reports. */
+function compareView(c: OrionViewContext, archive: Archive, from: number, to: number): HTMLElement | null {
+  const { ui, locale, now } = c;
+  const { t, fmt, sign } = ui;
+  const all = c.store.get<Flights>(FLIGHTS_KEY, {});
+  const todo = Object.entries(all).find(([, f]) => f.sent && f.input && !f.sim);
+  if (todo) workOut(c, ...todo);
+  const battles = Object.values(archive.battles);
+  const list = Object.values(all).filter((f) => f.sent >= from && f.sent < to && f.sim).sort((a, b) => b.sent - a.sent).slice(0, 8);
+  if (!list.length) return null;
+  const m = mark(all, battles);
+  const says = m.known < ENOUGH ? t('orion.cmpFew', { n: m.known, m: ENOUGH }) : t('orion.cmpMark', { v: (m.inside / m.known).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 0 }), n: m.known });
+  const box = ui.section(t('orion.cmp'), [h('p', 'oother', m.hulls ? `${says} ${t(m.hulls === 'worn' ? 'orion.cmpWorn' : 'orion.cmpRepaired')}` : says)]);
+  for (const [i, f] of list.entries()) {
+    const r = compare(f, battles);
+    const one = h('details', 'ocmp');
+    one.open = !i;
+    const head = h('summary', '', `${new Date(f.sent).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${f.name || f.coords} [${f.coords}]`);
+    const diff = (real: number, sim: number) => h('span', real > sim ? 'neg' : 'pos', `${real > sim ? '+' : ''}${sign(real - sim)}`);
+    const rows = f.waves.map((w, k) => {
+      const s = f.sim![k]!;
+      const real = r.real[k];
+      const sim = h('span', '', fmt(s.mean));
+      sim.title = t('orion.cmpRange', { a: fmt(s.low), b: fmt(s.high) });
+      return { cells: [t('orion.waveN', { n: w.n }), sim, real == null ? t(w.at > now ? 'orion.cmpWait' : 'orion.cmpNone') : fmt(real), real == null ? '' : diff(real, s.mean)] };
+    });
+    if (r.known) rows.push({ cells: [t('orion.cmpAll'), h('span', '', fmt(r.sim)), fmt(r.lost), diff(r.lost, r.sim)] });
+    if (f.deut && f.used) rows.push({ cells: [t('msg.res.deuterium'), h('span', '', fmt(f.deut)), fmt(f.used), diff(f.used, f.deut)] });
+    const ships = Object.entries(f.ships).map(([id, n]) => `${fmt(n)} ${shipName(Number(id), c.store.get<ShipsInfo>(SHIPS_INFO_KEY, {}), t)}`).join(' · ');
+    one.append(head, h('p', 'oother', ships), ui.table(['', t('orion.cmpSim'), t('orion.cmpReal'), t('orion.cmpDiff')], rows));
+    if (f.changed) one.append(h('p', 'oother', t('orion.cmpChanged')));
+    box.append(one);
+  }
+  return box;
+}
+
 /** One line per day, the same figures as the strip: lithium, rewards, ships, fuel, balance. */
 export function orionCsv(events: OrionEvent[], shipOf: (text: string) => { id: number; n: number } | null): string {
   const days = [...new Set(events.map((e) => dayStart(e.at)))].sort((a, b) => a - b);
-  const head = ['day', 'collections', 'waves', 'lithium_paid', 'lithium_back', 'metal', 'crystal', 'deuterium', 'rewards_msu', 'ships_reward', 'ships_reward_msu', 'fuel_deut', 'battles', 'ships_lost', 'ships_lost_msu', 'net_msu'];
+  const head = ['day', 'collections', 'waves', 'lithium_paid', 'lithium_back', 'metal', 'crystal', 'deuterium', 'rewards_msu', 'ships_reward', 'ships_reward_msu', 'fuel_deut', 'battles', 'ships_lost', 'ships_lost_msu', 'debris_msu', 'net_msu'];
   const lines = days.map((d) => {
     const x = orionTotals(events.filter((e) => dayStart(e.at) === d), shipOf);
-    return [dayKey(d), x.collections, x.waves, x.paid, x.back, x.res.metal, x.res.crystal, x.res.deuterium, Math.round(x.gain), x.gotN, Math.round(x.gotMsu), x.fuel, x.battles, x.lostN, Math.round(x.lostMsu), Math.round(balance(x))].join(';');
+    return [dayKey(d), x.collections, x.waves, x.paid, x.back, x.res.metal, x.res.crystal, x.res.deuterium, Math.round(x.gain), x.gotN, Math.round(x.gotMsu), x.fuel, x.battles, x.lostN, Math.round(x.lostMsu), Math.round(msu(x.debris)), Math.round(balance(x))].join(';');
   });
   return `﻿${[head.join(';'), ...lines].join('\n')}`;
 }
@@ -493,4 +567,5 @@ export function orionCsv(events: OrionEvent[], shipOf: (text: string) => { id: n
 export const clearOrion = (store: Store): void => {
   noteErased(store, ARCHIVE_KEY, Date.now());
   store.set(ARCHIVE_KEY, emptyArchive());
+  store.set(FLIGHTS_KEY, {});
 };

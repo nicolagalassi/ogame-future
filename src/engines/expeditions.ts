@@ -28,6 +28,10 @@ export type JournalEntry = Omit<ExpeditionMessage, 'id' | 'kind'> & {
   /** The player's part of a shared raid or harvest (ACS), in percent, and when it was set: the later setting
    *  wins when two devices' journals join. Only the loot or the debris: the losses are the player's own already. */
   share?: { pct: number; at: number };
+  /** Debris left in space by this raid's battle, as its report gives it (tells whose field a harvest emptied). */
+  field?: { metal: number; crystal: number; deuterium: number };
+  /** A harvest the player put with the raids or with Orion themselves, and when: the later choice wins (as `share`). */
+  side?: { to: 'raid' | 'orion'; at: number };
 };
 export type Journal = Record<string, JournalEntry>;
 
@@ -102,21 +106,21 @@ const PROBE = 210;
  * The player's own attack (combat report, attacker side): the loot brought home and the ships lost. Not at
  * an expedition position (pirates and aliens count with the expeditions) nor a probe shot down while spying.
  */
-export function recordRaid(journal: Journal, id: string, at: number, loot: { metal: number; crystal: number; deuterium: number }, lost: Record<number, number>, coords: string | null): { journal: Journal; added: number } {
+export function recordRaid(journal: Journal, id: string, at: number, loot: { metal: number; crystal: number; deuterium: number }, lost: Record<number, number>, coords: string | null, field?: JournalEntry['field']): { journal: Journal; added: number } {
   const res = { metal: Math.max(0, loot.metal), crystal: Math.max(0, loot.crystal), deuterium: Math.max(0, loot.deuterium) };
   const onlyProbes = Object.keys(lost).every((u) => Number(u) === PROBE) && res.metal + res.crystal + res.deuterium === 0;
   if (journal[id] || onlyProbes) return { journal, added: 0 };
-  return { journal: { ...journal, [id]: raidEntry(at, res, lost, coords) }, added: 1 };
+  return { journal: { ...journal, [id]: { ...raidEntry(at, res, lost, coords), ...(field ? { field } : {}) } }, added: 1 };
 }
 
 /**
  * A raid on the player (combat report, defender side): what was taken (`loot`, negative) and the units lost.
  * Kept only when it cost something: an enemy probe shot down is not a raid.
  */
-export function recordSuffered(journal: Journal, id: string, at: number, loot: { metal: number; crystal: number; deuterium: number }, lost: Record<number, number>, coords: string | null): { journal: Journal; added: number } {
+export function recordSuffered(journal: Journal, id: string, at: number, loot: { metal: number; crystal: number; deuterium: number }, lost: Record<number, number>, coords: string | null, field?: JournalEntry['field']): { journal: Journal; added: number } {
   const res = { metal: Math.min(0, loot.metal), crystal: Math.min(0, loot.crystal), deuterium: Math.min(0, loot.deuterium) };
   if (journal[id] || (!Object.keys(lost).length && res.metal + res.crystal + res.deuterium === 0)) return { journal, added: 0 };
-  return { journal: { ...journal, [id]: { ...raidEntry(at, res, lost, coords), suffered: true } }, added: 1 };
+  return { journal: { ...journal, [id]: { ...raidEntry(at, res, lost, coords), suffered: true, ...(field ? { field } : {}) } }, added: 1 };
 }
 
 /** The player's part of a raid or harvest, 0 to 1 (all of it unless they set a share). */
@@ -133,6 +137,12 @@ export function setRaidShare(journal: Journal, id: string, pct: number, at: numb
   const e = journal[id];
   if (!e || e.kind !== 'raid' || e.suffered || !Number.isFinite(pct)) return journal;
   return { ...journal, [id]: { ...e, share: { pct: Math.min(100, Math.max(0, Math.round(pct))), at } } };
+}
+
+/** Puts one harvest with the raids or with Orion, as the player says. */
+export function setHarvestSide(journal: Journal, id: string, to: 'raid' | 'orion', at: number): Journal {
+  const e = journal[id];
+  return e?.kind === 'raid' && e.debris ? { ...journal, [id]: { ...e, side: { to, at } } } : journal;
 }
 
 /** Debris the player's recyclers harvested away from expeditions: it counts with the raids, not as one more raid. */

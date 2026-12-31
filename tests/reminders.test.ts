@@ -67,6 +67,11 @@ describe('reminders', () => {
     expect(toasts()).toHaveLength(1);
     vi.advanceTimersByTime(61_000);
     expect(toasts()).toHaveLength(2);
+    // One panel for all, closed by one button.
+    const root = document.getElementById('fut-reminders')!.shadowRoot!;
+    expect(root.querySelectorAll('.panel')).toHaveLength(1);
+    root.querySelector<HTMLButtonElement>('.head button')!.click();
+    expect(root.querySelectorAll('.panel')).toHaveLength(0);
     expect(store.get<Reminder[]>(REMINDERS_KEY, []).every((x) => x.fired)).toBe(true);
     expect(fetchSpy).not.toHaveBeenCalled();
   });

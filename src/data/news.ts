@@ -16,6 +16,66 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.63.0',
+    date: '2026-12-30',
+    items: [
+      ['better', {
+        it: 'Riepilogo flotte e flotte in volo: andate, soste e ritorni si distinguono subito, nei colori del tema. Le flotte ostili risaltano.',
+        en: 'Event list and fleets in flight: outbound, holding and returning told apart at once, in the theme’s colours. Hostile fleets stand out.',
+        fr: 'Liste des évènements et flottes en vol : aller, sur place et retour se distinguent tout de suite, aux couleurs du thème. Les flottes hostiles ressortent.',
+        de: 'Ereignisliste und Flotten im Flug: Hinflug, vor Ort und Rückflug sind sofort zu unterscheiden, in den Farben des Themes. Feindliche Flotten fallen auf.',
+      }],
+      ['new', {
+        it: 'Flotte in volo: «Vista compatta» mostra il doppio delle flotte, e i filtri scelgono missione e verso.',
+        en: 'Fleets in flight: “Compact view” shows twice the fleets, and filters pick mission and direction.',
+        fr: 'Flottes en vol : « Vue compacte » montre deux fois plus de flottes, et des filtres choisissent la mission et le sens.',
+        de: 'Flotten im Flug: „Kompakte Ansicht“ zeigt doppelt so viele Flotten, Filter wählen Mission und Richtung.',
+      }],
+      ['new', {
+        it: 'Impostazioni, Aspetto: «Spedizioni: solo andata e ritorno» toglie dal riepilogo la riga di fine esplorazione.',
+        en: 'Settings, Look: “Expeditions: only out and back” takes the end-of-exploration row out of the event list.',
+        fr: 'Réglages, Apparence : « Expéditions : aller et retour seulement » retire de la liste la ligne de fin d’exploration.',
+        de: 'Einstellungen, Aussehen: „Expeditionen: nur Hin- und Rückflug“ nimmt die Zeile zum Erkundungsende aus der Liste.',
+      }],
+    ],
+  },
+  {
+    version: '1.62.0',
+    date: '2026-12-30',
+    items: [
+      ['new', {
+        it: 'Simula ondate: con «Dividi le ondate in turni» Future cerca anche piani con più flotte, con gli orari di invio e richiamo, e dice se convengono.',
+        en: 'Simulate waves: with “Split the waves into shifts” Future also looks for plans with several fleets, with the times to send and recall them, and says whether they pay.',
+        fr: 'Simuler les vagues : avec « Répartir les vagues en tours », Future cherche aussi des plans à plusieurs flottes, avec les heures d’envoi et de rappel, et dit s’ils valent le coup.',
+        de: 'Wellen simulieren: Mit „Wellen in Schichten aufteilen“ sucht Future auch Pläne mit mehreren Flotten, samt Sende- und Rückrufzeiten, und sagt, ob sie sich lohnen.',
+      }],
+      ['new', {
+        it: 'Diario, Orion: «Simulato e reale» mette le perdite previste accanto a quelle vere, per le flotte preparate da Simula ondate.',
+        en: 'Journal, Orion: “Simulated and real” sets the losses foretold beside the real ones, for fleets prepared from Simulate waves.',
+        fr: 'Journal, Orion : « Simulé et réel » met les pertes prévues à côté des vraies, pour les flottes préparées depuis Simuler les vagues.',
+        de: 'Tagebuch, Orion: „Simuliert und echt“ stellt die vorhergesagten Verluste neben die echten, für Flotten aus Wellen simulieren.',
+      }],
+      ['fix', {
+        it: 'Diario: i detriti raccolti a un’anomalia contano in Orion e non più nei raid, anche quelli passati.',
+        en: 'Journal: debris collected at an anomaly counts with Orion, no longer with raids, past ones included.',
+        fr: 'Journal : les débris récoltés à une anomalie comptent dans Orion et non plus dans les raids, même les anciens.',
+        de: 'Tagebuch: An einer Anomalie gesammelte Trümmer zählen zu Orion statt zu den Raids, auch die früheren.',
+      }],
+    ],
+  },
+  {
+    version: '1.61.2',
+    date: '2026-12-29',
+    items: [
+      ['better', {
+        it: 'Simula ondate: parti da «Cerca flotte migliori», e la migliore si apre da sola. Per una flotta tua c’è «Simula questa flotta», sotto le navi.',
+        en: 'Simulate waves: start from “Look for better fleets”, and the best one opens by itself. For a fleet of your own, use “Simulate this fleet” under the ships.',
+        fr: 'Simuler les vagues : commence par « Chercher de meilleures flottes », la meilleure s’ouvre toute seule. Pour ta propre flotte, « Simuler cette flotte » est sous les vaisseaux.',
+        de: 'Wellen simulieren: Beginne mit „Bessere Flotten suchen“, die beste öffnet sich von selbst. Für eine eigene Flotte gibt es „Diese Flotte simulieren“ unter den Schiffen.',
+      }],
+    ],
+  },
+  {
     version: '1.61.1',
     date: '2026-12-29',
     items: [
@@ -120,30 +180,6 @@ export const NEWS: NewsEntry[] = [
         en: 'Sync: new expedition, raid and anomaly reports go as soon as you read them. Close the game and find them on your other device.',
         fr: 'Synchro : les nouveaux rapports d’expédition, de raid et d’anomalie partent dès que tu les lis. Ferme le jeu et retrouve-les sur l’autre appareil.',
         de: 'Sync: Neue Berichte zu Expeditionen, Raids und Anomalien gehen raus, sobald du sie liest. Schließ das Spiel, auf dem anderen Gerät sind sie da.',
-      }],
-    ],
-  },
-  {
-    version: '1.55.0',
-    date: '2026-12-28',
-    items: [
-      ['new', {
-        it: 'Guide: tre nuove, per Project Orion, Bersagli e Sincronizza. Partono dal ? della finestra o da Impostazioni, Guida.',
-        en: 'Guides: three new ones, for Project Orion, Targets and Sync. Start them from the window’s ? or from Settings, Guide.',
-        fr: 'Guides : trois nouveaux, pour Project Orion, Cibles et Synchro. Ils partent du ? de la fenêtre ou de Réglages, Guide.',
-        de: 'Anleitungen: drei neue, für Project Orion, Ziele und Sync. Start über das ? im Fenster oder unter Einstellungen, Anleitung.',
-      }],
-    ],
-  },
-  {
-    version: '1.54.0',
-    date: '2026-12-28',
-    items: [
-      ['new', {
-        it: 'Sincronizza: scegli cosa passa su ogni dispositivo. Diario, Orion, storico, bersagli e piani, e quali impostazioni: menu pianeti, flotta, messaggi, galassia, tasti.',
-        en: 'Sync: choose what goes across on each device. Journal, Orion, history, targets and plans, and which settings: planet menu, fleet, messages, galaxy, keys.',
-        fr: 'Synchro : choisis ce qui passe sur chaque appareil. Journal, Orion, historique, cibles et plans, et quels réglages : menu des planètes, flotte, messages, galaxie, touches.',
-        de: 'Sync: Wähle auf jedem Gerät, was übertragen wird. Tagebuch, Orion, Verlauf, Ziele und Pläne, und welche Einstellungen: Planetenmenü, Flotte, Nachrichten, Galaxie, Tasten.',
       }],
     ],
   },
