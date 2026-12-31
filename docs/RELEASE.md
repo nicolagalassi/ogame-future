@@ -89,6 +89,37 @@ la console non ha righe `[Future]`.
 - [ ] Greasy Fork si aggiorna da main da solo; si controlla che mostri la versione nuova.
 - [ ] Il canale di prova (`dist/future-test.user.js`) resta su `fixes`.
 
+## Note di rilascio: dalla 1.61.1 alla 1.63.2
+
+### Italiano
+
+**Riepilogo flotte e flotte in volo**
+- Andate, soste e ritorni si distinguono subito, e le flotte ostili risaltano. Carattere e icone restano quelli del gioco.
+- I nomi dei pianeti si leggono interi quando c'è posto, e le righe sono allineate.
+- Flotte in volo: «Vista compatta» mostra circa il doppio delle flotte, e i filtri scelgono missione e verso.
+- In Impostazioni, Aspetto, «Spedizioni: solo andata e ritorno» toglie dal riepilogo la riga di fine esplorazione. È spenta all'inizio.
+
+**Orion, «Simula ondate» (in prova, Alpha)**
+- Si parte da «Cerca flotte migliori», e la migliore si apre da sola. Per una flotta tua c'è «Simula questa flotta».
+- «Dividi le ondate in turni» cerca anche piani con più flotte, con gli orari di invio e richiamo, e dice se convengono. Invio e richiamo restano a te.
+
+**Diario**
+- «Simulato e reale», nella scheda Orion, mette le perdite e il deuterio previsti accanto a quelli veri, per le flotte preparate da «Simula ondate».
+- I detriti raccolti a un'anomalia contano in Orion e non più nei raid, anche quelli passati.
+
+**Promemoria**
+- Campanella e avviso ridisegnati: più promemoria insieme stanno in un solo riquadro.
+- Il promemoria di un ritorno dice la missione e il pianeta giusto.
+
+### English (stores)
+
+```text
+Event list and fleets in flight: outbound, holding and returning fleets are told apart at once, hostile fleets stand out, planet names are shown whole when there is room, and rows are aligned. "Compact view" shows about twice the fleets, and filters pick mission and direction. In Settings, Look, "Expeditions: only out and back" hides the end-of-exploration row (off by default).
+Orion, "Simulate waves" (on trial, Alpha): start from "Look for better fleets", and the best one opens by itself. "Split the waves into shifts" also looks for plans with several fleets, with the times to send and recall them, and says whether they pay; sending and recalling are up to you.
+Journal: "Simulated and real" sets the losses and deuterium foretold beside the real ones, for fleets prepared from Simulate waves. Debris collected at an anomaly counts with Orion, no longer with raids, past ones included.
+Reminders: new bell and notice, with several reminders in one box; the reminder for a returning fleet names the right mission and planet.
+```
+
 ## Note di rilascio: dalla 1.57.0 alla 1.61.1
 
 ### Italiano
